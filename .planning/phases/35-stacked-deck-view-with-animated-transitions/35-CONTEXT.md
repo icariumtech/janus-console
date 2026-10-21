@@ -1,0 +1,171 @@
+# Phase 35: Stacked Deck View with Animated Transitions - Context
+
+**Gathered:** 2026-10-21
+**Status:** Ready for planning
+
+<domain>
+## Phase Boundary
+
+In **iso view**, the encounter map shows the location's other decks stacked above and below
+the active deck as faded "ghost" layers, and a deck switch animates the stack so the new deck
+slides into the active position. Top-down view still renders only the active deck (gaining
+only a quick fade on deck switch). Only the active deck is interactive. This applies to every
+mount of the encounter map that mirrors the GM-broadcast view: GM tactical map, player
+terminal, and thumbnails. The deckplan editor preview has a private local view.
+
+Not in this phase: new deck-switching controls, clickable ghost decks, schema changes for deck
+alignment, janus-skills authoring updates.
+
+</domain>
+
+<decisions>
+## Implementation Decisions
+
+### Ghost deck appearance
+- **D-01:** Stack depth: show **up to 2 decks above and up to 2 below** the active deck, in
+  `level` order (only decks that exist; current ships have at most 2 decks).
+- **D-02:** Opacity **falls off with distance**: the ±1 deck is clearly visible as a faded
+  layer and ±2 is fainter. Exact values are Claude's discretion and get tuned in UAT. The active
+  deck stays fully opaque.
+- **D-03:** A ghost deck renders **room floors and walls plus its hull** only. **No** doors,
+  POIs, tokens, labels, vents or detail markers on ghosts.
+- **D-04:** **Hull on every deck**: each ghost deck draws its own faded copy of the shared
+  location hull, plus any deck-specific hull parts, so the ship reads as stacked slabs.
+- **D-05:** Fit-to-view and RESET VIEW **frame the active deck only**, the same as today. Ghost
+  decks may extend past the edges.
+
+### Fog-of-war on ghost decks
+- **D-06:** **Player terminal:** ghost decks show **revealed rooms only**, the same rule as the
+  active deck. Hidden rooms never render on a ghost, so stacking cannot leak the layout. The
+  faded hull (D-04) still shows.
+- **D-07:** **GM map:** ghost decks treat hidden rooms **the same way as the active GM deck**
+  (hidden rooms dimmed as today), at ghost opacity.
+- **D-08:** This requires sending the data for adjacent decks (±2) to clients. Today the player
+  payload has only `current_deck`. Hidden-room geometry must **not** be sent to players: filter
+  server-side or send only what the D-06 rule allows. The exact payload shape is for research
+  and planning.
+
+### Deck-switch animation
+- **D-09:** **Iso: the whole stack slides** vertically so the new deck lands in the active
+  position. The old active deck slides away and fades down to ghost opacity while the new deck
+  fades up to fully opaque. The camera does not pan.
+- **D-10:** Duration about **700ms**, using GSAP (the project's animation library; the Phase 34
+  `useOrientationTransition` pattern).
+- **D-11:** **Players see the same animation** as the GM. The GM map mirrors players (Phase 34
+  D-01).
+- **D-12:** **Top-down deck switch: quick fade** (fade out → swap deck → fade in), matching the
+  Phase 34 rotation fade (150–250ms). Today it is an instant cut.
+- **D-13:** Carried forward from Phase 34:
+  - `prefers-reduced-motion` turns the animation into a cut.
+  - Rapid repeated switches settle on the final deck with no stuck opacity.
+  - Projection and rotation changes keep their Phase 34 behavior (rotation fades the map; a
+    projection or location change cuts) and now apply to the whole stack.
+  - A deck switch keeps projection and rotation (Phase 34 D-10).
+
+### Alignment, interaction & performance
+- **D-14:** Decks stack on the **shared location grid as drawn**. **No schema change**: no
+  per-deck offset or elevation field. Misaligned decks are fixed in the drawing.
+- **D-15:** **Ghost decks are inert.** Only the active deck receives pointer input (rooms,
+  doors, tokens, POIs, hit-testing). Deck switching stays on the existing level and deck
+  controls.
+- **D-16:** **Same behavior on every device.** There is no reduced mobile mode; UAT checks
+  smoothness on a phone. Add a fallback only if it is actually slow.
+
+### Claude's Discretion
+- Vertical spacing between stacked decks (screen-space gap in iso), tuned in UAT.
+- Exact ghost opacity values for ±1 and ±2 (D-02).
+- Whether any fog or visibility rule differs for decks above vs below. Default is symmetric.
+- Payload and data-loading shape for adjacent decks (D-08), subject to the no-leak rule.
+
+</decisions>
+
+<canonical_refs>
+## Canonical References
+
+**Downstream agents MUST read these before planning or implementing.**
+
+### Phase scope and prior decisions
+- `.planning/ROADMAP.md` (Phase 35 entry): goal, success criteria and open questions
+  (alignment, spacing, fog, mobile), all resolved above.
+- `.planning/phases/34-gm-controlled-projection-and-iso-rotation/34-CONTEXT.md`: broadcast
+  view ownership (D-01), deck switch keeps view (D-10), fade/cut rules (D-08, D-13), mid-drag
+  cancel (D-18), editor local mode (D-04, D-17).
+- `.planning/phases/34-gm-controlled-projection-and-iso-rotation/34-UI-SPEC.md`: map overlay
+  controls and fade timing.
+- `.planning/REQUIREMENTS.md` (ISO-01, ISO-04..06): iso projection and broadcast view
+  requirements this phase builds on.
+
+### Data format
+- `docs/schemas/schema-encounters.md`: deck entry fields (`level` sort key, `rotation`, deck
+  `hull` add-alongside), `default_view`, pitfall P3. No change is expected this phase (D-14).
+  If one turns out to be needed, the CLAUDE.md Schema Sync rule applies.
+
+</canonical_refs>
+
+<code_context>
+## Existing Code Insights
+
+### Reusable Assets
+- `src/components/domain/encounter/EncounterMapRenderer.tsx`: single renderer for all mounts.
+  Rooms, walls and hull layers come from `renderer/RoomsLayer.tsx` and `hull/hullNormalizer.ts`.
+  Ghost decks can reuse these layers with markers turned off.
+- `src/components/domain/encounter/geometry/` (`gridProjection.ts`, `mapView.ts`,
+  `viewOrientation.ts`): the iso projection and rotation seam. Stacking is a per-deck vertical
+  screen offset on top of it.
+- `src/components/domain/encounter/useOrientationTransition.ts` and `viewTransition.ts`: GSAP
+  fade/cut planning, reduced-motion and quick-press settling. This is the pattern for the deck
+  transition.
+- `src/components/gm/views/useLocationMapBundle.ts`: GM map/manifest/all-decks loading bound to
+  location slug (Phase 34-07). It already fetches the all-decks listing.
+
+### Established Patterns
+- View state is GM-owned in `core/active_view_store.py` and delivered over the active-view/SSE
+  path. The active deck is `encounter_deck_id` / `encounter_level`, switched via
+  `api/gm/encounter/switch-level/` (`core/views/encounter.py`, `core/encounter_state.py`
+  `switch_level`).
+- Room reveal is a flat `encounter_room_visibility` map (`room_id → bool`). The researcher
+  should check that room ids don't collide across decks before applying it to ghost decks.
+- Players receive one deck: `core/payload_builder.py` builds `manifest` + `current_deck` +
+  `current_deck_id`.
+
+### Integration Points
+- `core/payload_builder.py` (player payload: adjacent-deck data, D-08 no-leak filtering).
+- `src/components/domain/encounter/EncounterMapDisplay.tsx` (player multi-deck routing) and
+  `src/components/gm/views/EncounterView.tsx` (GM map) pass stack data into the renderer.
+- `src/hooks/usePanZoom.ts` (fed the svg's layout origin by the renderer since the Phase 34
+  zoom fix): fit and RESET VIEW stay framed on the active deck (D-05). Any stack layout that
+  changes the svg box or origin must keep the `contentOrigin` passed to `usePanZoom` in sync.
+
+</code_context>
+
+<specifics>
+## Specific Ideas
+
+- The stack should read as physical stacked slabs: each deck with its own faded hull, ghosts
+  fading further with distance.
+- Motion is "the stack slides", not "the camera moves". The new deck settles into the active
+  slot.
+
+</specifics>
+
+<deferred>
+## Deferred Ideas
+
+- Clicking or tapping a ghost deck to switch to it (GM only). Rejected for this phase; ghosts
+  stay inert.
+- Per-deck `stack_offset` / `elevation` schema fields. Not needed now; revisit if a ship's
+  decks don't line up.
+- A reduced stack or animation mode for small screens. Revisit only if UAT shows performance
+  problems.
+
+### Reviewed Todos (not folded)
+- **Teach janus-skills to author deckplan default_view and deck rotation**
+  (`2026-10-14-janus-skills-default-view-authoring.md`). Kept separate: different repo, and a
+  small skills edit. It was unblocked by the Phase 34 merge to main on 2026-10-21.
+
+</deferred>
+
+---
+
+*Phase: 35-stacked-deck-view-with-animated-transitions*
+*Context gathered: 2026-10-21*
