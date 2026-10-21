@@ -71,7 +71,38 @@ alignment, janus-skills authoring updates.
 - **D-16:** **Same behavior on every device.** There is no reduced mobile mode; UAT checks
   smoothness on a phone. Add a fallback only if it is actually slow.
 
+### Post-research decisions (2026-10-21, resolving 35-RESEARCH.md open questions)
+- **D-17 (Q1):** D-08's no-leak rule applies to **the new ghost-deck data only**. Phase 35
+  filters what it adds for players: the adjacent-deck payload. The existing exposure stays as
+  it is and is deferred to the backlog: full `current_deck` on the active-view stream,
+  `ship_deck_all_decks`, and the public `/api/encounter-map/<slug>/` and `/all-decks/`
+  endpoints.
+- **D-18:** The ghost "revealed" predicate must match the active deck exactly: a room shows
+  unless its visibility is explicitly `false`. The client rule is `roomVisibility[id] !== false`;
+  the server rule is `visibility.get(id) is False` → excluded.
+- **D-19 (Q2):** **Make room ids unique in the Demeter data.** Rename the colliding Demeter
+  room ids (`vac_suits`, `reactor`, `corridor_2`, `corridor_3`, `corridor_4` appear on both
+  `deck_b` and `deck_a`) so no id repeats across that location's decks. Update every reference
+  in the file (doors, details, POIs, vents). The flat `encounter_room_visibility` map is
+  unchanged.
+  - Saved reveal state for the renamed rooms resets.
+  - The live data directory (`/opt/stacks/janus/data` on icarium) needs the same rename. It
+    is not in this repo; flag it in the plan and the SUMMARY.
+  - Add a regression check that every repo deckplan has room ids unique across its decks.
+- **D-20 (Q3):** Stack direction: **higher `level` = higher on screen** (schema: `level: 1` =
+  lowest). Fix `data/campaign/ship/deckplan.yaml` by swapping the levels of `main_deck` and
+  `lower_deck`, so `lower_deck` is level 1 and sits below. Check that `default: true` and
+  `total_decks` stay correct.
+
 ### Claude's Discretion
+- Ghost decks are projected with their own deck `rotation` and `unit_size` (research Q4,
+  recommended).
+- Exterior hull details are excluded from ghosts; D-03 "rooms + walls + hull" is read
+  strictly (Q5).
+- Which thumbnails stack (Q7). The default is every mount that receives the stack data;
+  the status thumbnail on the `ship_deck_*` path may stay single-deck if adding the stack
+  there is disproportionate. Record the choice in the plan.
+- Pan/zoom on deck switch keeps today's behavior (Q8).
 - Vertical spacing between stacked decks (screen-space gap in iso), tuned in UAT.
 - Exact ghost opacity values for ±1 and ±2 (D-02).
 - Whether any fog or visibility rule differs for decks above vs below. Default is symmetric.
@@ -157,6 +188,10 @@ alignment, janus-skills authoring updates.
   decks don't line up.
 - A reduced stack or animation mode for small screens. Revisit only if UAT shows performance
   problems.
+- **Player hidden-room geometry exposure (pre-existing).** The full `current_deck` on the
+  active-view stream, `ship_deck_all_decks`, and the unauthenticated `/api/encounter-map/<slug>/`
+  and `/all-decks/` endpoints all send hidden-room geometry to players. Found by 35-RESEARCH;
+  deferred by D-17. Belongs in its own backlog phase.
 
 ### Reviewed Todos (not folded)
 - **Teach janus-skills to author deckplan default_view and deck rotation**
