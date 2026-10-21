@@ -55,22 +55,38 @@ Declared values (must be multiples of 4). No new CSS spacing values are introduc
 | sm | 8px | Inherited overlay gaps (Phase 34) |
 | md | 16px | Inherited overlay button padding (Phase 34) |
 | lg | 24px | Not used |
+| overlay inset | 20px | Inherited Phase 34 overlay grid padding (`padding: '20px'` on the four-corner overlay grid in `EncounterMapRenderer.tsx`). Unchanged. Kept as-is because this phase changes no overlay layout. It is a multiple of 4 but not of 8, so it is the one inherited non-8-point value in the scale. |
 
 Exceptions:
 - **Ghost stack step** is an SVG user-unit value, not CSS spacing. Each stack slot is offset vertically by `3 × active unitSize` SVG units (starting value, tuned in UAT). It is one named constant, so it can be changed in a single place.
 - Ghost stacking is screen-space vertical only. There is no horizontal offset (D-14: decks stack on the shared grid as drawn).
-- Overlay grid padding (`20px`) and the Phase 34 44px minimum touch targets are unchanged.
+- Overlay inset (`20px`, scale row above) and the Phase 34 44px minimum touch targets are unchanged.
 - The `<svg>` container keeps `overflow: hidden`. Ghosts that extend past the container edge are clipped there. This is accepted per D-05.
 
 ---
 
 ## Typography
 
-No new text elements are added in this phase. Declared sizes and weights for this phase: none new.
+No new text elements are added in this phase. No new font sizes or weights are introduced. Code sizes are not changed.
 
-Inherited and unchanged:
-- Phase 34 overlay labels: 11px, weight 400, uppercase, `letter-spacing: 2px`. Rotate glyphs: 18px.
-- `LevelIndicator` (existing CSS): current deck number 24px bold; separator and total 16px; deck name 10px.
+**Type scale: 4 text sizes, all inherited and unchanged.**
+
+| Role | Size | Weight | Source |
+|------|------|--------|--------|
+| Deck name | 10px | 400 | `LevelIndicator` `.level-indicator__name` |
+| Overlay label | 11px | 400 | Phase 34 overlay buttons (`OVERLAY_BUTTON_STYLE`, `letter-spacing: 2px`) |
+| Separator and total | 16px | 400 | `LevelIndicator` `.level-indicator__separator`, `.level-indicator__total` |
+| Current deck number | 24px | 700 | `LevelIndicator` `.level-indicator__current` (bold) |
+
+Weights in use: 400 (regular) and 700 (bold). Two weights.
+
+**Icon sizing (outside the type scale).**
+
+| Element | Size | Reason |
+|---------|------|--------|
+| Rotate glyphs `⟲` (CCW) and `⟳` (CW) | 18px | A single pictographic symbol centered in a 44px touch square. It is not running text and is not a type-scale role. Set by `ROTATE_GLYPH_FONT_SIZE` in `EncounterMapRenderer.tsx`. Not a new value; it is the existing Phase 34 value. |
+
+The `CCW` / `CW` text fallback (used only if the glyph check fails) renders at this same 18px icon size. It is the one text label outside the four-size scale, and it is declared here rather than left implicit. Changing the glyph to a size in the type scale would require a code change, which this phase does not make.
 
 Ghost layers carry no text (no labels, no deck names, no tokens) per D-03.
 
@@ -265,6 +281,8 @@ Calls made in this contract where CONTEXT.md left the choice open or where this 
 | 15 | Ghosts are `aria-hidden` and carry no ids | Inert by construction; avoids `TokenLayer` `id` collisions (research P5). |
 | 16 | Missing adjacent-deck data: active-only, no toast | Ghosts are decoration, not state. A toast would add copy that does not exist in the design. |
 | 17 | Reduced motion makes the top-down deck fade a cut too | Same rule as the Phase 34 rotation fade (Phase 34 Discretion 2). |
+| 18 | Rotate glyphs (18px) classed as icon sizing, outside the type scale | A single symbol in a touch square, not running text. Keeps the text type scale at four sizes (10, 11, 16, 24) without changing any code size. The `CCW` / `CW` fallback uses the same value and is declared in the Typography section. |
+| 19 | Overlay inset (20px) kept as an inherited scale row | Multiple of 4, existing Phase 34 value, no overlay layout change this phase. Listed so the scale is complete. |
 
 ---
 
