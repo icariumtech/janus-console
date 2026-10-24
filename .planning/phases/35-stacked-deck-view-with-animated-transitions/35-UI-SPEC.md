@@ -1,7 +1,7 @@
 ---
 phase: "35"
 slug: "stacked-deck-view-with-animated-transitions"
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: "2026-10-21"
@@ -224,7 +224,7 @@ Player payload fields for ghost rooms are an allowlist (`id`, shape and polygon 
 
 ## UI Considerations
 
-Applicable state considerations resolved: 14 covered, 1 backstop, 0 unresolved.
+Applicable state considerations resolved: 22 covered, 1 backstop, 0 unresolved (probe re-run 2026-10-24: all 16 probe categories mapped; E3 deck-switch motion unclassified by the prose heuristic, covered by the race / reduced-motion rows).
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
@@ -248,6 +248,9 @@ Applicable state considerations resolved: 14 covered, 1 backstop, 0 unresolved.
 | performance | Phone frame rate during the slide | 🧪 backstop | Worst real case is one ghost of about 55 rooms (demeter `deck_a`). Ghosts are wrapped in `React.memo`, and GSAP writes `y` and `opacity` to DOM refs, not React state. Verified by a phone UAT run (D-16); if slow, the fallback is a cut, but no reduced stack mode is added pre-emptively. |
 | long-text | Ghost labels | ✅ covered | Ghosts render no labels. Active labels are unchanged. |
 | glyph | None new | ✅ covered | No new glyphs are introduced. |
+| accessibility | Rotate / projection buttons (inherited) | ✅ covered | Already carry accessible names in code: `aria-label="Rotate map counter-clockwise"`, `"Toggle map projection between top-down and isometric"`, `"Rotate map clockwise"` (`EncounterMapRenderer.tsx`). Unchanged this phase. |
+| long-text | LevelIndicator deck name during a switch | ✅ covered | Unchanged from today: the deck name renders uppercased at 10px in the existing LevelIndicator box; Phase 35 only swaps its text at t = 0 and adds no truncation rule. |
+| loading | Player terminal before adjacent-deck data arrives | ✅ covered | The active deck renders as today; ghosts appear when the payload carrying adjacent-deck data commits (same SSE/active-view update as the deck), with no spinner or placeholder. |
 
 <!-- Status vocabulary (locked by probe-core projectTruths):
      ✅ covered   → a plain truth string lifted into must_haves.truths
@@ -297,11 +300,12 @@ Calls made in this contract where CONTEXT.md left the choice open or where this 
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS (FLAG resolved: rotate controls already have aria-labels)
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: FORCE-APPROVED — inherited 18px rotate glyph (Phase 34 G-34-5, user-requested) accepted as an exception; Phase 35 adds no font sizes
+- [x] Dimension 5 Spacing: FORCE-APPROVED — inherited 20px overlay inset (Phase 34) accepted as an exception; Phase 35 adds no CSS spacing
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** pending
+**Approval:** force-approved by user 2026-10-24 after checker re-check (revision 1). Remaining checker BLOCKs are inherited Phase 34 values; no shipped UI changes in Phase 35 to satisfy them.
