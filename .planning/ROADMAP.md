@@ -162,8 +162,16 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
   2. Selecting a different deck animates the stack: the current deck slides up/down and fades to semi-transparent while the new deck fades to opaque
   3. Only the active deck receives pointer interaction; top-down view shows the active deck only
 - **Open questions (for discuss-phase):** cross-deck coordinate alignment (may need per-deck offset/elevation schema field), deck spacing, fog-of-war on ghost decks for players, mobile performance
-- **Plans:** 0 plans
-  - [ ] TBD (run /gsd-plan-phase 35 to break down)
+- **Plans:** 9 plans
+  - [ ] 35-01-PLAN.md — Tracer (9 files): neighbouring deck from payload to inert iso ghost layer on the player terminal (server `adjacent_decks` with fog filter and allowlist, pure stack model, `GhostDeckLayer`, renderer and mount), plus server hardening (nested allowlist, fail-closed on id collisions, malformed-data policy)
+  - [ ] 35-02-PLAN.md — Data and schema: unique Demeter room ids across decks (D-19), campaign ship level swap (D-20), repo-wide deckplan integrity test, schema doc rules; live-data rename on icarium recorded as a manual follow-up
+  - [ ] 35-03-PLAN.md — Ghost layer completion: player visibility predicate, GM dimming, defensive rooms, inertness, framing unchanged, projection and offset, paint order, shared-hull dedupe
+  - [ ] 35-04-PLAN.md — TDD, pure: pin the stack model and add `planStackTween` (whole-stack slide with entering, leaving and mid-slide layers, 0.7 s power2.inOut)
+  - [ ] 35-05-PLAN.md — TDD, pure: `planDeckSwitch` (none, cut, stack, fade, restore), deck id in the snapshot, deck-aware view key
+  - [ ] 35-06-PLAN.md — GM data path: all-decks endpoint adds rotation, unit_size and hull; `buildGmDeckStack`; MapPreview and GM EncounterView pass the stack
+  - [ ] 35-07-PLAN.md — Deck-switch plumbing: deck-aware transition owner, top-down fade-swap-fade, cut and restore, old deck held until the swap, race tests
+  - [ ] 35-08-PLAN.md — Keyed stack-layer wrappers with GSAP-owned rest y and opacity, interactivity and continuity guards
+  - [ ] 35-09-PLAN.md — Iso stack slide: one `deck-stack-slide` timeline from live values, entering and leaving layers, settle on cut, race tests, phase handoff SUMMARY
 - **UI hint**: yes
 
 ## Progress
