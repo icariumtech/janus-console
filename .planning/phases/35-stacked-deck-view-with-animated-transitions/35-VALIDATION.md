@@ -53,6 +53,8 @@ Filled by the planner/executor per task. Decision → test mapping (no REQ-IDs m
 | D-15 | Ghost inert: no pointer handlers / pointer-events under `[data-ghost-deck]` | component | ghostDecks test | ❌ W0 | ⬜ pending |
 | D-19 | Every repo deckplan has room ids unique across its decks | unit (Python) | `.venv/bin/python manage.py test core.tests.test_data_loader` (or new test module) | ❌ W0 | ⬜ pending |
 | D-20 | Campaign ship lower_deck level 1 < main_deck level 2 | unit (Python) | same as D-19 | ❌ W0 | ⬜ pending |
+| D-21 | `adjacent_decks` only on the encounter location path; `ship_deck_*` maps get no stack; BRIDGE components never receive `deckStack` | unit (Python) + grep gate | test_payload_builder (35-01 Task 1 test 5); `! grep -n "deckStack"` on the BridgeView/StatusSection files (35-06) | ❌ W0 | ⬜ pending |
+| D-22 | Room ids repeated across decks dropped from ghosts on both the player (`colliding_room_ids` / `build_adjacent_decks`) and GM (`collidingRoomIds` / `buildGmDeckStack`) paths; active deck never filtered | unit (Python + vitest) | test_payload_builder Test B; `gmDeckStack` tests 6–7 (35-06) | ❌ W0 | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
