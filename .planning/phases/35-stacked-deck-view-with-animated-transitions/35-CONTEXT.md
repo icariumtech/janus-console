@@ -94,6 +94,22 @@ alignment, janus-skills authoring updates.
   `lower_deck`, so `lower_deck` is level 1 and sits below. Check that `default: true` and
   `total_decks` stay correct.
 
+### Plan-check decisions (2026-10-26, resolving plan-checker findings)
+- **D-21:** The stack applies to the **encounter maps only**: the GM tactical map and the
+  player encounter terminal.
+  - The BRIDGE ship maps stay **single-deck in iso**: the GM Bridge panel
+    (`src/components/gm/views/BridgeView.tsx`, which passes `shipDeckData`) and the player
+    StatusSection thumbnail.
+  - They render the party's own ship through the `ship_deck_*` path, not the GM-broadcast
+    encounter location, and they keep following projection and rotation.
+  - This overrides the UI-SPEC mount-table rows for the BridgeView thumbnail and the GM side
+    panel. The unmounted `src/components/gm/EncounterPanel.tsx` is out of scope.
+- **D-22:** Approved interim safeguard. Any room id that appears on more than one deck of a
+  location is **dropped from ghost decks on both the player and the GM path**, so the two
+  views match. This is a deliberate, user-approved exception to D-18's exact-match rule. It
+  applies only to colliding ids, and it never triggers once ids are unique (D-19 in the repo,
+  plus the manual icarium rename).
+
 ### Claude's Discretion
 - Ghost decks are projected with their own deck `rotation` and `unit_size` (research Q4,
   recommended).
