@@ -109,6 +109,12 @@ alignment, janus-skills authoring updates.
   views match. This is a deliberate, user-approved exception to D-18's exact-match rule. It
   applies only to colliding ids, and it never triggers once ids are unique (D-19 in the repo,
   plus the manual icarium rename).
+  - Clarified 2026-10-27 (user): D-22 also covers the **transient exiting ghost**. This is the
+    previous active deck, drawn from the displayed map as it slides out of the ±2 window on a
+    jump across 3 or more decks.
+  - The player payload (server) and the GM bundle each supply the location's
+    colliding-room-id set, and the exiting ghost is filtered with it.
+  - No ghost layer of any kind is exempt.
 
 ### Claude's Discretion
 - Ghost decks are projected with their own deck `rotation` and `unit_size` (research Q4,
