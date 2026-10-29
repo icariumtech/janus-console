@@ -5,17 +5,17 @@ milestone_name: Better Deckplans
 current_phase: 35
 current_phase_name: stacked-deck-view-with-animated-transitions
 current_plan: 9
-status: executing
-stopped_at: Completed 35-08-PLAN.md
-last_updated: "2026-10-29T19:19:36.149Z"
+status: verifying
+stopped_at: Completed 35-09-PLAN.md
+last_updated: "2026-10-29T19:30:40.652Z"
 last_activity: 2026-10-29
 last_activity_desc: Phase 35 execution started
-state_head: ef5ddeb456719cfbe21cbc8e10bd544b9add5b12
+state_head: 6b8c24fa5ba6c72e367f6e9f3d693eee9e415ca3
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 32
-  completed_plans: 31
+  completed_plans: 32
   percent: 86
 ---
 
@@ -33,7 +33,7 @@ See: .planning/PROJECT.md (updated 2026-10-16)
 Phase: 35 (stacked-deck-view-with-animated-transitions) — EXECUTING
 Current Plan: 9
 Total Plans in Phase: 9
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-10-29 — Phase 35 execution started
 
 ## v1.0 Milestone Archive
@@ -88,8 +88,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-10-29T19:19:35.962Z
-Stopped at: Completed 35-08-PLAN.md
+Last session: 2026-10-29T19:30:40.468Z
+Stopped at: Completed 35-09-PLAN.md
 Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 
 ## Performance Metrics
@@ -127,6 +127,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 | Phase 35 P06 | 5 min | 3 tasks | 7 files |
 | Phase 35 P07 | 10 min | 2 tasks | 4 files |
 | Phase 35 P08 | 14 min | 2 tasks | 5 files |
+| Phase 35 P09 | 16 min | 2 tasks | 4 files |
 
 ## Operator Next Steps
 
@@ -161,6 +162,10 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 - [Phase 35]: 35-07: old deck map/tokens held in useDisplayedDeckContent ref (written only when not lagging) during the top-down fade
 - [Phase 35]: 35-08: Active stack-layer wrapper keyed by displayed deck id (survives projection toggles); GSAP sole writer of wrapper y/opacity, 35-01 React-owned ghost transform/opacity stub removed
 - [Phase 35]: 35-08: useDeckStackMotion clears transform/opacity only on the enabled-to-disabled edge; ghost layers sharing the active key are dropped to avoid duplicate React keys
+- [Phase 35]: 35-09: in iso the active layer wrapper is keyed by the requested deck id so every wrapper persists across a deck switch — The displayed deck id lags the request by one layout pass; keying by it remounted the incoming ghost wrapper and lost its live GSAP values
+- [Phase 35]: 35-09: the stack slide tweens use lazy: false — GSAP otherwise defers fromTo start values to the next ticker tick, flashing entering layers at opacity 1
+- [Phase 35]: D-21 (locked, user-approved 2026-10-26): stack runs on GM tactical map and player encounter terminal only; BRIDGE ship maps stay single-deck — Overrides the UI-SPEC mount-table rows for the BridgeView thumbnail and GM side panel
+- [Phase 35]: D-22 (interim safeguard): colliding room ids dropped from every ghost layer, including the transient exiting ghost, on GM and player paths — Deliberate exception to D-18; inert once ids are unique (D-19 plus manual icarium rename)
 
 ### Blockers
 
