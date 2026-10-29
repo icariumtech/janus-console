@@ -168,9 +168,12 @@ export function orientationOf(s: ViewSnapshot): ViewOrientation {
   return { projection: s.projection, rotationOffset: s.rotationOffset };
 }
 
-/** Stable key that changes with projection, offset or location. */
+/**
+ * Stable key that changes with projection, offset, location or deck. Including
+ * the deck id cancels an in-progress token or POI drag on a deck switch.
+ */
 export function buildViewKey(s: ViewSnapshot): string {
-  return `${s.projection}:${s.rotationOffset}:${s.locationKey ?? ''}`;
+  return `${s.projection}:${s.rotationOffset}:${s.locationKey ?? ''}:${s.deckId ?? ''}`;
 }
 
 /** D-18: cancel a pending/active drag only when the view key or view object changed. */
