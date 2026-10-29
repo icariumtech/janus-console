@@ -201,3 +201,60 @@ class ApiEncounterMapDataDeckplanPassthroughTests(TestCase):
         self.assertEqual(data['current_deck_id'], 'upper_deck')
         self.assertEqual(data['current_deck']['hull'], UPPER_DECK_HULL)
         self.assertEqual(data['current_deck']['details'], UPPER_DECK_DETAILS)
+
+
+class ApiEncounterAllDecksPassthroughTests(TestCase):
+    """api_encounter_all_decks carries the per-deck fields a ghost layer needs
+    (rotation, unit_size, hull) with documented defaults (Phase 35 D-07, D-08)."""
+
+    def setUp(self):
+        self.client = Client()
+        deckplan = _multi_deck_deckplan()
+        upper = next(d for d in deckplan['decks'] if d['id'] == 'upper_deck')
+        upper['rotation'] = 90
+        upper['unit_size'] = 30
+        location = {
+            'type': 'ship',
+            'name': 'Test Ship',
+            'directory': '/nonexistent/test-loc',
+        }
+        loader = FakeLoader(
+            data_dir=Path('/nonexistent'),
+            locations={'test-loc': location},
+            deckplans={str(Path('/nonexistent/test-loc')): deckplan},
+        )
+        set_loader(loader)
+
+    def tearDown(self):
+        set_loader(None)
+
+    def _decks_by_id(self):
+        response = self.client.get(reverse('encounter_all_decks', args=['test-loc']))
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        return data, {d['id']: d for d in data['decks']}
+
+    def test_authored_rotation_unit_size_and_hull_are_forwarded(self):
+        _, decks = self._decks_by_id()
+        upper = decks['upper_deck']
+        self.assertEqual(upper['rotation'], 90)
+        self.assertEqual(upper['unit_size'], 30)
+        self.assertEqual(upper['hull'], UPPER_DECK_HULL)
+
+    def test_unauthored_deck_gets_defaults(self):
+        _, decks = self._decks_by_id()
+        main = decks['main_deck']
+        self.assertEqual(main['rotation'], 0)
+        self.assertEqual(main['unit_size'], 40)
+        self.assertIsNone(main['hull'])
+
+    def test_existing_keys_and_level_order_are_unchanged(self):
+        data, decks = self._decks_by_id()
+        self.assertEqual([d['id'] for d in data['decks']], ['main_deck', 'upper_deck'])
+        for deck in data['decks']:
+            for key in ('id', 'name', 'level', 'rooms'):
+                self.assertIn(key, deck)
+        self.assertEqual(decks['main_deck']['rooms'][0]['id'], 'engineering')
+        self.assertEqual(decks['upper_deck']['rooms'][0]['id'], 'bridge')
+        for key in ('manifest', 'room_visibility', 'current_deck_id'):
+            self.assertIn(key, data)
