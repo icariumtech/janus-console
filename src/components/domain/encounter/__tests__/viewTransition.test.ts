@@ -281,6 +281,31 @@ describe('buildViewKey', () => {
   ])('differs when %s differs', (_label, other) => {
     expect(buildViewKey(other)).not.toBe(buildViewKey(snap('iso', 90, 'a')));
   });
+
+  const withDeck = (deckId: string | undefined): ViewSnapshot => ({ ...snap('iso', 90, 'a'), deckId });
+
+  it('differs when only the deck id differs, and is equal for the same deck id', () => {
+    expect(buildViewKey(withDeck('a'))).not.toBe(buildViewKey(withDeck('b')));
+    expect(buildViewKey(withDeck('a'))).toBe(buildViewKey(withDeck('a')));
+  });
+
+  it('treats an absent deck id like an empty one', () => {
+    expect(buildViewKey(withDeck(undefined))).toBe(buildViewKey(withDeck('')));
+  });
+});
+
+describe('deck id is ignored by the Phase 34 helpers', () => {
+  it('classifyChange returns none for snapshots that differ only in deckId', () => {
+    const a: ViewSnapshot = { ...snap('iso', 90, 'a'), deckId: 'a' };
+    const b: ViewSnapshot = { ...snap('iso', 90, 'a'), deckId: 'b' };
+    expect(classifyChange(a, b)).toBe('none');
+  });
+
+  it('orientationOf returns exactly projection and rotationOffset', () => {
+    const s: ViewSnapshot = { ...snap('iso', 90, 'a'), deckId: 'a' };
+    expect(orientationOf(s)).toEqual({ projection: 'iso', rotationOffset: 90 });
+    expect(Object.keys(orientationOf(s)).sort()).toEqual(['projection', 'rotationOffset']);
+  });
 });
 
 describe('shouldCancelDrag (D-18)', () => {
@@ -297,6 +322,14 @@ describe('shouldCancelDrag (D-18)', () => {
 
   it('is true when the view object changed during a drag', () => {
     expect(shouldCancelDrag({ viewKey: 'a', view: viewA }, { viewKey: 'a', view: viewB }, true)).toBe(true);
+  });
+
+  it('is true when only the requested deck changed during a drag, false when nothing is dragging', () => {
+    const view = { id: 'V' };
+    const a1: ViewSnapshot = { ...snap('iso', 90, 'a'), deckId: 'a1' };
+    const b1: ViewSnapshot = { ...snap('iso', 90, 'a'), deckId: 'b1' };
+    expect(shouldCancelDrag({ viewKey: buildViewKey(a1), view }, { viewKey: buildViewKey(b1), view }, true)).toBe(true);
+    expect(shouldCancelDrag({ viewKey: buildViewKey(a1), view }, { viewKey: buildViewKey(b1), view }, false)).toBe(false);
   });
 
   it('is false for any change when nothing is dragging', () => {
