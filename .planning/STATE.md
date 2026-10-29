@@ -4,19 +4,19 @@ milestone: v3.0
 milestone_name: Better Deckplans
 current_phase: 35
 current_phase_name: stacked-deck-view-with-animated-transitions
-current_plan: 5
+current_plan: 6
 status: executing
-stopped_at: Completed 35-04-PLAN.md
-last_updated: "2026-10-29T18:58:44.073Z"
+stopped_at: Completed 35-05-PLAN.md
+last_updated: "2026-10-29T19:02:14.103Z"
 last_activity: 2026-10-29
 last_activity_desc: Phase 35 execution started
-state_head: acae005b21238db90d0002c7e9f5e8464a577a29
+state_head: 530782ae6bdaf2a211450855b097350b0e64197b
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 32
-  completed_plans: 27
-  percent: 84
+  completed_plans: 28
+  percent: 86
 ---
 
 # Project State
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-10-16)
 ## Current Position
 
 Phase: 35 (stacked-deck-view-with-animated-transitions) — EXECUTING
-Current Plan: 5
+Current Plan: 6
 Total Plans in Phase: 9
 Status: Ready to execute
 Last activity: 2026-10-29 — Phase 35 execution started
@@ -88,8 +88,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-10-29T18:58:43.894Z
-Stopped at: Completed 35-04-PLAN.md
+Last session: 2026-10-29T19:02:13.920Z
+Stopped at: Completed 35-05-PLAN.md
 Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 
 ## Performance Metrics
@@ -123,6 +123,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 | Phase 35 P02 | 6 min | 2 tasks | 4 files |
 | Phase 35 P03 | 5 min | 2 tasks | 3 files |
 | Phase 35 P04 | 6 min | 2 tasks | 2 files |
+| Phase 35 P05 | 6 min | 2 tasks | 2 files |
 
 ## Operator Next Steps
 
@@ -151,6 +152,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 - [Phase 35]: 35-02: Demeter deck_b ids renamed with _b suffix and campaign ship levels swapped (lower_deck 1, main_deck 2); live icarium data rename is a manual follow-up covered by D-22 collision drop
 - [Phase 35]: 35-03: ghost room dim (0.25) lives on a per-room wrapper group; a player ghost room renders iff isRoomVisible (D-18), malformed ghost rooms are dropped and reported with console.error
 - [Phase 35]: 35-04: planStackTween shift taken from first layer shared by prev and next; 0 when none shared
+- [Phase 35]: 35-05: planDeckSwitch checks iso before restore; restore is top-down only, and an unknown deck id on either side is a cut
 
 ### Blockers
 
