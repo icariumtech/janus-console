@@ -13,6 +13,7 @@ import type { ViewOrientation } from '../geometry/viewOrientation';
 // Timelines only move through progress(): the ticker is removed, as in the 35-07 tests.
 
 const ISO: ViewOrientation = { projection: 'iso', rotationOffset: 0 };
+const ISO_90: ViewOrientation = { projection: 'iso', rotationOffset: 90 };
 const TOP_DOWN: ViewOrientation = { projection: 'top-down', rotationOffset: 0 };
 
 const LEVEL: Record<string, number> = { a: 1, b: 2, c: 3, d1: 1, d2: 2, d3: 3, d4: 4, d5: 5, d6: 6, x: 1, y: 2 };
@@ -140,6 +141,11 @@ const finishSlide = () =>
     slide()?.progress(1, false);
   });
 
+const finishView = () =>
+  act(async () => {
+    (gsap.getById('view-transition') as gsap.core.Timeline | undefined)?.progress(1, false);
+  });
+
 const wrapper = (c: HTMLElement, id: string) => c.querySelector(`[data-stack-layer="${id}"]`);
 const wrappers = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-stack-layer]'));
 const yOf = (el: Element) => Number(gsap.getProperty(el, 'y'));
@@ -149,6 +155,7 @@ const valuesOf = (c: HTMLElement, id: string) => ({ y: yOf(wrapper(c, id)!), opa
 // Three decks: a (level 1), b (2), c (3).
 const A: Props = { active: 'a', ghosts: ['b', 'c'] };
 const B: Props = { active: 'b', ghosts: ['a', 'c'] };
+const C: Props = { active: 'c', ghosts: ['a', 'b'] };
 
 describe('deck-stack slide (D-09, D-10)', () => {
   it('Test 1: one 0.7 s timeline moves every layer from its rest value to its new slot', async () => {
@@ -272,5 +279,104 @@ describe('pan/zoom is untouched (D-05, D-09)', () => {
     await m.render(B);
     await finishSlide();
     expect(m.c.querySelector('.encounter-map__reset-btn')).not.toBeNull();
+  });
+});
+
+describe('races end in a clean rest state (D-13)', () => {
+  const rest = (c: HTMLElement, props: Props) => {
+    const slots: Record<string, number> = {};
+    const ordered = [{ id: props.active, level: LEVEL[props.active] }, ...props.ghosts.map((id) => ({ id, level: LEVEL[id] }))].sort(
+      (p, q) => p.level - q.level,
+    );
+    const activeIndex = ordered.findIndex((d) => d.id === props.active);
+    ordered.forEach((d, i) => (slots[d.id] = i - activeIndex));
+    for (const [id, slot] of Object.entries(slots)) {
+      const o = Math.abs(slot) === 0 ? 1 : Math.abs(slot) === 1 ? 0.5 : 0.25;
+      expect(valuesOf(c, id)).toEqual({ y: slot === 0 ? 0 : -slot * STEP, opacity: o });
+    }
+  };
+
+  it('Test 7: a new request replans from the live values (no jump) and settles', async () => {
+    const m = await mount(A);
+    await m.render(B);
+    await act(async () => {
+      slide()!.progress(0.5);
+    });
+    const live = { a: valuesOf(m.c, 'a'), b: valuesOf(m.c, 'b'), c: valuesOf(m.c, 'c') };
+    // Mid-slide values are strictly between the endpoints.
+    expect(live.a.y).toBeGreaterThan(0);
+    expect(live.a.y).toBeLessThan(STEP);
+
+    await m.render(C);
+    const timelines = gsap.getById('deck-stack-slide');
+    expect(timelines).toBeDefined();
+    expect(valuesOf(m.c, 'a')).toEqual(live.a);
+    expect(valuesOf(m.c, 'b')).toEqual(live.b);
+    expect(valuesOf(m.c, 'c')).toEqual(live.c);
+
+    await finishSlide();
+    expect(slide()).toBeUndefined();
+    rest(m.c, C);
+    expect(wrappers(m.c)).toHaveLength(3);
+  });
+
+  it('Test 8: a rotation change mid-slide finalizes the stack when the orientation snaps', async () => {
+    const m = await mount(A);
+    await m.render(B);
+    expect(slide()).toBeDefined();
+
+    await m.render({ ...B, view: ISO_90 });
+    expect(gsap.getById('view-transition')).toBeDefined();
+    expect(slide()).toBeDefined();
+
+    await finishView();
+    expect(slide()).toBeUndefined();
+    rest(m.c, B);
+    expect(
+      m.c.querySelector('.encounter-map-renderer__fade')!.getAttribute('data-displayed-offset'),
+    ).toBe('90');
+  });
+
+  it('Test 9: switching to top-down mid-slide unmounts the ghosts and clears the wrapper', async () => {
+    const m = await mount(A);
+    await m.render(B);
+    await m.render({ ...B, view: TOP_DOWN });
+    expect(slide()).toBeUndefined();
+    const w = wrappers(m.c);
+    expect(w).toHaveLength(1);
+    const style = (w[0] as HTMLElement).getAttribute('style') ?? '';
+    expect(style).not.toMatch(/opacity|transform/);
+    expect(w[0].getAttribute('transform')).toBeNull();
+  });
+
+  it('Test 10: a location change mid-slide kills the slide and shows the new set at rest', async () => {
+    const m = await mount(A);
+    await m.render(B);
+    expect(slide()).toBeDefined();
+
+    const other: Props = { active: 'y', ghosts: ['x'], locationKey: 'station' };
+    await m.render(other);
+    expect(slide()).toBeUndefined();
+    expect(wrappers(m.c).map((w) => w.getAttribute('data-stack-layer')).sort()).toEqual(['x', 'y']);
+    rest(m.c, other);
+  });
+
+  it('Test 11: unmounting mid-slide kills the timeline without throwing', async () => {
+    const m = await mount(A);
+    await m.render(B);
+    expect(slide()).toBeDefined();
+    await m.unmount();
+    expect(slide()).toBeUndefined();
+  });
+
+  it('Test 12: three quick switches settle on the initial layout', async () => {
+    const m = await mount(A);
+    await m.render(B);
+    await m.render(C);
+    await m.render(A);
+    await finishSlide();
+    expect(slide()).toBeUndefined();
+    rest(m.c, A);
+    expect(wrappers(m.c)).toHaveLength(3);
   });
 });
