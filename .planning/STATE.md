@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Better Deckplans
 current_phase: 35
 current_phase_name: stacked-deck-view-with-animated-transitions
-current_plan: 8
+current_plan: 9
 status: executing
-stopped_at: Completed 35-07-PLAN.md
-last_updated: "2026-10-29T19:13:45.073Z"
+stopped_at: Completed 35-08-PLAN.md
+last_updated: "2026-10-29T19:19:36.149Z"
 last_activity: 2026-10-29
 last_activity_desc: Phase 35 execution started
-state_head: a0a2f6b4692e2601699b45f827464782462be1e3
+state_head: ef5ddeb456719cfbe21cbc8e10bd544b9add5b12
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 32
-  completed_plans: 30
+  completed_plans: 31
   percent: 86
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-10-16)
 ## Current Position
 
 Phase: 35 (stacked-deck-view-with-animated-transitions) — EXECUTING
-Current Plan: 8
+Current Plan: 9
 Total Plans in Phase: 9
 Status: Ready to execute
 Last activity: 2026-10-29 — Phase 35 execution started
@@ -88,8 +88,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-10-29T19:13:44.886Z
-Stopped at: Completed 35-07-PLAN.md
+Last session: 2026-10-29T19:19:35.962Z
+Stopped at: Completed 35-08-PLAN.md
 Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 
 ## Performance Metrics
@@ -126,6 +126,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 | Phase 35 P05 | 6 min | 2 tasks | 2 files |
 | Phase 35 P06 | 5 min | 3 tasks | 7 files |
 | Phase 35 P07 | 10 min | 2 tasks | 4 files |
+| Phase 35 P08 | 14 min | 2 tasks | 5 files |
 
 ## Operator Next Steps
 
@@ -158,6 +159,8 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 - [Phase 35]: 35-06: GM stack active deck id comes from bundle.mapData.deck_id (committed with the map), never activeView; GM colliding-id set is location-wide and carried on DeckStackInput.collidingRoomIds; D-21 keeps BRIDGE ship maps single-deck
 - [Phase 35]: 35-07: deck swap resets pan/zoom only when the orientation changes; iso deck switch sets the displayed deck id in the request's commit with no wrapper timeline
 - [Phase 35]: 35-07: old deck map/tokens held in useDisplayedDeckContent ref (written only when not lagging) during the top-down fade
+- [Phase 35]: 35-08: Active stack-layer wrapper keyed by displayed deck id (survives projection toggles); GSAP sole writer of wrapper y/opacity, 35-01 React-owned ghost transform/opacity stub removed
+- [Phase 35]: 35-08: useDeckStackMotion clears transform/opacity only on the enabled-to-disabled edge; ghost layers sharing the active key are dropped to avoid duplicate React keys
 
 ### Blockers
 
