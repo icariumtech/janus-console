@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
+import gsap from 'gsap';
 import { EncounterMapDisplay } from '../EncounterMapDisplay';
 import { EncounterMapRenderer } from '../EncounterMapRenderer';
 import { GhostDeckLayer } from '../renderer/GhostDeckLayer';
@@ -100,6 +101,7 @@ afterEach(async () => {
     container.remove();
   }
   mounted = [];
+  gsap.globalTimeline.clear();
 });
 
 async function mount(
@@ -148,9 +150,12 @@ describe('ghost deck layer (tracer)', () => {
   it('sits one stack step above the active deck at half opacity', async () => {
     const c = await mount(ISO);
     const ghost = c.querySelector('[data-ghost-deck="deck_a"]') as SVGGElement;
-    // slot +1, step 3 x unit_size 30, higher level drawn higher (negative y)
-    expect(ghost.getAttribute('transform')).toContain('-90');
-    expect(ghost.getAttribute('opacity')).toBe('0.5');
+    // slot +1, step 3 x unit_size 30, higher level drawn higher (negative y).
+    // GSAP owns the keyed wrapper's y and opacity (35-08), React sets neither.
+    const wrapper = ghost.parentElement as Element;
+    expect(wrapper.getAttribute('data-stack-layer')).toBe('deck_a');
+    expect(gsap.getProperty(wrapper, 'y')).toBe(-90);
+    expect(gsap.getProperty(wrapper, 'opacity')).toBe(0.5);
   });
 
   it('draws no ghost layer in top-down', async () => {
@@ -477,5 +482,90 @@ describe('ghost defaults (UI partial)', () => {
     const outlines = c.querySelectorAll('[data-ghost-deck] polygon.encounter-map__ghost-hull-outline');
     expect(outlines.length).toBe(1);
     expect(outlines[0].getAttribute('points')).toBe(pointsFor(0, 40, manifest.polygons![0]));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Plan 35-08 Task 1: keyed stack-layer wrappers whose y and opacity only GSAP
+// writes (D-02, D-09, D-13, D-16). Replaces the 35-01 stub in which React owned
+// the ghost root's transform and opacity.
+// ---------------------------------------------------------------------------
+
+function fiveDeckStack() {
+  const mk = (n: number) =>
+    ghostDeck({ id: `deck_${n}`, level: n, rooms: [{ id: `r${n}`, rects: [{ x: 0, y: 0, w: 2, h: 2 }] }] });
+  return {
+    mapData: { ...ACTIVE_MAP, deck_id: 'deck_3', rooms: [{ id: 'r3', name: 'R3', rects: [{ x: 0, y: 0, w: 2, h: 2 }] }] },
+    hull: { polygon: SQUARE },
+    deckStack: stackOf([mk(1), mk(2), mk(4), mk(5)], 'deck_3', 3),
+  } satisfies Partial<RendererProps>;
+}
+
+const layerOf = (c: HTMLElement, id: string) => c.querySelector(`[data-stack-layer="${id}"]`)!;
+const rotationGroup = (c: HTMLElement) =>
+  Array.from(c.querySelector('svg.encounter-map-renderer__svg')!.children).find((el) => el.tagName.toLowerCase() === 'g')!;
+
+describe('GSAP-owned rest values on keyed stack layers (D-02, D-16)', () => {
+  it('writes y and opacity per slot with gsap.set (stepY 90 at unit size 30)', async () => {
+    const { c } = await mountStack(fiveDeckStack());
+    const expected: Record<string, [number, number]> = {
+      deck_1: [180, 0.25],
+      deck_2: [90, 0.5],
+      deck_3: [0, 1],
+      deck_4: [-90, 0.5],
+      deck_5: [-180, 0.25],
+    };
+    for (const [id, [y, opacity]] of Object.entries(expected)) {
+      const el = layerOf(c, id);
+      expect(gsap.getProperty(el, 'y'), `${id} y`).toBe(y);
+      expect(gsap.getProperty(el, 'opacity'), `${id} opacity`).toBe(opacity);
+    }
+  });
+
+  it('React sets no transform or opacity attribute on a wrapper or on a ghost root', async () => {
+    const { c } = await mountStack(fiveDeckStack());
+    const nodes = [...Array.from(c.querySelectorAll('[data-stack-layer]')), ...Array.from(c.querySelectorAll('[data-ghost-deck]'))];
+    expect(nodes).toHaveLength(9);
+    for (const el of nodes) {
+      expect(el.getAttribute('transform')).toBeNull();
+      expect(el.getAttribute('opacity')).toBeNull();
+    }
+  });
+});
+
+describe('keyed stack-layer structure (D-09)', () => {
+  it('every wrapper is a direct child of the rotation group; the active one holds the rooms and comes last', async () => {
+    const { c } = await mountStack(fiveDeckStack());
+    const group = rotationGroup(c);
+    const wrappers = Array.from(c.querySelectorAll('[data-stack-layer]'));
+    expect(wrappers).toHaveLength(5);
+    for (const w of wrappers) expect(w.parentElement).toBe(group);
+    expect(wrappers.map((w) => w.getAttribute('data-stack-slot'))).toEqual(['-2', '2', '-1', '1', '0']);
+    const active = wrappers[wrappers.length - 1];
+    expect(active.getAttribute('data-stack-layer')).toBe('deck_3');
+    expect(active.querySelector('.encounter-map__rooms')).not.toBeNull();
+    for (const w of wrappers.slice(0, -1)) {
+      expect(w.querySelector('.encounter-map__rooms')).toBeNull();
+      expect(w.querySelector('[data-ghost-deck]')).not.toBeNull();
+    }
+  });
+});
+
+describe('top-down leaves no residue (D-13)', () => {
+  it('collapses to the single active wrapper with no inline opacity or transform', async () => {
+    const stack = fiveDeckStack();
+    const { c, rerender } = await mountStack(stack);
+    await rerender({ ...stack, viewOrientation: TOP_DOWN });
+    // A rotation fade may be in flight; finish it so the displayed view is top-down.
+    await act(async () => {
+      (gsap.getById('view-transition') as gsap.core.Timeline | undefined)?.progress(1, false);
+    });
+    const wrappers = c.querySelectorAll('[data-stack-layer]');
+    expect(wrappers).toHaveLength(1);
+    const style = (wrappers[0] as SVGGElement).style;
+    expect(style.opacity).toBe('');
+    expect(style.transform).toBe('');
+    expect(wrappers[0].getAttribute('transform')).toBeNull();
+    expect(wrappers[0].getAttribute('opacity')).toBeNull();
   });
 });
