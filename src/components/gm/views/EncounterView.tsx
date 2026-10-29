@@ -24,6 +24,7 @@ import type {
 } from '@/types/encounterMap';
 import { toViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
 import { useLocationMapBundle, type LocationMapBundle } from './useLocationMapBundle';
+import { activeDeckIdOf, buildGmDeckStack } from './gmDeckStack';
 import { MapPreview } from '../MapPreview';
 import { ToolRail, type ToolRailButton } from '../layout/ToolRail';
 import { SlideOutPanel } from '../layout/SlideOutPanel';
@@ -133,6 +134,13 @@ export function EncounterView({
   const manifest = bundle?.manifest ?? null;
   const allDecks = bundle?.allDecks ?? NO_DECKS;
   const currentDeckMapData = bundle?.mapData ?? null;
+  // Ghost decks come from the already-loaded all-decks listing. The active deck id is read
+  // from the displayed map (committed with the bundle), not from activeView, so a deck
+  // switch slides only once the new deck's geometry is on screen.
+  const deckStack = useMemo(
+    () => (bundle ? buildGmDeckStack(bundle.allDecks, activeDeckIdOf(bundle.mapData)) : undefined),
+    [bundle],
+  );
 
   // Build flat list of all rooms with deck info
   const allRooms: RoomWithDeck[] = useMemo(() => {
@@ -478,6 +486,7 @@ export function EncounterView({
             viewOrientation={shownMapInputs.viewOrientation}
             viewControl={viewControl}
             locationKey={bundle?.slug}
+            deckStack={deckStack}
           />
         ) : noLocationSelected ? (
           <div className="gm-encounter-view__empty">

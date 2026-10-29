@@ -19,6 +19,7 @@ import type {
   TokenType,
   TokenStatus,
   GridEncounterMapData,
+  DeckStackInput,
 } from '@/types/encounterMap';
 import { isGridEncounterMap } from '@/types/encounterMap';
 import { DoorStatusPopup } from './DoorStatusPopup';
@@ -91,6 +92,12 @@ interface MapPreviewProps {
   viewControl?: ViewControl;
   /** Identity of the displayed location; a change cuts instead of fading the rotation */
   locationKey?: string;
+  /**
+   * Neighbouring decks drawn as ghost layers under iso, forwarded to the grid renderer.
+   * Supplied by the GM tactical map only; the deckplan editor preview is a private local
+   * view and omits it.
+   */
+  deckStack?: DeckStackInput;
   // ----------------------------------------------------------------
   // Editor-mode props (Plan 29-03) — forwarded to EncounterMapRenderer.
   // All four are inert unless `editable` is true.
@@ -151,6 +158,7 @@ export function MapPreview({
   viewOrientation,
   viewControl,
   locationKey,
+  deckStack,
   editable,
   onPoiClick,
   onPoiMove,
@@ -249,6 +257,7 @@ export function MapPreview({
             viewOrientation={viewOrientation}
             viewControl={viewControl}
             locationKey={locationKey}
+            deckStack={deckStack}
             editable={editable}
             onPoiClick={onPoiClick}
             onPoiMove={onPoiMove}
