@@ -4,19 +4,19 @@ milestone: v3.0
 milestone_name: Better Deckplans
 current_phase: 35
 current_phase_name: stacked-deck-view-with-animated-transitions
-current_plan: 4
+current_plan: 5
 status: executing
-stopped_at: Completed 35-03-PLAN.md
-last_updated: "2026-10-29T18:55:13.049Z"
+stopped_at: Completed 35-04-PLAN.md
+last_updated: "2026-10-29T18:58:44.073Z"
 last_activity: 2026-10-29
 last_activity_desc: Phase 35 execution started
-state_head: 0832565b743b277e72d8bf6edc5543aca8adc3d4
+state_head: acae005b21238db90d0002c7e9f5e8464a577a29
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 32
-  completed_plans: 26
-  percent: 81
+  completed_plans: 27
+  percent: 84
 ---
 
 # Project State
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-10-16)
 ## Current Position
 
 Phase: 35 (stacked-deck-view-with-animated-transitions) — EXECUTING
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 9
 Status: Ready to execute
 Last activity: 2026-10-29 — Phase 35 execution started
@@ -88,8 +88,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-10-29T18:55:12.850Z
-Stopped at: Completed 35-03-PLAN.md
+Last session: 2026-10-29T18:58:43.894Z
+Stopped at: Completed 35-04-PLAN.md
 Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 
 ## Performance Metrics
@@ -122,6 +122,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 | Phase 35 P01 | 8 min | 2 tasks | 9 files |
 | Phase 35 P02 | 6 min | 2 tasks | 4 files |
 | Phase 35 P03 | 5 min | 2 tasks | 3 files |
+| Phase 35 P04 | 6 min | 2 tasks | 2 files |
 
 ## Operator Next Steps
 
@@ -149,6 +150,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 - [Phase 35]: 35-01: ghost room dropped only when visibility is explicitly False (D-18); D-22 collision drop is location-wide server-side while the colliding_room_ids wire list is scoped to ids authored on sent decks; adjacent_decks emitted for encounter locations only (D-21)
 - [Phase 35]: 35-02: Demeter deck_b ids renamed with _b suffix and campaign ship levels swapped (lower_deck 1, main_deck 2); live icarium data rename is a manual follow-up covered by D-22 collision drop
 - [Phase 35]: 35-03: ghost room dim (0.25) lives on a per-room wrapper group; a player ghost room renders iff isRoomVisible (D-18), malformed ghost rooms are dropped and reported with console.error
+- [Phase 35]: 35-04: planStackTween shift taken from first layer shared by prev and next; 0 when none shared
 
 ### Blockers
 
