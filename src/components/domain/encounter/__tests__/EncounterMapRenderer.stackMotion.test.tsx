@@ -13,7 +13,6 @@ import type { ViewOrientation } from '../geometry/viewOrientation';
 // Timelines only move through progress(): the ticker is removed, as in the 35-07 tests.
 
 const ISO: ViewOrientation = { projection: 'iso', rotationOffset: 0 };
-const ISO_90: ViewOrientation = { projection: 'iso', rotationOffset: 90 };
 const TOP_DOWN: ViewOrientation = { projection: 'top-down', rotationOffset: 0 };
 
 const LEVEL: Record<string, number> = { a: 1, b: 2, c: 3, d1: 1, d2: 2, d3: 3, d4: 4, d5: 5, d6: 6, x: 1, y: 2 };
@@ -140,10 +139,6 @@ const finishSlide = () =>
   act(async () => {
     slide()?.progress(1, false);
   });
-const finishView = () =>
-  act(async () => {
-    (gsap.getById('view-transition') as gsap.core.Timeline | undefined)?.progress(1, false);
-  });
 
 const wrapper = (c: HTMLElement, id: string) => c.querySelector(`[data-stack-layer="${id}"]`);
 const wrappers = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-stack-layer]'));
@@ -154,7 +149,6 @@ const valuesOf = (c: HTMLElement, id: string) => ({ y: yOf(wrapper(c, id)!), opa
 // Three decks: a (level 1), b (2), c (3).
 const A: Props = { active: 'a', ghosts: ['b', 'c'] };
 const B: Props = { active: 'b', ghosts: ['a', 'c'] };
-const C: Props = { active: 'c', ghosts: ['a', 'b'] };
 
 describe('deck-stack slide (D-09, D-10)', () => {
   it('Test 1: one 0.7 s timeline moves every layer from its rest value to its new slot', async () => {

@@ -209,6 +209,17 @@ const GRID_MARGIN_MULTIPLIER = 4;
 /** Layer key of the active deck's wrapper when the displayed deck id is not known. */
 const ACTIVE_LAYER_KEY = 'active';
 
+/**
+ * D-22: a copy of `deck` without the rooms whose ids are in `colliding`. Returns the
+ * deck itself, with its own rooms array, when nothing is dropped so GhostDeckLayer's
+ * memo still holds.
+ */
+function dropCollidingRooms(deck: GhostDeck, colliding: ReadonlySet<string> | undefined): GhostDeck {
+  if (!colliding || colliding.size === 0) return deck;
+  const rooms = deck.rooms.filter((room) => !colliding.has(room.id));
+  return rooms.length === deck.rooms.length ? deck : { ...deck, rooms };
+}
+
 export function EncounterMapRenderer({
   mapData: mapDataProp,
   roomVisibility,
@@ -344,11 +355,15 @@ export function EncounterMapRenderer({
       .map((l) => ({ deck: byId.get(l.deckId)!, slot: l.slot }));
   }, [deckStack, displayed.projection]);
 
-  // Every deck of the stack is one keyed wrapper (Phase 35 plan 35-08): the ghosts
-  // farthest first, the active deck last. The active wrapper's key is the displayed
-  // deck id, so it survives projection toggles (interactive layers are not remounted)
-  // and changes on a deck switch. A ghost is never keyed like the active layer.
-  const activeLayerKey = displayed.deckId ?? ACTIVE_LAYER_KEY;
+  // Every deck of the stack is one keyed wrapper (Phase 35 plans 35-08, 35-09): the
+  // ghosts farthest first, the active deck last. In iso the active wrapper is keyed by
+  // the REQUESTED deck: the transition hook exposes the displayed deck in the same
+  // layout pass, and keying by the request keeps every wrapper element (and its live
+  // GSAP values) across that pass. Otherwise it is keyed by the displayed deck, so it
+  // survives projection toggles (interactive layers are not remounted) and changes on a
+  // deck switch. A ghost is never keyed like the active layer.
+  const layerDeckId = (displayed.projection === 'iso' ? requestedDeckId : undefined) ?? displayed.deckId;
+  const activeLayerKey = layerDeckId ?? ACTIVE_LAYER_KEY;
   const renderLayers = useMemo(
     () => [
       ...ghostLayers
@@ -358,6 +373,22 @@ export function EncounterMapRenderer({
     ],
     [ghostLayers, activeLayerKey],
   );
+
+  // Drawable data for every layer: the ghost decks, plus the displayed active deck
+  // converted to the same shape so it can be drawn as a ghost when it leaves the window.
+  const layerDecks = useMemo(() => {
+    const byId = new Map<string, GhostDeck>(deckStack?.decks.map((d) => [d.id, d]));
+    byId.set(activeLayerKey, {
+      id: activeLayerKey,
+      name: mapData.name,
+      level: deckStack?.activeLevel ?? currentLevel,
+      rotation: mapData.rotation,
+      unit_size: mapData.unit_size,
+      hull: mapData.hull,
+      rooms: mapData.rooms,
+    });
+    return byId;
+  }, [deckStack, activeLayerKey, mapData, currentLevel]);
 
   // Layer wrapper elements by key. GSAP writes their y and opacity, React never does.
   const layerEls = useRef(new Map<string, SVGGElement>());
@@ -373,12 +404,43 @@ export function EncounterMapRenderer({
     }
     return cb;
   };
-  useDeckStackMotion({
+  const { exiting } = useDeckStackMotion({
     enabled: ghostLayers.length > 0,
     layers: renderLayers.map((l) => ({ deckId: l.key, slot: l.slot })),
+    decks: layerDecks,
     stepY: stackStepY(unitSize),
     layerEls,
+    orientation: {
+      projection: displayed.projection,
+      rotationOffset: displayed.rotationOffset,
+      locationKey,
+      deckId: layerDeckId,
+    },
   });
+
+  // Layers that left the window stay mounted until the slide ends. Every exiting layer,
+  // the previous ACTIVE deck included, loses the rooms whose ids collide across decks
+  // (D-22: no ghost layer is exempt). The set is read from the CURRENT deckStack, so it
+  // and the visibility predicate come from the same commit.
+  const collidingRoomIds = deckStack?.collidingRoomIds;
+  const exitingLayers = useMemo(
+    () =>
+      exiting.map((item) => ({
+        key: item.deckId,
+        slot: item.slot,
+        deck: dropCollidingRooms(item.deck, collidingRoomIds) as GhostDeck | null,
+      })),
+    [exiting, collidingRoomIds],
+  );
+  const stackLayersToDraw = useMemo(() => {
+    if (exitingLayers.length === 0) return renderLayers;
+    const present = new Set(renderLayers.map((l) => l.key));
+    const active = renderLayers[renderLayers.length - 1];
+    const ghosts = [...renderLayers.slice(0, -1), ...exitingLayers.filter((l) => !present.has(l.key))].sort(
+      (a, b) => Math.abs(b.slot) - Math.abs(a.slot) || a.slot - b.slot,
+    );
+    return [...ghosts, active];
+  }, [renderLayers, exitingLayers]);
 
   // Canonical Door[] derived from top-level mapData.doors via doorNormalizer.
   // After plan 21-04 the YAML carries `doors:` at the map root (canonical
@@ -1008,7 +1070,7 @@ export function EncounterMapRenderer({
             active deck last. GSAP owns each wrapper's y and opacity (useDeckStackMotion);
             React sets neither. The active wrapper keeps its key across projection
             toggles, so its interactive layers are never remounted. */}
-        {renderLayers.map((layer) => (
+        {stackLayersToDraw.map((layer) => (
           <g
             key={layer.key}
             ref={layerRef(layer.key)}
