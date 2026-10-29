@@ -4,19 +4,19 @@ milestone: v3.0
 milestone_name: Better Deckplans
 current_phase: 35
 current_phase_name: stacked-deck-view-with-animated-transitions
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 35-01-PLAN.md
-last_updated: "2026-10-29T18:45:13.060Z"
+stopped_at: Completed 35-02-PLAN.md
+last_updated: "2026-10-29T18:48:14.647Z"
 last_activity: 2026-10-29
 last_activity_desc: Phase 35 execution started
-state_head: e68b805ea80a0c397df588a878ee9ced29d8cfbb
+state_head: d5e59226293972c6287a5c1ca5957bd5f4e77f49
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 32
-  completed_plans: 24
-  percent: 75
+  completed_plans: 25
+  percent: 78
 ---
 
 # Project State
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-10-16)
 ## Current Position
 
 Phase: 35 (stacked-deck-view-with-animated-transitions) — EXECUTING
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 9
 Status: Ready to execute
 Last activity: 2026-10-29 — Phase 35 execution started
@@ -88,8 +88,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-10-29T18:45:12.860Z
-Stopped at: Completed 35-01-PLAN.md
+Last session: 2026-10-29T18:48:14.466Z
+Stopped at: Completed 35-02-PLAN.md
 Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 
 ## Performance Metrics
@@ -120,6 +120,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 | Phase 34 P06 | 12 min | 2 tasks | 5 files |
 | Phase 34 P07 | 4 min | 2 tasks | 4 files |
 | Phase 35 P01 | 8 min | 2 tasks | 9 files |
+| Phase 35 P02 | 6 min | 2 tasks | 4 files |
 
 ## Operator Next Steps
 
@@ -145,6 +146,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 - [Phase 34]: 34-06: rotate buttons flank projection toggle with 18px glyph style (ROTATE_BUTTON_STYLE); CONTEXT D-02 amended at GM request (G-34-5)
 - [Phase 34]: 34-07: GM encounter map renders from a slug-bound unit (useLocationMapBundle); previous map frozen in its own view until the new map+manifest arrive; mutating controls withheld during the freeze (endpoints take no slug)
 - [Phase 35]: 35-01: ghost room dropped only when visibility is explicitly False (D-18); D-22 collision drop is location-wide server-side while the colliding_room_ids wire list is scoped to ids authored on sent decks; adjacent_decks emitted for encounter locations only (D-21)
+- [Phase 35]: 35-02: Demeter deck_b ids renamed with _b suffix and campaign ship levels swapped (lower_deck 1, main_deck 2); live icarium data rename is a manual follow-up covered by D-22 collision drop
 
 ### Blockers
 
