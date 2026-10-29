@@ -10,6 +10,7 @@ import {
   TokenType,
   TokenStatus,
   TokenImage,
+  HullDef,
 } from '@/types/encounterMap';
 
 interface SwitchLevelResponse {
@@ -24,6 +25,10 @@ interface DeckWithRooms {
   name: string;
   level: number;
   rooms: RoomData[];
+  /** Per-deck fields a ghost layer needs (Phase 35 D-07); the server always sends them. */
+  rotation?: number;
+  unit_size?: number;
+  hull?: HullDef;
 }
 
 interface AllDecksResponse {
