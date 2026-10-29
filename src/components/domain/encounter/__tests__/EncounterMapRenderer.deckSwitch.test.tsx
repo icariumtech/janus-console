@@ -117,9 +117,18 @@ async function mount(props: Props) {
 
 const fade = (c: HTMLElement) => c.querySelector('.encounter-map-renderer__fade') as HTMLDivElement;
 const displayedDeck = (c: HTMLElement) => fade(c).getAttribute('data-displayed-deck');
+const displayedOffset = (c: HTMLElement) => fade(c).getAttribute('data-displayed-offset');
 const floorWidth = (c: HTMLElement) =>
   c.querySelector('.encounter-map__floor')?.getAttribute('width') ?? null;
 const timeline = () => gsap.getById('view-transition') as gsap.core.Timeline | undefined;
+
+/** Live view-transition timelines (a killed or finished one is no longer a child). */
+const timelineCount = () =>
+  gsap.globalTimeline.getChildren(false, false, true).filter((t) => t.vars?.id === 'view-transition')
+    .length;
+
+const ROTATED: ViewOrientation = { projection: 'top-down', rotationOffset: 90 };
+const ISO_ROTATED: ViewOrientation = { projection: 'iso', rotationOffset: 90 };
 
 async function finish() {
   await act(async () => {
@@ -166,5 +175,106 @@ describe('deck switch through the transition owner', () => {
     expect(floorWidth(m.container)).toBe(FLOOR_WIDTH.B);
     expect(timeline()).toBeUndefined();
     expect(fade(m.container).style.opacity).toBe('');
+  });
+
+  it('reduced motion: an iso deck switch is also an immediate cut with no timeline (D-13)', async () => {
+    reduceMotion();
+    const m = await mount({ deck: 'A', view: ISO });
+    await m.render({ deck: 'B', view: ISO });
+
+    expect(displayedDeck(m.container)).toBe('B');
+    expect(timelineCount()).toBe(0);
+    expect(fade(m.container).style.opacity).toBe('');
+  });
+
+  it('rapid switching A to B to C settles on C with one timeline and no stuck opacity (T-35-11)', async () => {
+    const m = await mount({ deck: 'A' });
+    await m.render({ deck: 'B' });
+    expect(timelineCount()).toBe(1);
+    await m.render({ deck: 'C' });
+    expect(timelineCount()).toBe(1);
+    expect(displayedDeck(m.container)).toBe('A');
+
+    await finish();
+
+    expect(displayedDeck(m.container)).toBe('C');
+    expect(floorWidth(m.container)).toBe(FLOOR_WIDTH.C);
+    expect(fade(m.container).style.opacity).toBe('');
+    expect(timelineCount()).toBe(0);
+  });
+
+  it('restore: A to B and back to A before the swap only fades back in (T-35-11)', async () => {
+    const m = await mount({ deck: 'A' });
+    await m.render({ deck: 'B' });
+    await m.render({ deck: 'A' });
+
+    expect(displayedDeck(m.container)).toBe('A');
+    expect(timelineCount()).toBe(1);
+    expect(timeline()?.duration()).toBeCloseTo(0.2, 5);
+
+    await finish();
+
+    expect(displayedDeck(m.container)).toBe('A');
+    expect(floorWidth(m.container)).toBe(FLOOR_WIDTH.A);
+    expect(fade(m.container).style.opacity).toBe('');
+  });
+
+  it('a location change with the deck cuts immediately (D-13)', async () => {
+    const m = await mount({ deck: 'A', locationKey: 'ship' });
+    await m.render({ deck: 'B', locationKey: 'station' });
+
+    expect(displayedDeck(m.container)).toBe('B');
+    expect(floorWidth(m.container)).toBe(FLOOR_WIDTH.B);
+    expect(timelineCount()).toBe(0);
+  });
+
+  it('a deck switch keeps pan/zoom (RESET VIEW stays after the swap, Phase 34 D-10)', async () => {
+    const m = await mount({ deck: 'A' });
+    const renderer = m.container.querySelector('.encounter-map-renderer') as HTMLElement;
+    await act(async () => {
+      renderer.dispatchEvent(
+        new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }),
+      );
+    });
+    expect(m.container.querySelector('.encounter-map__reset-btn')).not.toBeNull();
+
+    await m.render({ deck: 'B' });
+    await finish();
+
+    expect(displayedDeck(m.container)).toBe('B');
+    expect(m.container.querySelector('.encounter-map__reset-btn')).not.toBeNull();
+  });
+
+  it('top-down: a deck switch during a rotation fade joins the same timeline and applies both', async () => {
+    const m = await mount({ deck: 'A' });
+    await m.render({ deck: 'A', view: ROTATED });
+    expect(timelineCount()).toBe(1);
+
+    await m.render({ deck: 'B', view: ROTATED });
+    expect(timelineCount()).toBe(1);
+
+    await finish();
+
+    expect(displayedOffset(m.container)).toBe('90');
+    expect(displayedDeck(m.container)).toBe('B');
+    expect(fade(m.container).style.opacity).toBe('');
+  });
+
+  it('iso: a deck switch during a rotation fade shows the new deck at once and leaves the fade running', async () => {
+    const m = await mount({ deck: 'A', view: ISO });
+    await m.render({ deck: 'A', view: ISO_ROTATED });
+    expect(timelineCount()).toBe(1);
+    expect(displayedOffset(m.container)).toBe('0');
+
+    await m.render({ deck: 'B', view: ISO_ROTATED });
+
+    expect(displayedDeck(m.container)).toBe('B');
+    expect(displayedOffset(m.container)).toBe('0');
+    expect(timelineCount()).toBe(1);
+
+    await finish();
+
+    expect(displayedOffset(m.container)).toBe('90');
+    expect(displayedDeck(m.container)).toBe('B');
   });
 });
