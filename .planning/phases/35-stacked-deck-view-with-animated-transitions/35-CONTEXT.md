@@ -115,6 +115,11 @@ alignment, janus-skills authoring updates.
   - The player payload (server) and the GM bundle each supply the location's
     colliding-room-id set, and the exiting ghost is filtered with it.
   - No ghost layer of any kind is exempt.
+  - Scoped 2026-10-29 (user, after plan-check): the **player** wire list names only colliding
+    ids that are authored on decks the payload actually sends (the active deck plus ±2), minus
+    explicitly hidden rooms, so it never names a room on an unsent deck (D-08).
+  - The server-side ghost drop stays location-wide.
+  - The GM set stays location-wide; the GM is not a no-leak audience.
 
 ### Claude's Discretion
 - Ghost decks are projected with their own deck `rotation` and `unit_size` (research Q4,
