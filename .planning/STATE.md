@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Better Deckplans
 current_phase: 35
 current_phase_name: stacked-deck-view-with-animated-transitions
-current_plan: 6
+current_plan: 7
 status: executing
-stopped_at: Completed 35-05-PLAN.md
-last_updated: "2026-10-29T19:02:14.103Z"
+stopped_at: Completed 35-06-PLAN.md
+last_updated: "2026-10-29T19:08:18.759Z"
 last_activity: 2026-10-29
 last_activity_desc: Phase 35 execution started
-state_head: 530782ae6bdaf2a211450855b097350b0e64197b
+state_head: 4bdf3b6511a36f865f3d43fd6e08d29bdf50fff2
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 32
-  completed_plans: 28
+  completed_plans: 29
   percent: 86
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-10-16)
 ## Current Position
 
 Phase: 35 (stacked-deck-view-with-animated-transitions) — EXECUTING
-Current Plan: 6
+Current Plan: 7
 Total Plans in Phase: 9
 Status: Ready to execute
 Last activity: 2026-10-29 — Phase 35 execution started
@@ -88,8 +88,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-10-29T19:02:13.920Z
-Stopped at: Completed 35-05-PLAN.md
+Last session: 2026-10-29T19:08:18.579Z
+Stopped at: Completed 35-06-PLAN.md
 Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 
 ## Performance Metrics
@@ -124,6 +124,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 | Phase 35 P03 | 5 min | 2 tasks | 3 files |
 | Phase 35 P04 | 6 min | 2 tasks | 2 files |
 | Phase 35 P05 | 6 min | 2 tasks | 2 files |
+| Phase 35 P06 | 5 min | 3 tasks | 7 files |
 
 ## Operator Next Steps
 
@@ -153,6 +154,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 - [Phase 35]: 35-03: ghost room dim (0.25) lives on a per-room wrapper group; a player ghost room renders iff isRoomVisible (D-18), malformed ghost rooms are dropped and reported with console.error
 - [Phase 35]: 35-04: planStackTween shift taken from first layer shared by prev and next; 0 when none shared
 - [Phase 35]: 35-05: planDeckSwitch checks iso before restore; restore is top-down only, and an unknown deck id on either side is a cut
+- [Phase 35]: 35-06: GM stack active deck id comes from bundle.mapData.deck_id (committed with the map), never activeView; GM colliding-id set is location-wide and carried on DeckStackInput.collidingRoomIds; D-21 keeps BRIDGE ship maps single-deck
 
 ### Blockers
 
