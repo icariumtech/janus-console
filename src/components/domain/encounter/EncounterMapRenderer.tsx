@@ -751,6 +751,8 @@ export function EncounterMapRenderer({
             rotationOffset={displayed.rotationOffset}
             offsetY={slotOffsetY(slot, stackStepY(unitSize))}
             opacity={ghostOpacity(Math.abs(slot))}
+            isGM={isGM}
+            isRoomVisible={isRoomVisible}
           />
         ))}
 

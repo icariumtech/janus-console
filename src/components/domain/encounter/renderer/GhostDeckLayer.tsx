@@ -7,11 +7,18 @@
  * pointer-events none, aria-hidden, carries no handlers, has no focusable
  * element and no DOM id anywhere beneath it (D-15).
  *
+ * Visibility (D-06, D-18): a player gets a ghost room iff `isRoomVisible(id)`
+ * (missing key counts as visible, the active deck's predicate). The GM sees
+ * hidden rooms dimmed to 0.25, the same value RoomsLayer uses (D-07).
+ *
+ * Defensive (UI error row): malformed rooms are skipped and reported once with
+ * console.error; nothing else about the stack is affected.
+ *
  * Tracer stub: the offset (`transform`) and `opacity` arrive as React props on
  * the root. Plan 35-08 moves ownership of both to GSAP without changing the
  * layer structure.
  */
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import type { GhostDeck, GhostRoom, GridRect, HullDef } from '../../../../types/encounterMap';
 import { makeMapView } from '../geometry/mapView';
 import {
@@ -31,6 +38,30 @@ interface GhostDeckLayerProps {
   /** Vertical offset of this layer in SVG pixels (negative = higher on screen). */
   offsetY: number;
   opacity: number;
+  isGM: boolean;
+  /** The renderer's room-visibility predicate (same one the active deck uses). */
+  isRoomVisible: (roomId: string) => boolean;
+}
+
+/** Same dim the active deck gives a GM-hidden room (RoomsLayer `roomOpacity`). */
+const GM_HIDDEN_ROOM_OPACITY = 0.25;
+
+/** True when a room can be drawn: an object with a string id and some shape. */
+function isDrawableRoom(room: unknown): room is GhostRoom {
+  if (!room || typeof room !== 'object') return false;
+  const r = room as Partial<GhostRoom>;
+  if (typeof r.id !== 'string') return false;
+  const hasRects = Array.isArray(r.rects) && r.rects.length > 0;
+  const hasCircle = !!r.circle && typeof r.circle === 'object';
+  const hasPolygon = Array.isArray(r.polygon) && r.polygon.length > 0;
+  return hasRects || hasCircle || hasPolygon;
+}
+
+/** Keep drawable rooms; report how many entries were dropped (or that `rooms` is not a list). */
+function sanitiseRooms(rooms: unknown): { rooms: GhostRoom[]; dropped: number | 'rooms-not-a-list' | null } {
+  if (!Array.isArray(rooms)) return { rooms: [], dropped: 'rooms-not-a-list' };
+  const kept = rooms.filter(isDrawableRoom);
+  return { rooms: kept, dropped: kept.length === rooms.length ? null : rooms.length - kept.length };
 }
 
 export const GhostDeckLayer = memo(function GhostDeckLayer({
@@ -40,6 +71,8 @@ export const GhostDeckLayer = memo(function GhostDeckLayer({
   rotationOffset,
   offsetY,
   opacity,
+  isGM,
+  isRoomVisible,
 }: GhostDeckLayerProps) {
   const unitSize = deck.unit_size ?? 40;
   const rotation = deck.rotation ?? 0;
@@ -48,6 +81,13 @@ export const GhostDeckLayer = memo(function GhostDeckLayer({
     [projection, rotationOffset, unitSize, rotation],
   );
   const hull = useMemo(() => mergeHulls(manifestHull, deck.hull), [manifestHull, deck.hull]);
+
+  const { rooms, dropped } = useMemo(() => sanitiseRooms(deck.rooms), [deck.rooms]);
+  useEffect(() => {
+    if (dropped !== null) {
+      console.error('[GhostDeckLayer] dropped malformed ghost rooms', { deckId: deck.id, dropped });
+    }
+  }, [deck.id, dropped]);
 
   const hullSvg = useMemo(() => {
     if (!hull) return null;
@@ -80,7 +120,7 @@ export const GhostDeckLayer = memo(function GhostDeckLayer({
       const t = view.circleTransform(room.circle.cx, room.circle.cy, room.circle.r);
       const circleTransformAttr = `translate(${t.cx},${t.cy}) matrix(${t.m11},${t.m21},${t.m12},${t.m22},0,0)`;
       return (
-        <g key={room.id}>
+        <g>
           <circle cx={0} cy={0} r={1} transform={circleTransformAttr} fill={COLORS.bgRoom} className="encounter-map__ghost-floor" />
           <circle cx={0} cy={0} r={1} transform={circleTransformAttr} fill="none" stroke={COLORS.hullFill} strokeWidth={WALL_THICKNESS} vectorEffect="non-scaling-stroke" className="encounter-map__ghost-wall" />
         </g>
@@ -96,7 +136,7 @@ export const GhostDeckLayer = memo(function GhostDeckLayer({
         ? `M ${outerPts} Z ` + holesPts.map((hp) => `M ${hp} Z`).join(' ')
         : null;
       return (
-        <g key={room.id}>
+        <g>
           {hasHoles ? (
             <path d={floorPath!} fillRule="evenodd" fill={COLORS.bgRoom} className="encounter-map__ghost-floor" />
           ) : (
@@ -127,7 +167,7 @@ export const GhostDeckLayer = memo(function GhostDeckLayer({
       };
     });
     return (
-      <g key={room.id}>
+      <g>
         {plainRectSvg.map((r, i) => (
           <rect key={`floor-p-${i}`} x={r.x} y={r.y} width={r.w} height={r.h} fill={COLORS.bgRoom} className="encounter-map__ghost-floor" />
         ))}
@@ -179,7 +219,15 @@ export const GhostDeckLayer = memo(function GhostDeckLayer({
           ))}
         </g>
       )}
-      {deck.rooms.map(renderRoom)}
+      {rooms.map((room) => {
+        const visible = isRoomVisible(room.id);
+        if (!isGM && !visible) return null;
+        return (
+          <g key={room.id} opacity={isGM && !visible ? GM_HIDDEN_ROOM_OPACITY : undefined}>
+            {renderRoom(room)}
+          </g>
+        );
+      })}
     </g>
   );
 });
