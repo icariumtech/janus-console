@@ -2,6 +2,14 @@
 Shared encounter-map utilities used by both the encounter API view and
 the SSE payload builder.
 """
+import copy
+
+# Phase 35: how many decks either side of the active deck are sent as ghosts (D-01).
+ADJACENT_DECK_RADIUS = 2
+
+# Allowlist of room keys that may reach a player on a ghost deck (D-08).
+# No doors, poi, details, vents, names or descriptions: a ghost is geometry only.
+GHOST_ROOM_KEYS = ('id', 'rects', 'circle', 'polygon', 'holes')
 
 
 def normalize_deck_poi(deck: dict) -> dict:
@@ -65,3 +73,75 @@ def normalize_deck_poi(deck: dict) -> dict:
     deck = dict(deck)
     deck['poi'] = top_poi
     return deck
+
+
+def is_room_hidden(visibility: dict, room_id) -> bool:
+    """
+    True only when the room's visibility is explicitly False (D-18).
+
+    Mirrors the client predicate `roomVisibility[id] !== false`: a missing key
+    or True stays visible, so a fresh campaign with an empty visibility map
+    shows ghosts fully rather than empty.
+    """
+    return visibility.get(room_id) is False
+
+
+def select_adjacent_decks(decks: list, active_deck_id: str, radius: int = ADJACENT_DECK_RADIUS) -> list:
+    """
+    Pick up to `radius` decks below and `radius` above the active deck (D-01).
+
+    Selection is index-based over the deckplan sorted by level ascending, so
+    gaps in level numbers still give neighbours. The active deck is never its
+    own neighbour; an unknown active id gives none.
+    """
+    ordered = sorted(decks, key=lambda d: d.get('level', 0))
+    active_index = next((i for i, d in enumerate(ordered) if d.get('id') == active_deck_id), None)
+    if active_index is None:
+        return []
+    below = ordered[max(0, active_index - radius):active_index]
+    above = ordered[active_index + 1:active_index + 1 + radius]
+    return below + above
+
+
+def ghost_room(room: dict) -> dict:
+    """
+    Build a NEW ghost room dict by copying only the allowlisted keys (D-08).
+
+    Never `dict(room)` or `{**room}`: an unknown authored key must not be
+    forwarded to players.
+    """
+    return {key: copy.deepcopy(room[key]) for key in GHOST_ROOM_KEYS if key in room}
+
+
+def build_adjacent_decks(
+    decks: list,
+    active_deck_id: str,
+    visibility: dict,
+    radius: int = ADJACENT_DECK_RADIUS,
+) -> list:
+    """
+    The ONLY player-facing builder for neighbour-deck (ghost) data.
+
+    Returns new dicts for the neighbours of the active deck in level order:
+    id, name, level, rotation, unit_size, rooms and, only when authored, hull.
+    A room whose visibility is explicitly False is dropped on the server
+    (D-06, D-18) so hidden geometry never leaves it via this channel.
+    """
+    ghosts = []
+    for deck in select_adjacent_decks(decks, active_deck_id, radius):
+        ghost = {
+            'id': deck['id'],
+            'name': deck.get('name', deck['id']),
+            'level': deck.get('level', 1),
+            'rotation': deck.get('rotation', 0),
+            'unit_size': deck.get('unit_size', 40),
+            'rooms': [
+                ghost_room(room)
+                for room in deck.get('rooms') or []
+                if not is_room_hidden(visibility, room.get('id'))
+            ],
+        }
+        if deck.get('hull'):
+            ghost['hull'] = copy.deepcopy(deck['hull'])
+        ghosts.append(ghost)
+    return ghosts

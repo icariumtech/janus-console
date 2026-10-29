@@ -22,6 +22,8 @@ import {
   GridRoom,
   DoorStatus,
   DoorStatusState,
+  DeckStackInput,
+  GhostDeck,
   HullDef,
   PoiData,
   RoomVisibilityState,
@@ -56,6 +58,8 @@ import { useOrientationTransition } from './useOrientationTransition';
 import { buildViewKey, shouldClosePopover } from './viewTransition';
 import { COLORS } from './renderer/mapColors';
 import { RoomsLayer } from './renderer/RoomsLayer';
+import { GhostDeckLayer } from './renderer/GhostDeckLayer';
+import { ghostOpacity, slotOffsetY, stackLayers, stackStepY } from './geometry/deckStack';
 import { DetailsLayer } from './renderer/DetailsLayer';
 import { DoorsLayer } from './renderer/DoorsLayer';
 import { PoiLayer } from './renderer/PoiLayer';
@@ -117,6 +121,9 @@ interface EncounterMapRendererProps {
   /** Identity of the encounter location. A location change together with an
    *  orientation change is always an instant cut (D-08). */
   locationKey?: string;
+  /** The active deck plus candidate neighbours for the stacked view. Ghost layers
+   *  mount only under the iso projection (top-down shows the active deck alone). */
+  deckStack?: DeckStackInput;
   // ----------------------------------------------------------------
   // Editor-mode props (Plan 29-03) — all four are inert unless `editable` is true.
   // Wiring these callbacks to Monaco edits is Plan 29-04.
@@ -223,6 +230,7 @@ export function EncounterMapRenderer({
   viewOrientation,
   viewControl,
   locationKey,
+  deckStack,
   editable = false,
   onPoiClick,
   onPoiMove,
@@ -303,6 +311,20 @@ export function EncounterMapRenderer({
     [unitSize, displayed.projection, displayed.rotationOffset, authoredRotation]
   );
   const view = useMemo(() => makeMapView(projection), [projection]);
+
+  // Ghost layers for the stacked view (iso only). Painted farthest first so the
+  // active deck, drawn after them, ends up on top (UI-SPEC paint order).
+  const ghostLayers = useMemo(() => {
+    if (displayed.projection !== 'iso' || !deckStack) return [];
+    const byId = new Map<string, GhostDeck>(deckStack.decks.map((d) => [d.id, d]));
+    return stackLayers(
+      [{ id: deckStack.activeDeckId, level: deckStack.activeLevel }, ...deckStack.decks.map((d) => ({ id: d.id, level: d.level }))],
+      deckStack.activeDeckId,
+    )
+      .filter((l) => l.slot !== 0 && byId.has(l.deckId))
+      .sort((a, b) => Math.abs(b.slot) - Math.abs(a.slot) || a.slot - b.slot)
+      .map((l) => ({ deck: byId.get(l.deckId)!, slot: l.slot }));
+  }, [deckStack, displayed.projection]);
 
   // Canonical Door[] derived from top-level mapData.doors via doorNormalizer.
   // After plan 21-04 the YAML carries `doors:` at the map root (canonical
@@ -718,6 +740,19 @@ export function EncounterMapRenderer({
             />
           ))}
         </g>
+
+        {/* Ghost decks (iso only) — inert faded neighbours, behind the active deck. */}
+        {ghostLayers.map(({ deck, slot }) => (
+          <GhostDeckLayer
+            key={deck.id}
+            deck={deck}
+            manifestHull={hullProp}
+            projection={displayed.projection}
+            rotationOffset={displayed.rotationOffset}
+            offsetY={slotOffsetY(slot, stackStepY(unitSize))}
+            opacity={ghostOpacity(Math.abs(slot))}
+          />
+        ))}
 
         {/* Hull polygon — ship/structure outer frame.
             Filled with hull-interior color so the space between rooms
