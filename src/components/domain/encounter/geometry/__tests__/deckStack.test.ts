@@ -4,9 +4,14 @@ import {
   STACK_SLIDE_SECONDS,
   deckStackFromPayload,
   ghostOpacity,
+  planStackTween,
+  restValues,
   slotOffsetY,
   stackLayers,
   stackStepY,
+  type LayerValues,
+  type StackLayer,
+  type StackTween,
 } from '../deckStack';
 import type { GhostDeck, MultiDeckMapData } from '../../../../../types/encounterMap';
 
@@ -194,5 +199,158 @@ describe('deckStackFromPayload', () => {
     const empty = deckStackFromPayload(payload({ colliding_room_ids: [] }), 1);
     expect(absent && 'collidingRoomIds' in absent).toBe(false);
     expect(empty && 'collidingRoomIds' in empty).toBe(false);
+  });
+});
+
+const STEP = 90;
+
+const layers = (pairs: [string, number][]): StackLayer[] => pairs.map(([deckId, slot]) => ({ deckId, slot }));
+
+const tweenFor = (tweens: StackTween[], deckId: string): StackTween => {
+  const found = tweens.filter((t) => t.deckId === deckId);
+  expect(found).toHaveLength(1);
+  return found[0];
+};
+
+describe('restValues', () => {
+  it('is y 0 and opacity 1 for the active slot, with a positive zero', () => {
+    const v = restValues(0, STEP);
+    expect(v).toEqual({ y: 0, opacity: 1 });
+    expect(Object.is(v.y, 0)).toBe(true);
+  });
+
+  it('offsets higher slots up and fades them by distance', () => {
+    expect(restValues(2, STEP)).toEqual({ y: -180, opacity: 0.25 });
+    expect(restValues(-1, STEP)).toEqual({ y: 90, opacity: 0.5 });
+  });
+
+  it('is fully transparent beyond the window', () => {
+    expect(restValues(3, STEP).opacity).toBe(0);
+  });
+});
+
+describe('planStackTween', () => {
+  it('moves both layers of a two-deck switch up (Test A) and carries the D-10 timing', () => {
+    const plan = planStackTween({
+      prev: layers([['A', 0], ['B', 1]]),
+      next: layers([['B', 0], ['A', -1]]),
+      stepY: STEP,
+    });
+    expect(plan.seconds).toBe(0.7);
+    expect(plan.ease).toBe('power2.inOut');
+    expect(plan.tweens.some((t) => t.leaving)).toBe(false);
+    const a = tweenFor(plan.tweens, 'A');
+    expect(a.from).toEqual({ y: 0, opacity: 1 });
+    expect(a.to).toEqual({ y: 90, opacity: 0.5 });
+    const b = tweenFor(plan.tweens, 'B');
+    expect(b.from).toEqual({ y: -90, opacity: 0.5 });
+    expect(b.to).toEqual({ y: 0, opacity: 1 });
+  });
+
+  it('moves every layer of a three-deck stack (Test B)', () => {
+    const plan = planStackTween({
+      prev: layers([['A', -1], ['B', 0], ['C', 1]]),
+      next: layers([['A', -2], ['B', -1], ['C', 0]]),
+      stepY: STEP,
+    });
+    expect(tweenFor(plan.tweens, 'A')).toMatchObject({ from: { y: 90, opacity: 0.5 }, to: { y: 180, opacity: 0.25 } });
+    expect(tweenFor(plan.tweens, 'B')).toMatchObject({ from: { y: 0, opacity: 1 }, to: { y: 90, opacity: 0.5 } });
+    expect(tweenFor(plan.tweens, 'C')).toMatchObject({ from: { y: -90, opacity: 0.5 }, to: { y: 0, opacity: 1 } });
+  });
+
+  it('slides entering and leaving layers one stack shift behind and beyond their slots (Test C)', () => {
+    const plan = planStackTween({
+      prev: layers([['d1', -2], ['d2', -1], ['d3', 0], ['d4', 1], ['d5', 2]]),
+      next: layers([['d2', -2], ['d3', -1], ['d4', 0], ['d5', 1], ['d6', 2]]),
+      stepY: STEP,
+    });
+    const d1 = tweenFor(plan.tweens, 'd1');
+    expect(d1.leaving).toBe(true);
+    expect(d1.from).toEqual({ y: 180, opacity: 0.25 });
+    expect(d1.to).toEqual({ y: 270, opacity: 0 });
+    const d6 = tweenFor(plan.tweens, 'd6');
+    expect(d6.leaving).toBe(false);
+    expect(d6.from).toEqual({ y: -270, opacity: 0 });
+    expect(d6.to).toEqual({ y: -180, opacity: 0.25 });
+    const d2 = tweenFor(plan.tweens, 'd2');
+    expect(d2.from.y).toBe(90);
+    expect(d2.to.y).toBe(180);
+  });
+
+  it('starts every tween from live values when a slide was interrupted (Test D)', () => {
+    const current: Record<string, LayerValues> = {
+      A: { y: 40, opacity: 0.8 },
+      B: { y: -60, opacity: 0.6 },
+    };
+    const plan = planStackTween({
+      prev: layers([['A', 0], ['B', 1]]),
+      next: layers([['B', 0], ['A', -1]]),
+      current,
+      stepY: STEP,
+    });
+    const a = tweenFor(plan.tweens, 'A');
+    const b = tweenFor(plan.tweens, 'B');
+    expect(a.from).toEqual({ y: 40, opacity: 0.8 });
+    expect(b.from).toEqual({ y: -60, opacity: 0.6 });
+    expect(a.to).toEqual({ y: 90, opacity: 0.5 });
+    expect(b.to).toEqual({ y: 0, opacity: 1 });
+  });
+
+  it('keeps a layer still exiting from an interrupted slide fading out from its live values (Test E)', () => {
+    const plan = planStackTween({
+      prev: layers([['A', 0], ['B', 1], ['X', -2]]),
+      next: layers([['B', 0], ['A', -1]]),
+      current: { X: { y: 200, opacity: 0.1 } },
+      stepY: STEP,
+    });
+    const x = tweenFor(plan.tweens, 'X');
+    expect(x.leaving).toBe(true);
+    expect(x.from).toEqual({ y: 200, opacity: 0.1 });
+    expect(x.to.opacity).toBe(0);
+  });
+
+  it('starts a re-entering layer from its live values, not from opacity 0 (Test F)', () => {
+    const plan = planStackTween({
+      prev: layers([['A', 0], ['B', 1]]),
+      next: layers([['B', 0], ['A', -1], ['R', -2]]),
+      current: { R: { y: 150, opacity: 0.2 } },
+      stepY: STEP,
+    });
+    const r = tweenFor(plan.tweens, 'R');
+    expect(r.leaving).toBe(false);
+    expect(r.from).toEqual({ y: 150, opacity: 0.2 });
+    expect(r.to).toEqual({ y: 180, opacity: 0.25 });
+  });
+
+  it('falls back to a zero shift when no layer is shared (Test G)', () => {
+    const plan = planStackTween({ prev: layers([['x', 0]]), next: layers([['y', 0]]), stepY: STEP });
+    const x = tweenFor(plan.tweens, 'x');
+    expect(x.leaving).toBe(true);
+    expect(x.from).toEqual({ y: 0, opacity: 1 });
+    expect(x.to).toEqual({ y: 0, opacity: 0 });
+    const y = tweenFor(plan.tweens, 'y');
+    expect(y.leaving).toBe(false);
+    expect(y.from).toEqual({ y: 0, opacity: 0 });
+    expect(y.to).toEqual({ y: 0, opacity: 1 });
+  });
+
+  it('lists next layers in next order then leaving layers in prev order, deterministically and without mutation (Test H)', () => {
+    const prev = layers([['d1', -2], ['d2', -1], ['d3', 0], ['d4', 1], ['d5', 2]]);
+    const next = layers([['d3', -2], ['d4', -1], ['d5', 0], ['d6', 1], ['d7', 2]]);
+    const prevCopy = JSON.parse(JSON.stringify(prev));
+    const nextCopy = JSON.parse(JSON.stringify(next));
+    const input = { prev, next, stepY: STEP };
+    const first = planStackTween(input);
+    const second = planStackTween(input);
+    expect(first).toEqual(second);
+    expect(first.tweens.map((t) => t.deckId)).toEqual(['d3', 'd4', 'd5', 'd6', 'd7', 'd1', 'd2']);
+    expect(prev).toEqual(prevCopy);
+    expect(next).toEqual(nextCopy);
+  });
+
+  it('does not depend on any viewer input, so GM and player compute identical tweens (D-11)', () => {
+    const input = { prev: layers([['A', 0], ['B', 1]]), next: layers([['B', 0], ['A', -1]]), stepY: STEP };
+    expect(planStackTween({ ...input })).toEqual(planStackTween({ ...input }));
+    expect(Object.keys(planStackTween(input)).sort()).toEqual(['ease', 'seconds', 'tweens']);
   });
 });
