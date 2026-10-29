@@ -259,7 +259,7 @@ decks:
     - [24, 63]
     # description: ""
     # type: ""
-  - id: vac_suits
+  - id: vac_suits_b
     name: VAC_SUITS
     polygon:
     - [17, 64]
@@ -295,7 +295,7 @@ decks:
     - [41, 64]
     # description: ""
     # type: ""
-  - id: reactor
+  - id: reactor_b
     name: REACTOR
     polygon:
     - [39, 64]
@@ -342,7 +342,7 @@ decks:
     - [11, 66]
     - [8, 66]
     type: corridor
-  - id: corridor_2
+  - id: corridor_2_b
     name: ''
     polygon:
     - [13, 64]
@@ -358,7 +358,7 @@ decks:
     - [14, 66]
     - [13, 66]
     type: corridor
-  - id: corridor_3
+  - id: corridor_3_b
     name: ''
     polygon:
     - [38, 60]
@@ -368,7 +368,7 @@ decks:
     - [40, 58]
     - [38, 58]
     type: corridor
-  - id: corridor_4
+  - id: corridor_4_b
     name: ''
     polygon:
     - [39, 66]
@@ -381,15 +381,15 @@ decks:
   doors:
   - {rooms: [janus, corridor_1], position: {x: 8, y: 65, angle: 90}, type: blast_door, status: CLOSED}
   - {rooms: [corridor_1, path136], position: {x: 11, y: 65, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [path136, corridor_2], position: {x: 13, y: 65, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [tankage, corridor_2], position: {x: 14.5, y: 63, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [corridor_2, corridor_2], position: {x: 14.5, y: 66, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [vac_suits, corridor_2], position: {x: 18, y: 64, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [corridor_2, vac_suits_2], position: {x: 18, y: 66, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [corridor_2, elevator], position: {x: 20, y: 65, angle: 90}, type: standard, status: CLOSED, width: 2}
-  - {rooms: [reactor, path137], position: {x: 39, y: 65, angle: 90}, type: blast_door, status: CLOSED}
-  - {rooms: [corridor_3, path137], position: {x: 39.5, y: 64, angle: 0}, type: blast_door, status: CLOSED}
-  - {rooms: [path137, corridor_4], position: {x: 39.5, y: 66, angle: 0}, type: blast_door, status: CLOSED}
+  - {rooms: [path136, corridor_2_b], position: {x: 13, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [tankage, corridor_2_b], position: {x: 14.5, y: 63, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [corridor_2_b, corridor_2_b], position: {x: 14.5, y: 66, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [vac_suits_b, corridor_2_b], position: {x: 18, y: 64, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [corridor_2_b, vac_suits_2], position: {x: 18, y: 66, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [corridor_2_b, elevator], position: {x: 20, y: 65, angle: 90}, type: standard, status: CLOSED, width: 2}
+  - {rooms: [reactor_b, path137], position: {x: 39, y: 65, angle: 90}, type: blast_door, status: CLOSED}
+  - {rooms: [corridor_3_b, path137], position: {x: 39.5, y: 64, angle: 0}, type: blast_door, status: CLOSED}
+  - {rooms: [path137, corridor_4_b], position: {x: 39.5, y: 66, angle: 0}, type: blast_door, status: CLOSED}
   vents:
   - id: vent_1
     points: [[12, 61], [12, 63], [10, 63], [10, 64]]
