@@ -252,6 +252,36 @@ def _three_deck_plan():
     }
 
 
+def _room(room_id):
+    return {'id': room_id, 'rects': [{'x': 0, 'y': 0, 'w': 1, 'h': 1}]}
+
+
+def _collision_plan():
+    """Decks a, b, c (levels 1-3). Room id `shared` is authored on a and b; c repeats `dup` inside itself."""
+    return {
+        'name': 'Collide', 'total_decks': 3, 'hull': None,
+        'decks': [
+            {'id': 'a', 'name': 'A', 'level': 1, 'rooms': [_room('shared'), _room('a_only')]},
+            {'id': 'b', 'name': 'B', 'level': 2, 'default': True, 'rooms': [_room('shared'), _room('b_only')]},
+            {'id': 'c', 'name': 'C', 'level': 3, 'rooms': [_room('c_only'), _room('dup'), _room('dup')]},
+        ],
+    }
+
+
+def _six_deck_collision_plan():
+    """Six decks d1-d6 listed in shuffled order, each with a unique room u1-u6 plus three colliding ids."""
+    extra = {'d1': ['home'], 'd2': ['edge'], 'd5': ['far', 'home'], 'd6': ['far', 'edge']}
+    order = ['d4', 'd1', 'd6', 'd3', 'd5', 'd2']
+    decks = []
+    for deck_id in order:
+        n = int(deck_id[1:])
+        decks.append({
+            'id': deck_id, 'name': deck_id.upper(), 'level': n,
+            'rooms': [_room(f'u{n}')] + [_room(rid) for rid in extra.get(deck_id, [])],
+        })
+    return {'name': 'Six', 'total_decks': 6, 'hull': None, 'decks': decks}
+
+
 GHOST_DECK_KEYS = {'id', 'name', 'level', 'rotation', 'unit_size', 'rooms', 'hull'}
 GHOST_ROOM_ALLOWED_KEYS = {'id', 'rects', 'circle', 'polygon', 'holes'}
 
@@ -327,3 +357,164 @@ class AdjacentDecksPayloadTests(TestCase):
         from core.encounter_utils import build_adjacent_decks
         decks = _three_deck_plan()['decks']
         self.assertEqual(build_adjacent_decks(decks, 'nope', {}), [])
+
+    # ------------------------------------------------------------------
+    # Task 2: hardening (nested allowlist, D-22 collisions, malformed data)
+    # ------------------------------------------------------------------
+
+    def _install_plan(self, plan, slug='fixture'):
+        loc_dir = Path(f'/fake/{slug}')
+        self.loader._locations[slug] = {'type': 'ship', 'name': slug, 'directory': str(loc_dir)}
+        self.loader._deckplans[str(loc_dir)] = plan
+        return slug
+
+    def _build_plan(self, plan, deck_id, visibility=None, slug='fixture'):
+        self._install_plan(plan, slug)
+        return self.builder.build({
+            'view_type': 'ENCOUNTER',
+            'location_slug': slug,
+            'encounter_deck_id': deck_id,
+            'encounter_room_visibility': visibility if visibility is not None else {},
+        })['location_data']['map']
+
+    def test_nested_allowlist_strips_unknown_keys_at_every_depth(self):
+        plan = _three_deck_plan()
+        lower = next(d for d in plan['decks'] if d['id'] == 'lower')
+        lower['rooms'][0]['rects'][0]['zzz_probe'] = 'leak'
+        lower['rooms'][0]['rects'][0]['chamfer'] = 1
+        lower['rooms'][0]['circle'] = {'cx': 1, 'cy': 1, 'r': 1, 'zzz_probe': 'leak'}
+        lower['hull'] = {'polygon': [[0, 0], [1, 0], [1, 1]], 'zzz_probe': 'leak'}
+        map_data = self._build_plan(plan, 'middle')
+        ghost = next(d for d in map_data['adjacent_decks'] if d['id'] == 'lower')
+        room = ghost['rooms'][0]
+        self.assertEqual(set(room['rects'][0]), {'x', 'y', 'w', 'h', 'chamfer'})
+        self.assertEqual(set(room['circle']), {'cx', 'cy', 'r'})
+        self.assertEqual(set(ghost['hull']), {'polygon'})
+        self.assertNotIn('zzz_probe', repr(ghost))
+
+    def test_collision_ids_are_dropped_from_every_ghost_deck(self):
+        from core.encounter_utils import colliding_room_ids
+        plan = _collision_plan()
+        map_data = self._build_plan(plan, 'b')
+        ghosts = {d['id']: d for d in map_data['adjacent_decks']}
+        for ghost in ghosts.values():
+            self.assertNotIn('shared', [r['id'] for r in ghost['rooms']])
+        # Non-colliding rooms stay on each ghost.
+        self.assertIn('a_only', [r['id'] for r in ghosts['a']['rooms']])
+        self.assertIn('c_only', [r['id'] for r in ghosts['c']['rooms']])
+        # The active deck is never filtered.
+        self.assertIn('shared', [r['id'] for r in map_data['current_deck']['rooms']])
+        # A repeat inside ONE deck is not a collision.
+        self.assertEqual([r['id'] for r in ghosts['c']['rooms']].count('dup'), 2)
+        self.assertEqual(colliding_room_ids(plan['decks']), {'shared'})
+
+    def test_collision_drop_is_inert_when_ids_are_unique(self):
+        from core.encounter_utils import colliding_room_ids
+        plan = _three_deck_plan()
+        self.assertEqual(colliding_room_ids(plan['decks']), set())
+        ghosts = self._ghosts('middle', {})
+        self.assertEqual([r['id'] for r in ghosts['lower']['rooms']], ['engine', 'secret_lab'])
+        self.assertEqual([r['id'] for r in ghosts['upper']['rooms']], ['cabin', 'vault'])
+
+    def test_malformed_neighbour_data_is_skipped_without_raising(self):
+        from core.encounter_utils import build_adjacent_decks
+        decks = [
+            {'id': 'ok_low', 'level': 1, 'rooms': [
+                None, 'junk', {'rects': []},
+                {'id': 'r1', 'rects': ['not a dict', {'x': 0, 'y': 0, 'w': 1, 'h': 1}]},
+            ]},
+            {'id': 'active', 'level': 2, 'rooms': []},
+            {'id': 'string_rooms', 'level': 3, 'rooms': 'oops'},
+            {'level': 4, 'rooms': []},
+            'not a deck',
+            {'id': 'ok_high', 'level': 5, 'rooms': [{'id': 'r2', 'rects': [{'x': 0, 'y': 0, 'w': 1, 'h': 1}]}]},
+        ]
+        ghosts = build_adjacent_decks(decks, 'active', {})
+        self.assertEqual([g['id'] for g in ghosts], ['ok_low', 'ok_high'])
+        self.assertEqual([r['id'] for r in ghosts[0]['rooms']], ['r1'])
+        self.assertEqual(ghosts[0]['rooms'][0]['rects'], [{'x': 0, 'y': 0, 'w': 1, 'h': 1}])
+
+    def test_malformed_unexpected_error_logs_warning_and_omits_the_key(self):
+        plan = _three_deck_plan()
+        # A mixed-type level makes the level sort raise TypeError inside the builder.
+        next(d for d in plan['decks'] if d['id'] == 'upper')['level'] = 'high'
+        with self.assertLogs('core.encounter_utils', level='WARNING'):
+            map_data = self._build_plan(plan, 'middle')
+        self.assertNotIn('adjacent_decks', map_data)
+        self.assertNotIn('colliding_room_ids', map_data)
+        self.assertEqual(map_data['current_deck_id'], 'middle')
+
+    def test_malformed_decks_never_break_the_collision_helpers(self):
+        from core.encounter_utils import colliding_room_ids, wire_colliding_room_ids
+        decks = [
+            {'id': 'a', 'level': 1, 'rooms': [{'id': 'x'}, {'id': 'y'}]},
+            'not a dict',
+            {'id': 'bad', 'level': 2, 'rooms': 'nope'},
+            {'id': 'b', 'level': 3, 'rooms': [{'id': 'x'}, None, {'id': 'z'}]},
+        ]
+        self.assertEqual(colliding_room_ids(decks), {'x'})
+        self.assertEqual(wire_colliding_room_ids(decks, 'a', {}), ['x'])
+
+    def test_gaps_in_level_numbers_still_give_two_below_and_two_above(self):
+        decks = [
+            {'id': str(level), 'level': level, 'rooms': []}
+            for level in (10, 2, 7, 4, 1)
+        ]
+        from core.encounter_utils import build_adjacent_decks
+        self.assertEqual([g['id'] for g in build_adjacent_decks(decks, '7', {})], ['2', '4', '10'])
+        contiguous = [{'id': f'c{n}', 'level': n, 'rooms': []} for n in (3, 1, 5, 2, 4)]
+        self.assertEqual(len(build_adjacent_decks(contiguous, 'c3', {})), 4)
+
+    def test_wire_list_names_collisions_authored_on_sent_decks(self):
+        plan = _collision_plan()
+        map_data = self._build_plan(plan, 'b')
+        self.assertEqual(map_data['colliding_room_ids'], ['shared'])
+        self.assertIn('adjacent_decks', map_data)
+        # A second colliding id comes out sorted and as plain strings.
+        plan = _collision_plan()
+        plan['decks'][0]['rooms'].append({'id': 'alpha', 'rects': [{'x': 9, 'y': 9, 'w': 1, 'h': 1}]})
+        plan['decks'][2]['rooms'].append({'id': 'alpha', 'rects': [{'x': 9, 'y': 9, 'w': 1, 'h': 1}]})
+        map_data = self._build_plan(plan, 'b')
+        self.assertEqual(map_data['colliding_room_ids'], ['alpha', 'shared'])
+        self.assertTrue(all(isinstance(i, str) for i in map_data['colliding_room_ids']))
+        # A hidden colliding id is not listed; with nothing left the key is absent.
+        map_data = self._build_plan(_collision_plan(), 'b', {'shared': False})
+        self.assertNotIn('colliding_room_ids', map_data)
+        self.assertIn('adjacent_decks', map_data)
+
+    def test_wire_list_excludes_ids_that_live_only_on_out_of_window_decks(self):
+        plan = _six_deck_collision_plan()
+        map_data = self._build_plan(plan, 'd1')
+        wire = map_data['colliding_room_ids']
+        self.assertEqual(wire, ['edge', 'home'])
+        self.assertNotIn('far', wire)
+        ghosts = {d['id']: d for d in map_data['adjacent_decks']}
+        self.assertEqual(sorted(ghosts), ['d2', 'd3'])
+        # edge collides with out-of-window d6: dropped from the d2 ghost, yet listed
+        # because it is authored on the sent deck d2.
+        self.assertEqual([r['id'] for r in ghosts['d2']['rooms']], ['u2'])
+        self.assertIn('home', [r['id'] for r in map_data['current_deck']['rooms']])
+        # Hiding both leaves nothing to list.
+        map_data = self._build_plan(plan, 'd1', {'edge': False, 'home': False})
+        self.assertNotIn('colliding_room_ids', map_data)
+        self.assertIn('adjacent_decks', map_data)
+        self.assertNotIn('far', map_data.get('colliding_room_ids', []))
+
+    def test_wire_list_membership_is_sent_deck_not_partner(self):
+        map_data = self._build_plan(_six_deck_collision_plan(), 'd3')
+        self.assertEqual(map_data['colliding_room_ids'], ['edge', 'far', 'home'])
+        ghosts = {d['id']: d for d in map_data['adjacent_decks']}
+        self.assertEqual(sorted(ghosts), ['d1', 'd2', 'd4', 'd5'])
+        d5_rooms = [r['id'] for r in ghosts['d5']['rooms']]
+        self.assertNotIn('far', d5_rooms)
+        self.assertNotIn('home', d5_rooms)
+        self.assertIn('u5', d5_rooms)
+        self.assertNotIn('home', [r['id'] for r in ghosts['d1']['rooms']])
+
+    def test_wire_list_absent_for_unique_ids_and_single_deck(self):
+        map_data = self._build_plan(_three_deck_plan(), 'middle')
+        self.assertNotIn('colliding_room_ids', map_data)
+        solo = self._build_plan(_deckplan(), 'main_deck', slug='solo')
+        self.assertNotIn('adjacent_decks', solo)
+        self.assertNotIn('colliding_room_ids', solo)
+        self.assertEqual(solo['current_deck']['rooms'][0]['id'], 'bridge')
