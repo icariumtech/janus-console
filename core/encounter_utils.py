@@ -3,13 +3,20 @@ Shared encounter-map utilities used by both the encounter API view and
 the SSE payload builder.
 """
 import copy
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Phase 35: how many decks either side of the active deck are sent as ghosts (D-01).
 ADJACENT_DECK_RADIUS = 2
 
-# Allowlist of room keys that may reach a player on a ghost deck (D-08).
-# No doors, poi, details, vents, names or descriptions: a ghost is geometry only.
+# Allowlists of keys that may reach a player on a ghost deck (D-08), applied at
+# every nesting depth. No doors, poi, details, vents, names or descriptions: a
+# ghost is geometry only, and an unknown authored key is never forwarded.
 GHOST_ROOM_KEYS = ('id', 'rects', 'circle', 'polygon', 'holes')
+GHOST_RECT_KEYS = ('x', 'y', 'w', 'h', 'chamfer')
+GHOST_CIRCLE_KEYS = ('cx', 'cy', 'r')
+GHOST_HULL_KEYS = ('polygon', 'polygons', 'holes')
 
 
 def normalize_deck_poi(deck: dict) -> dict:
@@ -86,6 +93,54 @@ def is_room_hidden(visibility: dict, room_id) -> bool:
     return visibility.get(room_id) is False
 
 
+def _valid_decks(decks) -> list:
+    """Keep, in input order, only the decks that are dicts with a string id and a list of rooms."""
+    if not isinstance(decks, list):
+        return []
+    return [
+        d for d in decks
+        if isinstance(d, dict) and isinstance(d.get('id'), str) and isinstance(d.get('rooms'), list)
+    ]
+
+
+def _authored_room_ids(deck) -> set:
+    """
+    The set of string room ids authored on ONE deck.
+
+    Empty for a deck that is not a dict or whose rooms are not a list; non-dict
+    or id-less room entries are ignored; a repeat inside the deck counts once.
+    """
+    if not isinstance(deck, dict) or not isinstance(deck.get('rooms'), list):
+        return set()
+    return {
+        room['id'] for room in deck['rooms']
+        if isinstance(room, dict) and isinstance(room.get('id'), str)
+    }
+
+
+def colliding_room_ids(decks) -> set:
+    """
+    Room ids that occur on more than one deck of the WHOLE `decks` list (D-22).
+
+    User-approved interim safeguard and a deliberate exception to D-18's
+    exact-match rule: the reveal map is one flat room-id map, so a shared id
+    would let a reveal on one deck show a different room on another. D-19
+    renames the repo data; the live data directory is renamed by hand, so until
+    then `build_adjacent_decks` drops these ids from every ghost deck. The 35-06
+    GM path applies the identical rule (`collidingRoomIds`) so GM and player
+    ghosts match. A repeat inside a single deck is not a collision. Never raises.
+    """
+    if not isinstance(decks, list):
+        return set()
+    seen = set()
+    collisions = set()
+    for deck in decks:
+        ids = _authored_room_ids(deck)
+        collisions |= seen & ids
+        seen |= ids
+    return collisions
+
+
 def select_adjacent_decks(decks: list, active_deck_id: str, radius: int = ADJACENT_DECK_RADIUS) -> list:
     """
     Pick up to `radius` decks below and `radius` above the active deck (D-01).
@@ -103,14 +158,41 @@ def select_adjacent_decks(decks: list, active_deck_id: str, radius: int = ADJACE
     return below + above
 
 
-def ghost_room(room: dict) -> dict:
+def ghost_hull(hull) -> dict | None:
+    """Copy only the allowlisted hull keys that hold lists; None when nothing survives."""
+    if not isinstance(hull, dict):
+        return None
+    result = {
+        key: copy.deepcopy(hull[key])
+        for key in GHOST_HULL_KEYS
+        if isinstance(hull.get(key), list)
+    }
+    return result or None
+
+
+def ghost_room(room) -> dict | None:
     """
-    Build a NEW ghost room dict by copying only the allowlisted keys (D-08).
+    Build a NEW ghost room dict by copying only allowlisted keys, key by key (D-08).
 
     Never `dict(room)` or `{**room}`: an unknown authored key must not be
-    forwarded to players.
+    forwarded to players, at any nesting depth. Returns None for a room that is
+    not a dict or has no string id.
     """
-    return {key: copy.deepcopy(room[key]) for key in GHOST_ROOM_KEYS if key in room}
+    if not isinstance(room, dict) or not isinstance(room.get('id'), str):
+        return None
+    ghost = {'id': room['id']}
+    if isinstance(room.get('rects'), list):
+        ghost['rects'] = [
+            {key: copy.deepcopy(rect[key]) for key in GHOST_RECT_KEYS if key in rect}
+            for rect in room['rects'] if isinstance(rect, dict)
+        ]
+    if isinstance(room.get('circle'), dict):
+        circle = room['circle']
+        ghost['circle'] = {key: copy.deepcopy(circle[key]) for key in GHOST_CIRCLE_KEYS if key in circle}
+    for key in ('polygon', 'holes'):
+        if isinstance(room.get(key), list):
+            ghost[key] = copy.deepcopy(room[key])
+    return ghost
 
 
 def build_adjacent_decks(
@@ -125,23 +207,68 @@ def build_adjacent_decks(
     Returns new dicts for the neighbours of the active deck in level order:
     id, name, level, rotation, unit_size, rooms and, only when authored, hull.
     A room whose visibility is explicitly False is dropped on the server
-    (D-06, D-18) so hidden geometry never leaves it via this channel.
+    (D-06, D-18) so hidden geometry never leaves it via this channel, and a room
+    id that collides across decks is dropped from every ghost (D-22, computed
+    over the whole deck list). Malformed decks are skipped; an unexpected error
+    is logged at WARNING and yields [] so the player sees the active deck alone.
     """
-    ghosts = []
-    for deck in select_adjacent_decks(decks, active_deck_id, radius):
-        ghost = {
-            'id': deck['id'],
-            'name': deck.get('name', deck['id']),
-            'level': deck.get('level', 1),
-            'rotation': deck.get('rotation', 0),
-            'unit_size': deck.get('unit_size', 40),
-            'rooms': [
-                ghost_room(room)
-                for room in deck.get('rooms') or []
-                if not is_room_hidden(visibility, room.get('id'))
-            ],
-        }
-        if deck.get('hull'):
-            ghost['hull'] = copy.deepcopy(deck['hull'])
-        ghosts.append(ghost)
-    return ghosts
+    try:
+        collisions = colliding_room_ids(decks)
+        ghosts = []
+        for deck in select_adjacent_decks(_valid_decks(decks), active_deck_id, radius):
+            rooms = []
+            for room in deck['rooms']:
+                ghost = ghost_room(room)
+                if ghost is None or ghost['id'] in collisions or is_room_hidden(visibility, ghost['id']):
+                    continue
+                rooms.append(ghost)
+            entry = {
+                'id': deck['id'],
+                'name': deck.get('name', deck['id']),
+                'level': deck.get('level', 1),
+                'rotation': deck.get('rotation', 0),
+                'unit_size': deck.get('unit_size', 40),
+                'rooms': rooms,
+            }
+            hull = ghost_hull(deck.get('hull'))
+            if hull:
+                entry['hull'] = hull
+            ghosts.append(entry)
+        return ghosts
+    except (KeyError, TypeError, AttributeError, ValueError) as exc:
+        logger.warning('adjacent decks omitted: %s', exc)
+        return []
+
+
+def wire_colliding_room_ids(
+    decks: list,
+    active_deck_id: str,
+    visibility: dict,
+    radius: int = ADJACENT_DECK_RADIUS,
+) -> list:
+    """
+    The player wire list `location_data.map.colliding_room_ids` (D-22, D-08, D-17).
+
+    Sorted ids that collide across the location's decks AND are authored on a deck
+    this payload sends (the active deck plus the emitted neighbours, chosen with
+    the same selection `build_adjacent_decks` uses). It reads the AUTHORED rooms,
+    not the ghost rooms (those have the colliding ids dropped). It never names an
+    id that lives only on out-of-window decks and never names an explicitly hidden
+    room (the client predicate `roomVisibility[id] !== false` already hides those).
+    The location-wide ghost DROP in `build_adjacent_decks` is unaffected. Lets the
+    client filter the transient exiting ghost with the same rule (35-09).
+    """
+    try:
+        valid = _valid_decks(decks)
+        sent = [d for d in valid if d['id'] == active_deck_id]
+        sent += select_adjacent_decks(valid, active_deck_id, radius)
+        on_sent = set()
+        for deck in sent:
+            on_sent |= _authored_room_ids(deck)
+        return sorted(
+            room_id for room_id in colliding_room_ids(decks) & on_sent
+            if not is_room_hidden(visibility, room_id)
+        )
+    except (KeyError, TypeError, AttributeError, ValueError) as exc:
+        logger.warning('colliding room ids omitted: %s', exc)
+        return []
