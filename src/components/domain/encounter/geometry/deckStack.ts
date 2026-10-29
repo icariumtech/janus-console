@@ -89,3 +89,81 @@ export function deckStackFromPayload(
   }
   return input;
 }
+
+/** Where a layer is drawn: vertical offset in SVG pixels and opacity. */
+export interface LayerValues {
+  y: number;
+  opacity: number;
+}
+
+/** One layer's slide: animate `from` to `to`; `leaving` layers are unmounted by the caller at completion. */
+export interface StackTween {
+  deckId: string;
+  from: LayerValues;
+  to: LayerValues;
+  leaving: boolean;
+}
+
+export interface StackTweenPlan {
+  seconds: number;
+  ease: string;
+  tweens: StackTween[];
+}
+
+export interface PlanStackTweenInput {
+  prev: StackLayer[];
+  next: StackLayer[];
+  /** Live values of layers currently mounted (a slide that was interrupted, D-13). */
+  current?: Record<string, LayerValues>;
+  stepY: number;
+}
+
+/** Resting values of a slot: its offset and ghost opacity. */
+export function restValues(slot: number, stepY: number): LayerValues {
+  return { y: slotOffsetY(slot, stepY), opacity: ghostOpacity(Math.abs(slot)) };
+}
+
+/**
+ * Plan the whole deck-switch slide as plain data (D-09, D-10, D-11, D-13).
+ *
+ * Every layer moves on one plan. Layers entering the window start transparent one
+ * stack shift behind their slot; layers leaving slide one shift beyond their old
+ * slot and fade out. Starting values come from `current` (live values of a slide
+ * in progress) when supplied, otherwise from the previous rest values. Pure: no
+ * viewer-specific input and no mutation of the arguments.
+ */
+export function planStackTween({ prev, next, current, stepY }: PlanStackTweenInput): StackTweenPlan {
+  const prevById = new Map(prev.map((l) => [l.deckId, l]));
+  const nextIds = new Set(next.map((l) => l.deckId));
+
+  const shared = next.find((l) => prevById.has(l.deckId));
+  const shiftY = shared
+    ? restValues(shared.slot, stepY).y - restValues(prevById.get(shared.deckId)!.slot, stepY).y
+    : 0;
+
+  const tweens: StackTween[] = next.map((layer) => {
+    const to = restValues(layer.slot, stepY);
+    const before = prevById.get(layer.deckId);
+    const live = current?.[layer.deckId];
+    const from = live
+      ? { ...live }
+      : before
+        ? restValues(before.slot, stepY)
+        : { y: to.y - shiftY, opacity: 0 };
+    return { deckId: layer.deckId, from, to, leaving: false };
+  });
+
+  for (const layer of prev) {
+    if (nextIds.has(layer.deckId)) continue;
+    const rest = restValues(layer.slot, stepY);
+    const live = current?.[layer.deckId];
+    tweens.push({
+      deckId: layer.deckId,
+      from: live ? { ...live } : rest,
+      to: { y: rest.y + shiftY, opacity: 0 },
+      leaving: true,
+    });
+  }
+
+  return { seconds: STACK_SLIDE_SECONDS, ease: STACK_SLIDE_EASE, tweens };
+}
