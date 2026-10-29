@@ -169,7 +169,7 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
   - [x] 35-04-PLAN.md — TDD, pure: pin the stack model and add `planStackTween` (whole-stack slide with entering, leaving and mid-slide layers, 0.7 s power2.inOut)
   - [x] 35-05-PLAN.md — TDD, pure: `planDeckSwitch` (none, cut, stack, fade, restore), deck id in the snapshot, deck-aware view key
   - [x] 35-06-PLAN.md — GM data path: all-decks endpoint adds rotation, unit_size and hull; `buildGmDeckStack`; MapPreview and GM EncounterView pass the stack
-  - [ ] 35-07-PLAN.md — Deck-switch plumbing: deck-aware transition owner, top-down fade-swap-fade, cut and restore, old deck held until the swap, race tests
+  - [x] 35-07-PLAN.md — Deck-switch plumbing: deck-aware transition owner, top-down fade-swap-fade, cut and restore, old deck held until the swap, race tests
   - [ ] 35-08-PLAN.md — Keyed stack-layer wrappers with GSAP-owned rest y and opacity, interactivity and continuity guards
   - [ ] 35-09-PLAN.md — Iso stack slide: one `deck-stack-slide` timeline from live values, entering and leaving layers, settle on cut, race tests, phase handoff SUMMARY
 - **UI hint**: yes
@@ -194,4 +194,4 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 | 32. SVG Converter — Details/Hulls/Circles | v3.0 | 3/3 | Complete    | 2026-08-25 |
 | 33. Isometric View | v3.0 | 3/3 | Complete    | 2026-09-07 |
 | 34. GM-Controlled Projection & Iso Rotation | v3.0 | 7/7 | Complete    | 2026-10-16 |
-| 35. Stacked Deck View | v3.0 | 6/9 | In Progress | — |
+| 35. Stacked Deck View | v3.0 | 7/9 | In Progress | — |
