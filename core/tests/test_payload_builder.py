@@ -215,3 +215,115 @@ class StableCacheTests(TestCase):
         self.builder.invalidate_stable_cache()
         self.builder.build({})
         self.assertEqual(calls['n'], 2)
+
+
+def _three_deck_plan():
+    """Three decks, deliberately listed out of level order (upper, lower, middle)."""
+    return {
+        'name': 'Test Ship',
+        'total_decks': 3,
+        'hull': {'polygon': [[0, 0], [9, 0], [9, 9], [0, 9]]},
+        'decks': [
+            {
+                'id': 'upper', 'name': 'Upper', 'level': 3, 'rotation': 90, 'unit_size': 30,
+                'hull': {'polygons': [[[0, 0], [4, 0], [4, 4], [0, 4]]]},
+                'rooms': [
+                    {'id': 'cabin', 'rects': [{'x': 0, 'y': 0, 'w': 2, 'h': 2}]},
+                    {'id': 'vault', 'rects': [{'x': 2, 'y': 0, 'w': 2, 'h': 2}]},
+                ],
+            },
+            {
+                'id': 'lower', 'name': 'Lower', 'level': 1,
+                'rooms': [
+                    {'id': 'engine', 'rects': [{'x': 0, 'y': 0, 'w': 3, 'h': 3}]},
+                    {
+                        'id': 'secret_lab', 'rects': [{'x': 3, 'y': 0, 'w': 3, 'h': 3}],
+                        'name': 'Secret Lab', 'description': 'Hidden research bay',
+                        'doors': [{'id': 'lab_door'}], 'poi': [{'icon': 'terminal'}],
+                        'details': [{'id': 'd1'}], 'vents': [{'id': 'v1'}],
+                    },
+                ],
+            },
+            {
+                'id': 'middle', 'name': 'Middle', 'level': 2, 'default': True,
+                'rooms': [{'id': 'bridge', 'rects': [{'x': 0, 'y': 0, 'w': 4, 'h': 4}]}],
+            },
+        ],
+    }
+
+
+GHOST_DECK_KEYS = {'id', 'name', 'level', 'rotation', 'unit_size', 'rooms', 'hull'}
+GHOST_ROOM_ALLOWED_KEYS = {'id', 'rects', 'circle', 'polygon', 'holes'}
+
+
+class AdjacentDecksPayloadTests(TestCase):
+    """location_data.map.adjacent_decks: level-ordered, fog-filtered, allowlisted (D-01, D-06, D-08, D-18)."""
+
+    def setUp(self):
+        self.loader = FakeLoader(data_dir=Path('/nonexistent'))
+        self.builder = PayloadBuilder(self.loader)
+        loc_dir = Path('/fake/ship')
+        self.loader._locations['ship'] = {'type': 'ship', 'name': 'Ship', 'directory': str(loc_dir)}
+        self.loader._deckplans[str(loc_dir)] = _three_deck_plan()
+
+    def _build(self, deck_id, visibility=None):
+        return self.builder.build({
+            'view_type': 'ENCOUNTER',
+            'location_slug': 'ship',
+            'encounter_deck_id': deck_id,
+            'encounter_room_visibility': visibility if visibility is not None else {},
+        })
+
+    def _ghosts(self, deck_id, visibility=None):
+        map_data = self._build(deck_id, visibility)['location_data']['map']
+        return {d['id']: d for d in map_data.get('adjacent_decks', [])}
+
+    def test_neighbours_follow_level_order_not_input_order(self):
+        map_data = self._build('middle')['location_data']['map']
+        self.assertEqual([d['id'] for d in map_data['adjacent_decks']], ['lower', 'upper'])
+
+    def test_active_deck_is_never_its_own_neighbour(self):
+        map_data = self._build('lower')['location_data']['map']
+        ids = [d['id'] for d in map_data['adjacent_decks']]
+        self.assertEqual(ids, ['middle', 'upper'])
+        self.assertNotIn('lower', ids)
+
+    def test_hidden_rooms_are_dropped_and_missing_keys_stay_visible(self):
+        hidden = {'secret_lab': False, 'vault': False, 'engine': True}
+        ghosts = self._ghosts('middle', hidden)
+        self.assertEqual([r['id'] for r in ghosts['lower']['rooms']], ['engine'])
+        self.assertEqual([r['id'] for r in ghosts['upper']['rooms']], ['cabin'])
+        # D-18: an empty visibility map shows ghosts fully, not empty.
+        open_ghosts = self._ghosts('middle', {})
+        self.assertEqual([r['id'] for r in open_ghosts['lower']['rooms']], ['engine', 'secret_lab'])
+
+    def test_ghost_payload_is_an_allowlist(self):
+        ghosts = self._ghosts('middle')
+        self.assertEqual(sorted(ghosts), ['lower', 'upper'])
+        for ghost in ghosts.values():
+            self.assertTrue(set(ghost) <= GHOST_DECK_KEYS, set(ghost) - GHOST_DECK_KEYS)
+            for room in ghost['rooms']:
+                self.assertTrue(set(room) <= GHOST_ROOM_ALLOWED_KEYS, set(room) - GHOST_ROOM_ALLOWED_KEYS)
+                for banned in ('name', 'description', 'doors', 'poi', 'details', 'vents'):
+                    self.assertNotIn(banned, room)
+
+    def test_ghost_carries_rotation_unit_size_and_hull_or_defaults(self):
+        ghosts = self._ghosts('middle')
+        self.assertEqual(ghosts['upper']['rotation'], 90)
+        self.assertEqual(ghosts['upper']['unit_size'], 30)
+        self.assertEqual(ghosts['upper']['hull'], {'polygons': [[[0, 0], [4, 0], [4, 4], [0, 4]]]})
+        self.assertEqual(ghosts['lower']['rotation'], 0)
+        self.assertEqual(ghosts['lower']['unit_size'], 40)
+        self.assertNotIn('hull', ghosts['lower'])
+
+    def test_single_deck_location_has_no_adjacent_decks_key(self):
+        loc_dir = Path('/fake/solo')
+        self.loader._locations['solo'] = {'type': 'ship', 'name': 'Solo', 'directory': str(loc_dir)}
+        self.loader._deckplans[str(loc_dir)] = _deckplan()
+        response = self.builder.build({'view_type': 'ENCOUNTER', 'location_slug': 'solo'})
+        self.assertNotIn('adjacent_decks', response['location_data']['map'])
+
+    def test_unknown_active_id_yields_no_neighbours(self):
+        from core.encounter_utils import build_adjacent_decks
+        decks = _three_deck_plan()['decks']
+        self.assertEqual(build_adjacent_decks(decks, 'nope', {}), [])
