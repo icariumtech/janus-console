@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import gsap from 'gsap';
@@ -51,6 +51,13 @@ beforeAll(() => {
     disconnect() {}
   }
   (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = ResizeObserverStub;
+  // Take the clock away from the ticker: timelines only move when a test calls
+  // progress(), so real time spent rendering can never run a fade to completion.
+  gsap.ticker.remove(gsap.updateRoot);
+});
+
+afterAll(() => {
+  gsap.ticker.add(gsap.updateRoot);
 });
 
 afterEach(async () => {
@@ -110,7 +117,6 @@ async function mount(props: Props) {
 
 const fade = (c: HTMLElement) => c.querySelector('.encounter-map-renderer__fade') as HTMLDivElement;
 const displayedDeck = (c: HTMLElement) => fade(c).getAttribute('data-displayed-deck');
-const displayedOffset = (c: HTMLElement) => fade(c).getAttribute('data-displayed-offset');
 const floorWidth = (c: HTMLElement) =>
   c.querySelector('.encounter-map__floor')?.getAttribute('width') ?? null;
 const timeline = () => gsap.getById('view-transition') as gsap.core.Timeline | undefined;

@@ -55,6 +55,7 @@ import { hullPathD, mergeHulls } from './hull/hullNormalizer';
 import { partitionDetails } from './details/detailNormalizer';
 import { useRoomRevealAnimations } from './animation/useRoomRevealAnimations';
 import { useOrientationTransition } from './useOrientationTransition';
+import { useDisplayedDeckContent } from './useDisplayedDeckContent';
 import { buildViewKey, shouldClosePopover } from './viewTransition';
 import { COLORS } from './renderer/mapColors';
 import { RoomsLayer } from './renderer/RoomsLayer';
@@ -205,12 +206,12 @@ const ROTATE_BUTTON_STYLE: React.CSSProperties = {
 const GRID_MARGIN_MULTIPLIER = 4;
 
 export function EncounterMapRenderer({
-  mapData,
+  mapData: mapDataProp,
   roomVisibility,
   currentLevel = 1,
   totalLevels = 1,
   deckName,
-  tokens,
+  tokens: tokensProp,
   isGM = false,
   onRoomToggle,
   onRoomClick,
@@ -236,16 +237,6 @@ export function EncounterMapRenderer({
   onPoiMove,
   onEmptyCellClick,
 }: EncounterMapRendererProps) {
-  // Additive hull (D-02): the shared location/manifest silhouette (hullProp)
-  // renders on every deck AND this deck's own hull (mapData.hull), if any,
-  // adds its geometry on top — neither replaces the other. mergeHulls
-  // dedupes by reference identity so passing the same object twice never
-  // double-draws it.
-  const effectiveHull = useMemo(
-    () => mergeHulls(hullProp, mapData.hull),
-    [hullProp, mapData.hull],
-  );
-
   // Single exclusive-popover state — opening any slot closes all others.
   const { popover, open: openPopover, close: closePopover } = useExclusivePopover<EncounterPopover>();
 
@@ -274,9 +265,6 @@ export function EncounterMapRenderer({
     y: (containerSize.height * (1 - GRID_MARGIN_MULTIPLIER)) / 2,
   });
 
-  // unit_size — pixels per grid cell (default 40 if YAML omits it)
-  const unitSize = mapData.unit_size ?? 40;
-
   // View orientation (D-04, D-17). Controlled modes ('readonly' / 'broadcast')
   // follow the broadcast value; 'local' owns private state that always opens
   // top-down / offset 0 and ignores any map default_view.
@@ -286,10 +274,36 @@ export function EncounterMapRenderer({
     control.mode === 'local' ? localView : (viewOrientation ?? DEFAULT_VIEW_ORIENTATION);
   // The displayed orientation lags `requested` during a rotation fade; the
   // transition hook snaps it (and resets pan/zoom) when the map is invisible.
-  const displayed = useOrientationTransition({ ...requested, locationKey }, fadeRef, handleResetView);
-  // Changes with the REQUESTED orientation/location; TokenLayer/PoiLayer cancel
-  // an in-progress drag on it (D-18).
-  const viewKey = buildViewKey({ ...requested, locationKey });
+  // The hook also owns the displayed DECK (Phase 35): in top-down it lags the
+  // requested deck until the fade has hidden the map (D-12).
+  const requestedDeckId = deckStack?.activeDeckId;
+  const displayed = useOrientationTransition(
+    { ...requested, locationKey, deckId: requestedDeckId },
+    fadeRef,
+    handleResetView,
+  );
+  // The old deck's map and tokens stay on screen until the swap, so it is invisible.
+  const { mapData, tokens } = useDisplayedDeckContent({
+    mapData: mapDataProp,
+    tokens: tokensProp,
+    requestedDeckId,
+    displayedDeckId: displayed.deckId,
+    locationKey,
+  });
+  // Additive hull (D-02): the shared location/manifest silhouette (hullProp)
+  // renders on every deck AND this deck's own hull (mapData.hull), if any,
+  // adds its geometry on top — neither replaces the other. mergeHulls
+  // dedupes by reference identity so passing the same object twice never
+  // double-draws it.
+  const effectiveHull = useMemo(
+    () => mergeHulls(hullProp, mapData.hull),
+    [hullProp, mapData.hull],
+  );
+  // unit_size — pixels per grid cell (default 40 if YAML omits it)
+  const unitSize = mapData.unit_size ?? 40;
+  // Changes with the REQUESTED orientation/location/deck; TokenLayer/PoiLayer
+  // cancel an in-progress drag on it (D-18).
+  const viewKey = buildViewKey({ ...requested, locationKey, deckId: requestedDeckId });
 
   // Popovers are anchored in screen pixels, so close any open one when the
   // displayed geometry changes.
@@ -662,7 +676,13 @@ export function EncounterMapRenderer({
     >
       {/* SVG Map — wrapped so GSAP can fade it on rotation without touching
           the overlay controls or popups (siblings outside this wrapper). */}
-      <div ref={fadeRef} className="encounter-map-renderer__fade">
+      <div
+        ref={fadeRef}
+        className="encounter-map-renderer__fade"
+        data-displayed-deck={displayed.deckId}
+        data-displayed-projection={displayed.projection}
+        data-displayed-offset={displayed.rotationOffset}
+      >
       <svg
         ref={svgRef}
         viewBox={`${gridViewBoxX} ${gridViewBoxY} ${gridViewBoxW} ${gridViewBoxH}`}
