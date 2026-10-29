@@ -4,8 +4,10 @@ import { act } from 'react';
 import { EncounterMapDisplay } from '../EncounterMapDisplay';
 import { EncounterMapRenderer } from '../EncounterMapRenderer';
 import { GhostDeckLayer } from '../renderer/GhostDeckLayer';
-import type { ViewOrientation } from '../geometry/viewOrientation';
-import type { GhostDeck, GridEncounterMapData } from '../../../../types/encounterMap';
+import { buildProjection, type ViewOrientation, type RotationOffset } from '../geometry/viewOrientation';
+import { makeMapView } from '../geometry/mapView';
+import type { ComponentProps } from 'react';
+import type { DeckStackInput, GhostDeck, GridEncounterMapData, HullDef } from '../../../../types/encounterMap';
 
 // Tracer: a payload-shaped multi-deck map whose location_data.map carries
 // adjacent_decks, rendered through EncounterMapDisplay, draws one inert ghost
@@ -317,5 +319,163 @@ describe('ghost inertness (D-15) and memo guard (D-16)', () => {
 
   it('GhostDeckLayer is a React.memo component', () => {
     expect((GhostDeckLayer as unknown as { $$typeof: symbol }).$$typeof).toBe(Symbol.for('react.memo'));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Plan 35-03 Task 2: framing, projection and offset, paint order, shared hull
+// (D-05, D-13, D-16).
+// ---------------------------------------------------------------------------
+
+type RendererProps = ComponentProps<typeof EncounterMapRenderer>;
+
+async function mountStack(
+  props: Partial<RendererProps>,
+): Promise<{ c: HTMLDivElement; rerender: (next: Partial<RendererProps>) => Promise<void> }> {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  mounted.push({ root, container });
+  const element = (p: Partial<RendererProps>) => (
+    <EncounterMapRenderer mapData={ACTIVE_MAP} currentLevel={1} totalLevels={2} viewOrientation={ISO} {...p} />
+  );
+  await act(async () => root.render(element(props)));
+  return {
+    c: container,
+    rerender: async (next) => {
+      await act(async () => root.render(element(next)));
+    },
+  };
+}
+
+function stackOf(decks: GhostDeck[], activeDeckId = 'deck_b', activeLevel = 1): DeckStackInput {
+  return { activeDeckId, activeLevel, decks };
+}
+
+const SQUARE: [number, number][] = [
+  [0, 0],
+  [4, 0],
+  [4, 3],
+  [0, 3],
+];
+
+function pointsFor(offset: RotationOffset, unit: number, poly: [number, number][], rotation = 0): string {
+  const view = makeMapView(buildProjection('iso', offset, unit, rotation));
+  return poly
+    .map(([gx, gy]) => {
+      const sp = view.project({ gx, gy });
+      return `${sp.x},${sp.y}`;
+    })
+    .join(' ');
+}
+
+function svgViewBox(c: HTMLElement): string | null {
+  return c.querySelector('svg.encounter-map-renderer__svg')!.getAttribute('viewBox');
+}
+
+describe('ghosts never change framing (D-05)', () => {
+  it('keeps the svg viewBox string identical with and without a stack, even for a far-off ghost', async () => {
+    const farGhost = ghostDeck({
+      id: 'far',
+      level: 2,
+      hull: { polygons: [[[900, 900], [1000, 900], [1000, 1000], [900, 1000]]] },
+      rooms: [{ id: 'far1', rects: [{ x: 900, y: 900, w: 50, h: 50 }] }],
+    });
+    const without = await mountStack({ hull: { polygon: SQUARE } });
+    const withStack = await mountStack({ hull: { polygon: SQUARE }, deckStack: stackOf([farGhost]) });
+    expect(withStack.c.querySelectorAll('[data-ghost-deck]').length).toBe(1);
+    expect(svgViewBox(withStack.c)).toBe(svgViewBox(without.c));
+  });
+});
+
+describe('ghost projection follows the displayed offset (D-13)', () => {
+  for (const offset of [0, 90, 180, 270] as RotationOffset[]) {
+    it(`projects a polygon floor like makeMapView(buildProjection('iso', ${offset}, 30, 0))`, async () => {
+      const ghost = ghostDeck({ id: 'deck_a', level: 2, rooms: [{ id: 'p', polygon: SQUARE }] });
+      const { c } = await mountStack({
+        deckStack: stackOf([ghost]),
+        viewOrientation: { projection: 'iso', rotationOffset: offset },
+      });
+      const floor = c.querySelector('[data-ghost-deck] polygon.encounter-map__ghost-floor')!;
+      expect(floor.getAttribute('points')).toBe(pointsFor(offset, 30, SQUARE));
+    });
+  }
+
+  it('gives different floor points at offset 0 and 90', async () => {
+    const ghost = ghostDeck({ id: 'deck_a', level: 2, rooms: [{ id: 'p', polygon: SQUARE }] });
+    const a = await mountStack({ deckStack: stackOf([ghost]), viewOrientation: { projection: 'iso', rotationOffset: 0 } });
+    const b = await mountStack({ deckStack: stackOf([ghost]), viewOrientation: { projection: 'iso', rotationOffset: 90 } });
+    const pa = a.c.querySelector('[data-ghost-deck] polygon.encounter-map__ghost-floor')!.getAttribute('points');
+    const pb = b.c.querySelector('[data-ghost-deck] polygon.encounter-map__ghost-floor')!.getAttribute('points');
+    expect(pa).not.toBe(pb);
+  });
+
+  it('unmounts every ghost in the commit that switches to top-down and restores them on iso', async () => {
+    const ghost = ghostDeck({ id: 'deck_a', level: 2, rooms: [{ id: 'p', polygon: SQUARE }] });
+    const { c, rerender } = await mountStack({ deckStack: stackOf([ghost]), viewOrientation: ISO });
+    expect(c.querySelectorAll('[data-ghost-deck]').length).toBe(1);
+    await rerender({ deckStack: stackOf([ghost]), viewOrientation: TOP_DOWN });
+    expect(c.querySelectorAll('[data-ghost-deck]').length).toBe(0);
+    await rerender({ deckStack: stackOf([ghost]), viewOrientation: ISO });
+    expect(c.querySelectorAll('[data-ghost-deck]').length).toBe(1);
+  });
+});
+
+describe('ghost paint order (UI zero-one-many)', () => {
+  it('paints slot -2, +2, -1, +1 then the active hull last for a 5-deck stack', async () => {
+    const mk = (n: number) =>
+      ghostDeck({ id: `deck_${n}`, level: n, rooms: [{ id: `r${n}`, rects: [{ x: 0, y: 0, w: 2, h: 2 }] }] });
+    const { c } = await mountStack({
+      mapData: { ...ACTIVE_MAP, deck_id: 'deck_3', rooms: [{ id: 'r3', name: 'R3', rects: [{ x: 0, y: 0, w: 2, h: 2 }] }] },
+      hull: { polygon: SQUARE },
+      deckStack: stackOf([mk(1), mk(2), mk(4), mk(5)], 'deck_3', 3),
+    });
+    const ids = Array.from(c.querySelectorAll('[data-ghost-deck]')).map((g) => g.getAttribute('data-ghost-deck'));
+    expect(ids).toEqual(['deck_1', 'deck_5', 'deck_2', 'deck_4']);
+    const hull = c.querySelector('g.encounter-map__hull')!;
+    expect(hull).not.toBeNull();
+    for (const g of Array.from(c.querySelectorAll('[data-ghost-deck]'))) {
+      expect(g.compareDocumentPosition(hull) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it('draws one +/-1 ghost for a 2-deck location', async () => {
+    const ghost = ghostDeck({ id: 'deck_a', level: 2, rooms: [{ id: 'p', polygon: SQUARE }] });
+    const { c } = await mountStack({ deckStack: stackOf([ghost]) });
+    expect(c.querySelectorAll('[data-ghost-deck]').length).toBe(1);
+  });
+});
+
+describe('shared manifest hull is deduped by reference (P13)', () => {
+  const POLY = [[0, 0], [6, 0], [6, 6], [0, 6]] as [number, number][];
+  const countSubpaths = (d: string) => (d.match(/M /g) ?? []).length;
+
+  it('does not double-draw a hull that is the same object on the ghost and the renderer', async () => {
+    const shared: HullDef = { polygons: [POLY] };
+    const ghost = ghostDeck({ id: 'deck_a', level: 2, hull: shared, rooms: [{ id: 'p', polygon: SQUARE }] });
+    const { c } = await mountStack({ hull: shared, deckStack: stackOf([ghost]) });
+    const d = c.querySelector('[data-ghost-deck] path.encounter-map__ghost-hull-fill')!.getAttribute('d')!;
+    expect(countSubpaths(d)).toBe(1);
+  });
+
+  it('draws both when the ghost hull is equal by value but a distinct object', async () => {
+    const shared: HullDef = { polygons: [POLY] };
+    const ghost = ghostDeck({ id: 'deck_a', level: 2, hull: structuredClone(shared), rooms: [{ id: 'p', polygon: SQUARE }] });
+    const { c } = await mountStack({ hull: shared, deckStack: stackOf([ghost]) });
+    const d = c.querySelector('[data-ghost-deck] path.encounter-map__ghost-hull-fill')!.getAttribute('d')!;
+    expect(countSubpaths(d)).toBe(2);
+  });
+});
+
+describe('ghost defaults (UI partial)', () => {
+  it('projects with rotation 0 and unit size 40 and draws only the manifest hull', async () => {
+    const manifest: HullDef = { polygons: [[[0, 0], [6, 0], [6, 6], [0, 6]]] };
+    const ghost: GhostDeck = { id: 'deck_a', level: 2, rooms: [{ id: 'p', polygon: SQUARE }] };
+    const { c } = await mountStack({ hull: manifest, deckStack: stackOf([ghost]) });
+    const floor = c.querySelector('[data-ghost-deck] polygon.encounter-map__ghost-floor')!;
+    expect(floor.getAttribute('points')).toBe(pointsFor(0, 40, SQUARE));
+    const outlines = c.querySelectorAll('[data-ghost-deck] polygon.encounter-map__ghost-hull-outline');
+    expect(outlines.length).toBe(1);
+    expect(outlines[0].getAttribute('points')).toBe(pointsFor(0, 40, manifest.polygons![0]));
   });
 });
