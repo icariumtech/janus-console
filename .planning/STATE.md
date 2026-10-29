@@ -4,19 +4,19 @@ milestone: v3.0
 milestone_name: Better Deckplans
 current_phase: 35
 current_phase_name: stacked-deck-view-with-animated-transitions
-current_plan: Not started
+current_plan: 2
 status: executing
-stopped_at: Phase 35 UI-SPEC approved
-last_updated: "2026-10-29T18:36:34.370Z"
-last_activity: 2026-10-16
-last_activity_desc: Phase 34 complete, transitioned to Phase 35
-state_head: fb17b583318c50a8447733169c5f88db6a3a426c
+stopped_at: Completed 35-01-PLAN.md
+last_updated: "2026-10-29T18:45:13.060Z"
+last_activity: 2026-10-29
+last_activity_desc: Phase 35 execution started
+state_head: e68b805ea80a0c397df588a878ee9ced29d8cfbb
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 32
-  completed_plans: 23
-  percent: 71
+  completed_plans: 24
+  percent: 75
 ---
 
 # Project State
@@ -26,15 +26,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-16)
 
 **Core value:** Give the GM a single tool that enhances the tabletop experience with atmospheric digital interfaces without interrupting gameplay flow.
-**Current focus:** Phase 35 — Stacked Deck View with Animated Transitions
+**Current focus:** Phase 35 — stacked-deck-view-with-animated-transitions
 
 ## Current Position
 
-Phase: 35 (stacked-deck-view-with-animated-transitions) — READY TO EXECUTE
-Current Plan: Not started
+Phase: 35 (stacked-deck-view-with-animated-transitions) — EXECUTING
+Current Plan: 2
 Total Plans in Phase: 9
 Status: Ready to execute
-Last activity: 2026-10-16 — Phase 34 complete, transitioned to Phase 35
+Last activity: 2026-10-29 — Phase 35 execution started
 
 ## v1.0 Milestone Archive
 
@@ -86,10 +86,10 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 ## Session Continuity
 
-**Resume file:** .planning/phases/35-stacked-deck-view-with-animated-transitions/35-UI-SPEC.md
+**Resume file:** None
 
-Last session: 2026-10-24T15:21:07.222Z
-Stopped at: Phase 35 UI-SPEC approved
+Last session: 2026-10-29T18:45:12.860Z
+Stopped at: Completed 35-01-PLAN.md
 Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 
 ## Performance Metrics
@@ -119,6 +119,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 | Phase 34 P05 | 3 min | 3 tasks | 11 files |
 | Phase 34 P06 | 12 min | 2 tasks | 5 files |
 | Phase 34 P07 | 4 min | 2 tasks | 4 files |
+| Phase 35 P01 | 8 min | 2 tasks | 9 files |
 
 ## Operator Next Steps
 
@@ -143,6 +144,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 - [Phase 34]: 34-05: Only the GM tactical map passes viewControl mode 'broadcast'; player terminal, side panel and all thumbnails mirror viewOrientation read-only; editor preview uses mode 'local' with no service import
 - [Phase 34]: 34-06: rotate buttons flank projection toggle with 18px glyph style (ROTATE_BUTTON_STYLE); CONTEXT D-02 amended at GM request (G-34-5)
 - [Phase 34]: 34-07: GM encounter map renders from a slug-bound unit (useLocationMapBundle); previous map frozen in its own view until the new map+manifest arrive; mutating controls withheld during the freeze (endpoints take no slug)
+- [Phase 35]: 35-01: ghost room dropped only when visibility is explicitly False (D-18); D-22 collision drop is location-wide server-side while the colliding_room_ids wire list is scoped to ids authored on sent decks; adjacent_decks emitted for encounter locations only (D-21)
 
 ### Blockers
 

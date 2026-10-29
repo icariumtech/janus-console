@@ -163,7 +163,7 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
   3. Only the active deck receives pointer interaction; top-down view shows the active deck only
 - **Open questions (for discuss-phase):** cross-deck coordinate alignment (may need per-deck offset/elevation schema field), deck spacing, fog-of-war on ghost decks for players, mobile performance
 - **Plans:** 9 plans
-  - [ ] 35-01-PLAN.md — Tracer (9 files): neighbouring deck from payload to inert iso ghost layer on the player terminal (server `adjacent_decks` with fog filter and allowlist, pure stack model, `GhostDeckLayer`, renderer and mount), plus server hardening (nested allowlist, room ids that collide across decks dropped from ghost decks on both the player and GM paths per D-22, with the colliding-id list sent so the exiting ghost is filtered too, malformed-data policy)
+  - [x] 35-01-PLAN.md — Tracer (9 files): neighbouring deck from payload to inert iso ghost layer on the player terminal (server `adjacent_decks` with fog filter and allowlist, pure stack model, `GhostDeckLayer`, renderer and mount), plus server hardening (nested allowlist, room ids that collide across decks dropped from ghost decks on both the player and GM paths per D-22, with the colliding-id list sent so the exiting ghost is filtered too, malformed-data policy)
   - [ ] 35-02-PLAN.md — Data and schema: unique Demeter room ids across decks (D-19), campaign ship level swap (D-20), repo-wide deckplan integrity test, schema doc rules; live-data rename on icarium recorded as a manual follow-up
   - [ ] 35-03-PLAN.md — Ghost layer completion: player visibility predicate, GM dimming, defensive rooms, inertness, framing unchanged, projection and offset, paint order, shared-hull dedupe
   - [ ] 35-04-PLAN.md — TDD, pure: pin the stack model and add `planStackTween` (whole-stack slide with entering, leaving and mid-slide layers, 0.7 s power2.inOut)
@@ -194,4 +194,4 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 | 32. SVG Converter — Details/Hulls/Circles | v3.0 | 3/3 | Complete    | 2026-08-25 |
 | 33. Isometric View | v3.0 | 3/3 | Complete    | 2026-09-07 |
 | 34. GM-Controlled Projection & Iso Rotation | v3.0 | 7/7 | Complete    | 2026-10-16 |
-| 35. Stacked Deck View | v3.0 | 0/? | Not started | — |
+| 35. Stacked Deck View | v3.0 | 1/9 | In Progress | — |
