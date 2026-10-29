@@ -14,9 +14,9 @@
  * Defensive (UI error row): malformed rooms are skipped and reported once with
  * console.error; nothing else about the stack is affected.
  *
- * Tracer stub: the offset (`transform`) and `opacity` arrive as React props on
- * the root. Plan 35-08 moves ownership of both to GSAP without changing the
- * layer structure.
+ * Positioning: the root carries no `transform` or `opacity`. The keyed stack-layer
+ * wrapper around it (`<g data-stack-layer>`, EncounterMapRenderer) is positioned
+ * and faded by GSAP alone (useDeckStackMotion, Phase 35 plan 35-08).
  */
 import { memo, useEffect, useMemo } from 'react';
 import type { GhostDeck, GhostRoom, GridRect, HullDef } from '../../../../types/encounterMap';
@@ -35,9 +35,6 @@ interface GhostDeckLayerProps {
   manifestHull?: HullDef;
   projection: ViewProjection;
   rotationOffset: RotationOffset;
-  /** Vertical offset of this layer in SVG pixels (negative = higher on screen). */
-  offsetY: number;
-  opacity: number;
   isGM: boolean;
   /** The renderer's room-visibility predicate (same one the active deck uses). */
   isRoomVisible: (roomId: string) => boolean;
@@ -69,8 +66,6 @@ export const GhostDeckLayer = memo(function GhostDeckLayer({
   manifestHull,
   projection,
   rotationOffset,
-  offsetY,
-  opacity,
   isGM,
   isRoomVisible,
 }: GhostDeckLayerProps) {
@@ -205,8 +200,6 @@ export const GhostDeckLayer = memo(function GhostDeckLayer({
       data-ghost-deck={deck.id}
       pointerEvents="none"
       aria-hidden="true"
-      transform={`translate(0 ${offsetY})`}
-      opacity={opacity}
     >
       {hullSvg && (
         <g>

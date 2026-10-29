@@ -56,11 +56,12 @@ import { partitionDetails } from './details/detailNormalizer';
 import { useRoomRevealAnimations } from './animation/useRoomRevealAnimations';
 import { useOrientationTransition } from './useOrientationTransition';
 import { useDisplayedDeckContent } from './useDisplayedDeckContent';
+import { useDeckStackMotion } from './useDeckStackMotion';
 import { buildViewKey, shouldClosePopover } from './viewTransition';
 import { COLORS } from './renderer/mapColors';
 import { RoomsLayer } from './renderer/RoomsLayer';
 import { GhostDeckLayer } from './renderer/GhostDeckLayer';
-import { ghostOpacity, slotOffsetY, stackLayers, stackStepY } from './geometry/deckStack';
+import { stackLayers, stackStepY } from './geometry/deckStack';
 import { DetailsLayer } from './renderer/DetailsLayer';
 import { DoorsLayer } from './renderer/DoorsLayer';
 import { PoiLayer } from './renderer/PoiLayer';
@@ -205,6 +206,9 @@ const ROTATE_BUTTON_STYLE: React.CSSProperties = {
 /** Oversize factor for the svg box + viewBox (pan margin) — see the render comment. */
 const GRID_MARGIN_MULTIPLIER = 4;
 
+/** Layer key of the active deck's wrapper when the displayed deck id is not known. */
+const ACTIVE_LAYER_KEY = 'active';
+
 export function EncounterMapRenderer({
   mapData: mapDataProp,
   roomVisibility,
@@ -339,6 +343,42 @@ export function EncounterMapRenderer({
       .sort((a, b) => Math.abs(b.slot) - Math.abs(a.slot) || a.slot - b.slot)
       .map((l) => ({ deck: byId.get(l.deckId)!, slot: l.slot }));
   }, [deckStack, displayed.projection]);
+
+  // Every deck of the stack is one keyed wrapper (Phase 35 plan 35-08): the ghosts
+  // farthest first, the active deck last. The active wrapper's key is the displayed
+  // deck id, so it survives projection toggles (interactive layers are not remounted)
+  // and changes on a deck switch. A ghost is never keyed like the active layer.
+  const activeLayerKey = displayed.deckId ?? ACTIVE_LAYER_KEY;
+  const renderLayers = useMemo(
+    () => [
+      ...ghostLayers
+        .filter(({ deck }) => deck.id !== activeLayerKey)
+        .map(({ deck, slot }) => ({ key: deck.id, slot, deck })),
+      { key: activeLayerKey, slot: 0, deck: null as GhostDeck | null },
+    ],
+    [ghostLayers, activeLayerKey],
+  );
+
+  // Layer wrapper elements by key. GSAP writes their y and opacity, React never does.
+  const layerEls = useRef(new Map<string, SVGGElement>());
+  const layerRefCallbacks = useRef(new Map<string, (el: SVGGElement | null) => void>());
+  const layerRef = (key: string) => {
+    let cb = layerRefCallbacks.current.get(key);
+    if (!cb) {
+      cb = (el) => {
+        if (el) layerEls.current.set(key, el);
+        else layerEls.current.delete(key);
+      };
+      layerRefCallbacks.current.set(key, cb);
+    }
+    return cb;
+  };
+  useDeckStackMotion({
+    enabled: ghostLayers.length > 0,
+    layers: renderLayers.map((l) => ({ deckId: l.key, slot: l.slot })),
+    stepY: stackStepY(unitSize),
+    layerEls,
+  });
 
   // Canonical Door[] derived from top-level mapData.doors via doorNormalizer.
   // After plan 21-04 the YAML carries `doors:` at the map root (canonical
@@ -650,6 +690,209 @@ export function EncounterMapRenderer({
     mapCenterY: mapCenterY,
   });
 
+  // The active deck's content: hull, exterior details, rooms, vents, doors, POIs and
+  // tokens (paint order unchanged). Mounted inside the active stack-layer wrapper.
+  const activeLayerContent = (
+    <>
+      {/* Hull polygon — ship/structure outer frame.
+          Filled with hull-interior color so the space between rooms
+          reads as solid hull material rather than empty void.
+          Rendered above the background grid but below room floors. */}
+      {hullSvg && (
+        <g className="encounter-map__hull">
+          <path
+            d={hullSvg.fillPath}
+            fillRule="evenodd"
+            fill={COLORS.hullFill}
+            className="encounter-map__hull-fill"
+          />
+          {hullSvg.outlines.map((pts, i) => (
+            <polygon
+              key={`hull-poly-${i}`}
+              points={pts}
+              fill="none"
+              stroke={COLORS.hullFill}
+              strokeWidth={4}
+              strokeLinejoin="miter"
+              className="encounter-map__hull-outline"
+            />
+          ))}
+          {hullSvg.holeOutlines.map((pts, i) => (
+            <polygon
+              key={`hull-hole-${i}`}
+              points={pts}
+              fill="none"
+              stroke={COLORS.hullFill}
+              strokeWidth={4}
+              strokeLinejoin="miter"
+              className="encounter-map__hull-outline"
+            />
+          ))}
+        </g>
+      )}
+
+      {/* Exterior detail linework (DET-03) — hull greebles, always visible
+          regardless of any room's reveal state. No GM gating, no reveal
+          gating: unlike the vents block below, these are never hidden. */}
+      <DetailsLayer details={exteriorDetails} view={view} />
+
+      {/* Rooms (with walls, floor fill, context menu targets, labels) */}
+      <RoomsLayer
+        rooms={mapData.rooms}
+        isRoomVisible={isRoomVisible}
+        roomAnimState={roomAnimState}
+        isGM={isGM}
+        view={view}
+        mapRotation={mapRotation}
+        detailsByRoom={detailsByRoom}
+        onRoomContextMenu={handleRoomContextMenu}
+        onRoomPointerDown={handleRoomPointerDown}
+        onRoomPointerUp={handleRoomPointerUp}
+      />
+
+      {/* Vent paths — dashed lines, GM-only until revealed */}
+      {mapData.vents && mapData.vents.length > 0 && (isGM || ventsVisible) && (
+        <g className="encounter-map__vents">
+          {mapData.vents.map((vent) => {
+            const pts = vent.points
+              .map(([gx, gy]) => {
+                const p = view.project({ gx, gy });
+                return `${p.x},${p.y}`;
+              })
+              .join(' ');
+            return (
+              <g key={vent.id}>
+                <polyline
+                  points={pts}
+                  fill="none"
+                  stroke="transparent"
+                  strokeWidth={view.unitSize * 0.6}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ cursor: isGM ? 'context-menu' : 'default', pointerEvents: isGM ? 'stroke' : 'none' }}
+                  onContextMenu={isGM ? (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const rect = containerRef.current?.getBoundingClientRect();
+                    openPopover({ type: 'vent', payload: { x: rect ? e.clientX - rect.left : e.clientX, y: rect ? e.clientY - rect.top : e.clientY, currentlyVisible: ventsVisible ?? false } });
+                  } : undefined}
+                />
+                <polyline
+                  points={pts}
+                  fill="none"
+                  stroke={ventsVisible ? COLORS.vent : COLORS.ventHidden}
+                  strokeWidth={view.unitSize * 0.18}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray={`${view.unitSize * 0.3} ${view.unitSize * 0.15}`}
+                  opacity={isGM && !ventsVisible ? 0.4 : 1}
+                  pointerEvents="none"
+                />
+              </g>
+            );
+          })}
+        </g>
+      )}
+
+      {/* Door symbols — rendered above room floors and walls.
+          Iterates the canonical Door[] (normalized from top-level
+          mapData.doors by doorNormalizer at load).
+          Door visibility uses ref-by-id checks against roomA/roomB —
+          no spatial lookup. If a door's roomB is null (exterior) the
+          doorEndpoints helper resolves the cell on the other side. */}
+      <DoorsLayer
+        doors={canonicalDoors}
+        isGM={isGM}
+        roomVisibility={roomVisibility}
+        rooms={mapData.rooms}
+        findRoomAtCell={findRoomAtCell}
+        isRoomVisible={isRoomVisible}
+        view={view}
+        getEffectiveDoorStatus={getEffectiveDoorStatus}
+        onDoorContextMenu={doorContextMenuHandler}
+        onDoorClick={onDoorClick}
+      />
+
+      {/* POI layer — rendered above doors */}
+      <PoiLayer
+        pois={mapData.poi ?? []}
+        isGM={isGM}
+        isRoomVisible={isRoomVisible}
+        editable={editable}
+        view={view}
+        svgRef={svgRef}
+        containerRef={containerRef}
+        mapRotation={mapRotation}
+        mapCenterX={mapCenterX}
+        mapCenterY={mapCenterY}
+        onPoiMove={onPoiMove}
+        onPoiClick={onPoiClick}
+        onPoiHover={(poi, x, y) => openPopover({ type: 'poi', payload: { poi, x, y } })}
+        onPoiHoverEnd={closePopover}
+        viewKey={viewKey}
+      />
+
+      {/* Token layer (rendered above all other elements) */}
+      {tokens && Object.keys(tokens).length > 0 && (
+        <TokenLayer
+          tokens={tokens}
+          view={view}
+          roomVisibility={roomVisibility}
+          isGM={isGM}
+          onTokenMove={onTokenMove}
+          selectedTokenId={popover?.type === 'token' ? popover.payload.id : null}
+          onTokenSelect={(id, e) => {
+            if (id === null) {
+              closePopover();
+            } else {
+              const token = tokens?.[id];
+              const container = containerRef.current;
+              const svg = svgRef.current;
+              if (token && container && svg) {
+                // Token top-center in original grid-space SVG coordinates
+                const center = view.project({ gx: token.x + 0.5, gy: token.y + 0.5 });
+                let tokenTopSvgX = center.x;
+                let tokenTopSvgY = center.y - view.unitSize * 0.4;
+                // Apply map rotation so the point is in viewBox space (the <g> rotates it visually)
+                if (mapRotation !== 0) {
+                  const rad = (mapRotation * Math.PI) / 180;
+                  const cos = Math.cos(rad);
+                  const sin = Math.sin(rad);
+                  const dx = tokenTopSvgX - mapCenterX;
+                  const dy = tokenTopSvgY - mapCenterY;
+                  tokenTopSvgX = mapCenterX + dx * cos - dy * sin;
+                  tokenTopSvgY = mapCenterY + dx * sin + dy * cos;
+                }
+                // getScreenCTM includes viewBox + preserveAspectRatio + CSS pan/zoom transform
+                const ctm = svg.getScreenCTM();
+                if (ctm) {
+                  const pt = svg.createSVGPoint();
+                  pt.x = tokenTopSvgX;
+                  pt.y = tokenTopSvgY;
+                  const screenPt = pt.matrixTransform(ctm);
+                  const rect = container.getBoundingClientRect();
+                  openPopover({ type: 'token', payload: { id, pos: { x: screenPt.x - rect.left, y: screenPt.y - rect.top } } });
+                  return;
+                }
+              }
+              // Fallback: center of container
+              const rect = containerRef.current?.getBoundingClientRect();
+              openPopover({ type: 'token', payload: { id, pos: {
+                x: e ? e.clientX - (rect?.left || 0) : (rect?.width || 0) / 2,
+                y: e ? e.clientY - (rect?.top || 0) : (rect?.height || 0) / 3,
+              } } });
+            }
+          }}
+          mapRooms={mapData.rooms as unknown as import('../../../types/encounterMap').RoomData[]}
+          mapRotation={mapRotation}
+          mapCenterX={mapCenterX}
+          mapCenterY={mapCenterY}
+          viewKey={viewKey}
+        />
+      )}
+    </>
+  );
+
   // -------------------------------------------------------------------
   // Render
   // -------------------------------------------------------------------
@@ -761,217 +1004,32 @@ export function EncounterMapRenderer({
           ))}
         </g>
 
-        {/* Ghost decks (iso only) — inert faded neighbours, behind the active deck. */}
-        {ghostLayers.map(({ deck, slot }) => (
-          <GhostDeckLayer
-            key={deck.id}
-            deck={deck}
-            manifestHull={hullProp}
-            projection={displayed.projection}
-            rotationOffset={displayed.rotationOffset}
-            offsetY={slotOffsetY(slot, stackStepY(unitSize))}
-            opacity={ghostOpacity(Math.abs(slot))}
-            isGM={isGM}
-            isRoomVisible={isRoomVisible}
-          />
+        {/* Stack layers: one keyed wrapper per deck, painted farthest first with the
+            active deck last. GSAP owns each wrapper's y and opacity (useDeckStackMotion);
+            React sets neither. The active wrapper keeps its key across projection
+            toggles, so its interactive layers are never remounted. */}
+        {renderLayers.map((layer) => (
+          <g
+            key={layer.key}
+            ref={layerRef(layer.key)}
+            data-stack-layer={layer.key}
+            data-stack-slot={layer.slot}
+          >
+            {layer.deck ? (
+              <GhostDeckLayer
+                deck={layer.deck}
+                manifestHull={hullProp}
+                projection={displayed.projection}
+                rotationOffset={displayed.rotationOffset}
+                isGM={isGM}
+                isRoomVisible={isRoomVisible}
+              />
+            ) : (
+              activeLayerContent
+            )}
+          </g>
         ))}
 
-        {/* Hull polygon — ship/structure outer frame.
-            Filled with hull-interior color so the space between rooms
-            reads as solid hull material rather than empty void.
-            Rendered above the background grid but below room floors. */}
-        {hullSvg && (
-          <g className="encounter-map__hull">
-            <path
-              d={hullSvg.fillPath}
-              fillRule="evenodd"
-              fill={COLORS.hullFill}
-              className="encounter-map__hull-fill"
-            />
-            {hullSvg.outlines.map((pts, i) => (
-              <polygon
-                key={`hull-poly-${i}`}
-                points={pts}
-                fill="none"
-                stroke={COLORS.hullFill}
-                strokeWidth={4}
-                strokeLinejoin="miter"
-                className="encounter-map__hull-outline"
-              />
-            ))}
-            {hullSvg.holeOutlines.map((pts, i) => (
-              <polygon
-                key={`hull-hole-${i}`}
-                points={pts}
-                fill="none"
-                stroke={COLORS.hullFill}
-                strokeWidth={4}
-                strokeLinejoin="miter"
-                className="encounter-map__hull-outline"
-              />
-            ))}
-          </g>
-        )}
-
-        {/* Exterior detail linework (DET-03) — hull greebles, always visible
-            regardless of any room's reveal state. No GM gating, no reveal
-            gating: unlike the vents block below, these are never hidden. */}
-        <DetailsLayer details={exteriorDetails} view={view} />
-
-        {/* Rooms (with walls, floor fill, context menu targets, labels) */}
-        <RoomsLayer
-          rooms={mapData.rooms}
-          isRoomVisible={isRoomVisible}
-          roomAnimState={roomAnimState}
-          isGM={isGM}
-          view={view}
-          mapRotation={mapRotation}
-          detailsByRoom={detailsByRoom}
-          onRoomContextMenu={handleRoomContextMenu}
-          onRoomPointerDown={handleRoomPointerDown}
-          onRoomPointerUp={handleRoomPointerUp}
-        />
-
-        {/* Vent paths — dashed lines, GM-only until revealed */}
-        {mapData.vents && mapData.vents.length > 0 && (isGM || ventsVisible) && (
-          <g className="encounter-map__vents">
-            {mapData.vents.map((vent) => {
-              const pts = vent.points
-                .map(([gx, gy]) => {
-                  const p = view.project({ gx, gy });
-                  return `${p.x},${p.y}`;
-                })
-                .join(' ');
-              return (
-                <g key={vent.id}>
-                  <polyline
-                    points={pts}
-                    fill="none"
-                    stroke="transparent"
-                    strokeWidth={view.unitSize * 0.6}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    style={{ cursor: isGM ? 'context-menu' : 'default', pointerEvents: isGM ? 'stroke' : 'none' }}
-                    onContextMenu={isGM ? (e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      const rect = containerRef.current?.getBoundingClientRect();
-                      openPopover({ type: 'vent', payload: { x: rect ? e.clientX - rect.left : e.clientX, y: rect ? e.clientY - rect.top : e.clientY, currentlyVisible: ventsVisible ?? false } });
-                    } : undefined}
-                  />
-                  <polyline
-                    points={pts}
-                    fill="none"
-                    stroke={ventsVisible ? COLORS.vent : COLORS.ventHidden}
-                    strokeWidth={view.unitSize * 0.18}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeDasharray={`${view.unitSize * 0.3} ${view.unitSize * 0.15}`}
-                    opacity={isGM && !ventsVisible ? 0.4 : 1}
-                    pointerEvents="none"
-                  />
-                </g>
-              );
-            })}
-          </g>
-        )}
-
-        {/* Door symbols — rendered above room floors and walls.
-            Iterates the canonical Door[] (normalized from top-level
-            mapData.doors by doorNormalizer at load).
-            Door visibility uses ref-by-id checks against roomA/roomB —
-            no spatial lookup. If a door's roomB is null (exterior) the
-            doorEndpoints helper resolves the cell on the other side. */}
-        <DoorsLayer
-          doors={canonicalDoors}
-          isGM={isGM}
-          roomVisibility={roomVisibility}
-          rooms={mapData.rooms}
-          findRoomAtCell={findRoomAtCell}
-          isRoomVisible={isRoomVisible}
-          view={view}
-          getEffectiveDoorStatus={getEffectiveDoorStatus}
-          onDoorContextMenu={doorContextMenuHandler}
-          onDoorClick={onDoorClick}
-        />
-
-        {/* POI layer — rendered above doors */}
-        <PoiLayer
-          pois={mapData.poi ?? []}
-          isGM={isGM}
-          isRoomVisible={isRoomVisible}
-          editable={editable}
-          view={view}
-          svgRef={svgRef}
-          containerRef={containerRef}
-          mapRotation={mapRotation}
-          mapCenterX={mapCenterX}
-          mapCenterY={mapCenterY}
-          onPoiMove={onPoiMove}
-          onPoiClick={onPoiClick}
-          onPoiHover={(poi, x, y) => openPopover({ type: 'poi', payload: { poi, x, y } })}
-          onPoiHoverEnd={closePopover}
-          viewKey={viewKey}
-        />
-
-        {/* Token layer (rendered above all other elements) */}
-        {tokens && Object.keys(tokens).length > 0 && (
-          <TokenLayer
-            tokens={tokens}
-            view={view}
-            roomVisibility={roomVisibility}
-            isGM={isGM}
-            onTokenMove={onTokenMove}
-            selectedTokenId={popover?.type === 'token' ? popover.payload.id : null}
-            onTokenSelect={(id, e) => {
-              if (id === null) {
-                closePopover();
-              } else {
-                const token = tokens?.[id];
-                const container = containerRef.current;
-                const svg = svgRef.current;
-                if (token && container && svg) {
-                  // Token top-center in original grid-space SVG coordinates
-                  const center = view.project({ gx: token.x + 0.5, gy: token.y + 0.5 });
-                  let tokenTopSvgX = center.x;
-                  let tokenTopSvgY = center.y - view.unitSize * 0.4;
-                  // Apply map rotation so the point is in viewBox space (the <g> rotates it visually)
-                  if (mapRotation !== 0) {
-                    const rad = (mapRotation * Math.PI) / 180;
-                    const cos = Math.cos(rad);
-                    const sin = Math.sin(rad);
-                    const dx = tokenTopSvgX - mapCenterX;
-                    const dy = tokenTopSvgY - mapCenterY;
-                    tokenTopSvgX = mapCenterX + dx * cos - dy * sin;
-                    tokenTopSvgY = mapCenterY + dx * sin + dy * cos;
-                  }
-                  // getScreenCTM includes viewBox + preserveAspectRatio + CSS pan/zoom transform
-                  const ctm = svg.getScreenCTM();
-                  if (ctm) {
-                    const pt = svg.createSVGPoint();
-                    pt.x = tokenTopSvgX;
-                    pt.y = tokenTopSvgY;
-                    const screenPt = pt.matrixTransform(ctm);
-                    const rect = container.getBoundingClientRect();
-                    openPopover({ type: 'token', payload: { id, pos: { x: screenPt.x - rect.left, y: screenPt.y - rect.top } } });
-                    return;
-                  }
-                }
-                // Fallback: center of container
-                const rect = containerRef.current?.getBoundingClientRect();
-                openPopover({ type: 'token', payload: { id, pos: {
-                  x: e ? e.clientX - (rect?.left || 0) : (rect?.width || 0) / 2,
-                  y: e ? e.clientY - (rect?.top || 0) : (rect?.height || 0) / 3,
-                } } });
-              }
-            }}
-            mapRooms={mapData.rooms as unknown as import('../../../types/encounterMap').RoomData[]}
-            mapRotation={mapRotation}
-            mapCenterX={mapCenterX}
-            mapCenterY={mapCenterY}
-            viewKey={viewKey}
-          />
-        )}
 
         </g>{/* end fixed rotation wrapper */}
       </svg>
