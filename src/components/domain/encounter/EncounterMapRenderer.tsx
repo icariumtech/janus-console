@@ -212,10 +212,13 @@ const ACTIVE_LAYER_KEY = 'active';
 /**
  * D-22: a copy of `deck` without the rooms whose ids are in `colliding`. Returns the
  * deck itself, with its own rooms array, when nothing is dropped so GhostDeckLayer's
- * memo still holds.
+ * memo still holds. A deck whose rooms is not a list (the server emits null for an
+ * authored empty `rooms:` key) is returned as is: GhostDeckLayer.sanitiseRooms already
+ * draws it with zero rooms and reports it, and with no list there is no room the drop
+ * could remove (T-35-15, T-35-17).
  */
 function dropCollidingRooms(deck: GhostDeck, colliding: ReadonlySet<string> | undefined): GhostDeck {
-  if (!colliding || colliding.size === 0) return deck;
+  if (!colliding || colliding.size === 0 || !Array.isArray(deck.rooms)) return deck;
   const rooms = deck.rooms.filter((room) => !colliding.has(room.id));
   return rooms.length === deck.rooms.length ? deck : { ...deck, rooms };
 }
