@@ -1,10 +1,12 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import gsap from 'gsap';
 import { EncounterMapRenderer } from '../EncounterMapRenderer';
 import type { DeckStackInput, GhostDeck, GhostRoom, GridEncounterMapData } from '../../../../types/encounterMap';
 import type { ViewOrientation } from '../geometry/viewOrientation';
+import { buildGmDeckStack } from '../../../gm/views/gmDeckStack';
+import type { DeckWithRooms } from '../../../../services/encounterApi';
 
 // Phase 35 plan 35-09: the deck-switch slide. An iso switch inside one location runs ONE
 // GSAP timeline `deck-stack-slide` (0.7 s) that moves every layer wrapper from its live
@@ -47,6 +49,8 @@ interface Props {
   rooms?: Record<string, GhostRoom[]>;
   roomVisibility?: Record<string, boolean>;
   colliding?: string[];
+  /** A prebuilt deck stack (e.g. from buildGmDeckStack); overrides the ghosts / rooms / colliding fields. */
+  stack?: DeckStackInput;
 }
 
 let mounted: { root: Root; container: HTMLDivElement }[] = [];
@@ -108,7 +112,7 @@ function element(p: Props) {
       totalLevels={6}
       viewOrientation={p.view ?? ISO}
       locationKey={p.locationKey ?? 'ship'}
-      deckStack={deckStackOf(p)}
+      deckStack={p.stack ?? deckStackOf(p)}
       isGM={p.isGM ?? false}
       roomVisibility={p.roomVisibility}
     />
@@ -264,6 +268,84 @@ describe('entering and leaving layers (D-09, D-22)', () => {
       await finishSlide();
       expect(wrapper(m.c, 'd1')).toBeNull();
     });
+  });
+});
+
+describe('Test 4c: an exiting ghost with non-array rooms is skipped, not fatal (UI error row, D-22)', () => {
+  // Six GM decks. d1 has `rooms: null` (the server emits null for an authored empty `rooms:` key).
+  // With `shared`, d2 and d3 both author a room with that id, so the stack carries a colliding set.
+  const listing = (shared: boolean): DeckWithRooms[] => {
+    const deck = (id: string, rooms: GhostRoom[] | null): DeckWithRooms =>
+      ({
+        id,
+        name: `Deck ${id}`,
+        level: LEVEL[id],
+        rotation: 0,
+        unit_size: 30,
+        rooms: rooms as unknown as DeckWithRooms['rooms'],
+      }) as DeckWithRooms;
+    return [
+      deck('d1', null),
+      deck('d2', shared ? roomsOf('shared', 'd2_r') : roomsOf('d2_r')),
+      deck('d3', shared ? roomsOf('shared', 'd3_r') : roomsOf('d3_r')),
+      deck('d4', roomsOf('d4_r')),
+      deck('d5', roomsOf('d5_r')),
+      deck('d6', roomsOf('d6_r')),
+    ];
+  };
+  const stackFor = (active: string, shared: boolean): DeckStackInput => {
+    const stack = buildGmDeckStack(listing(shared), active);
+    expect(stack).toBeDefined();
+    return stack!;
+  };
+
+  async function switchAndExit(shared: boolean, isGM: boolean) {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const m = await mount({
+        active: 'd3',
+        ghosts: [],
+        stack: stackFor('d3', shared),
+        isGM,
+        rooms: { d3: shared ? roomsOf('shared', 'd3_r') : roomsOf('d3_r') },
+      });
+      expect(wrapper(m.c, 'd1')).not.toBeNull();
+      await m.render({ active: 'd4', ghosts: [], stack: stackFor('d4', shared), isGM });
+
+      expect(slide()).toBeDefined();
+      const exiting = wrapper(m.c, 'd1')!;
+      expect(exiting).not.toBeNull();
+      expect(exiting.querySelector('[data-ghost-deck="d1"]')).not.toBeNull();
+      expect(exiting.querySelectorAll('.encounter-map__ghost-floor')).toHaveLength(0);
+      for (const id of ['d2', 'd3', 'd5', 'd6']) {
+        expect(wrapper(m.c, id)!.querySelector('[data-ghost-deck]')).not.toBeNull();
+      }
+      expect(wrapper(m.c, 'd4')!.querySelector('.encounter-map__rooms')).not.toBeNull();
+
+      await finishSlide();
+      expect(wrapper(m.c, 'd1')).toBeNull();
+      expect(slide()).toBeUndefined();
+
+      // Only GhostDeckLayer's own malformed-data report may reach console.error; a React
+      // render error report starts differently.
+      for (const call of errors.mock.calls) {
+        expect(String(call[0])).toMatch(/^\[GhostDeckLayer\]/);
+      }
+    } finally {
+      errors.mockRestore();
+    }
+  }
+
+  for (const isGM of [true, false]) {
+    it(`a null-rooms ghost leaves the window with a colliding set without throwing (${isGM ? 'GM' : 'player'} mount)`, async () => {
+      expect(stackFor('d3', true).collidingRoomIds?.has('shared')).toBe(true);
+      await switchAndExit(true, isGM);
+    });
+  }
+
+  it('control: without a shared id the same switch also exits the null-rooms ghost', async () => {
+    expect(stackFor('d3', false).collidingRoomIds).toBeUndefined();
+    await switchAndExit(false, true);
   });
 });
 
