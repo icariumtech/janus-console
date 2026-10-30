@@ -4,19 +4,19 @@ milestone: v3.0
 milestone_name: Better Deckplans
 current_phase: 35
 current_phase_name: Stacked Deck View with Animated Transitions
-current_plan: 9
+current_plan: 10
 status: executing
-stopped_at: Completed 35-09-PLAN.md
-last_updated: "2026-10-30T13:50:29.575Z"
-last_activity: 2026-10-29
+stopped_at: Completed 35-10-PLAN.md
+last_updated: "2026-10-30T13:56:29.974Z"
+last_activity: 2026-10-30
 last_activity_desc: Phase 35 execution started
-state_head: 47c364bff5fb566510f7752b5d519283d67febb9
+state_head: 82ba5338f03a391af12e3f7c0142007ea6462c2c
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 33
-  completed_plans: 32
-  percent: 71
+  completed_plans: 33
+  percent: 86
 ---
 
 # Project State
@@ -26,15 +26,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-16)
 
 **Core value:** Give the GM a single tool that enhances the tabletop experience with atmospheric digital interfaces without interrupting gameplay flow.
-**Current focus:** Phase 35 — stacked-deck-view-with-animated-transitions
+**Current focus:** Phase 35 — Stacked Deck View with Animated Transitions
 
 ## Current Position
 
-Phase: 35 (Stacked Deck View with Animated Transitions) — READY TO EXECUTE
-Current Plan: 9
+Phase: 35 (Stacked Deck View with Animated Transitions) — EXECUTING
+Current Plan: 10
 Total Plans in Phase: 10
 Status: Ready to execute
-Last activity: 2026-10-29 — Phase 35 execution started
+Last activity: 2026-10-30 — Phase 35 execution started
 
 ## v1.0 Milestone Archive
 
@@ -88,8 +88,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-10-29T19:30:40.468Z
-Stopped at: Completed 35-09-PLAN.md
+Last session: 2026-10-30T13:56:29.779Z
+Stopped at: Completed 35-10-PLAN.md
 Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 
 ## Performance Metrics
@@ -128,6 +128,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 | Phase 35 P07 | 10 min | 2 tasks | 4 files |
 | Phase 35 P08 | 14 min | 2 tasks | 5 files |
 | Phase 35 P09 | 16 min | 2 tasks | 4 files |
+| Phase 35 P10 | 14min | 2 tasks | 4 files |
 
 ## Operator Next Steps
 
@@ -166,6 +167,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 - [Phase 35]: 35-09: the stack slide tweens use lazy: false — GSAP otherwise defers fromTo start values to the next ticker tick, flashing entering layers at opacity 1
 - [Phase 35]: D-21 (locked, user-approved 2026-10-26): stack runs on GM tactical map and player encounter terminal only; BRIDGE ship maps stay single-deck — Overrides the UI-SPEC mount-table rows for the BridgeView thumbnail and GM side panel
 - [Phase 35]: D-22 (interim safeguard): colliding room ids dropped from every ghost layer, including the transient exiting ghost, on GM and player paths — Deliberate exception to D-18; inert once ids are unique (D-19 plus manual icarium rename)
+- [Phase 35]: 35-10: dropCollidingRooms returns non-array-rooms decks unchanged (WR-04 closed); TokenLayer unmount releases tokenTouchActive only when a drag is in progress
 
 ### Blockers
 

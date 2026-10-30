@@ -172,7 +172,7 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
   - [x] 35-07-PLAN.md — Deck-switch plumbing: deck-aware transition owner, top-down fade-swap-fade, cut and restore, old deck held until the swap, race tests
   - [x] 35-08-PLAN.md — Keyed stack-layer wrappers with GSAP-owned rest y and opacity, interactivity and continuity guards
   - [x] 35-09-PLAN.md — Iso stack slide: one `deck-stack-slide` timeline from live values, entering and leaving layers, settle on cut, race tests, phase handoff SUMMARY
-  - [ ] 35-10-PLAN.md — Gap closure: guard `dropCollidingRooms` against non-array rooms on the exiting ghost (truth 18 / WR-04) with a regression test; renderer-level drag-cancel-on-deck-switch tests (row 20), with a touch-lock fix in TokenLayer only if the red run confirms it
+  - [x] 35-10-PLAN.md — Gap closure: guard `dropCollidingRooms` against non-array rooms on the exiting ghost (truth 18 / WR-04) with a regression test; renderer-level drag-cancel-on-deck-switch tests (row 20), with a touch-lock fix in TokenLayer only if the red run confirms it
 - **UI hint**: yes
 
 ## Progress
@@ -195,4 +195,4 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 | 32. SVG Converter — Details/Hulls/Circles | v3.0 | 3/3 | Complete    | 2026-08-25 |
 | 33. Isometric View | v3.0 | 3/3 | Complete    | 2026-09-07 |
 | 34. GM-Controlled Projection & Iso Rotation | v3.0 | 7/7 | Complete    | 2026-10-16 |
-| 35. Stacked Deck View | v3.0 | 9/9 | In Progress | — |
+| 35. Stacked Deck View | v3.0 | 10/10 | In Progress | — |
