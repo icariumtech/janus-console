@@ -17,7 +17,7 @@ findings:
     title: "The \"allowlist at every nesting depth\" claim is false for `polygon` and `holes`"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`dropCollidingRooms` throws on a non-array `rooms`, which would crash the map render"
   - id: WR-05
     severity: warning
@@ -39,9 +39,13 @@ findings:
     severity: info
     disposition: open
     title: "Ghost data for the GM is a one-shot snapshot of the all-decks listing"
-open: 9
+open: 8
+fixed: 1
 ---
 
 # Phase 35 — Code Review Disposition
 
 All findings recorded as **open** at execute-phase time (advisory gate; nothing triaged yet).
+
+
+**Update 2026-10-30:** WR-04 fixed by gap-closure plan 35-10 (commit 244614d, regression test a17c751).
