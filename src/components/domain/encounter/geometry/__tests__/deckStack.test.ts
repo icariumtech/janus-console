@@ -13,7 +13,7 @@ import {
   type StackLayer,
   type StackTween,
 } from '../deckStack';
-import type { GhostDeck, MultiDeckMapData } from '../../../../../types/encounterMap';
+import type { DeckHullEntry, GhostDeck, MultiDeckMapData } from '../../../../../types/encounterMap';
 
 const decksAt = (levels: number[]) => levels.map((level, i) => ({ id: `d${i + 1}`, level }));
 
@@ -199,6 +199,53 @@ describe('deckStackFromPayload', () => {
     const empty = deckStackFromPayload(payload({ colliding_room_ids: [] }), 1);
     expect(absent && 'collidingRoomIds' in absent).toBe(false);
     expect(empty && 'collidingRoomIds' in empty).toBe(false);
+  });
+
+  describe('deck_hulls (G-35-1)', () => {
+    const HULL = { polygon: [[0, 0], [4, 0], [4, 4]] as [number, number][] };
+    const entries = (): DeckHullEntry[] => [
+      { id: 'a', level: 3, unit_size: 40, rotation: 0 },
+      { id: 'b', level: 4, unit_size: 30, rotation: 90 },
+      { id: 'far', level: 9, unit_size: 25, rotation: 180, hull: HULL },
+    ];
+
+    it('copies every entry into deckHulls and never mutates the payload', () => {
+      const map = payload({ deck_hulls: entries() });
+      const before = JSON.parse(JSON.stringify(map));
+      const stack = deckStackFromPayload(map, 1);
+      expect(stack?.deckHulls).toEqual(entries());
+      expect(JSON.parse(JSON.stringify(map))).toEqual(before);
+      // New objects, not the payload's own.
+      expect(stack?.deckHulls?.[0]).not.toBe(map.deck_hulls?.[0]);
+    });
+
+    it('drops entries that are not objects or lack a string id, and keeps an entry with no hull', () => {
+      const junk = [null, 'a', 7, { level: 1 }, { id: 5, level: 2 }, ...entries()] as unknown as DeckHullEntry[];
+      const stack = deckStackFromPayload(payload({ deck_hulls: junk }), 1);
+      expect(stack?.deckHulls?.map((e) => e.id)).toEqual(['a', 'b', 'far']);
+      expect(stack?.deckHulls?.[0]).toEqual({ id: 'a', level: 3, unit_size: 40, rotation: 0 });
+      expect(stack?.deckHulls?.[0] && 'hull' in stack.deckHulls[0]).toBe(false);
+    });
+
+    it('strips keys outside the five an entry may carry', () => {
+      const planted = [{ id: 'a', level: 1, rooms: [{ id: 'x' }], secret: 's' }] as unknown as DeckHullEntry[];
+      const stack = deckStackFromPayload(payload({ deck_hulls: planted }), 1);
+      expect(Object.keys(stack?.deckHulls?.[0] ?? {}).sort()).toEqual(['id', 'level']);
+    });
+
+    it('leaves deckHulls off when the list is absent, not an array, empty or all invalid', () => {
+      const bad = (deck_hulls: unknown) =>
+        deckStackFromPayload(payload({ deck_hulls: deck_hulls as DeckHullEntry[] }), 1);
+      for (const stack of [bad(undefined), bad('nope'), bad({}), bad([]), bad([null, { id: 1 }])]) {
+        expect(stack).toBeDefined();
+        expect(stack && 'deckHulls' in stack).toBe(false);
+      }
+    });
+
+    it('keeps the gate: no adjacent_decks gives undefined even when deck_hulls exists', () => {
+      expect(deckStackFromPayload(payload({ adjacent_decks: undefined, deck_hulls: entries() }), 1)).toBeUndefined();
+      expect(deckStackFromPayload(payload({ adjacent_decks: [], deck_hulls: entries() }), 1)).toBeUndefined();
+    });
   });
 });
 

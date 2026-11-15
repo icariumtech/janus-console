@@ -85,6 +85,51 @@ describe('buildGmDeckStack', () => {
     expect(JSON.parse(JSON.stringify(decks))).toEqual(snapshot);
   });
 
+  describe('deckHulls (G-35-1)', () => {
+    it('has one hull-only entry per unique deck, the active deck included, in listing order', () => {
+      const result = buildGmDeckStack(unique(), 'b')!;
+      expect(result.deckHulls).toEqual([
+        { id: 'a', level: 1, unit_size: 30, rotation: 90, hull: HULL },
+        { id: 'b', level: 2, unit_size: 40, rotation: 0 },
+        { id: 'c', level: 3, unit_size: 40, rotation: 0 },
+      ]);
+      for (const entry of result.deckHulls!) {
+        expect('rooms' in entry).toBe(false);
+        expect(Object.keys(entry).every((k) => ['id', 'level', 'unit_size', 'rotation', 'hull'].includes(k))).toBe(true);
+      }
+    });
+
+    it('is the same list whichever deck is active', () => {
+      const expected = buildGmDeckStack(unique(), 'a')!.deckHulls;
+      expect(expected).toHaveLength(3);
+      for (const id of ['b', 'c']) expect(buildGmDeckStack(unique(), id)!.deckHulls).toEqual(expected);
+    });
+
+    it('is unchanged by colliding ids, keeps the first of a repeated id and ignores id-less entries', () => {
+      const plain = [deck('A', 1, [room('a-only')]), deck('B', 2, [room('b-only')])];
+      const colliding = [deck('A', 1, [room('shared')]), deck('B', 2, [room('shared')])];
+      expect(buildGmDeckStack(colliding, 'A')!.deckHulls).toEqual(buildGmDeckStack(plain, 'A')!.deckHulls);
+      const messy = [
+        deck('a', 1, [room('a1')]),
+        { name: 'ghost', level: 2, rooms: [] } as unknown as DeckWithRooms,
+        deck('b', 2, [room('b1')]),
+        deck('b', 3, [room('b-dup')], { unit_size: 99 }),
+      ];
+      const hulls = buildGmDeckStack(messy, 'a')!.deckHulls!;
+      expect(hulls.map((h) => h.id)).toEqual(['a', 'b']);
+      expect(hulls[1]).toEqual({ id: 'b', level: 2, unit_size: 40, rotation: 0 });
+    });
+
+    it('still returns undefined when no stack applies and does not mutate the listing', () => {
+      const decks = unique();
+      const snapshot = JSON.parse(JSON.stringify(decks));
+      expect(buildGmDeckStack(decks, 'zzz')).toBeUndefined();
+      expect(buildGmDeckStack([decks[0]], 'a')).toBeUndefined();
+      buildGmDeckStack(decks, 'b');
+      expect(JSON.parse(JSON.stringify(decks))).toEqual(snapshot);
+    });
+  });
+
   describe('D-22 colliding room ids', () => {
     const collide = () => [
       deck('A', 1, [room('shared'), room('a-only')]),
