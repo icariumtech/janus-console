@@ -4,19 +4,19 @@ milestone: v3.0
 milestone_name: Better Deckplans
 current_phase: 35
 current_phase_name: Stacked Deck View with Animated Transitions
-current_plan: 10
+current_plan: 2
 status: executing
-stopped_at: Completed 35-10-PLAN.md
-last_updated: "2026-11-15T23:52:27.943Z"
-last_activity: 2026-10-30
+stopped_at: Completed 35-13-PLAN.md
+last_updated: "2026-11-15T23:58:43.034Z"
+last_activity: 2026-11-15
 last_activity_desc: Phase 35 execution started
-state_head: 6cd984836dbbac68f1473d6ee6e78b0a68c6ea74
+state_head: 786fb2727ad7fa08fa909f7553a34ec530df577e
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 36
-  completed_plans: 33
-  percent: 63
+  completed_plans: 34
+  percent: 75
 ---
 
 # Project State
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-10-16)
 
 ## Current Position
 
-Phase: 35 (Stacked Deck View with Animated Transitions) — READY TO EXECUTE
-Current Plan: 10
+Phase: 35 (Stacked Deck View with Animated Transitions) — EXECUTING
+Current Plan: 2
 Total Plans in Phase: 13
 Status: Ready to execute
-Last activity: 2026-10-30 — Phase 35 execution started
+Last activity: 2026-11-15 — Phase 35 execution started
 
 ## v1.0 Milestone Archive
 
@@ -89,8 +89,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-10-30T13:56:29.779Z
-Stopped at: Completed 35-10-PLAN.md
+Last session: 2026-11-15T23:58:42.814Z
+Stopped at: Completed 35-13-PLAN.md
 Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 
 ## Performance Metrics
@@ -130,6 +130,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 | Phase 35 P08 | 14 min | 2 tasks | 5 files |
 | Phase 35 P09 | 16 min | 2 tasks | 4 files |
 | Phase 35 P10 | 14min | 2 tasks | 4 files |
+| Phase 35 P13 | 4min | 2 tasks | 9 files |
 
 ## Operator Next Steps
 
@@ -169,6 +170,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 - [Phase 35]: D-21 (locked, user-approved 2026-10-26): stack runs on GM tactical map and player encounter terminal only; BRIDGE ship maps stay single-deck — Overrides the UI-SPEC mount-table rows for the BridgeView thumbnail and GM side panel
 - [Phase 35]: D-22 (interim safeguard): colliding room ids dropped from every ghost layer, including the transient exiting ghost, on GM and player paths — Deliberate exception to D-18; inert once ids are unique (D-19 plus manual icarium rename)
 - [Phase 35]: 35-10: dropCollidingRooms returns non-array-rooms decks unchanged (WR-04 closed); TokenLayer unmount releases tokenTouchActive only when a drag is in progress
+- [Phase 35]: 35-13: D-17 amended for the additive location_data.map.deck_hulls field only (hull outline, unit_size, rotation of every deck, never rooms); emitted only when adjacent_decks is
 
 ### Blockers
 
