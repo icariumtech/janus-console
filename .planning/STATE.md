@@ -59,6 +59,7 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full v1.0 decision log.
 - Phase 30 added + executed (2026-06-06, out of order before 29): AI map editing — element resolver + find_map_element/edit_map_element MCP tools
 - Phase 34 added (2026-10-14): GM-Controlled Projection and Iso Rotation — GM-broadcast top-down/iso mode, 90° iso rotation
 - Phase 35 added (2026-10-14): Stacked Deck View with Animated Transitions — semi-transparent stacked decks in iso, GSAP deck-switch animation
+- Phase 36 added (2026-11-15): Ladder and Elevator Shafts in Stacked Deck View — shaft columns between stacked decks where ladder/elevator POIs align (from the 35 ghost-depth prototype)
 
 ## Deferred Items
 

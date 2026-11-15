@@ -196,3 +196,13 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 | 33. Isometric View | v3.0 | 3/3 | Complete    | 2026-09-07 |
 | 34. GM-Controlled Projection & Iso Rotation | v3.0 | 7/7 | Complete    | 2026-10-16 |
 | 35. Stacked Deck View | v3.0 | 10/10 | In Progress | — |
+
+### Phase 36: Ladder and Elevator Shafts in Stacked Deck View
+
+**Goal:** In the iso stacked-deck view, draw vertical shaft columns between decks wherever ladder or elevator POIs line up, in the style of an exploded deck poster. The server normalizes POIs onto ghost/adjacent decks (typed `GhostDeck.poi`, no hidden-room POI leak on the player path); a dedicated `ShaftLayer` renders shafts in both directions, including over the active deck; shaft semantics are documented in `docs/schemas/schema-encounters.md`. Reference prototype: branch `scratch/35-ghost-depth-proto`, commit `41d7548`.
+**Requirements**: TBD
+**Depends on:** Phase 35
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 36 to break down)
