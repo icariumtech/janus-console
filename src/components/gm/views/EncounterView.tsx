@@ -411,9 +411,14 @@ export function EncounterView({
     return locationSlug ? findLocation(locations, locationSlug) : null;
   }, [locations, locationSlug]);
 
-  // The displayed bundle is current when it belongs to the selected location. Between a
-  // location change and the arrival of the new bundle the previous map stays frozen on screen.
-  const bundleIsCurrent = bundle !== null && bundle.slug === locationSlug;
+  // The displayed bundle is current when it belongs to the selected location AND deck. Between
+  // a location or deck change and the arrival of the new map the previous map stays frozen on
+  // screen, so the new deck's tokens never paint onto the old deck while its map loads.
+  const bundleDeckId = activeDeckIdOf(bundle?.mapData);
+  const bundleIsCurrent =
+    bundle !== null &&
+    bundle.slug === locationSlug &&
+    (!currentDeckId || !bundleDeckId || bundleDeckId === currentDeckId);
 
   // Everything MapPreview renders that follows activeView. The orientation is always a
   // broadcast value (D-01). All five are held at the last values that were live for the
