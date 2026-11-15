@@ -3,7 +3,7 @@ status: testing
 phase: 35-stacked-deck-view-with-animated-transitions
 source: [35-VERIFICATION.md]
 started: 2026-10-30T14:01:58Z
-updated: 2026-10-30T14:01:58Z
+updated: 2026-11-15T00:00:00Z
 ---
 
 ## Current Test
@@ -22,7 +22,9 @@ result: [pending]
 
 ### 2. Ghost opacity ramp and spacing on real ship geometry
 expected: +/-1 ghost clearly visible at 0.5, +/-2 fainter at 0.25, layers evenly spaced (STACK_STEP_UNITS = 3 grid units); acceptable on Demeter and the campaign ship
-result: [pending]
+result: issue
+reported: "I think spacing between levels needs to be so they don't overlap" (after comparing against an exploded-deck poster; prototyped on scratch/35-ghost-depth-proto)
+severity: major
 
 ### 3. Phone frame rate during the 700 ms slide (D-16)
 expected: Smooth slide on a phone, including iOS Safari with GSAP writing y and opacity on SVG groups; no visible stutter
@@ -60,9 +62,35 @@ result: [pending]
 
 total: 10
 passed: 0
-issues: 0
-pending: 10
+issues: 1
+pending: 9
 skipped: 0
 blocked: 0
 
 ## Gaps
+
+- gap_id: G-35-1
+  truth: "Stacked decks read as separate levels without any part of a ghost deck overlapping the active deck"
+  status: failed
+  reason: "User reported: I think spacing between levels needs to be so they don't overlap"
+  severity: major
+  test: 2
+  root_cause: "Design change from UAT, not a defect. The fixed step (STACK_STEP_UNITS = 3 x unitSize, UI-SPEC decision #3) is about 14% of the ship's on-screen length, so in iso every ghost slab overlaps the active deck and its rooms. A scratch prototype (scratch/35-ghost-depth-proto, commit 41d7548) showed a non-overlapping step reads well. Upper decks are already filled ghosts on this branch; the outline style was prototype-only and is not wanted."
+  artifacts:
+    - path: "src/components/domain/encounter/geometry/deckStack.ts"
+      issue: "stackStepY(unitSize) returns the fixed STACK_STEP_UNITS * unitSize"
+    - path: "src/components/domain/encounter/EncounterMapRenderer.tsx"
+      issue: "stackStepY(unitSize) feeds useDeckStackMotion stepY; GRID_MARGIN_MULTIPLIER = 4 sizes the svg box from the active deck bbox, which a non-overlapping +/-2 stack (about 2 deck heights each way) would exceed and clip"
+    - path: ".planning/phases/35-stacked-deck-view-with-animated-transitions/35-UI-SPEC.md"
+      issue: "Vertical placement (STEP = 3 x active unitSize) and decision #3"
+  missing:
+    - "Pure verticalClearance(polygons) in deckStack.ts: the tallest vertical slice through projected outlines (the smallest y shift at which a slab clears a copy of itself); prototype version in 41d7548"
+    - "Stack step = verticalClearance of the union of every stacked deck's projected hull (manifest hull plus each deck's own hull) + 1 cell margin, computed per displayed view, identical whichever deck is active; fall back to projected room outlines when there is no hull, then to the old fixed step"
+    - "Keep the existing paint order (descending |slot|, active last) and ghost treatment; no outline mode"
+    - "Unit tests for verticalClearance (convex, concave, multi-polygon, empty, narrow spike) and for the step being independent of the active deck; update tests that pin STACK_STEP_UNITS"
+    - "svg box / viewBox margin must cover the stack extent so a +/-2 stack is not clipped by the svg element (UAT test 4); keep contentOrigin to usePanZoom in sync and keep fit/RESET VIEW framed on the active deck (D-05)"
+    - "Define behaviour when the step changes on a rotation (snap with the Phase 34 rotation fade; no visible jump)"
+    - "Update 35-UI-SPEC.md vertical placement and decision #3"
+    - "User decision 2026-11-15 (plan-check blocker on 35-11): the step must be identical for every active deck on the player terminal too, at any deck count. Send every deck's hull (hull outline only; never room geometry) to players so the player union matches the GM union. This knowingly amends the D-17 'do not change how the public encounter-map endpoints are built' rule for this one additive, non-room field; hidden-room geometry must still never reach players (D-06/D-08)."
+  debug_session: ""
+
