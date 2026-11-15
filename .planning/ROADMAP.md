@@ -162,7 +162,7 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
   2. Selecting a different deck animates the stack: the current deck slides up/down and fades to semi-transparent while the new deck fades to opaque
   3. Only the active deck receives pointer interaction; top-down view shows the active deck only
 - **Open questions (for discuss-phase):** cross-deck coordinate alignment (may need per-deck offset/elevation schema field), deck spacing, fog-of-war on ghost decks for players, mobile performance
-- **Plans:** 12 plans (9 + 3 gap closure)
+- **Plans:** 13 plans (9 + 4 gap closure; execution order by wave: 35-13, then 35-11, then 35-12)
   - [x] 35-01-PLAN.md — Tracer (9 files): neighbouring deck from payload to inert iso ghost layer on the player terminal (server `adjacent_decks` with fog filter and allowlist, pure stack model, `GhostDeckLayer`, renderer and mount), plus server hardening (nested allowlist, room ids that collide across decks dropped from ghost decks on both the player and GM paths per D-22, with the colliding-id list sent so the exiting ghost is filtered too, malformed-data policy)
   - [x] 35-02-PLAN.md — Data and schema: unique Demeter room ids across decks (D-19), campaign ship level swap (D-20), repo-wide deckplan integrity test, schema doc rules; live-data rename on icarium recorded as a manual follow-up
   - [x] 35-03-PLAN.md — Ghost layer completion: player visibility predicate, GM dimming, defensive rooms, inertness, framing unchanged, projection and offset, paint order, shared-hull dedupe
@@ -173,8 +173,9 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
   - [x] 35-08-PLAN.md — Keyed stack-layer wrappers with GSAP-owned rest y and opacity, interactivity and continuity guards
   - [x] 35-09-PLAN.md — Iso stack slide: one `deck-stack-slide` timeline from live values, entering and leaving layers, settle on cut, race tests, phase handoff SUMMARY
   - [x] 35-10-PLAN.md — Gap closure: guard `dropCollidingRooms` against non-array rooms on the exiting ghost (truth 18 / WR-04) with a regression test; renderer-level drag-cancel-on-deck-switch tests (row 20), with a touch-lock fix in TokenLayer only if the red run confirms it
-  - [ ] 35-11-PLAN.md — Gap closure G-35-1 (UAT test 2), the no-overlap step: exact `verticalClearance` and `computeStackSpacing` (tallest vertical slice of the union hull plus one cell; room-outline then fixed fallback; fog and collision rules), wired to the stack motion, with the step changing only at the orientation snap and the older pinned fixtures moved to the new rule
-  - [ ] 35-12-PLAN.md — Gap closure G-35-1 (UAT tests 2 and 4): svg box and viewBox grow to cover the stack while fit and RESET VIEW keep framing the active deck, pan origin kept in sync, growth capped; UI-SPEC and VALIDATION updated to the new spacing rule
+  - [ ] 35-11-PLAN.md — Gap closure G-35-1 (UAT test 2), wave 2, the no-overlap step: exact `verticalClearance` and `computeStackSpacing` (tallest vertical slice of the full-location union hull plus one cell; room-outline then fixed fallback; fog and collision rules), wired to the stack motion, with the step changing only at the orientation snap and the older pinned fixtures moved to the new rule
+  - [ ] 35-12-PLAN.md — Gap closure G-35-1 (UAT tests 2 and 4), wave 3: svg box and viewBox grow to cover the stack while fit and RESET VIEW keep framing the active deck, pan origin kept in sync, growth capped, real-ship geometry test; UI-SPEC and VALIDATION updated to the new spacing rule
+  - [ ] 35-13-PLAN.md — Gap closure G-35-1 data leg (wave 1): the player payload gains the additive `deck_hulls` list (every deck's hull outline, unit_size and rotation, never rooms; knowing D-17 amendment for this field only) with backend tests, and both mounts' stack input carries it as `deckHulls`
 - **UI hint**: yes
 
 ## Progress
