@@ -8,7 +8,7 @@
  * ramp, tuned in UAT), D-14 (slide timing constants), D-20 (one place to flip
  * the stack direction).
  */
-import type { DeckStackInput, GhostDeck, MultiDeckMapData } from '../../../../types/encounterMap';
+import type { DeckHullEntry, DeckStackInput, GhostDeck, MultiDeckMapData } from '../../../../types/encounterMap';
 
 /** Decks either side of the active deck that join the stack. */
 export const STACK_RADIUS = 2;
@@ -66,9 +66,30 @@ export function slotOffsetY(slot: number, stepY: number): number {
 }
 
 /**
+ * Copy the five hull-entry keys of a deck into a NEW object (G-35-1): id, level
+ * and, when defined, unit_size, rotation and hull. Any other key (rooms, names)
+ * is left behind, so both mounts hand the renderer hull data only.
+ */
+export function toDeckHullEntry(source: {
+  id: string;
+  level: number;
+  unit_size?: number;
+  rotation?: number;
+  hull?: DeckHullEntry['hull'];
+}): DeckHullEntry {
+  const entry: DeckHullEntry = { id: source.id, level: source.level };
+  if (source.unit_size !== undefined) entry.unit_size = source.unit_size;
+  if (source.rotation !== undefined) entry.rotation = source.rotation;
+  if (source.hull !== undefined) entry.hull = source.hull;
+  return entry;
+}
+
+/**
  * Turn a multi-deck payload map into the renderer's `deckStack` prop. Returns
  * undefined unless the map names its active deck and carries a non-empty
  * `adjacent_decks` list (single-deck locations and ship_deck_* maps, D-21).
+ * `deck_hulls` (every deck of the location, G-35-1) is copied into `deckHulls`
+ * with unusable entries dropped; the payload itself is never mutated.
  */
 export function deckStackFromPayload(
   map: MultiDeckMapData | null | undefined,
@@ -86,6 +107,12 @@ export function deckStackFromPayload(
   const colliding = map.colliding_room_ids;
   if (Array.isArray(colliding) && colliding.length > 0) {
     input.collidingRoomIds = new Set(colliding.filter((id): id is string => typeof id === 'string'));
+  }
+  if (Array.isArray(map.deck_hulls)) {
+    const deckHulls = map.deck_hulls
+      .filter((e): e is DeckHullEntry => !!e && typeof e === 'object' && typeof e.id === 'string')
+      .map(toDeckHullEntry);
+    if (deckHulls.length > 0) input.deckHulls = deckHulls;
   }
   return input;
 }

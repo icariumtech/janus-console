@@ -13,9 +13,14 @@
  * whole listing (location-wide: the GM is not a no-leak audience) and is
  * carried on the returned stack so the transient exiting ghost (35-09) can be
  * filtered with it too.
+ *
+ * `deckHulls` (G-35-1) lists the hull data of EVERY unique deck of the listing,
+ * the active deck included and never rooms: the GM list is the whole location,
+ * so the GM union of hulls covers every deck whichever one is active.
  */
 import type { DeckWithRooms } from '@/services/encounterApi';
 import type { DeckStackInput, GhostDeck, GhostRoom } from '@/types/encounterMap';
+import { toDeckHullEntry } from '@/components/domain/encounter/geometry/deckStack';
 
 /** The displayed map's own deck id, or undefined when absent / not a non-empty string. */
 export function activeDeckIdOf(mapData: unknown): string | undefined {
@@ -100,6 +105,7 @@ export function buildGmDeckStack(
     activeDeckId,
     activeLevel: active.level,
     decks: ghosts,
+    deckHulls: decks.map(toDeckHullEntry),
   };
   if (colliding.size > 0) stack.collidingRoomIds = colliding;
   return stack;

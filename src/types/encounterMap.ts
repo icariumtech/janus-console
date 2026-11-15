@@ -206,6 +206,22 @@ export interface MultiDeckMapData {
    *  to ids authored on the decks this payload sends; hidden ids are omitted.
    *  Used to filter the transient exiting ghost. */
   colliding_room_ids?: string[];
+  /** Hull outline, unit_size and rotation of EVERY deck of the location, sent
+   *  beside `adjacent_decks` so the stack step is the same for every active
+   *  deck (G-35-1). Never carries rooms. */
+  deck_hulls?: DeckHullEntry[];
+}
+
+/**
+ * One deck of the location, hull outline only (G-35-1). Never carries rooms,
+ * doors, POIs, names or descriptions. `hull` is present only when authored.
+ */
+export interface DeckHullEntry {
+  id: string;
+  level: number;
+  unit_size?: number;
+  rotation?: number;
+  hull?: HullDef;
 }
 
 /**
@@ -245,6 +261,9 @@ export interface DeckStackInput {
   activeLevel: number;
   decks: GhostDeck[];
   collidingRoomIds?: ReadonlySet<string>;
+  /** The full-location hull list the step is measured from (G-35-1). When
+   *  absent the renderer measures the decks it holds. */
+  deckHulls?: DeckHullEntry[];
 }
 
 // Single-deck map data (legacy format or single deck)
