@@ -110,7 +110,9 @@ function makeFixture(
 ): Fixture {
   const deckIds = twoDecks ? [`${slug}-d1`, `${slug}-d2`] : [`${slug}-d1`];
   const hull = { name: `hull-${slug}`, outline: [] };
+  // deck_id mirrors the server, which stamps it on every deck map it returns.
   const deckMap = (id: string) => ({
+    deck_id: id,
     name: `${slug} ${id}`,
     rooms: [{ id: `${slug}-r1`, name: 'Room', rects: [{ x: 0, y: 0, w: 2, h: 2 }] }],
   });
@@ -518,15 +520,17 @@ describe('EncounterView location change (G-34-6)', () => {
     expectGateOpen();
   });
 
-  it('deck switch inside a location refetches only the deck map and keeps the gate open', async () => {
+  it('deck switch inside a location refetches only the deck map and holds the gate until it arrives', async () => {
     await mountAndLoad('a');
-    const mark = log().length;
     expect(h.fns.getAllDecks.mock.calls.length).toBe(1);
     expect(h.fns.getMapData.mock.calls.length).toBe(1);
     await render(makeActiveView('a', 'a-d2'));
     expect(h.fns.getAllDecks.mock.calls.length).toBe(1);
     expect(h.fns.getMapData.mock.calls.length).toBe(2);
-    expectGateOpen();
+    // The old deck is still on screen, so nothing may act on the server's new active deck.
+    expect(last().mapData).toBe(FIX.a.map);
+    expectGateClosed();
+    await expectDisabledClicksInert();
     await settle('map', 'a', 'ok', true);
     const r = last();
     expect(r.mapData).toBe(FIX.a.map2);
@@ -535,11 +539,22 @@ describe('EncounterView location change (G-34-6)', () => {
     expect(r.viewOrientation?.projection).toBe('top-down');
     expect(r.viewOrientation?.rotationOffset).toBe(0);
     expectGateOpen();
-    expect(
-      log()
-        .slice(mark)
-        .filter((x) => liveCallbacks(x) !== ALL_CALLBACKS).length,
-    ).toBe(0);
+  });
+
+  it('deck switch inside a location: the new deck\'s tokens never paint onto the old deck', async () => {
+    await mountAndLoad('a');
+    const d2Tokens = { 'd2-token': { id: 'd2-token' } } as unknown as TokenState;
+    await render(makeActiveView('a', 'a-d2', { encounter_tokens: d2Tokens }));
+    const mark = log().length;
+    // Every render that still draws deck 1 carries deck 1's tokens.
+    expect(last().mapData).toBe(FIX.a.map);
+    expect(last().tokens).toBe(FIX.a.tokens);
+    await settle('map', 'a', 'ok', true);
+    const leaked = log().filter((x) => x.mapData === FIX.a.map && x.tokens === d2Tokens);
+    expect(leaked.length).toBe(0);
+    expect(last().mapData).toBe(FIX.a.map2);
+    expect(last().tokens).toBe(d2Tokens);
+    expect(log().length).toBeGreaterThan(mark);
   });
 
   it('failed manifest request leaves nothing half-loaded and the next location loads', async () => {
