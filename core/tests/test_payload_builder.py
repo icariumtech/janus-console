@@ -518,3 +518,290 @@ class AdjacentDecksPayloadTests(TestCase):
         self.assertNotIn('adjacent_decks', solo)
         self.assertNotIn('colliding_room_ids', solo)
         self.assertEqual(solo['current_deck']['rooms'][0]['id'], 'bridge')
+
+
+def _six_deck_hull_plan():
+    """
+    Six decks d1-d6 listed in shuffled order, each with one room u1-u6.
+
+    Manifest hull present; own hulls and unit_size 30 on d1 and d6 only; d2 is
+    rotated 90. d6 and d4 each carry a secret room with every field a player must
+    never receive (name, description, doors, poi) so leaks can be searched for.
+    """
+    decks = {}
+    for n in range(1, 7):
+        decks[f'd{n}'] = {
+            'id': f'd{n}', 'name': f'Deck {n}', 'level': n,
+            'rooms': [_room(f'u{n}')],
+        }
+    for n in (1, 6):
+        decks[f'd{n}']['unit_size'] = 30
+        decks[f'd{n}']['hull'] = {'polygon': [[0, 0], [n, 0], [n, n], [0, n]]}
+    decks['d2']['rotation'] = 90
+    decks['d6']['rooms'].append({
+        'id': 'd6_secret', 'rects': [{'x': 5, 'y': 5, 'w': 2, 'h': 2}],
+        'name': 'D6 Secret Nest', 'description': 'D6 hidden xenomorph brood',
+        'doors': [{'id': 'd6_secret_door'}], 'poi': [{'icon': 'd6_secret_terminal'}],
+    })
+    decks['d4']['rooms'].append({
+        'id': 'd4_secret', 'rects': [{'x': 5, 'y': 5, 'w': 2, 'h': 2}],
+        'name': 'D4 Secret Armoury', 'description': 'D4 hidden weapons cache',
+        'doors': [{'id': 'd4_secret_door'}], 'poi': [{'icon': 'd4_secret_crate'}],
+    })
+    order = ['d4', 'd1', 'd6', 'd3', 'd5', 'd2']
+    return {
+        'name': 'Six Hull', 'total_decks': 6,
+        'hull': {'polygon': [[0, 0], [9, 0], [9, 9], [0, 9]]},
+        'decks': [decks[i] for i in order],
+    }
+
+
+DECK_HULL_ENTRY_ALLOWED_KEYS = {'id', 'level', 'unit_size', 'rotation', 'hull'}
+DECK_HULL_SECRET_STRINGS = (
+    'd6_secret', 'D6 Secret Nest', 'D6 hidden xenomorph brood', 'd6_secret_door', 'd6_secret_terminal',
+    'd4_secret', 'D4 Secret Armoury', 'D4 hidden weapons cache', 'd4_secret_door', 'd4_secret_crate',
+)
+
+
+class DeckHullsPayloadTests(TestCase):
+    """location_data.map.deck_hulls: every deck's hull outline and nothing else (G-35-1, T-35-21, T-35-22)."""
+
+    def setUp(self):
+        self.loader = FakeLoader(data_dir=Path('/nonexistent'))
+        self.builder = PayloadBuilder(self.loader)
+
+    def _response(self, plan, deck_id, visibility=None, slug='fixture'):
+        loc_dir = Path(f'/fake/{slug}')
+        self.loader._locations[slug] = {'type': 'ship', 'name': slug, 'directory': str(loc_dir)}
+        self.loader._deckplans[str(loc_dir)] = plan
+        return self.builder.build({
+            'view_type': 'ENCOUNTER',
+            'location_slug': slug,
+            'encounter_deck_id': deck_id,
+            'encounter_room_visibility': visibility if visibility is not None else {},
+        })
+
+    def _map(self, plan, deck_id, visibility=None, slug='fixture'):
+        return self._response(plan, deck_id, visibility, slug)['location_data']['map']
+
+    # (a) coverage -----------------------------------------------------
+
+    def test_coverage_every_deck_including_active_and_out_of_window(self):
+        map_data = self._map(_six_deck_hull_plan(), 'd3')
+        hulls = map_data['deck_hulls']
+        self.assertEqual(sorted(h['id'] for h in hulls), ['d1', 'd2', 'd3', 'd4', 'd5', 'd6'])
+        # d6 is outside the +/-2 window of d3 and d3 is the active deck: both are listed.
+        ghost_ids = {d['id'] for d in map_data['adjacent_decks']}
+        self.assertNotIn('d6', ghost_ids)
+        self.assertNotIn('d3', ghost_ids)
+        self.assertIn('d6', {h['id'] for h in hulls})
+        self.assertIn('d3', {h['id'] for h in hulls})
+
+    def test_coverage_entries_are_five_key_allowlisted_in_authored_order(self):
+        hulls = self._map(_six_deck_hull_plan(), 'd3')['deck_hulls']
+        self.assertEqual([h['id'] for h in hulls], ['d4', 'd1', 'd6', 'd3', 'd5', 'd2'])
+        for entry in hulls:
+            self.assertTrue(set(entry) <= DECK_HULL_ENTRY_ALLOWED_KEYS, set(entry) - DECK_HULL_ENTRY_ALLOWED_KEYS)
+
+    def test_coverage_authored_hulls_defaults_and_rotation(self):
+        hulls = {h['id']: h for h in self._map(_six_deck_hull_plan(), 'd3')['deck_hulls']}
+        self.assertEqual(hulls['d1']['hull'], {'polygon': [[0, 0], [1, 0], [1, 1], [0, 1]]})
+        self.assertEqual(hulls['d6']['hull'], {'polygon': [[0, 0], [6, 0], [6, 6], [0, 6]]})
+        for deck_id in ('d2', 'd3', 'd4', 'd5'):
+            self.assertNotIn('hull', hulls[deck_id])
+        self.assertEqual((hulls['d1']['unit_size'], hulls['d6']['unit_size']), (30, 30))
+        self.assertEqual(hulls['d2']['unit_size'], 40)
+        self.assertEqual(hulls['d2']['rotation'], 90)
+        self.assertEqual(hulls['d3']['rotation'], 0)
+        self.assertEqual(hulls['d4']['level'], 4)
+
+    def test_coverage_three_deck_plan_active_middle_in_authored_order(self):
+        hulls = self._map(_three_deck_plan(), 'middle')['deck_hulls']
+        self.assertEqual([h['id'] for h in hulls], ['upper', 'lower', 'middle'])
+        self.assertEqual(hulls[0]['hull'], {'polygons': [[[0, 0], [4, 0], [4, 4], [0, 4]]]})
+        self.assertEqual((hulls[0]['unit_size'], hulls[0]['rotation']), (30, 90))
+
+    def test_identical_for_every_active_deck(self):
+        plan = _six_deck_hull_plan()
+        expected = self._map(plan, 'd1')['deck_hulls']
+        for n in range(2, 7):
+            self.assertEqual(self._map(plan, f'd{n}')['deck_hulls'], expected, f'active d{n}')
+
+    def test_identical_for_every_visibility_state(self):
+        plan = _six_deck_hull_plan()
+        expected = self._map(plan, 'd3', {})['deck_hulls']
+        partial = {'d6_secret': False, 'u2': True}
+        all_hidden = {r['id']: False for d in plan['decks'] for r in d['rooms']}
+        self.assertEqual(self._map(plan, 'd3', partial)['deck_hulls'], expected)
+        self.assertEqual(self._map(plan, 'd3', all_hidden)['deck_hulls'], expected)
+
+    # presence / purity ---------------------------------------------------
+
+    def test_absent_for_single_deck_location(self):
+        solo = self._map(_deckplan(), 'main_deck', slug='solo')
+        self.assertNotIn('adjacent_decks', solo)
+        self.assertNotIn('deck_hulls', solo)
+
+    def test_present_whenever_adjacent_decks_is_present(self):
+        for plan, active in ((_three_deck_plan(), 'middle'), (_collision_plan(), 'b'), (_six_deck_hull_plan(), 'd6')):
+            map_data = self._map(plan, active)
+            self.assertIn('adjacent_decks', map_data)
+            self.assertIn('deck_hulls', map_data)
+
+    def test_repeatable_and_never_mutates_the_deckplan(self):
+        import copy
+        plan = _six_deck_hull_plan()
+        before = copy.deepcopy(plan)
+        first = self._map(plan, 'd3')['deck_hulls']
+        second = self._map(plan, 'd3')['deck_hulls']
+        self.assertEqual(first, second)
+        self.assertEqual(plan, before)
+        # The entries are copies: editing one never reaches the loader's deckplan.
+        first[1]['hull']['polygon'].append([99, 99])
+        self.assertEqual(plan, before)
+
+    # (b) no hidden-room data ---------------------------------------------
+
+    def _payload_text_without_current_deck(self, map_data):
+        import json
+        return json.dumps({k: v for k, v in map_data.items() if k != 'current_deck'})
+
+    def test_no_hidden_room_data_for_out_of_window_deck(self):
+        # d6 is outside the window of d3: deck_hulls is the only channel that could carry d6_secret.
+        for visibility in ({'d6_secret': False}, {'d6_secret': True}, {}):
+            map_data = self._map(_six_deck_hull_plan(), 'd3', visibility)
+            text = self._payload_text_without_current_deck(map_data)
+            for secret in DECK_HULL_SECRET_STRINGS[:5]:
+                self.assertNotIn(secret, text, f'{secret} leaked with visibility {visibility}')
+
+    def test_no_hidden_room_data_for_hidden_room_on_a_neighbour(self):
+        map_data = self._map(_six_deck_hull_plan(), 'd3', {'d4_secret': False})
+        text = self._payload_text_without_current_deck(map_data)
+        for secret in DECK_HULL_SECRET_STRINGS[5:]:
+            self.assertNotIn(secret, text, f'{secret} leaked')
+
+    def test_entries_never_carry_rooms_and_keys_stay_within_the_five(self):
+        hulls = self._map(_six_deck_hull_plan(), 'd3')['deck_hulls']
+        union = set()
+        for entry in hulls:
+            self.assertNotIn('rooms', entry)
+            union |= set(entry)
+        self.assertTrue(union <= DECK_HULL_ENTRY_ALLOWED_KEYS, union - DECK_HULL_ENTRY_ALLOWED_KEYS)
+
+    def test_planted_unknown_keys_are_stripped_key_by_key(self):
+        plan = _six_deck_hull_plan()
+        d1 = next(d for d in plan['decks'] if d['id'] == 'd1')
+        d1['hull']['rooms'] = [{'id': 'planted_room'}]
+        d1['hull']['secret'] = 'planted_secret'
+        d1['name'] = 'Planted Name'
+        d1['description'] = 'planted description'
+        d1['doors'] = [{'id': 'planted_door'}]
+        entry = next(h for h in self._map(plan, 'd3')['deck_hulls'] if h['id'] == 'd1')
+        self.assertEqual(set(entry), {'id', 'level', 'unit_size', 'rotation', 'hull'})
+        self.assertEqual(set(entry['hull']), {'polygon'})
+        text = repr(entry)
+        for planted in ('planted_room', 'planted_secret', 'Planted Name', 'planted description', 'planted_door'):
+            self.assertNotIn(planted, text)
+
+    # (c) existing fields unchanged ---------------------------------------
+
+    def test_existing_map_keys_and_values_are_unchanged(self):
+        from core.encounter_utils import build_adjacent_decks, normalize_deck_poi
+        plan = _three_deck_plan()
+        response = self._response(plan, 'middle')
+        map_data = response['location_data']['map']
+        self.assertEqual(
+            set(map_data),
+            {'is_multi_deck', 'manifest', 'current_deck', 'current_deck_id', 'adjacent_decks', 'deck_hulls'},
+        )
+        self.assertIs(map_data['is_multi_deck'], True)
+        self.assertEqual(map_data['current_deck_id'], 'middle')
+        middle = next(d for d in plan['decks'] if d['id'] == 'middle')
+        self.assertEqual(map_data['current_deck'], normalize_deck_poi(middle))
+        self.assertEqual(map_data['adjacent_decks'], build_adjacent_decks(plan['decks'], 'middle', {}))
+        self.assertEqual(map_data['manifest']['hull'], plan['hull'])
+        self.assertEqual(map_data['manifest']['total_decks'], 3)
+        self.assertEqual(
+            [d['id'] for d in map_data['manifest']['decks']], ['upper', 'lower', 'middle'])
+
+    def test_collision_plan_keeps_colliding_room_ids_beside_deck_hulls(self):
+        map_data = self._map(_collision_plan(), 'b')
+        self.assertEqual(
+            set(map_data),
+            {'is_multi_deck', 'manifest', 'current_deck', 'current_deck_id',
+             'adjacent_decks', 'colliding_room_ids', 'deck_hulls'},
+        )
+        self.assertEqual(map_data['colliding_room_ids'], ['shared'])
+
+    def test_single_deck_map_keys_are_exactly_the_four_it_had(self):
+        solo = self._map(_deckplan(), 'main_deck', slug='solo')
+        self.assertEqual(set(solo), {'is_multi_deck', 'manifest', 'current_deck', 'current_deck_id'})
+
+    def test_no_new_top_level_payload_key(self):
+        response = self._response(_three_deck_plan(), 'middle')
+        self.assertNotIn('deck_hulls', response)
+        self.assertNotIn('deck_hulls', response['location_data'])
+        self.assertEqual(
+            set(response['location_data']['map']) - {'deck_hulls'},
+            {'is_multi_deck', 'manifest', 'current_deck', 'current_deck_id', 'adjacent_decks'},
+        )
+
+    # malformed input / error path (T-35-22) ------------------------------
+
+    def test_non_list_input_gives_empty_list(self):
+        from core.encounter_utils import build_deck_hulls
+        for bad in (None, 'decks', 5, {'id': 'a'}):
+            self.assertEqual(build_deck_hulls(bad), [])
+
+    def test_unusable_entries_are_skipped_and_usable_ones_kept(self):
+        from core.encounter_utils import build_deck_hulls
+        decks = [
+            None, 'a string', 7,
+            {'level': 1},
+            {'id': 42, 'level': 2},
+            {'id': 'bad_hull', 'level': 3, 'hull': 'not a dict'},
+            {'id': 'odd_level', 'level': 'high'},
+            {'id': 'good', 'level': 4, 'unit_size': 25, 'rotation': 180, 'hull': {'polygon': [[0, 0]]}},
+        ]
+        result = build_deck_hulls(decks)
+        self.assertEqual([e['id'] for e in result], ['bad_hull', 'odd_level', 'good'])
+        self.assertNotIn('hull', result[0])
+        self.assertEqual(result[2], {
+            'id': 'good', 'level': 4, 'unit_size': 25, 'rotation': 180, 'hull': {'polygon': [[0, 0]]},
+        })
+
+    def test_decks_without_rooms_still_count_toward_the_union(self):
+        from core.encounter_utils import build_deck_hulls
+        result = build_deck_hulls([{'id': 'bare', 'hull': {'polygon': [[0, 0], [1, 1]]}}])
+        self.assertEqual(result, [{
+            'id': 'bare', 'level': 1, 'unit_size': 40, 'rotation': 0, 'hull': {'polygon': [[0, 0], [1, 1]]},
+        }])
+
+    def test_unexpected_error_logs_one_warning_and_returns_empty(self):
+        from unittest import mock
+        from core.encounter_utils import build_deck_hulls
+        with mock.patch('core.encounter_utils.ghost_hull', side_effect=TypeError('boom')):
+            with self.assertLogs('core.encounter_utils', level='WARNING') as logs:
+                result = build_deck_hulls([{'id': 'a', 'hull': {'polygon': []}}])
+        self.assertEqual(result, [])
+        self.assertEqual(len(logs.records), 1)
+
+    def test_builder_error_never_breaks_the_payload(self):
+        from unittest import mock
+        import core.encounter_utils as utils
+        real = utils.ghost_hull
+
+        def explode_on_marked_hull(hull):
+            if isinstance(hull, dict) and hull.get('boom'):
+                raise TypeError('boom')
+            return real(hull)
+
+        plan = _three_deck_plan()
+        # The marked deck is the ACTIVE one, so the ghost builder never reads its hull.
+        next(d for d in plan['decks'] if d['id'] == 'middle')['hull'] = {'polygon': [[0, 0]], 'boom': True}
+        with mock.patch('core.encounter_utils.ghost_hull', side_effect=explode_on_marked_hull):
+            with self.assertLogs('core.encounter_utils', level='WARNING'):
+                map_data = self._map(plan, 'middle')
+        self.assertIn('adjacent_decks', map_data)
+        self.assertNotIn('deck_hulls', map_data)
+        self.assertEqual(map_data['current_deck_id'], 'middle')
