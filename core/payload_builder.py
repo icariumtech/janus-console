@@ -10,7 +10,9 @@ broadcast.
 import time
 from pathlib import Path
 from typing import Any
-from core.encounter_utils import build_adjacent_decks, normalize_deck_poi, wire_colliding_room_ids
+from core.encounter_utils import (
+    build_adjacent_decks, build_deck_hulls, normalize_deck_poi, wire_colliding_room_ids,
+)
 from core import encounter_state
 
 _NPC_TTL = 30.0
@@ -180,6 +182,11 @@ class PayloadBuilder:
             adjacent = build_adjacent_decks(decks, current_deck_id, visibility)
             if adjacent:
                 map_dict['adjacent_decks'] = adjacent
+                # Every deck's hull outline only, no rooms (G-35-1, user decision: amends
+                # D-17 for this one field) so the stack step is identical for every active deck.
+                deck_hulls = build_deck_hulls(decks)
+                if deck_hulls:
+                    map_dict['deck_hulls'] = deck_hulls
                 # Ids shared across decks and authored on a sent deck, so the client can
                 # filter the transient exiting ghost too (D-22). Ids only, no hidden ids.
                 colliding = wire_colliding_room_ids(decks, current_deck_id, visibility)

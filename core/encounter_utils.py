@@ -18,6 +18,10 @@ GHOST_RECT_KEYS = ('x', 'y', 'w', 'h', 'chamfer')
 GHOST_CIRCLE_KEYS = ('cx', 'cy', 'r')
 GHOST_HULL_KEYS = ('polygon', 'polygons', 'holes')
 
+# G-35-1: the COMPLETE list of keys a deck-hull entry may carry to a player. No
+# room, door, POI, detail, vent, name or description is ever read from a deck.
+DECK_HULL_ENTRY_KEYS = ('id', 'level', 'unit_size', 'rotation', 'hull')
+
 
 def normalize_deck_poi(deck: dict) -> dict:
     """
@@ -237,6 +241,42 @@ def build_adjacent_decks(
         return ghosts
     except (KeyError, TypeError, AttributeError, ValueError) as exc:
         logger.warning('adjacent decks omitted: %s', exc)
+        return []
+
+
+def build_deck_hulls(decks) -> list:
+    """
+    The player-facing builder for the full-location hull list (G-35-1).
+
+    One NEW dict per deck of the location, in authored order, whichever deck is
+    active: id, level, unit_size, rotation and, only when authored, the
+    allowlisted hull outline. It exists so the stack step is identical for every
+    active deck, and it amends D-17 for this one additive field: it never reads
+    `rooms`, so no hidden-room data can pass through it. A deck without a hull
+    still gets an entry (its unit_size and rotation place the shared hull).
+    Entries that are not dicts with a string id are skipped. An unexpected error
+    is logged at WARNING and yields [] so the payload is still built (T-35-22).
+    """
+    if not isinstance(decks, list):
+        return []
+    try:
+        entries = []
+        for deck in decks:
+            if not isinstance(deck, dict) or not isinstance(deck.get('id'), str):
+                continue
+            entry = {
+                'id': deck['id'],
+                'level': deck.get('level', 1),
+                'unit_size': deck.get('unit_size', 40),
+                'rotation': deck.get('rotation', 0),
+            }
+            hull = ghost_hull(deck.get('hull'))
+            if hull:
+                entry['hull'] = hull
+            entries.append(entry)
+        return entries
+    except (KeyError, TypeError, AttributeError, ValueError) as exc:
+        logger.warning('deck hulls omitted: %s', exc)
         return []
 
 
