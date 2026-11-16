@@ -209,3 +209,13 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 
 Plans:
 - [ ] TBD (run /gsd-plan-phase 36 to break down)
+
+## Backlog
+
+### Phase 999.1: Follow-up — Phase 35 deferred UAT follow-up: Test 8 (BACKLOG)
+
+**Goal:** Resolve the UAT checkpoint deferred during Phase 35 verification
+**Source phase:** 35
+**Deferred at:** 2026-11-16 during /gsd-verify-work 35 session completion
+**Follow-ups:**
+- [ ] Test 8: later follow-up — apply D-20 level swap (lower_deck level 1, main_deck level 2) to live /opt/stacks/janus/data/campaign/ship/deckplan.yaml on icarium (root-only file); D-19 Demeter rename n/a on live (no ships/ dir) (deferred 2026-11-16)
