@@ -36,7 +36,9 @@ Component Inventory: omitted (Tool: none).
 
 Recorded so the planner does not re-open these:
 
-- **D-17 scope.** The no-leak rule (D-08) applies to the new adjacent-deck data only. The existing exposure stays: the full `current_deck` on the active-view stream, `ship_deck_all_decks`, and the public `/api/encounter-map/<slug>/` and `/all-decks/` endpoints all still send hidden-room geometry to players. This is deferred to a backlog phase. The UI does not depend on that path, but the phase summary must state the exposure.
+- **D-17 scope.** The no-leak rule (D-08) applies to the new adjacent-deck data only. The existing exposure stays: the full `current_deck` on the active-view stream, `ship_deck_all_decks`, and the public `/api/encounter-map/<slug>/` and `/all-decks/` endpoints all still send hidden-room geometry to players. This is deferred to a backlog phase. The UI does not depend on that path, but the phase summary must state the exposure. D-17 is knowingly amended for exactly one additive hull-outline field, `deck_hulls` (see "UAT amendment G-35-1" below), by the user's 2026-11-15 decision; the existing exposure and its deferral are unchanged.
+- **UAT amendment G-35-1 (2026-11-15).** After UAT test 2 the user made four decisions. (1) The stack step is no longer a fixed multiple of the unit size: it is the tallest vertical slice through the union of every stacked deck's projected hull plus one grid cell, so no slab overlaps the one a slot away. (2) Upper decks stay filled ghosts with the existing treatment; there is no outline mode. (3) Paint order is unchanged. (4) Shafts between decks are Phase 36. This supersedes Discretion decision 3 and every fixed-step wording elsewhere in this spec. The step is identical for every active deck on the GM map and the player terminal at any deck count, so the player payload also carries `deck_hulls` (plan 35-13). The svg element's box grows only as far as the stack needs (plan 35-12), so a plus or minus 2 stack is not clipped by the svg element (UAT test 4).
+  - **Known limits (G-35-1).** (a) The room-outline stage of `computeStackSpacing` is only the safety net for a location with no hull anywhere (no current multi-deck location is hull-less). It measures the rooms the viewer holds, so a player's step there comes from the active deck and the window with hidden rooms excluded, and in that stage only a GM reveal that enlarges the union changes the step, by a cut. With any hull present the step does not depend on rooms and is identical for every active deck at any deck count. (b) At the 0.5 minimum zoom a neighbouring deck is only partly visible without panning; UAT judges whether that is enough (`MIN_ZOOM` in `usePanZoom.ts` is untouched).
 - **D-19 room ids.** The ghost renderer assumes room ids are unique within a location. No collision handling is added to the UI. The Demeter ids (`vac_suits`, `reactor`, `corridor_2`, `corridor_3`, `corridor_4`) are renamed in the data. The live data directory on icarium (`/opt/stacks/janus/data`) needs the same rename and is outside this repo; flag it in the plan and SUMMARY. Saved reveal state for renamed rooms resets.
 - **D-20 stack direction.** Higher `level` is drawn higher on screen. `lower_deck` in `data/campaign/ship/deckplan.yaml` becomes level 1.
 - **Phase 34 motion row "Deck switch within the same location: no fade and no new reset".** Superseded for the deck-switch motion by D-09 and D-12. Phase 34's rule that a deck switch does not reset pan/zoom and keeps projection and offset still holds.
@@ -58,10 +60,10 @@ Declared values (must be multiples of 4). No new CSS spacing values are introduc
 | overlay inset | 20px | Inherited Phase 34 overlay grid padding (`padding: '20px'` on the four-corner overlay grid in `EncounterMapRenderer.tsx`). Unchanged. Kept as-is because this phase changes no overlay layout. It is a multiple of 4 but not of 8, so it is the one inherited non-8-point value in the scale. |
 
 Exceptions:
-- **Ghost stack step** is an SVG user-unit value, not CSS spacing. Each stack slot is offset vertically by `3 × active unitSize` SVG units (starting value, tuned in UAT). It is one named constant, so it can be changed in a single place.
+- **Ghost stack step** is an SVG user-unit value, not CSS spacing, computed by `computeStackSpacing` (G-35-1). It is the exact tallest vertical slice through the union of the projected hulls (the manifest hull merged with each deck's own hull, each deck projected with its own `unit_size` and `rotation`, under the displayed projection and rotation offset) plus one grid cell (the largest `unit_size` in the stack). If no deck has a hull, the step comes from the projected room outlines (colliding ids dropped from every deck, and for a player only visible rooms). If there are none either, it is the old fixed 3 grid cells (`STACK_STEP_UNITS`, last resort only).
 - Ghost stacking is screen-space vertical only. There is no horizontal offset (D-14: decks stack on the shared grid as drawn).
 - Overlay inset (`20px`, scale row above) and the Phase 34 44px minimum touch targets are unchanged.
-- The `<svg>` container keeps `overflow: hidden`. Ghosts that extend past the container edge are clipped there. This is accepted per D-05.
+- The `<svg>` container keeps `overflow: hidden`. Ghosts that extend past the container edge are clipped there. This is accepted per D-05. The svg element's own box and viewBox grow vertically only as far as the stack needs (see Framing), so the svg element itself does not clip the stack.
 
 ---
 
@@ -152,9 +154,9 @@ Accent reserved for: see above. No hover style is added.
 - **Iso only.** Ghost layers mount only when the broadcast projection is iso. Top-down shows the active deck alone.
 - **Per ghost, draw only:** room floors, room walls, and the merged hull `mergeHulls(manifestHull, ghost.hull)`. Pass the manifest hull object by reference (research P13) so it is not double-drawn.
 - **Ghost projection.** Each ghost projects with its own deck `rotation` and `unit_size`: `buildProjection(displayed.projection, displayed.rotationOffset, ghost.unit_size ?? 40, ghost.rotation ?? 0)`. Under iso, the authored rotation folds into the azimuth (Phase 34 D-15), so every slab has true 30° axes.
-- **Vertical placement.** Slot `s` (0 = active, +1 = one level up) is translated by `translate(0, -s × STEP)`, where `STEP = 3 × active unitSize`. Higher slots move toward negative y (up on screen).
+- **Vertical placement.** Slot `s` (0 = active, +1 = one level up) is translated by `translate(0, -s × STEP)`, with `STEP` from `computeStackSpacing` (tallest vertical slice of the union hull plus one cell), identical whichever deck is active, on both mounts and at any deck count (both measure the full-location hull list: the GM all-decks listing and the player payload's `deck_hulls`); it is recomputed from the displayed projection and rotation offset, so it changes only at the Phase 34 snap at opacity 0 (a running slide is finalized there, nothing tweens between two steps). Higher slots move toward negative y (up on screen).
 - **Paint order.** Draw by descending `|s|` (±2 first, then ±1), active deck last, so the active deck occludes ghosts.
-- **Framing.** Fit-to-view and RESET VIEW frame the active deck only (D-05). The bounding box passed to pan/zoom is computed from the active deck alone. Ghosts may extend past the edges.
+- **Framing.** Fit-to-view and RESET VIEW still frame the active deck only (D-05). The svg element's box and viewBox height grow symmetrically about the active deck, only as far as the stack needs (radius `min(2, decks − 1)`, capped at 12 times the active band, `stackMarginMultiplier`), so the fit scale and centre are unchanged and a deck switch does not pan the camera (D-09); locations of two decks keep the 4× box. The `usePanZoom` origin follows the svg's top offset. Only the container's own edge clips ghosts.
 - **Pan/zoom on deck switch.** Unchanged from today: a deck switch does not reset pan/zoom (research Q8).
 
 ### Ghost content by viewer (D-06, D-07, D-18)
@@ -167,6 +169,8 @@ Accent reserved for: see above. No hover style is added.
 Both viewers: the faded hull (D-04) always shows. Exterior hull details are excluded from ghosts (D-03 read strictly; Discretion 13).
 
 Player payload fields for ghost rooms are an allowlist (`id`, shape and polygon fields, `holes`, and what floors and walls need). Doors, POIs, vents, room `details`, tokens and labels are never sent on ghost data.
+
+The player payload also carries `deck_hulls`: the id, level, `unit_size`, `rotation` and hull outline of every deck of the location, never rooms, doors, POIs or any room geometry (G-35-1, plan 35-13).
 
 ### Ghost interaction (D-15)
 
@@ -224,7 +228,7 @@ Player payload fields for ghost rooms are an allowlist (`id`, shape and polygon 
 
 ## UI Considerations
 
-Applicable state considerations resolved: 22 covered, 1 backstop, 0 unresolved (probe re-run 2026-10-24: all 16 probe categories mapped; E3 deck-switch motion unclassified by the prose heuristic, covered by the race / reduced-motion rows).
+Applicable state considerations resolved: 25 covered, 1 backstop, 0 unresolved (probe re-run 2026-10-24: all 16 probe categories mapped; E3 deck-switch motion unclassified by the prose heuristic, covered by the race / reduced-motion rows).
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
@@ -234,11 +238,14 @@ Applicable state considerations resolved: 22 covered, 1 backstop, 0 unresolved (
 | error | Adjacent-deck data missing or malformed | ✅ covered | Active deck renders alone. No toast, no copy (see Copywriting). |
 | partial | Ghost deck with no deck-specific hull | ✅ covered | Draws the shared location hull only, at ghost opacity. |
 | partial | Ghost deck with no `rotation` or `unit_size` | ✅ covered | Defaults `0` and `40`, matching the active deck's defaults. |
-| overflow | Ghosts beyond the svg box or container | ✅ covered | Ghosts are clipped at the container edge (`overflow: hidden`). Accepted per D-05. UAT verifies the 4× margin covers ±1 at real ship sizes; `overflow="visible"` is the fallback if not (research P8). |
+| partial | A location whose decks have no hull anywhere | ✅ covered | The step comes from the projected room outlines of the decks held (fog and colliding ids applied), then the fixed 3-cell step. See Known limits (G-35-1). |
+| overflow | Ghosts beyond the svg box or container | ✅ covered | The svg box now covers the stack extent (`stackMarginMultiplier`); only the container's own edge clips ghosts, accepted per D-05. The growth is capped at 12 times the active band for malformed geometry. UAT verifies at real ship sizes; `overflow="visible"` is the fallback if not (research P8). |
 | zero-one-many | Projection × offset combinations | ✅ covered | Ghosts project with the active projection and offset. Iso stack holds at all four offsets (Phase 34 ISO-05). |
 | populated | Two-deck ship (demeter), patrol and campaign mounts | ✅ covered | Normal state is the Layout contract: ghost ±1 visible, ±2 when present, active interactive. |
 | race | Rapid deck switches | ✅ covered | Each request replans from displayed positions. Settles on final slots with no stuck opacity (D-13). |
 | race | Rotation or projection change during a slide | ✅ covered | Rotation finalizes the stack at the snap step (opacity 0). Projection cuts and kills the slide. |
+| race | Rotation or projection change while the step is recomputed (G-35-1) | ✅ covered | The step and the vertical margin are computed from the displayed values in the same pass, so they change only at the snap at opacity 0; the slide is finalized there, and the viewBox and box never change mid-slide. |
+| overflow | Runaway ghost geometry (huge or far hull) | ✅ covered | The vertical growth is capped at 12 times the active band (`STACK_MARGIN_MULTIPLIER_MAX`); non-finite input returns the normal 4× margin. The fit scale and centre are unchanged by the cap (T-35-20). |
 | race | Location change during a slide | ✅ covered | Cut. The stack timeline is killed and the ghost set replaced. |
 | race | Deck switch during a token or POI drag | ✅ covered | Drag cancelled, item returns to its pre-drag cell (extends D-18; Discretion 11). |
 | race | Deck switch during a rotation fade (top-down) | ✅ covered | Single owner of the wrapper: kill and continue from the current opacity. |
@@ -269,11 +276,11 @@ Calls made in this contract where CONTEXT.md left the choice open or where this 
 |---|----------|-----------|
 | 1 | Ghost group opacity ±1 = 0.5, ±2 = 0.25 (not the research sketch's 0.35 / 0.18) | Hull and wall tokens sit at about 1.19:1 against the background. Lower values would make the ±1 slab effectively invisible, contradicting D-02 "clearly visible". UAT-tunable. |
 | 2 | Ghosts reuse the active deck's tokens and stroke widths; opacity is on the group | "A faded copy" (D-04) means no new colors. Group opacity avoids double-alpha on overlapping walls and floors. |
-| 3 | Stack step `3 × active unitSize` SVG units, one constant, sign flip-able | Starting value only; the shared-grid geometry (D-14) must be checked in UAT. Higher level is up (D-20). |
+| 3 | Stack step is the exact tallest vertical slice of the union hull plus one cell (G-35-1, user decision after UAT); the 3 × unit constant (`STACK_STEP_UNITS`) is kept only as the last-resort fallback | The fixed step overlapped every slab on the shared grid (D-14). Higher level is up (D-20), sign flip-able in one place. |
 | 4 | Stack slide 700ms, GSAP `power2.inOut` | D-10 fixes the duration; the ease is the research A2 default. Cosmetic, UAT-tunable. |
 | 5 | Crossfade on the same timeline and ease as the slide | Keeps the old and new deck fades locked to the slide; no second timing to tune. |
 | 6 | Top-down deck switch reuses `FADE_OUT_SECONDS` / `FADE_IN_SECONDS` (0.2 / 0.2) and their eases | D-12 says "matching the Phase 34 rotation fade (150–250ms)". Reusing the constants keeps one fade rhythm. |
-| 7 | Paint order: descending `\|slot\|`, active last | Active deck must occlude ghosts. Shared-grid overlap is expected in iso. |
+| 7 | Paint order: descending `\|slot\|`, active last | The active deck still occludes ghosts during the slide; at rest the slabs no longer overlap (G-35-1). |
 | 8 | Stack on all broadcast-mirroring mounts except the StatusSection thumbnail; no stack in the editor preview | D-15 and CONTEXT name thumbnails and mirrors; research Q7 allows the status thumbnail to stay single-deck (`ship_deck_*` path). The editor preview is a private local view (Phase 34 D-17, research A6). |
 | 9 | Rotation during a slide finalizes the stack at the snap step | Keeps Phase 34's snap-at-opacity-0 rule; avoids a visible pop. |
 | 10 | `LevelIndicator` swaps at t = 0 in both projections, no animation | It is chrome, not map content; it should not lag the controls. |
