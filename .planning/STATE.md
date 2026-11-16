@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Better Deckplans
 current_phase: 35
 current_phase_name: Stacked Deck View with Animated Transitions
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 35-13-PLAN.md
-last_updated: "2026-11-15T23:58:43.034Z"
+stopped_at: Completed 35-11-PLAN.md
+last_updated: "2026-11-16T00:05:54.512Z"
 last_activity: 2026-11-15
 last_activity_desc: Phase 35 execution started
-state_head: 786fb2727ad7fa08fa909f7553a34ec530df577e
+state_head: dd5186fea1cb296de178ddb1cc9b0f50f5ecce1c
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 36
-  completed_plans: 34
+  completed_plans: 35
   percent: 75
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-10-16)
 ## Current Position
 
 Phase: 35 (Stacked Deck View with Animated Transitions) — EXECUTING
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 13
 Status: Ready to execute
 Last activity: 2026-11-15 — Phase 35 execution started
@@ -89,8 +89,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-11-15T23:58:42.814Z
-Stopped at: Completed 35-13-PLAN.md
+Last session: 2026-11-16T00:05:54.280Z
+Stopped at: Completed 35-11-PLAN.md
 Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 
 ## Performance Metrics
@@ -131,6 +131,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 | Phase 35 P09 | 16 min | 2 tasks | 4 files |
 | Phase 35 P10 | 14min | 2 tasks | 4 files |
 | Phase 35 P13 | 4min | 2 tasks | 9 files |
+| Phase 35 P11 | 40min | 2 tasks | 7 files |
 
 ## Operator Next Steps
 
@@ -171,6 +172,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 - [Phase 35]: D-22 (interim safeguard): colliding room ids dropped from every ghost layer, including the transient exiting ghost, on GM and player paths — Deliberate exception to D-18; inert once ids are unique (D-19 plus manual icarium rename)
 - [Phase 35]: 35-10: dropCollidingRooms returns non-array-rooms decks unchanged (WR-04 closed); TokenLayer unmount releases tokenTouchActive only when a drag is in progress
 - [Phase 35]: 35-13: D-17 amended for the additive location_data.map.deck_hulls field only (hull outline, unit_size, rotation of every deck, never rooms); emitted only when adjacent_decks is
+- [Phase 35]: 35-11: stack step = exact tallest vertical slice of the full-location union hull plus one cell (hull, then room outlines, then fixed 90); computed from displayed projection/offset so it changes only at the orientation snap
 
 ### Blockers
 
