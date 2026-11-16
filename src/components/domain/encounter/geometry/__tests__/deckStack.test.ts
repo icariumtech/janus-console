@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  STACK_MARGIN_MULTIPLIER_MAX,
   STACK_SLIDE_EASE,
   STACK_SLIDE_SECONDS,
   computeStackSpacing,
@@ -9,6 +10,7 @@ import {
   restValues,
   slotOffsetY,
   stackLayers,
+  stackMarginMultiplier,
   stackStepY,
   verticalClearance,
   type LayerValues,
@@ -673,5 +675,77 @@ describe('planStackTween', () => {
     const input = { prev: layers([['A', 0], ['B', 1]]), next: layers([['B', 0], ['A', -1]]), stepY: STEP };
     expect(planStackTween({ ...input })).toEqual(planStackTween({ ...input }));
     expect(Object.keys(planStackTween(input)).sort()).toEqual(['ease', 'seconds', 'tweens']);
+  });
+});
+
+describe('stackMarginMultiplier (G-35-1: the svg box grows only as far as the stack needs)', () => {
+  // The active band runs -20 to 120 (height 140); the union bounds 0 to 100; step 130; padding 10; base 4.
+  const input = {
+    bounds: { minY: 0, maxY: 100 },
+    stepY: 130,
+    deckCount: 3,
+    band: { top: -20, bottom: 120 },
+    pad: 10,
+    base: 4,
+  };
+
+  it('is exported with a cap of 12', () => {
+    expect(STACK_MARGIN_MULTIPLIER_MAX).toBe(12);
+  });
+
+  it('grows to cover a plus or minus 2 reach: (140 + 2 * (240 + 10)) / 140', () => {
+    expect(stackMarginMultiplier(input)).toBeCloseTo((140 + 2 * (240 + 10)) / 140, 10);
+    expect(stackMarginMultiplier(input)).toBeCloseTo(4.5714, 4);
+  });
+
+  it('uses the radius min(2, deckCount - 1): two decks need 2.714, below the base, so the base stays', () => {
+    expect(stackMarginMultiplier({ ...input, deckCount: 2 })).toBe(4);
+    expect(stackMarginMultiplier({ ...input, deckCount: 1 })).toBe(4);
+    expect(stackMarginMultiplier({ ...input, deckCount: 0 })).toBe(4);
+  });
+
+  it('gives the base when there are no bounds', () => {
+    expect(stackMarginMultiplier({ ...input, bounds: null })).toBe(4);
+  });
+
+  it('lets the larger side decide and stays symmetric: bounds -500 to 100', () => {
+    expect(stackMarginMultiplier({ ...input, bounds: { minY: -500, maxY: 100 } })).toBeCloseTo(
+      (140 + 2 * (740 + 10)) / 140,
+      10,
+    );
+    expect(stackMarginMultiplier({ ...input, bounds: { minY: -500, maxY: 100 } })).toBeCloseTo(11.4286, 4);
+  });
+
+  it('is capped at STACK_MARGIN_MULTIPLIER_MAX for huge bounds or a huge step', () => {
+    expect(stackMarginMultiplier({ ...input, bounds: { minY: 0, maxY: 1e6 } })).toBe(STACK_MARGIN_MULTIPLIER_MAX);
+    expect(stackMarginMultiplier({ ...input, stepY: 1e9 })).toBe(STACK_MARGIN_MULTIPLIER_MAX);
+  });
+
+  it('returns the base and never throws for non-finite input or an empty band', () => {
+    const bad = [
+      { ...input, stepY: NaN },
+      { ...input, stepY: Infinity },
+      { ...input, pad: NaN },
+      { ...input, pad: Infinity },
+      { ...input, bounds: { minY: NaN, maxY: 100 } },
+      { ...input, bounds: { minY: 0, maxY: Infinity } },
+      { ...input, band: { top: NaN, bottom: 120 } },
+      { ...input, band: { top: -20, bottom: Infinity } },
+      { ...input, band: { top: 10, bottom: 10 } },
+      { ...input, band: { top: 10, bottom: -10 } },
+    ];
+    for (const b of bad) expect(stackMarginMultiplier(b)).toBe(4);
+  });
+
+  it('never drops below the base and never exceeds the larger of the base and the cap', () => {
+    for (const stepY of [0, 1, 50, 130, 1e3, 1e6]) {
+      for (const deckCount of [0, 1, 2, 3, 9]) {
+        const m = stackMarginMultiplier({ ...input, stepY, deckCount });
+        expect(m).toBeGreaterThanOrEqual(4);
+        expect(m).toBeLessThanOrEqual(STACK_MARGIN_MULTIPLIER_MAX);
+      }
+    }
+    // A base above the cap is returned as is, never reduced.
+    expect(stackMarginMultiplier({ ...input, base: 20 })).toBe(20);
   });
 });

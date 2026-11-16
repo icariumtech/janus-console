@@ -379,8 +379,23 @@ function svgViewBox(c: HTMLElement): string | null {
   return c.querySelector('svg.encounter-map-renderer__svg')!.getAttribute('viewBox');
 }
 
-describe('ghosts never change framing (D-05)', () => {
-  it('keeps the svg viewBox string identical with and without a stack, even for a far-off ghost', async () => {
+describe('ghosts frame the active deck (D-05, G-35-1)', () => {
+  const viewBoxNumbers = (c: HTMLElement) => svgViewBox(c)!.split(' ').map(Number);
+
+  it('keeps the svg viewBox string identical with and without a stack when the ghost sits inside the manifest hull', async () => {
+    const near = ghostDeck({
+      id: 'near',
+      level: 2,
+      hull: { polygons: [[[0, 0], [2, 0], [2, 2], [0, 2]]] },
+      rooms: [{ id: 'near1', rects: [{ x: 0, y: 0, w: 2, h: 2 }] }],
+    });
+    const without = await mountStack({ hull: { polygon: SQUARE } });
+    const withStack = await mountStack({ hull: { polygon: SQUARE }, deckStack: stackOf([near]) });
+    expect(withStack.c.querySelectorAll('[data-ghost-deck]').length).toBe(1);
+    expect(svgViewBox(withStack.c)).toBe(svgViewBox(without.c));
+  });
+
+  it('keeps the viewBox centre and width for a far-off ghost; only the height grows, to the cap', async () => {
     const farGhost = ghostDeck({
       id: 'far',
       level: 2,
@@ -390,7 +405,13 @@ describe('ghosts never change framing (D-05)', () => {
     const without = await mountStack({ hull: { polygon: SQUARE } });
     const withStack = await mountStack({ hull: { polygon: SQUARE }, deckStack: stackOf([farGhost]) });
     expect(withStack.c.querySelectorAll('[data-ghost-deck]').length).toBe(1);
-    expect(svgViewBox(withStack.c)).toBe(svgViewBox(without.c));
+    const [x0, y0, w0, h0] = viewBoxNumbers(without.c);
+    const [x1, y1, w1, h1] = viewBoxNumbers(withStack.c);
+    expect(x1).toBeCloseTo(x0, 6);
+    expect(w1).toBeCloseTo(w0, 6);
+    expect(y1 + h1 / 2).toBeCloseTo(y0 + h0 / 2, 6);
+    // The no-stack height is 4 times the band; the cap is 12 times the band.
+    expect(h1).toBeCloseTo((h0 * 12) / 4, 6);
   });
 });
 

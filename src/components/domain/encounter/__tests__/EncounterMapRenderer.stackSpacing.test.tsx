@@ -1,4 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { parse as parseYaml } from 'yaml';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import gsap from 'gsap';
@@ -13,6 +16,7 @@ import type {
   HullDef,
 } from '../../../../types/encounterMap';
 import type { ViewOrientation } from '../geometry/viewOrientation';
+import { toDeckHullEntry, verticalClearance } from '../geometry/deckStack';
 import { FADE_OUT_SECONDS } from '../viewTransition';
 import { buildGmDeckStack } from '../../../gm/views/gmDeckStack';
 import type { DeckWithRooms } from '../../../../services/encounterApi';
@@ -105,7 +109,8 @@ function playerStack(
 
 interface Props {
   active: string;
-  stack: DeckStackInput;
+  /** Undefined renders the same deck with no stack (the baseline of the svg box tests). */
+  stack?: DeckStackInput;
   view?: ViewOrientation;
   isGM?: boolean;
   /** The manifest hull: the default square, a custom hull, or null for none. */
@@ -498,4 +503,359 @@ describe('G-35-1 the step follows the displayed view (D-13)', () => {
       expect(m.c.querySelectorAll('[data-stack-layer]')[2].getAttribute('data-stack-layer')).toBe('d1');
     }
   });
+});
+
+// ---------------------------------------------------------------------------
+// Plan 35-12: stackMarginMultiplier on the measured svg box (G-35-1, UAT test 4).
+// The container is 800 by 600 through clientWidth and clientHeight stubs. Closed forms:
+// U = 30 * 0.5 * SQRT1_2; the manifest square of 14 cells projects to y 0 to 28 * U; the
+// active band with 2 cells of padding runs from -4 * U to 32 * U (height 36 * U).
+// ---------------------------------------------------------------------------
+
+const CW = 800;
+const CH = 600;
+const U = UNIT * 0.5 * Math.SQRT1_2;
+const SQ14: HullDef = { polygon: sq(14) };
+const STEP14 = 28 * U + UNIT;
+const PAD = 2 * UNIT;
+const BAND_CENTRE = 14 * U;
+
+interface Geo {
+  viewBox: string;
+  vb: { x: number; y: number; w: number; h: number };
+  box: { left: number; top: number; width: number; height: number };
+  transform: string;
+  pan: { x: number; y: number; zoom: number };
+  fit: number;
+  centreY: number;
+}
+
+function geometry(c: HTMLElement): Geo {
+  const svg = c.querySelector('svg.encounter-map-renderer__svg') as SVGSVGElement;
+  const viewBox = svg.getAttribute('viewBox')!;
+  const [x, y, w, h] = viewBox.split(' ').map(Number);
+  const px = (v: string) => parseFloat(v);
+  const box = {
+    left: px(svg.style.left),
+    top: px(svg.style.top),
+    width: px(svg.style.width),
+    height: px(svg.style.height),
+  };
+  const transform = svg.style.transform;
+  const m = /translate\((-?[\d.e+-]+)px, (-?[\d.e+-]+)px\) scale\(([\d.e+-]+)\)/.exec(transform);
+  const pan = m ? { x: Number(m[1]), y: Number(m[2]), zoom: Number(m[3]) } : { x: NaN, y: NaN, zoom: NaN };
+  return {
+    viewBox,
+    vb: { x, y, w, h },
+    box,
+    transform,
+    pan,
+    fit: Math.min(box.width / w, box.height / h),
+    centreY: y + h / 2,
+  };
+}
+
+const wheelAt = (c: HTMLElement, clientX: number, clientY: number, deltaY: number) =>
+  act(async () => {
+    const container = c.querySelector('.encounter-map-renderer')!;
+    container.dispatchEvent(new WheelEvent('wheel', { deltaY, clientX, clientY, bubbles: true, cancelable: true }));
+  });
+
+const resetButton = (c: HTMLElement) => c.querySelector('.encounter-map__reset-btn') as HTMLElement | null;
+
+describe('stackMarginMultiplier on the measured svg box (G-35-1)', () => {
+  let savedW: PropertyDescriptor | undefined;
+  let savedH: PropertyDescriptor | undefined;
+  beforeAll(() => {
+    savedW = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    savedH = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => CW });
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => CH });
+  });
+  afterAll(() => {
+    // The inherited Element getters return once the own properties are gone.
+    if (savedW) Object.defineProperty(HTMLElement.prototype, 'clientWidth', savedW);
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth;
+    if (savedH) Object.defineProperty(HTMLElement.prototype, 'clientHeight', savedH);
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientHeight;
+  });
+
+  const three = (active: string): Props => ({ active, hull: SQ14, stack: playerStack(active, ALL3) });
+  const noStack = (active: string): Props => ({ active, hull: SQ14 });
+
+  it('W1: the viewBox covers the whole plus or minus 2 stack, and the active deck stays framed', async () => {
+    const stacked = geometry((await mount(three('b'))).c);
+    const base = geometry((await mount(noStack('b'))).c);
+    // The band centre and the baseline (4 times the band) are the closed forms of the fixture.
+    expect(base.centreY).toBeCloseTo(BAND_CENTRE, 6);
+    expect(base.vb.h).toBeCloseTo(4 * 36 * U, 6);
+
+    const needTop = 0 - 2 * STEP14 - PAD;
+    const needBottom = 28 * U + 2 * STEP14 + PAD;
+    expect(stacked.vb.y).toBeLessThanOrEqual(needTop + 1e-6);
+    expect(stacked.vb.y + stacked.vb.h).toBeGreaterThanOrEqual(needBottom - 1e-6);
+    expect(stacked.vb.h).toBeGreaterThan(base.vb.h);
+
+    // D-05: framing is the active deck's.
+    expect(stacked.centreY).toBeCloseTo(BAND_CENTRE, 6);
+    expect(stacked.vb.x).toBeCloseTo(base.vb.x, 6);
+    expect(stacked.vb.w).toBeCloseTo(base.vb.w, 6);
+    expect(stacked.fit).toBeCloseTo(base.fit, 6);
+    expect(stacked.box.left).toBe(base.box.left);
+    expect(stacked.box.width).toBe(base.box.width);
+    expect(stacked.box.left + stacked.box.width / 2).toBeCloseTo(CW / 2, 6);
+    expect(stacked.box.top + stacked.box.height / 2).toBeCloseTo(CH / 2, 6);
+    expect(stacked.box.height).toBeGreaterThan(base.box.height);
+  });
+
+  it('W2: a stack that needs no more than 4 times the band leaves the viewBox and the box untouched', async () => {
+    const two = await mount({ active: 'b', hull: SQ14, stack: playerStack('b', ['a', 'b']) });
+    expect(two.c.querySelectorAll('[data-ghost-deck]')).toHaveLength(1);
+    const stacked = geometry(two.c);
+    const base = geometry((await mount(noStack('b'))).c);
+    expect(stacked.viewBox).toBe(base.viewBox);
+    expect(stacked.box).toEqual(base.box);
+  });
+
+  it('W3: a ghost with a 100-cell hull 900 cells away widens the viewBox to the cap and no further', async () => {
+    const farHull: HullDef = { polygon: [[900, 900], [1000, 900], [1000, 1000], [900, 1000]] };
+    const far: GhostDeck = {
+      id: 'far',
+      level: 2,
+      rotation: 0,
+      unit_size: UNIT,
+      hull: farHull,
+      rooms: [{ id: 'far_r', rects: [{ x: 900, y: 900, w: 2, h: 2 }] }],
+    };
+    const stack: DeckStackInput = {
+      activeDeckId: 'a',
+      activeLevel: 1,
+      decks: [far],
+      deckHulls: [deckHullEntry('a'), { id: 'far', level: 2, unit_size: UNIT, rotation: 0, hull: farHull }],
+    };
+    const stacked = geometry((await mount({ active: 'a', hull: SQ14, stack })).c);
+    const base = geometry((await mount(noStack('a'))).c);
+    // The baseline height is 4 times the band, the cap 12 times the band.
+    expect(stacked.vb.h).toBeCloseTo(3 * base.vb.h, 6);
+    expect(stacked.box.height).toBeCloseTo(3 * base.box.height, 6);
+    expect(stacked.centreY).toBeCloseTo(base.centreY, 6);
+    expect(stacked.vb.x).toBeCloseTo(base.vb.x, 6);
+    expect(stacked.vb.w).toBeCloseTo(base.vb.w, 6);
+    expect(stacked.fit).toBeCloseTo(base.fit, 6);
+  });
+
+  it('W4: a wheel zoom at the container centre keeps the point under the cursor fixed, with and without the stack', async () => {
+    for (const props of [three('b'), noStack('b')]) {
+      const m = await mount(props);
+      const before = geometry(m.c);
+      expect(before.pan).toEqual({ x: 0, y: 0, zoom: 1 });
+      await wheelAt(m.c, CW / 2, CH / 2, -100);
+      const after = geometry(m.c);
+      expect(after.pan.zoom).toBeCloseTo(1.1, 6);
+      // Read from the svg's own box, so the expectation does not use the code's margin.
+      expect(after.pan.x).toBeCloseTo(-0.1 * (before.box.width / 2), 2);
+      expect(after.pan.y).toBeCloseTo(-0.1 * (before.box.height / 2), 2);
+    }
+  });
+
+  it('W5: RESET VIEW returns to pan 0 and zoom 1 with the same box and viewBox', async () => {
+    const m = await mount(three('b'));
+    const before = geometry(m.c);
+    await wheelAt(m.c, CW / 2, CH / 2, -100);
+    const button = resetButton(m.c);
+    expect(button).not.toBeNull();
+    await act(async () => {
+      button!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+    const after = geometry(m.c);
+    expect(after.transform).toBe('translate(0px, 0px) scale(1)');
+    expect(after.viewBox).toBe(before.viewBox);
+    expect(after.box).toEqual(before.box);
+  });
+
+  it('W6: a deck switch keeps the viewBox and the box (the camera does not pan)', async () => {
+    const m = await mount(three('a'));
+    const first = geometry(m.c);
+    expect(first.vb.h).toBeGreaterThan(0);
+    for (const active of ['b', 'c', 'a']) {
+      await m.render(three(active));
+      const g = geometry(m.c);
+      expect(g.viewBox, `active ${active}`).toBe(first.viewBox);
+      expect(g.box, `active ${active}`).toEqual(first.box);
+      await finishSlide();
+    }
+  });
+
+  it('W7: top-down ignores the stack entirely', async () => {
+    const TOP: ViewOrientation = { projection: 'top-down', rotationOffset: 0 };
+    const stacked = geometry((await mount({ ...three('b'), view: TOP })).c);
+    const base = geometry((await mount({ ...noStack('b'), view: TOP })).c);
+    expect(stacked.viewBox).toBe(base.viewBox);
+    expect(stacked.box).toEqual(base.box);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// W8: the real ships. A two-deck stack on Demeter, the campaign ship and the patrol
+// gunboat needs less than 4 times the band, so the box and viewBox must not change.
+// ---------------------------------------------------------------------------
+
+const REPO_ROOT = resolve(__dirname, '../../../../..');
+
+interface RealDeck {
+  id: string;
+  name?: string;
+  level: number;
+  unit_size?: number;
+  rotation?: number;
+  hull?: HullDef;
+  rooms?: unknown[];
+  doors?: unknown[];
+}
+interface RealDoc {
+  unit_size?: number;
+  rotation?: number;
+  hull?: HullDef;
+  decks: RealDeck[];
+}
+
+function loadShip(rel: string) {
+  const doc = parseYaml(readFileSync(resolve(REPO_ROOT, rel), 'utf-8')) as RealDoc;
+  const decks = doc.decks.map((d) => ({
+    ...d,
+    level: Number(d.level),
+    unit_size: d.unit_size ?? doc.unit_size ?? 40,
+    rotation: d.rotation ?? doc.rotation ?? 0,
+  }));
+  return { manifestHull: doc.hull, decks };
+}
+
+/** Test-local copy of the iso projection's y: unit * sin(30 deg) * (sin r * gx + cos r * gy), r = 45 + offset + rotation. */
+function isoY(unit: number, offset: number, rotation: number, gx: number, gy: number) {
+  const r = ((45 + offset + rotation) * Math.PI) / 180;
+  return unit * 0.5 * (Math.sin(r) * gx + Math.cos(r) * gy);
+}
+
+const polygonsOf = (hull: HullDef | undefined): [number, number][][] => {
+  const h = hull as { polygon?: [number, number][]; polygons?: [number, number][][] } | undefined;
+  if (!h) return [];
+  return [...(h.polygon ? [h.polygon] : []), ...(h.polygons ?? [])];
+};
+
+const REAL_SHIPS = [
+  'data/ships/demeter/deckplan.yaml',
+  'data/campaign/ship/deckplan.yaml',
+  'data/ships/patrol_gunboat/deckplan.yaml',
+];
+
+describe('stackMarginMultiplier on the real ships (G-35-1, UAT test 4)', () => {
+  let savedW: PropertyDescriptor | undefined;
+  let savedH: PropertyDescriptor | undefined;
+  beforeAll(() => {
+    savedW = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    savedH = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => CW });
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => CH });
+  });
+  afterAll(() => {
+    if (savedW) Object.defineProperty(HTMLElement.prototype, 'clientWidth', savedW);
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth;
+    if (savedH) Object.defineProperty(HTMLElement.prototype, 'clientHeight', savedH);
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientHeight;
+  });
+
+  async function mountReal(
+    ship: ReturnType<typeof loadShip>,
+    activeIndex: number,
+    offset: 0 | 90 | 180 | 270,
+    withStack: boolean,
+  ) {
+    const active = ship.decks[activeIndex];
+    const other = ship.decks[1 - activeIndex];
+    const mapData = {
+      name: active.name ?? active.id,
+      deck_id: active.id,
+      unit_size: active.unit_size,
+      rotation: active.rotation,
+      ...(active.hull ? { hull: active.hull } : {}),
+      rooms: active.rooms ?? [],
+      doors: active.doors ?? [],
+    } as unknown as GridEncounterMapData;
+    const stack: DeckStackInput = {
+      activeDeckId: active.id,
+      activeLevel: active.level,
+      decks: [
+        {
+          id: other.id,
+          name: other.name,
+          level: other.level,
+          rotation: other.rotation,
+          unit_size: other.unit_size,
+          ...(other.hull ? { hull: other.hull } : {}),
+          rooms: other.rooms ?? [],
+        } as unknown as GhostDeck,
+      ],
+      deckHulls: ship.decks.map((d) => toDeckHullEntry(d)),
+    };
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    mounted.push({ root, container });
+    await act(async () =>
+      root.render(
+        <EncounterMapRenderer
+          mapData={mapData}
+          hull={ship.manifestHull}
+          currentLevel={active.level}
+          totalLevels={ship.decks.length}
+          viewOrientation={{ projection: 'iso', rotationOffset: offset }}
+          locationKey="ship"
+          deckStack={withStack ? stack : undefined}
+        />,
+      ),
+    );
+    return container;
+  }
+
+  for (const rel of REAL_SHIPS) {
+    it(`W8: ${rel} keeps its viewBox and box at all four offsets, and the 4x viewBox covers the stack`, async () => {
+      const ship = loadShip(rel);
+      expect(ship.decks).toHaveLength(2);
+      for (const activeIndex of [0, 1]) {
+        for (const offset of [0, 90, 180, 270] as const) {
+          const label = `${rel} active ${ship.decks[activeIndex].id} offset ${offset}`;
+          const stackedC = await mountReal(ship, activeIndex, offset, true);
+          expect(stackedC.querySelectorAll('[data-ghost-deck]'), label).toHaveLength(1);
+          const stacked = geometry(stackedC);
+          const base = geometry(await mountReal(ship, activeIndex, offset, false));
+          expect(stacked.viewBox, label).toBe(base.viewBox);
+          expect(stacked.box, label).toEqual(base.box);
+          expect(stacked.fit, label).toBeCloseTo(base.fit, 9);
+          expect(stacked.centreY, label).toBeCloseTo(base.centreY, 9);
+
+          // The stack extent, computed here from the real hulls with a test-local projection.
+          // x is needed too (verticalClearance slices by column): same local formula.
+          const withX = ship.decks.flatMap((d) =>
+            [...polygonsOf(ship.manifestHull), ...polygonsOf(d.hull)].map((poly) =>
+              poly.map(([gx, gy]) => {
+                const r = ((45 + offset + d.rotation) * Math.PI) / 180;
+                return {
+                  x: d.unit_size * Math.cos((30 * Math.PI) / 180) * (Math.cos(r) * gx - Math.sin(r) * gy),
+                  y: isoY(d.unit_size, offset, d.rotation, gx, gy),
+                };
+              }),
+            ),
+          );
+          const unit = Math.max(...ship.decks.map((d) => d.unit_size));
+          const step = verticalClearance(withX) + unit;
+          const ys = withX.flat().map((p) => p.y);
+          const pad = 2 * ship.decks[activeIndex].unit_size;
+          const top = Math.min(...ys) - step - pad;
+          const bottom = Math.max(...ys) + step + pad;
+          expect(top, label).toBeGreaterThanOrEqual(base.vb.y - 1e-6);
+          expect(bottom, label).toBeLessThanOrEqual(base.vb.y + base.vb.h + 1e-6);
+        }
+      }
+    }, 120_000);
+  }
 });
