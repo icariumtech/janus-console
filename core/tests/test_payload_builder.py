@@ -770,6 +770,19 @@ class DeckHullsPayloadTests(TestCase):
             'id': 'good', 'level': 4, 'unit_size': 25, 'rotation': 180, 'hull': {'polygon': [[0, 0]]},
         })
 
+    def test_non_numeric_level_unit_size_and_rotation_fall_back_to_defaults(self):
+        from core.encounter_utils import build_deck_hulls
+        decks = [
+            {'id': 'dict_level', 'level': {'secret': 'gm only'}, 'unit_size': ['x'], 'rotation': {'a': 1}},
+            {'id': 'bool_and_null', 'level': True, 'unit_size': True, 'rotation': None},
+            {'id': 'non_finite', 'level': float('nan'), 'unit_size': float('inf'), 'rotation': 'ninety'},
+            {'id': 'valid', 'level': 3, 'unit_size': 12.5, 'rotation': -90},
+        ]
+        result = build_deck_hulls(decks)
+        for entry in result[:3]:
+            self.assertEqual((entry['level'], entry['unit_size'], entry['rotation']), (1, 40, 0))
+        self.assertEqual((result[3]['level'], result[3]['unit_size'], result[3]['rotation']), (3, 12.5, -90))
+
     def test_decks_without_rooms_still_count_toward_the_union(self):
         from core.encounter_utils import build_deck_hulls
         result = build_deck_hulls([{'id': 'bare', 'hull': {'polygon': [[0, 0], [1, 1]]}}])

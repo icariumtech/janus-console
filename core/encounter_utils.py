@@ -4,6 +4,7 @@ the SSE payload builder.
 """
 import copy
 import logging
+import math
 
 logger = logging.getLogger(__name__)
 
@@ -244,6 +245,13 @@ def build_adjacent_decks(
         return []
 
 
+def _finite_number(value, default):
+    """`value` when it is a finite int/float (bool excluded), else `default`."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return default
+    return value if math.isfinite(value) else default
+
+
 def build_deck_hulls(decks) -> list:
     """
     The player-facing builder for the full-location hull list (G-35-1).
@@ -254,6 +262,8 @@ def build_deck_hulls(decks) -> list:
     active deck, and it amends D-17 for this one additive field: it never reads
     `rooms`, so no hidden-room data can pass through it. A deck without a hull
     still gets an entry (its unit_size and rotation place the shared hull).
+    level, unit_size and rotation are coerced to finite numbers, falling back to
+    1, 40 and 0, so authored non-numeric data never reaches a player.
     Entries that are not dicts with a string id are skipped. An unexpected error
     is logged at WARNING and yields [] so the payload is still built (T-35-22).
     """
@@ -266,9 +276,9 @@ def build_deck_hulls(decks) -> list:
                 continue
             entry = {
                 'id': deck['id'],
-                'level': deck.get('level', 1),
-                'unit_size': deck.get('unit_size', 40),
-                'rotation': deck.get('rotation', 0),
+                'level': _finite_number(deck.get('level'), 1),
+                'unit_size': _finite_number(deck.get('unit_size'), 40),
+                'rotation': _finite_number(deck.get('rotation'), 0),
             }
             hull = ghost_hull(deck.get('hull'))
             if hull:
