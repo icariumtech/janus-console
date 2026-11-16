@@ -7,12 +7,30 @@
  * Decisions: D-01 (neighbours are +/-2 decks by level order), D-02 (opacity
  * ramp, tuned in UAT), D-14 (slide timing constants), D-20 (one place to flip
  * the stack direction).
+ *
+ * G-35-1: the vertical distance between adjacent layers is computed from the
+ * geometry (`computeStackSpacing`): the tallest vertical slice of the union of
+ * every deck's projected hull plus one grid cell. The fixed 3-cell step
+ * (`stackStepY`) survives only as the last-resort fallback for a location with
+ * neither a hull nor a room outline.
  */
-import type { DeckHullEntry, DeckStackInput, GhostDeck, MultiDeckMapData } from '../../../../types/encounterMap';
+import type {
+  DeckHullEntry,
+  DeckStackInput,
+  GhostDeck,
+  HullDef,
+  MultiDeckMapData,
+} from '../../../../types/encounterMap';
+import { mergeHulls } from '../hull/hullNormalizer';
+import { buildProjection, type RotationOffset, type ViewProjection } from './viewOrientation';
 
 /** Decks either side of the active deck that join the stack. */
 export const STACK_RADIUS = 2;
-/** Vertical distance between adjacent layers, in grid cells. */
+/**
+ * Fixed vertical distance between adjacent layers, in grid cells. Since G-35-1
+ * this is only the LAST-RESORT fallback of `computeStackSpacing`, used when the
+ * stacked decks have neither a hull nor a room outline to measure.
+ */
 export const STACK_STEP_UNITS = 3;
 /** The single flip point for stack direction: -1 draws higher levels higher on screen. */
 export const STACK_Y_DIRECTION = -1;
@@ -55,9 +73,152 @@ export function ghostOpacity(distance: number): number {
   return 0;
 }
 
-/** Vertical gap between adjacent layers in SVG pixels. */
+/**
+ * The fixed vertical gap between adjacent layers in SVG pixels. Last-resort
+ * fallback only (G-35-1): the step actually drawn comes from `computeStackSpacing`.
+ */
 export function stackStepY(unitSize: number): number {
   return STACK_STEP_UNITS * unitSize;
+}
+
+/** A point in SVG pixels. */
+export interface StackPoint {
+  x: number;
+  y: number;
+}
+
+/**
+ * The tallest vertical slice through the union of the polygons, in pixels.
+ *
+ * Exact, not sampled. Between two consecutive vertex x values the upper
+ * boundary of a polygon set is a maximum of straight lines and the lower one a
+ * minimum of straight lines, so their difference is convex and peaks at an end:
+ * measuring at every vertex column is enough, with no sample count to tune. At
+ * each column every edge whose x range contains it contributes the y of its
+ * crossing (a vertical edge both endpoints, an edge ending exactly there that
+ * vertex's own y), and the slice is the highest crossing minus the lowest. So a
+ * slice through two parts, or through a cavity, counts the span between its
+ * outer crossings: a copy of the slab can never nest into a gap, which is what
+ * the user asked for. Non-finite points are ignored; no data gives 0.
+ */
+export function verticalClearance(polygons: StackPoint[][]): number {
+  const rings = polygons
+    .map((ring) => ring.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)))
+    .filter((ring) => ring.length > 0);
+  const columns = new Set<number>();
+  for (const ring of rings) for (const p of ring) columns.add(p.x);
+
+  let tallest = 0;
+  columns.forEach((x) => {
+    let lo = Infinity;
+    let hi = -Infinity;
+    const see = (y: number) => {
+      if (y < lo) lo = y;
+      if (y > hi) hi = y;
+    };
+    for (const ring of rings) {
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i];
+        const b = ring[(i + 1) % ring.length];
+        if (a.x === b.x) {
+          if (a.x === x) {
+            see(a.y);
+            see(b.y);
+          }
+        } else if (x >= Math.min(a.x, b.x) && x <= Math.max(a.x, b.x)) {
+          if (x === a.x) see(a.y);
+          else if (x === b.x) see(b.y);
+          else see(a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x));
+        }
+      }
+    }
+    if (hi - lo > tallest) tallest = hi - lo;
+  });
+  return tallest;
+}
+
+/** What `computeStackSpacing` needs from a deck of the hull list (a `DeckHullEntry` satisfies it). */
+export interface StackHullSource {
+  id: string;
+  unit_size?: number;
+  rotation?: number;
+  hull?: HullDef;
+}
+
+export interface StackSpacingInput {
+  /** The decks the renderer holds (ghosts plus the displayed active deck). */
+  decks: GhostDeck[];
+  /** The full-location hull list (`deckStack.deckHulls`); when non-empty the hull stage reads it instead of `decks`. */
+  hullDecks?: readonly StackHullSource[];
+  /** The shared manifest hull every deck draws. */
+  manifestHull: HullDef | undefined;
+  /** The DISPLAYED projection and rotation offset, so the step follows what is on screen. */
+  projection: ViewProjection;
+  rotationOffset: RotationOffset;
+}
+
+export type StackSpacingSource = 'hull' | 'rooms' | 'fixed';
+
+export interface StackSpacing {
+  stepY: number;
+  source: StackSpacingSource;
+  /** Lowest and highest projected y of the measured outlines; null for the fixed fallback. */
+  bounds: { minY: number; maxY: number } | null;
+}
+
+const DEFAULT_UNIT = 40;
+
+/** A usable unit size is finite and positive; anything else reads as the renderer default. */
+function usableUnit(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : DEFAULT_UNIT;
+}
+
+function usableRotation(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function boundsOf(polygons: StackPoint[][]): { minY: number; maxY: number } {
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const ring of polygons) {
+    for (const p of ring) {
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+  }
+  return { minY, maxY };
+}
+
+/**
+ * The vertical distance between adjacent stack layers (G-35-1): the tallest
+ * vertical slice through the union of every stacked deck's projected hull plus
+ * one grid cell, measured under the displayed projection so no part of a deck
+ * overlaps the deck one slot away.
+ *
+ * Stage order: the hull union, then (not yet) room outlines, then the fixed
+ * `stackStepY` step. The hull stage reads `hullDecks` (the full location) when
+ * given, else `decks`; each deck contributes `mergeHulls(manifestHull, deck.hull)`
+ * projected with that deck's own unit size and rotation, exactly as its layer
+ * draws it. The one-cell margin is the largest usable unit size among them.
+ * The result never depends on which deck is active.
+ */
+export function computeStackSpacing(input: StackSpacingInput): StackSpacing {
+  const { decks, hullDecks, manifestHull, projection, rotationOffset } = input;
+  const hullStageDecks: readonly StackHullSource[] = hullDecks && hullDecks.length > 0 ? hullDecks : decks;
+  const margin = hullStageDecks.length > 0 ? Math.max(...hullStageDecks.map((d) => usableUnit(d.unit_size))) : DEFAULT_UNIT;
+
+  const outlines: StackPoint[][] = [];
+  for (const deck of hullStageDecks) {
+    const merged = mergeHulls(manifestHull, deck.hull);
+    if (!merged) continue;
+    const proj = buildProjection(projection, rotationOffset, usableUnit(deck.unit_size), usableRotation(deck.rotation));
+    for (const poly of merged.polygons) outlines.push(poly.map(([gx, gy]) => proj.project({ gx, gy })));
+  }
+  if (outlines.length > 0) {
+    const clearance = verticalClearance(outlines);
+    if (clearance > 0) return { stepY: clearance + margin, source: 'hull', bounds: boundsOf(outlines) };
+  }
+  return { stepY: stackStepY(margin), source: 'fixed', bounds: null };
 }
 
 /** Y offset of a slot. The trailing `+ 0` turns slot 0 into a positive zero, never negative zero. */

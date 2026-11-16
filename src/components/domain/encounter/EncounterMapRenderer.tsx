@@ -61,7 +61,7 @@ import { buildViewKey, shouldClosePopover } from './viewTransition';
 import { COLORS } from './renderer/mapColors';
 import { RoomsLayer } from './renderer/RoomsLayer';
 import { GhostDeckLayer } from './renderer/GhostDeckLayer';
-import { stackLayers, stackStepY } from './geometry/deckStack';
+import { computeStackSpacing, stackLayers, stackStepY, type StackSpacing } from './geometry/deckStack';
 import { DetailsLayer } from './renderer/DetailsLayer';
 import { DoorsLayer } from './renderer/DoorsLayer';
 import { PoiLayer } from './renderer/PoiLayer';
@@ -407,11 +407,28 @@ export function EncounterMapRenderer({
     }
     return cb;
   };
+  // Vertical distance between adjacent layers (G-35-1): the tallest vertical slice of the
+  // union of every deck's hull plus one cell, measured under the DISPLAYED projection and
+  // offset so it changes only where the orientation snaps (D-13). Top-down and single-deck
+  // mounts do no geometry. The hull list is the full location (deckStack.deckHulls).
+  const hasGhostLayers = ghostLayers.length > 0;
+  const deckHulls = deckStack?.deckHulls;
+  const stackSpacing = useMemo<StackSpacing>(() => {
+    if (!hasGhostLayers) return { stepY: stackStepY(unitSize), source: 'fixed', bounds: null };
+    return computeStackSpacing({
+      decks: Array.from(layerDecks.values()),
+      hullDecks: deckHulls,
+      manifestHull: hullProp,
+      projection: displayed.projection,
+      rotationOffset: displayed.rotationOffset,
+    });
+  }, [hasGhostLayers, layerDecks, deckHulls, hullProp, displayed.projection, displayed.rotationOffset, unitSize]);
+
   const { exiting } = useDeckStackMotion({
     enabled: ghostLayers.length > 0,
     layers: renderLayers.map((l) => ({ deckId: l.key, slot: l.slot })),
     decks: layerDecks,
-    stepY: stackStepY(unitSize),
+    stepY: stackSpacing.stepY,
     layerEls,
     orientation: {
       projection: displayed.projection,
