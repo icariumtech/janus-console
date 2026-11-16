@@ -557,6 +557,27 @@ describe('EncounterView location change (G-34-6)', () => {
     expect(log().length).toBeGreaterThan(mark);
   });
 
+  it('deck switch inside a location: a failed refetch keeps the old map, reports it and reopens the gate', async () => {
+    consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await mountAndLoad('a');
+    await render(makeActiveView('a', 'a-d2'));
+    expectGateClosed();
+    await settle('map', 'a', 'fail');
+    expect(last().mapData).toBe(FIX.a.map);
+    expect(container.ownerDocument.body.textContent).toContain('Failed to load deck map');
+    expectGateOpen();
+  });
+
+  it('deck switch inside a location: a server fallback to another deck does not freeze the gate', async () => {
+    await mountAndLoad('a');
+    await render(makeActiveView('a', 'a-gone'));
+    expectGateClosed();
+    // The server does not know the requested deck id and answers with the default deck.
+    await settle('map', 'a', 'ok', false);
+    expect(last().mapData).toBe(FIX.a.map);
+    expectGateOpen();
+  });
+
   it('failed manifest request leaves nothing half-loaded and the next location loads', async () => {
     consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     await mountAndLoad('a');

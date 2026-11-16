@@ -124,7 +124,7 @@ export function EncounterView({
     [],
   );
   const handleLoadError = useCallback((text: string) => messageApi.error(text), [messageApi]);
-  const { bundle, loading } = useLocationMapBundle({
+  const { bundle, loading, deckMapSettled } = useLocationMapBundle({
     locationSlug,
     enabled: hasEncounterMap,
     currentDeckId,
@@ -413,12 +413,14 @@ export function EncounterView({
 
   // The displayed bundle is current when it belongs to the selected location AND deck. Between
   // a location or deck change and the arrival of the new map the previous map stays frozen on
-  // screen, so the new deck's tokens never paint onto the old deck while its map loads.
+  // screen, so the new deck's tokens never paint onto the old deck while its map loads. A deck
+  // mismatch only holds the map while the deck refetch is outstanding: once it settles (the
+  // server fell back to the default deck, or the refetch failed) the bundle is current again,
+  // so the controls are never left disabled with no way out.
   const bundleDeckId = activeDeckIdOf(bundle?.mapData);
+  const deckMismatch = !!currentDeckId && !!bundleDeckId && bundleDeckId !== currentDeckId;
   const bundleIsCurrent =
-    bundle !== null &&
-    bundle.slug === locationSlug &&
-    (!currentDeckId || !bundleDeckId || bundleDeckId === currentDeckId);
+    bundle !== null && bundle.slug === locationSlug && !(deckMismatch && !deckMapSettled);
 
   // Everything MapPreview renders that follows activeView. The orientation is always a
   // broadcast value (D-01). All five are held at the last values that were live for the
