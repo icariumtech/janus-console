@@ -5,11 +5,11 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The `bundleIsCurrent` deck gate can freeze the GM map permanently and disable the deck selector"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`build_deck_hulls` forwards unvalidated `level`, `unit_size` and `rotation` values to players"
   - id: IN-01
     severity: info
@@ -19,17 +19,17 @@ findings:
     severity: info
     disposition: open
     title: "`normalizeHull` is re-run (with `console.warn`) per deck on every spacing recompute"
-open: 4
+open: 2
 total: 4
-recorded: 2026-11-16T00:26:27.592Z
+recorded: 2026-11-16T18:49:02.510Z
 ---
 
 # Phase 35: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
+| WR-01 | warning | fixed | 35-REVIEW-FIX.md |
+| WR-02 | warning | fixed | 35-REVIEW-FIX.md |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 
