@@ -304,6 +304,97 @@ describe('computeStackSpacing, hull stage (G-35-1)', () => {
   });
 });
 
+describe('computeStackSpacing, room stage (G-35-1)', () => {
+  const withRooms = (id: string, rooms: unknown, extra: Partial<GhostDeck> = {}) =>
+    bareDeck(id, { rooms: rooms as GhostDeck['rooms'], ...extra });
+  const rect = (w: number, h: number, extra: Record<string, unknown> = {}) => ({ x: 0, y: 0, w, h, ...extra });
+  const noHull = { ...base, manifestHull: undefined };
+
+  it('measures rects; an inner room and a chamfer change nothing', () => {
+    const big = { id: 'big', rects: [rect(4, 4)] };
+    const inner = { id: 'inner', rects: [rect(2, 2)] };
+    const r = computeStackSpacing({ ...noHull, decks: [withRooms('a', [big]), withRooms('b', [big, inner])] });
+    expect(r.source).toBe('rooms');
+    expect(r.stepY).toBeCloseTo(4 * 30 * Math.SQRT1_2 + 30, 3);
+    const chamfered = { id: 'c', rects: [rect(4, 4, { chamfer: 1 })] };
+    expect(computeStackSpacing({ ...noHull, decks: [withRooms('a', [chamfered])] }).stepY).toBeCloseTo(
+      4 * 30 * Math.SQRT1_2 + 30,
+      3,
+    );
+  });
+
+  it('measures a polygon room and ignores its holes', () => {
+    const poly = {
+      id: 'p',
+      polygon: [[0, 0], [4, 0], [4, 3], [0, 3]],
+      holes: [[[1, 1], [9, 1], [9, 2]]],
+    };
+    const r = computeStackSpacing({ ...noHull, decks: [withRooms('a', [poly])] });
+    expect(r.source).toBe('rooms');
+    expect(r.stepY).toBeCloseTo(3 * 30 * Math.SQRT1_2 + 30, 3);
+  });
+
+  it('measures a circle room', () => {
+    const r = computeStackSpacing({ ...noHull, decks: [withRooms('a', [{ id: 'o', circle: { cx: 5, cy: 5, r: 3 } }])] });
+    expect(r.source).toBe('rooms');
+    expect(r.stepY).toBeCloseTo(3 * 30 + 30, 3);
+  });
+
+  it('counts only rooms the predicate allows', () => {
+    const wide = { id: 'wide', rects: [rect(20, 20)] };
+    const small = { id: 'small', rects: [rect(2, 2)] };
+    const calls: string[] = [];
+    const r = computeStackSpacing({
+      ...noHull,
+      decks: [withRooms('a', [wide, small])],
+      isRoomIncluded: (id) => {
+        calls.push(id);
+        return id !== 'wide';
+      },
+    });
+    expect(r.stepY).toBeCloseTo(2 * 30 * Math.SQRT1_2 + 30, 3);
+    expect(calls).toContain('wide');
+  });
+
+  it('never calls the predicate on the hull path, and a huge room does not widen the hull step', () => {
+    let called = 0;
+    const r = computeStackSpacing({
+      ...base,
+      manifestHull: { polygon: sq(10) },
+      decks: [withRooms('a', [{ id: 'huge', rects: [rect(80, 80)] }])],
+      isRoomIncluded: () => {
+        called += 1;
+        return true;
+      },
+    });
+    expect(r.source).toBe('hull');
+    expect(r.stepY).toBeCloseTo(SQ10_STEP, 3);
+    expect(called).toBe(0);
+  });
+
+  it('tolerates malformed rooms and falls back to the fixed step when nothing is usable', () => {
+    const decks = [
+      withRooms('a', null),
+      withRooms('b', 'nope'),
+      withRooms('c', [null, 7, { id: 5, rects: [rect(4, 4)] }, { id: 'x' }, { id: 'y', rects: [] }, { id: 'z', polygon: [[0, 0], [1, 1]] }]),
+    ];
+    const r = computeStackSpacing({ ...noHull, decks });
+    expect(r.source).toBe('fixed');
+    expect(r.stepY).toBe(stackStepY(30));
+    expect(r.bounds).toBeNull();
+  });
+
+  it('with hullDecks but no polygon anywhere, measures the rooms of decks and takes the margin from hullDecks', () => {
+    const r = computeStackSpacing({
+      ...noHull,
+      decks: [withRooms('a', [{ id: 'r', rects: [rect(4, 4)] }])],
+      hullDecks: [{ id: 'a', unit_size: 60 }],
+    });
+    expect(r.source).toBe('rooms');
+    expect(r.stepY).toBeCloseTo(4 * 30 * Math.SQRT1_2 + 60, 3);
+  });
+});
+
 describe('slotOffsetY', () => {
   it('draws higher slots higher on screen and lower slots lower', () => {
     expect(slotOffsetY(1, 90)).toBe(-90);

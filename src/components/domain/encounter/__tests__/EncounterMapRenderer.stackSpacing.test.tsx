@@ -13,6 +13,7 @@ import type {
   HullDef,
 } from '../../../../types/encounterMap';
 import type { ViewOrientation } from '../geometry/viewOrientation';
+import { FADE_OUT_SECONDS } from '../viewTransition';
 import { buildGmDeckStack } from '../../../gm/views/gmDeckStack';
 import type { DeckWithRooms } from '../../../../services/encounterApi';
 
@@ -47,22 +48,22 @@ const ALL6 = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6'];
 
 const roomsOf = (id: string): GhostRoom[] => [{ id: `${id}_r`, rects: [{ x: 0, y: 0, w: 2, h: 2 }] }];
 
-const ghostDeck = (id: string): GhostDeck => ({
+const ghostDeck = (id: string, rooms?: GhostRoom[]): GhostDeck => ({
   id,
   level: LEVEL[id],
   rotation: 0,
   unit_size: UNIT,
   ...(OWN[id] ? { hull: OWN[id] } : {}),
-  rooms: roomsOf(id),
+  rooms: rooms ?? roomsOf(id),
 });
 
-const mapFor = (id: string): GridEncounterMapData => ({
+const mapFor = (id: string, rooms?: GhostRoom[]): GridEncounterMapData => ({
   name: `Deck ${id}`,
   deck_id: id,
   unit_size: UNIT,
   rotation: 0,
   ...(OWN[id] ? { hull: OWN[id] } : {}),
-  rooms: roomsOf(id).map((r) => ({ ...r, name: `Room ${r.id}` })),
+  rooms: (rooms ?? roomsOf(id)).map((r) => ({ ...r, name: `Room ${r.id}` })),
 });
 
 const listing = (ids: string[]): DeckWithRooms[] =>
@@ -85,11 +86,18 @@ const deckHullEntry = (id: string): DeckHullEntry => ({
 });
 
 /** The player's stack: the decks within two levels of the active deck, plus (optionally) the full hull list. */
-function playerStack(active: string, ids: string[], withHulls = true): DeckStackInput {
+function playerStack(
+  active: string,
+  ids: string[],
+  withHulls = true,
+  rooms?: Record<string, GhostRoom[]>,
+): DeckStackInput {
   const stack: DeckStackInput = {
     activeDeckId: active,
     activeLevel: LEVEL[active],
-    decks: ids.filter((id) => id !== active && Math.abs(LEVEL[id] - LEVEL[active]) <= 2).map(ghostDeck),
+    decks: ids
+      .filter((id) => id !== active && Math.abs(LEVEL[id] - LEVEL[active]) <= 2)
+      .map((id) => ghostDeck(id, rooms?.[id])),
   };
   if (withHulls) stack.deckHulls = ids.map(deckHullEntry);
   return stack;
@@ -100,7 +108,11 @@ interface Props {
   stack: DeckStackInput;
   view?: ViewOrientation;
   isGM?: boolean;
-  hull?: HullDef;
+  /** The manifest hull: the default square, a custom hull, or null for none. */
+  hull?: HullDef | null;
+  /** Rooms of the ACTIVE deck's map data (default: one 2 by 2 room). */
+  rooms?: GhostRoom[];
+  roomVisibility?: Record<string, boolean>;
 }
 
 let mounted: { root: Root; container: HTMLDivElement }[] = [];
@@ -132,14 +144,15 @@ afterEach(async () => {
 function element(p: Props) {
   return (
     <EncounterMapRenderer
-      mapData={mapFor(p.active)}
-      hull={'hull' in p ? p.hull : MANIFEST}
+      mapData={mapFor(p.active, p.rooms)}
+      hull={p.hull === null ? undefined : (p.hull ?? MANIFEST)}
       currentLevel={LEVEL[p.active]}
       totalLevels={6}
       viewOrientation={p.view ?? ISO}
       locationKey="ship"
       deckStack={p.stack}
       isGM={p.isGM ?? false}
+      roomVisibility={p.roomVisibility}
     />
   );
 }
@@ -162,6 +175,17 @@ const slide = () => gsap.getById('deck-stack-slide') as gsap.core.Timeline | und
 const finishSlide = () =>
   act(async () => {
     slide()?.progress(1, false);
+  });
+
+const viewTransition = () => gsap.getById('view-transition') as gsap.core.Timeline | undefined;
+const fadeEl = (c: HTMLElement) => c.querySelector('.encounter-map-renderer__fade') as HTMLElement;
+const advanceToSnap = () =>
+  act(async () => {
+    viewTransition()!.time(FADE_OUT_SECONDS, false);
+  });
+const finishView = () =>
+  act(async () => {
+    viewTransition()?.progress(1, false);
   });
 
 const wrapper = (c: HTMLElement, id: string) => c.querySelector(`[data-stack-layer="${id}"]`)!;
@@ -318,5 +342,160 @@ describe('G-35-1 stack step from the payload', () => {
   it('S3b control: without deck_hulls the step is the manifest hull alone', async () => {
     const c = await mountPayload(false);
     expect(yOf(c, 'deck_a')).toBeCloseTo(-EXPECTED10, 3);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Task 2: room-outline fallback (D-06, D-08, D-22), view-dependence (D-13).
+// Hull-less decks d1, d2, d3 (levels 1 to 3); no manifest hull unless stated.
+// ---------------------------------------------------------------------------
+
+const HULLLESS = ['d1', 'd2', 'd3'];
+const ROOM4 = (id: string): GhostRoom[] => [{ id: `${id}_r`, rects: [{ x: 0, y: 0, w: 4, h: 4 }] }];
+const ROOM4_STEP = 4 * UNIT * Math.SQRT1_2 + UNIT; // 114.853
+const roomsFor = (rooms: (id: string) => GhostRoom[]) =>
+  Object.fromEntries(HULLLESS.map((id) => [id, rooms(id)])) as Record<string, GhostRoom[]>;
+
+describe('G-35-1 room-outline fallback', () => {
+  it('R1: with no hull anywhere the step is the tallest room slice plus a cell, for every active deck', async () => {
+    for (const withList of [false, true]) {
+      for (const active of HULLLESS) {
+        const rooms = roomsFor(ROOM4);
+        const m = await mount({
+          active,
+          hull: null,
+          rooms: rooms[active],
+          stack: playerStack(active, HULLLESS, withList, rooms),
+        });
+        for (const id of HULLLESS) {
+          expect(yOf(m.c, id), `${id}, ${active} active, list ${withList}`).toBeCloseTo(
+            -(LEVEL[id] - LEVEL[active]) * ROOM4_STEP,
+            3,
+          );
+        }
+      }
+    }
+  });
+
+  const BIG: GhostRoom = { id: 'big', rects: [{ x: 0, y: 0, w: 20, h: 20 }] };
+  const SMALL: GhostRoom = { id: 'small', rects: [{ x: 0, y: 0, w: 2, h: 2 }] };
+  const FOG_ROOMS = { d1: [BIG, SMALL], d2: [BIG, SMALL], d3: [BIG, SMALL] };
+
+  it('R2 fog: a hidden room never moves the player step but counts for the GM', async () => {
+    const props = {
+      active: 'd1',
+      hull: null,
+      rooms: FOG_ROOMS.d1,
+      roomVisibility: { big: false },
+      stack: playerStack('d1', HULLLESS, false, FOG_ROOMS),
+    };
+    const player = await mount({ ...props, isGM: false });
+    expect(yOf(player.c, 'd2')).toBeCloseTo(-(2 * UNIT * Math.SQRT1_2 + UNIT), 3);
+    const gm = await mount({ ...props, isGM: true });
+    expect(yOf(gm.c, 'd2')).toBeCloseTo(-(20 * UNIT * Math.SQRT1_2 + UNIT), 3);
+  });
+
+  it('R3 collision: a colliding id is dropped from every deck, the active one included', async () => {
+    const shared: GhostRoom = { id: 'shared', rects: [{ x: 0, y: 0, w: 20, h: 20 }] };
+    const rooms = { d1: [shared, SMALL], d2: [shared, SMALL], d3: [SMALL] };
+    const stack = playerStack('d1', HULLLESS, false, rooms);
+    const base3 = { active: 'd1', hull: null, rooms: rooms.d1 };
+    const withSet = { ...stack, collidingRoomIds: new Set(['shared']) };
+    for (const isGM of [true, false]) {
+      const m = await mount({ ...base3, isGM, stack: withSet });
+      expect(yOf(m.c, 'd2'), `isGM ${isGM}`).toBeCloseTo(-(2 * UNIT * Math.SQRT1_2 + UNIT), 3);
+    }
+    const without = await mount({ ...base3, isGM: true, stack });
+    expect(yOf(without.c, 'd2')).toBeCloseTo(-(20 * UNIT * Math.SQRT1_2 + UNIT), 3);
+  });
+
+  it('R4: with no hull and no rooms the step is the old fixed three cells', async () => {
+    const rooms = roomsFor(() => []);
+    const m = await mount({ active: 'd1', hull: null, rooms: [], stack: playerStack('d1', HULLLESS, false, rooms) });
+    expect(yOf(m.c, 'd2')).toBe(-90);
+    expect(yOf(m.c, 'd3')).toBe(-180);
+  });
+});
+
+describe('G-35-1 the step follows the displayed view (D-13)', () => {
+  const L_HULL: HullDef = {
+    polygon: [
+      [0, 0],
+      [20, 0],
+      [20, 5],
+      [5, 5],
+      [5, 20],
+      [0, 20],
+    ],
+  };
+  const THIN = 5 * UNIT * Math.SQRT1_2 + UNIT; // 136.066 at offsets 0 and 180
+  const LONG = 20 * UNIT * Math.SQRT1_2 + UNIT; // 454.264 at offsets 90 and 270
+  const OFF_90: ViewOrientation = { projection: 'iso', rotationOffset: 90 };
+  const lStack = (active: string) => playerStack(active, HULLLESS, true);
+  const lProps = (active: string, view?: ViewOrientation): Props => ({ active, hull: L_HULL, stack: lStack(active), view });
+
+  it('R5: a rotation request changes the step only when the fade snaps at opacity 0', async () => {
+    const m = await mount(lProps('d1'));
+    expect(yOf(m.c, 'd2')).toBeCloseTo(-THIN, 3);
+    expect(yOf(m.c, 'd3')).toBeCloseTo(-2 * THIN, 3);
+
+    await m.render(lProps('d1', OFF_90));
+    expect(fadeEl(m.c).getAttribute('data-displayed-offset')).toBe('0');
+    expect(yOf(m.c, 'd2')).toBeCloseTo(-THIN, 3);
+    expect(yOf(m.c, 'd3')).toBeCloseTo(-2 * THIN, 3);
+
+    await advanceToSnap();
+    expect(fadeEl(m.c).getAttribute('data-displayed-offset')).toBe('90');
+    expect(Number(gsap.getProperty(fadeEl(m.c), 'opacity'))).toBe(0);
+    expect(yOf(m.c, 'd2')).toBeCloseTo(-LONG, 3);
+    expect(yOf(m.c, 'd3')).toBeCloseTo(-2 * LONG, 3);
+
+    await finishView();
+    expect(fadeEl(m.c).style.opacity).toBe('');
+    expect(yOf(m.c, 'd2')).toBeCloseTo(-LONG, 3);
+    expect(yOf(m.c, 'd3')).toBeCloseTo(-2 * LONG, 3);
+    expect(slide()).toBeUndefined();
+  });
+
+  it('R6: a slide running when the orientation snaps is finalized at the new step', async () => {
+    const m = await mount(lProps('d1'));
+    await m.render(lProps('d2'));
+    expect(slide()).toBeDefined();
+    await m.render(lProps('d2', OFF_90));
+    await advanceToSnap();
+    expect(slide()).toBeUndefined();
+    expect(yOf(m.c, 'd2')).toBeCloseTo(0, 3);
+    expect(yOf(m.c, 'd1')).toBeCloseTo(LONG, 3);
+    expect(yOf(m.c, 'd3')).toBeCloseTo(-LONG, 3);
+  });
+
+  it('R7: a projection round trip restores the ghosts at rest at the iso step', async () => {
+    const m = await mount(lProps('d1'));
+    await m.render(lProps('d1', { projection: 'top-down', rotationOffset: 0 }));
+    expect(m.c.querySelectorAll('[data-ghost-deck]')).toHaveLength(0);
+    await m.render(lProps('d1'));
+    expect(m.c.querySelectorAll('[data-ghost-deck]')).toHaveLength(2);
+    expect(yOf(m.c, 'd2')).toBeCloseTo(-THIN, 3);
+    expect(yOf(m.c, 'd3')).toBeCloseTo(-2 * THIN, 3);
+    expect(slide()).toBeUndefined();
+  });
+
+  it('R8: all four offsets give the right step and keep the paint order', async () => {
+    const expected: [0 | 90 | 180 | 270, number][] = [
+      [0, THIN],
+      [90, LONG],
+      [180, THIN],
+      [270, LONG],
+    ];
+    for (const [rotationOffset, step] of expected) {
+      const m = await mount(lProps('d1', { projection: 'iso', rotationOffset }));
+      expect(yOf(m.c, 'd2'), `offset ${rotationOffset}`).toBeCloseTo(-step, 3);
+      expect(yOf(m.c, 'd3'), `offset ${rotationOffset}`).toBeCloseTo(-2 * step, 3);
+      const slots = Array.from(m.c.querySelectorAll('[data-stack-layer]')).map((w) =>
+        Math.abs(Number(w.getAttribute('data-stack-slot'))),
+      );
+      expect(slots).toEqual([2, 1, 0]);
+      expect(m.c.querySelectorAll('[data-stack-layer]')[2].getAttribute('data-stack-layer')).toBe('d1');
+    }
   });
 });

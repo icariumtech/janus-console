@@ -19,7 +19,13 @@ const ISO_90: ViewOrientation = { projection: 'iso', rotationOffset: 90 };
 const TOP_DOWN: ViewOrientation = { projection: 'top-down', rotationOffset: 0 };
 
 const LEVEL: Record<string, number> = { a: 1, b: 2, c: 3, d1: 1, d2: 2, d3: 3, d4: 4, d5: 5, d6: 6, x: 1, y: 2 };
-const STEP = 90; // 3 x unit size 30
+// G-35-1: the step is the tallest vertical slice of the union outline plus one cell. These
+// fixtures have no hull, so it comes from the room outlines: every deck's rooms are 2 by 2
+// cells at x 0 (a second 2 by 2 room at x 3 has the same tallest slice), unit size 30, iso:
+// 2 * 30 * SQRT1_2 + 30.
+const STEP = 2 * 30 * Math.SQRT1_2 + 30;
+/** Round to 1e-6 and add 0 (no negative zero): y comes from projected floating-point arithmetic. */
+const near = (n: number) => Math.round(n * 1e6) / 1e6 + 0;
 
 const rect = (x = 0) => ({ x, y: 0, w: 2, h: 2 });
 const roomsOf = (...ids: string[]): GhostRoom[] => ids.map((id, i) => ({ id, rects: [rect(i * 3)] }));
@@ -154,7 +160,7 @@ const wrapper = (c: HTMLElement, id: string) => c.querySelector(`[data-stack-lay
 const wrappers = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-stack-layer]'));
 const yOf = (el: Element) => Number(gsap.getProperty(el, 'y'));
 const opacityOf = (el: Element) => Number(gsap.getProperty(el, 'opacity'));
-const valuesOf = (c: HTMLElement, id: string) => ({ y: yOf(wrapper(c, id)!), opacity: opacityOf(wrapper(c, id)!) });
+const valuesOf = (c: HTMLElement, id: string) => ({ y: near(yOf(wrapper(c, id)!)), opacity: opacityOf(wrapper(c, id)!) });
 
 // Three decks: a (level 1), b (2), c (3).
 const A: Props = { active: 'a', ghosts: ['b', 'c'] };
@@ -173,13 +179,13 @@ describe('deck-stack slide (D-09, D-10)', () => {
 
     // Progress 0: the previous rest values.
     expect(valuesOf(m.c, 'a')).toEqual({ y: 0, opacity: 1 });
-    expect(valuesOf(m.c, 'b')).toEqual({ y: -STEP, opacity: 0.5 });
-    expect(valuesOf(m.c, 'c')).toEqual({ y: -2 * STEP, opacity: 0.25 });
+    expect(valuesOf(m.c, 'b')).toEqual({ y: near(-STEP), opacity: 0.5 });
+    expect(valuesOf(m.c, 'c')).toEqual({ y: near(-2 * STEP), opacity: 0.25 });
 
     await finishSlide();
-    expect(valuesOf(m.c, 'a')).toEqual({ y: STEP, opacity: 0.5 });
+    expect(valuesOf(m.c, 'a')).toEqual({ y: near(STEP), opacity: 0.5 });
     expect(valuesOf(m.c, 'b')).toEqual({ y: 0, opacity: 1 });
-    expect(valuesOf(m.c, 'c')).toEqual({ y: -STEP, opacity: 0.5 });
+    expect(valuesOf(m.c, 'c')).toEqual({ y: near(-STEP), opacity: 0.5 });
     expect(slide()).toBeUndefined();
   });
 
@@ -207,9 +213,9 @@ describe('reduced motion and projection (D-13)', () => {
     const m = await mount(A);
     await m.render(B);
     expect(slide()).toBeUndefined();
-    expect(valuesOf(m.c, 'a')).toEqual({ y: STEP, opacity: 0.5 });
+    expect(valuesOf(m.c, 'a')).toEqual({ y: near(STEP), opacity: 0.5 });
     expect(valuesOf(m.c, 'b')).toEqual({ y: 0, opacity: 1 });
-    expect(valuesOf(m.c, 'c')).toEqual({ y: -STEP, opacity: 0.5 });
+    expect(valuesOf(m.c, 'c')).toEqual({ y: near(-STEP), opacity: 0.5 });
   });
 
   it('Test 6: a top-down deck switch creates no stack timeline', async () => {
@@ -240,7 +246,7 @@ describe('entering and leaving layers (D-09, D-22)', () => {
 
     await finishSlide();
     expect(wrapper(m.c, 'd1')).toBeNull();
-    expect(valuesOf(m.c, 'd6')).toEqual({ y: -2 * STEP, opacity: 0.25 });
+    expect(valuesOf(m.c, 'd6')).toEqual({ y: near(-2 * STEP), opacity: 0.25 });
   });
 
   describe('Test 4b: the exiting previous-active ghost is collision-filtered (D-22)', () => {
@@ -374,7 +380,7 @@ describe('races end in a clean rest state (D-13)', () => {
     ordered.forEach((d, i) => (slots[d.id] = i - activeIndex));
     for (const [id, slot] of Object.entries(slots)) {
       const o = Math.abs(slot) === 0 ? 1 : Math.abs(slot) === 1 ? 0.5 : 0.25;
-      expect(valuesOf(c, id)).toEqual({ y: slot === 0 ? 0 : -slot * STEP, opacity: o });
+      expect(valuesOf(c, id)).toEqual({ y: near(slot === 0 ? 0 : -slot * STEP), opacity: o });
     }
   };
 

@@ -178,19 +178,22 @@ describe('5-deck stack (zero-one-many, populated)', () => {
     deckStack: { activeDeckId: 'deck_3', activeLevel: 3, decks: [ghost(1), ghost(2), ghost(4), ghost(5)] },
   });
 
-  it('mounts four ghost wrappers with rest values looked up per slot (stepY 90)', async () => {
+  it('mounts four ghost wrappers with rest values looked up per slot (G-35-1 room-outline step)', async () => {
     const { c } = await mount(fiveDecks());
     expect(layers(c)).toHaveLength(5);
+    // No hull: the step is the tallest slice of the room outlines (the active room is 4 by 4
+    // cells, the ghost rooms 2 by 2, unit 30, iso) plus one cell.
+    const S = 4 * 30 * Math.SQRT1_2 + 30;
     const expected: Record<number, [number, number]> = {
-      '-2': [180, 0.25],
-      '-1': [90, 0.5],
-      '1': [-90, 0.5],
-      '2': [-180, 0.25],
+      '-2': [2 * S, 0.25],
+      '-1': [S, 0.5],
+      '1': [-S, 0.5],
+      '2': [-2 * S, 0.25],
       '0': [0, 1],
     };
     for (const [slot, [y, opacity]] of Object.entries(expected)) {
       const el = bySlot(c, Number(slot));
-      expect(gsap.getProperty(el, 'y'), `slot ${slot} y`).toBe(y);
+      expect(Number(gsap.getProperty(el, 'y')), `slot ${slot} y`).toBeCloseTo(y, 3);
       expect(gsap.getProperty(el, 'opacity'), `slot ${slot} opacity`).toBe(opacity);
     }
   });
