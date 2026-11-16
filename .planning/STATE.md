@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Better Deckplans
 current_phase: 35
 current_phase_name: Stacked Deck View with Animated Transitions
-current_plan: 3
+current_plan: 4
 status: executing
-stopped_at: Completed 35-11-PLAN.md
-last_updated: "2026-11-16T00:05:54.512Z"
+stopped_at: Completed 35-12-PLAN.md
+last_updated: "2026-11-16T00:16:43.042Z"
 last_activity: 2026-11-15
 last_activity_desc: Phase 35 execution started
-state_head: dd5186fea1cb296de178ddb1cc9b0f50f5ecce1c
+state_head: 8fedd8392f51f8da71294c579933463eb28e1e21
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 36
-  completed_plans: 35
+  completed_plans: 36
   percent: 75
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-10-16)
 ## Current Position
 
 Phase: 35 (Stacked Deck View with Animated Transitions) — EXECUTING
-Current Plan: 3
+Current Plan: 4
 Total Plans in Phase: 13
 Status: Ready to execute
 Last activity: 2026-11-15 — Phase 35 execution started
@@ -89,8 +89,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-11-16T00:05:54.280Z
-Stopped at: Completed 35-11-PLAN.md
+Last session: 2026-11-16T00:16:42.833Z
+Stopped at: Completed 35-12-PLAN.md
 Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 
 ## Performance Metrics
@@ -132,6 +132,7 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 | Phase 35 P10 | 14min | 2 tasks | 4 files |
 | Phase 35 P13 | 4min | 2 tasks | 9 files |
 | Phase 35 P11 | 40min | 2 tasks | 7 files |
+| Phase 35 P12 | 35min | 2 tasks | 7 files |
 
 ## Operator Next Steps
 
@@ -173,6 +174,8 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 - [Phase 35]: 35-10: dropCollidingRooms returns non-array-rooms decks unchanged (WR-04 closed); TokenLayer unmount releases tokenTouchActive only when a drag is in progress
 - [Phase 35]: 35-13: D-17 amended for the additive location_data.map.deck_hulls field only (hull outline, unit_size, rotation of every deck, never rooms); emitted only when adjacent_decks is
 - [Phase 35]: 35-11: stack step = exact tallest vertical slice of the full-location union hull plus one cell (hull, then room outlines, then fixed 90); computed from displayed projection/offset so it changes only at the orientation snap
+- [Phase 35]: 35-12: svg box vertical margin from union hull bounds and full-location deck count (never the active deck), capped at 12x band; width and fit scale unchanged (D-05, D-09)
+- [Phase 35]: 35-12: usePanZoom origin is one stable object overwritten in a layout effect; hook not edited
 
 ### Blockers
 

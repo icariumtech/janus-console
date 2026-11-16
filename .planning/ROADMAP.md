@@ -174,7 +174,7 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
   - [x] 35-09-PLAN.md — Iso stack slide: one `deck-stack-slide` timeline from live values, entering and leaving layers, settle on cut, race tests, phase handoff SUMMARY
   - [x] 35-10-PLAN.md — Gap closure: guard `dropCollidingRooms` against non-array rooms on the exiting ghost (truth 18 / WR-04) with a regression test; renderer-level drag-cancel-on-deck-switch tests (row 20), with a touch-lock fix in TokenLayer only if the red run confirms it
   - [x] 35-11-PLAN.md — Gap closure G-35-1 (UAT test 2), wave 2, the no-overlap step: exact `verticalClearance` and `computeStackSpacing` (tallest vertical slice of the full-location union hull plus one cell; room-outline then fixed fallback; fog and collision rules), wired to the stack motion, with the step changing only at the orientation snap and the older pinned fixtures moved to the new rule
-  - [ ] 35-12-PLAN.md — Gap closure G-35-1 (UAT tests 2 and 4), wave 3: svg box and viewBox grow to cover the stack while fit and RESET VIEW keep framing the active deck, pan origin kept in sync, growth capped, real-ship geometry test; UI-SPEC and VALIDATION updated to the new spacing rule
+  - [x] 35-12-PLAN.md — Gap closure G-35-1 (UAT tests 2 and 4), wave 3: svg box and viewBox grow to cover the stack while fit and RESET VIEW keep framing the active deck, pan origin kept in sync, growth capped, real-ship geometry test; UI-SPEC and VALIDATION updated to the new spacing rule
   - [x] 35-13-PLAN.md — Gap closure G-35-1 data leg (wave 1): the player payload gains the additive `deck_hulls` list (every deck's hull outline, unit_size and rotation, never rooms; knowing D-17 amendment for this field only) with backend tests, and both mounts' stack input carries it as `deckHulls`
 - **UI hint**: yes
 
@@ -198,7 +198,7 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 | 32. SVG Converter — Details/Hulls/Circles | v3.0 | 3/3 | Complete    | 2026-08-25 |
 | 33. Isometric View | v3.0 | 3/3 | Complete    | 2026-09-07 |
 | 34. GM-Controlled Projection & Iso Rotation | v3.0 | 7/7 | Complete    | 2026-10-16 |
-| 35. Stacked Deck View | v3.0 | 12/13 | In Progress | — |
+| 35. Stacked Deck View | v3.0 | 13/13 | In Progress | — |
 
 ### Phase 36: Ladder and Elevator Shafts in Stacked Deck View
 
