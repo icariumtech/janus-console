@@ -3,7 +3,7 @@ status: complete
 phase: 35-stacked-deck-view-with-animated-transitions
 source: [35-VERIFICATION.md]
 started: 2026-10-30T14:01:58Z
-updated: 2026-11-16T20:05:21.366Z
+updated: 2026-11-16T20:30:00Z
 ---
 
 ## Current Test
@@ -21,11 +21,6 @@ expected: +/-1 ghost clearly visible at 0.5, +/-2 fainter at 0.25, layers evenly
 result: pass
 retest: "pass (2026-11-16 re-run after G-35-1 closure plans 35-11/12/13)"
 original_report: "I think spacing between levels needs to be so they don't overlap" (after comparing against an exploded-deck poster; prototyped on scratch/35-ghost-depth-proto)
-
-### 3. Phone frame rate during the 700 ms slide (D-16)
-expected: Smooth slide on a phone, including iOS Safari with GSAP writing y and opacity on SVG groups; no visible stutter
-result: skipped
-reason: "Not applicable: nobody runs this on a phone"
 
 ### 4. Four-times SVG margin and clipping of a +/-1 stack (D-05)
 expected: Ghost decks are not cut off inside the map container at real ship sizes; any clipping is at the container edge only
@@ -58,11 +53,11 @@ result: pass
 
 ## Summary
 
-total: 10
+total: 9
 passed: 8
 issues: 0
 pending: 0
-skipped: 2
+skipped: 1
 blocked: 0
 
 ## Gaps
@@ -99,3 +94,9 @@ blocked: 0
 - test: 8
   idea: "later follow-up — apply D-20 level swap (lower_deck level 1, main_deck level 2) to live /opt/stacks/janus/data/campaign/ship/deckplan.yaml on icarium (root-only file); D-19 Demeter rename n/a on live (no ships/ dir)"
   deferred_at: 2026-11-16
+
+## Removed Tests
+
+- test: 3
+  name: "Phone frame rate during the 700 ms slide (D-16)"
+  reason: "Removed by user 2026-11-16: not a valid test (nobody runs this on a phone). Remaining tests keep their original numbers."
