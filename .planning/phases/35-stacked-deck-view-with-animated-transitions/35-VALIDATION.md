@@ -2,10 +2,10 @@
 phase: "35"
 slug: "stacked-deck-view-with-animated-transitions"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
-# audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+# audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: true) (#2117)
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-10-21"
 ---
 
@@ -42,23 +42,23 @@ Filled by the planner/executor per task. Decision → test mapping (no REQ-IDs m
 
 | Decision | Behavior | Test Type | Automated Command | File Exists | Status |
 |----------|----------|-----------|-------------------|-------------|--------|
-| D-01 | ±2 decks by level order, only existing decks (client + server) | unit | `pnpm exec vitest run src/components/domain/encounter/geometry/__tests__/deckStack.test.ts`; `.venv/bin/python manage.py test core.tests.test_payload_builder` | ❌ W0 | ⬜ pending |
-| D-02 | Opacity falls off with distance; active = 1 | unit | deckStack.test.ts | ❌ W0 | ⬜ pending |
-| D-03 / D-04 | Ghost = rooms + walls + hull (shared + own); no doors/POIs/tokens/labels/vents/details | component | `pnpm exec vitest run src/components/domain/encounter/__tests__/EncounterMapRenderer.ghostDecks.test.tsx` | ❌ W0 | ⬜ pending |
-| D-05 | fit scale and centre and the usePanZoom origin unchanged by ghosts; the viewBox grows only when the stack needs more than 4x | component | `pnpm exec vitest run src/components/domain/encounter/__tests__/EncounterMapRenderer.stackSpacing.test.tsx` | ❌ W0 | ⬜ pending |
-| D-06 / D-18 | Player ghost excludes rooms with visibility `is False`, keeps missing-key rooms | unit (Python) | `.venv/bin/python manage.py test core.tests.test_payload_builder` | ❌ W0 | ⬜ pending |
-| D-07 | GM ghost dims hidden rooms at ghost opacity | component | ghostDecks test | ❌ W0 | ⬜ pending |
-| D-08 / D-17 | Ghost payload allowlisted (no doors/poi/details/vents; hidden rooms omitted); the hull-only `deck_hulls` field carries no room data | unit (Python) | test_payload_builder | ❌ W0 | ⬜ pending |
-| D-09..D-13 | planDeckSwitch: iso stack 0.7s, top-down fade, reduced motion cut, rapid settle, Phase 34 rules intact | unit | `pnpm exec vitest run src/components/domain/encounter/__tests__/viewTransition.test.ts` | ✅ file / ❌ new cases | ⬜ pending |
-| D-15 | Ghost inert: no pointer handlers / pointer-events under `[data-ghost-deck]` | component | ghostDecks test | ❌ W0 | ⬜ pending |
-| D-19 | Every repo deckplan has room ids unique across its decks | unit (Python) | `.venv/bin/python manage.py test core.tests.test_data_loader` (or new test module) | ❌ W0 | ⬜ pending |
-| D-20 | Campaign ship lower_deck level 1 < main_deck level 2 | unit (Python) | same as D-19 | ❌ W0 | ⬜ pending |
-| D-21 | `adjacent_decks` only on the encounter location path; `ship_deck_*` maps get no stack; BRIDGE components never receive `deckStack` | unit (Python) + grep gate | test_payload_builder (35-01 Task 1 test 5); `! grep -n "deckStack"` on the BridgeView/StatusSection files (35-06) | ❌ W0 | ⬜ pending |
-| D-22 | Room ids repeated across decks dropped from ghosts on both the player (`colliding_room_ids` / `build_adjacent_decks`) and GM (`collidingRoomIds` / `buildGmDeckStack`) paths; active deck never filtered | unit (Python + vitest) | test_payload_builder Test B + Test E (colliding-id list on the payload, 35-01); `gmDeckStack` tests 2, 6–7 (35-06); exiting-ghost filter Test 4b (35-09) | ❌ W0 | ⬜ pending |
-| G-35-1 payload | `deck_hulls` covers every deck, carries no hidden-room data, existing fields unchanged | unit (Python) | `.venv/bin/python manage.py test core.tests.test_payload_builder` | ❌ W0 | ⬜ pending |
-| G-35-1 hull list | `deckHulls` reaches the renderer on both mounts (player payload parser and GM listing) | unit | `pnpm exec vitest run src/components/domain/encounter/geometry/__tests__/deckStack.test.ts src/components/gm/views/__tests__/gmDeckStack.test.ts` | ❌ W0 | ⬜ pending |
-| G-35-1 step | Step is the tallest vertical slice of the union hull plus one cell, identical for every active deck, with room-outline and fixed fallbacks | unit + component | `pnpm exec vitest run src/components/domain/encounter/geometry/__tests__/deckStack.test.ts src/components/domain/encounter/__tests__/EncounterMapRenderer.stackSpacing.test.tsx` | ❌ W0 | ⬜ pending |
-| G-35-1 box | svg box and viewBox cover the +/-2 stack, unchanged when 4x suffices (Demeter, campaign ship, patrol gunboat), capped at 12x, `usePanZoom` origin in sync, RESET VIEW on the active deck | component | `pnpm exec vitest run src/components/domain/encounter/__tests__/EncounterMapRenderer.stackSpacing.test.tsx` | ❌ W0 | ⬜ pending |
+| D-01 | ±2 decks by level order, only existing decks (client + server) | unit | `pnpm exec vitest run src/components/domain/encounter/geometry/__tests__/deckStack.test.ts`; `.venv/bin/python manage.py test core.tests.test_payload_builder` | ✅ | ✅ green |
+| D-02 | Opacity falls off with distance; active = 1 | unit | deckStack.test.ts | ✅ | ✅ green |
+| D-03 / D-04 | Ghost = rooms + walls + hull (shared + own); no doors/POIs/tokens/labels/vents/details | component | `pnpm exec vitest run src/components/domain/encounter/__tests__/EncounterMapRenderer.ghostDecks.test.tsx` | ✅ | ✅ green |
+| D-05 | fit scale and centre and the usePanZoom origin unchanged by ghosts; the viewBox grows only when the stack needs more than 4x | component | `pnpm exec vitest run src/components/domain/encounter/__tests__/EncounterMapRenderer.stackSpacing.test.tsx` | ✅ | ✅ green |
+| D-06 / D-18 | Player ghost excludes rooms with visibility `is False`, keeps missing-key rooms | unit (Python) | `.venv/bin/python manage.py test core.tests.test_payload_builder` | ✅ | ✅ green |
+| D-07 | GM ghost dims hidden rooms at ghost opacity | component | ghostDecks test | ✅ | ✅ green |
+| D-08 / D-17 | Ghost payload allowlisted (no doors/poi/details/vents; hidden rooms omitted); the hull-only `deck_hulls` field carries no room data | unit (Python) | test_payload_builder | ✅ | ✅ green |
+| D-09..D-13 | planDeckSwitch: iso stack 0.7s, top-down fade, reduced motion cut, rapid settle, Phase 34 rules intact | unit | `pnpm exec vitest run src/components/domain/encounter/__tests__/viewTransition.test.ts` | ✅ | ✅ green |
+| D-15 | Ghost inert: no pointer handlers / pointer-events under `[data-ghost-deck]` | component | ghostDecks test | ✅ | ✅ green |
+| D-19 | Every repo deckplan has room ids unique across its decks | unit (Python) | `.venv/bin/python manage.py test core.tests.test_data_loader` (or new test module) | ✅ | ✅ green |
+| D-20 | Campaign ship lower_deck level 1 < main_deck level 2 | unit (Python) | same as D-19 | ✅ | ✅ green |
+| D-21 | `adjacent_decks` only on the encounter location path; `ship_deck_*` maps get no stack; BRIDGE components never receive `deckStack` | unit (Python) + grep gate | test_payload_builder (35-01 Task 1 test 5); `! grep -n "deckStack"` on the BridgeView/StatusSection files (35-06) | ✅ | ✅ green |
+| D-22 | Room ids repeated across decks dropped from ghosts on both the player (`colliding_room_ids` / `build_adjacent_decks`) and GM (`collidingRoomIds` / `buildGmDeckStack`) paths; active deck never filtered | unit (Python + vitest) | test_payload_builder Test B + Test E (colliding-id list on the payload, 35-01); `gmDeckStack` tests 2, 6–7 (35-06); exiting-ghost filter Test 4b (35-09) | ✅ | ✅ green |
+| G-35-1 payload | `deck_hulls` covers every deck, carries no hidden-room data, existing fields unchanged | unit (Python) | `.venv/bin/python manage.py test core.tests.test_payload_builder` | ✅ | ✅ green |
+| G-35-1 hull list | `deckHulls` reaches the renderer on both mounts (player payload parser and GM listing) | unit | `pnpm exec vitest run src/components/domain/encounter/geometry/__tests__/deckStack.test.ts src/components/gm/views/__tests__/gmDeckStack.test.ts` | ✅ | ✅ green |
+| G-35-1 step | Step is the tallest vertical slice of the union hull plus one cell, identical for every active deck, with room-outline and fixed fallbacks | unit + component | `pnpm exec vitest run src/components/domain/encounter/geometry/__tests__/deckStack.test.ts src/components/domain/encounter/__tests__/EncounterMapRenderer.stackSpacing.test.tsx` | ✅ | ✅ green |
+| G-35-1 box | svg box and viewBox cover the +/-2 stack, unchanged when 4x suffices (Demeter, campaign ship, patrol gunboat), capped at 12x, `usePanZoom` origin in sync, RESET VIEW on the active deck | component | `pnpm exec vitest run src/components/domain/encounter/__tests__/EncounterMapRenderer.stackSpacing.test.tsx` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -66,13 +66,13 @@ Filled by the planner/executor per task. Decision → test mapping (no REQ-IDs m
 
 ## Wave 0 Requirements
 
-- [ ] `src/components/domain/encounter/geometry/__tests__/deckStack.test.ts` — D-01, D-02
-- [ ] `src/components/domain/encounter/__tests__/EncounterMapRenderer.ghostDecks.test.tsx` — D-03, D-04, D-05, D-07, D-15
-- [ ] `src/components/domain/encounter/__tests__/viewTransition.test.ts` — extend for `planDeckSwitch` (D-09..D-13)
-- [ ] `core/tests/test_payload_builder.py` — adjacent-deck cases (D-01, D-06, D-08, D-18), with a colliding-id fixture
-- [ ] Deckplan room-id uniqueness + level-order test (D-19, D-20)
-- [ ] `src/components/domain/encounter/__tests__/EncounterMapRenderer.stackSpacing.test.tsx` — G-35-1 (step, svg box, pan origin, real ships)
-- [ ] `core/tests/test_payload_builder.py` `DeckHullsPayloadTests` — G-35-1 (`deck_hulls`)
+- [x] `src/components/domain/encounter/geometry/__tests__/deckStack.test.ts` — D-01, D-02
+- [x] `src/components/domain/encounter/__tests__/EncounterMapRenderer.ghostDecks.test.tsx` — D-03, D-04, D-05, D-07, D-15
+- [x] `src/components/domain/encounter/__tests__/viewTransition.test.ts` — extend for `planDeckSwitch` (D-09..D-13)
+- [x] `core/tests/test_payload_builder.py` — adjacent-deck cases (D-01, D-06, D-08, D-18), with a colliding-id fixture
+- [x] Deckplan room-id uniqueness + level-order test (D-19, D-20)
+- [x] `src/components/domain/encounter/__tests__/EncounterMapRenderer.stackSpacing.test.tsx` — G-35-1 (step, svg box, pan origin, real ships)
+- [x] `core/tests/test_payload_builder.py` `DeckHullsPayloadTests` — G-35-1 (`deck_hulls`)
 
 ---
 
@@ -89,11 +89,19 @@ Filled by the planner/executor per task. Decision → test mapping (no REQ-IDs m
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 60s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 60s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** approved 2026-11-15 (validate-phase: 0 gaps; 599 encounter/gm vitest + 61 payload/deckplan Django tests green)
+
+## Validation Audit 2026-11-16
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
