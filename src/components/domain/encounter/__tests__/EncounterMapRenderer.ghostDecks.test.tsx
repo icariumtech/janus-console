@@ -150,11 +150,12 @@ describe('ghost deck layer (tracer)', () => {
   it('sits one stack step above the active deck at half opacity', async () => {
     const c = await mount(ISO);
     const ghost = c.querySelector('[data-ghost-deck="deck_a"]') as SVGGElement;
-    // slot +1, step 3 x unit_size 30, higher level drawn higher (negative y).
+    // slot +1, step = the tallest vertical slice of the union hull (manifest square 10 at
+    // unit 30 in iso, 10 * 30 * SQRT1_2) plus one cell (G-35-1); higher level drawn higher.
     // GSAP owns the keyed wrapper's y and opacity (35-08), React sets neither.
     const wrapper = ghost.parentElement as Element;
     expect(wrapper.getAttribute('data-stack-layer')).toBe('deck_a');
-    expect(gsap.getProperty(wrapper, 'y')).toBe(-90);
+    expect(Number(gsap.getProperty(wrapper, 'y'))).toBeCloseTo(-(10 * 30 * Math.SQRT1_2 + 30), 3);
     expect(gsap.getProperty(wrapper, 'opacity')).toBe(0.5);
   });
 
@@ -506,18 +507,20 @@ const rotationGroup = (c: HTMLElement) =>
   Array.from(c.querySelector('svg.encounter-map-renderer__svg')!.children).find((el) => el.tagName.toLowerCase() === 'g')!;
 
 describe('GSAP-owned rest values on keyed stack layers (D-02, D-16)', () => {
-  it('writes y and opacity per slot with gsap.set (stepY 90 at unit size 30)', async () => {
+  it('writes y and opacity per slot with gsap.set (the union-hull step, G-35-1)', async () => {
     const { c } = await mountStack(fiveDeckStack());
+    // Hull prop is the 4 by 3 rectangle: its tallest slice is its short side of 3 cells.
+    const S = 3 * 30 * Math.SQRT1_2 + 30;
     const expected: Record<string, [number, number]> = {
-      deck_1: [180, 0.25],
-      deck_2: [90, 0.5],
+      deck_1: [2 * S, 0.25],
+      deck_2: [S, 0.5],
       deck_3: [0, 1],
-      deck_4: [-90, 0.5],
-      deck_5: [-180, 0.25],
+      deck_4: [-S, 0.5],
+      deck_5: [-2 * S, 0.25],
     };
     for (const [id, [y, opacity]] of Object.entries(expected)) {
       const el = layerOf(c, id);
-      expect(gsap.getProperty(el, 'y'), `${id} y`).toBe(y);
+      expect(Number(gsap.getProperty(el, 'y')), `${id} y`).toBeCloseTo(y, 3);
       expect(gsap.getProperty(el, 'opacity'), `${id} opacity`).toBe(opacity);
     }
   });

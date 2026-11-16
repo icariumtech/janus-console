@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   STACK_SLIDE_EASE,
   STACK_SLIDE_SECONDS,
+  computeStackSpacing,
   deckStackFromPayload,
   ghostOpacity,
   planStackTween,
@@ -9,6 +10,7 @@ import {
   slotOffsetY,
   stackLayers,
   stackStepY,
+  verticalClearance,
   type LayerValues,
   type StackLayer,
   type StackTween,
@@ -115,9 +117,190 @@ describe('ghostOpacity', () => {
   });
 });
 
-describe('stackStepY', () => {
+describe('stackStepY (the fixed last-resort fallback, G-35-1)', () => {
   it('is three grid cells', () => {
     expect(stackStepY(30)).toBe(90);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// G-35-1: the step is the tallest vertical slice of the union hull plus a cell.
+// Oracles are closed forms, never the code's own output.
+// ---------------------------------------------------------------------------
+
+const P = (...pts: [number, number][]) => pts.map(([x, y]) => ({ x, y }));
+const near6 = (n: number) => Math.round(n * 1e6) / 1e6 + 0;
+
+describe('verticalClearance (G-35-1)', () => {
+  it('measures convex shapes, vertical edges included', () => {
+    expect(verticalClearance([P([0, 0], [100, 0], [100, 40], [0, 40])])).toBe(40);
+    expect(verticalClearance([P([0, 10], [20, 0], [40, 10], [20, 20])])).toBe(20);
+    expect(verticalClearance([P([0, 0], [0, 10], [20, 0])])).toBe(10);
+  });
+
+  it('measures concave L, U and C shapes through their extreme crossings', () => {
+    expect(verticalClearance([P([0, 0], [40, 0], [40, 10], [10, 10], [10, 40], [0, 40])])).toBe(40);
+    // U opening upward: arms are 40 tall, the cavity column alone would be 10.
+    expect(
+      verticalClearance([P([0, 0], [10, 0], [10, 30], [20, 30], [20, 0], [30, 0], [30, 40], [0, 40])]),
+    ).toBe(40);
+    // C opening right: a slice through the open side counts the span of its outer crossings.
+    expect(
+      verticalClearance([P([0, 0], [40, 0], [40, 10], [10, 10], [10, 30], [40, 30], [40, 40], [0, 40])]),
+    ).toBe(40);
+  });
+
+  it('counts the gap between parts that overlap in x and each part alone otherwise', () => {
+    expect(
+      verticalClearance([P([0, 0], [10, 0], [10, 10], [0, 10]), P([0, 50], [10, 50], [10, 60], [0, 60])]),
+    ).toBe(60);
+    expect(
+      verticalClearance([P([0, 0], [10, 0], [10, 10], [0, 10]), P([20, 100], [30, 100], [30, 120], [20, 120])]),
+    ).toBe(20);
+  });
+
+  it('gives 0 for empty and degenerate input', () => {
+    expect(verticalClearance([])).toBe(0);
+    expect(verticalClearance([[]])).toBe(0);
+    expect(verticalClearance([P([3, 4])])).toBe(0);
+    expect(verticalClearance([P([0, 5], [10, 5])])).toBe(0);
+  });
+
+  it('counts a vertical edge exactly', () => {
+    expect(verticalClearance([P([0, 0], [0, 50], [10, 25])])).toBe(50);
+  });
+
+  it('counts a narrow spike a sampler would miss', () => {
+    const body = P([0, 40], [51.3, 40], [51.5, 0], [51.7, 40], [100, 40], [100, 50], [0, 50]);
+    expect(near6(verticalClearance([body]))).toBe(50);
+  });
+
+  it('ignores non-finite points and is invariant under reversal, translation and mirroring', () => {
+    const shape = P([0, 0], [40, 0], [40, 10], [10, 10], [10, 40], [0, 40]);
+    const dirty = [...shape, { x: NaN, y: 5 }, { x: 3, y: Infinity }];
+    expect(verticalClearance([dirty])).toBe(40);
+    expect(verticalClearance([[{ x: NaN, y: NaN }, { x: Infinity, y: 1 }]])).toBe(0);
+    expect(verticalClearance([[...shape].reverse()])).toBe(40);
+    expect(verticalClearance([shape.map((p) => ({ x: p.x + 7, y: p.y - 13 }))])).toBe(40);
+    expect(verticalClearance([shape.map((p) => ({ x: -p.x, y: p.y }))])).toBe(40);
+  });
+});
+
+const sq = (n: number): [number, number][] => [
+  [0, 0],
+  [n, 0],
+  [n, n],
+  [0, n],
+];
+const L_HULL = {
+  polygon: [
+    [0, 0],
+    [20, 0],
+    [20, 5],
+    [5, 5],
+    [5, 20],
+    [0, 20],
+  ] as [number, number][],
+};
+const bareDeck = (id: string, extra: Partial<GhostDeck> = {}): GhostDeck => ({
+  id,
+  level: 1,
+  unit_size: 30,
+  rotation: 0,
+  rooms: [],
+  ...extra,
+});
+const SQ10_STEP = 10 * 30 * Math.SQRT1_2 + 30;
+const base = { projection: 'iso' as const, rotationOffset: 0 as const };
+
+describe('computeStackSpacing, hull stage (G-35-1)', () => {
+  it('measures a manifest-only hull', () => {
+    const r = computeStackSpacing({ ...base, decks: [bareDeck('a')], manifestHull: { polygon: sq(10) } });
+    expect(r.source).toBe('hull');
+    expect(r.stepY).toBeCloseTo(SQ10_STEP, 3);
+    expect(r.bounds!.maxY - r.bounds!.minY).toBeCloseTo(10 * 30 * Math.SQRT1_2, 3);
+  });
+
+  it('takes the union of every deck, whatever the order', () => {
+    const a = bareDeck('a', { hull: { polygon: sq(14) } });
+    const b = bareDeck('b');
+    const expected = 14 * 30 * Math.SQRT1_2 + 30;
+    for (const decks of [[a, b], [b, a]]) {
+      expect(computeStackSpacing({ ...base, decks, manifestHull: { polygon: sq(10) } }).stepY).toBeCloseTo(expected, 3);
+    }
+  });
+
+  it('reads the full-location hullDecks list when given', () => {
+    const a = bareDeck('a');
+    const b = bareDeck('b');
+    const far = { id: 'c', unit_size: 30, rotation: 0, hull: { polygon: sq(16) } };
+    const expected = 16 * 30 * Math.SQRT1_2 + 30;
+    const manifestHull = { polygon: sq(10) };
+    const entries = [
+      { id: 'a', unit_size: 30 },
+      { id: 'b', unit_size: 30 },
+      far,
+    ];
+    expect(computeStackSpacing({ ...base, decks: [a, b], hullDecks: entries, manifestHull }).stepY).toBeCloseTo(expected, 3);
+    expect(computeStackSpacing({ ...base, decks: [], hullDecks: entries, manifestHull }).stepY).toBeCloseTo(expected, 3);
+    expect(
+      computeStackSpacing({ ...base, decks: [a, b], hullDecks: [...entries].reverse(), manifestHull }).stepY,
+    ).toBeCloseTo(expected, 3);
+    // Omitted or empty: the window decks are measured instead.
+    expect(computeStackSpacing({ ...base, decks: [a, b], manifestHull }).stepY).toBeCloseTo(SQ10_STEP, 3);
+    expect(computeStackSpacing({ ...base, decks: [a, b], hullDecks: [], manifestHull }).stepY).toBeCloseTo(SQ10_STEP, 3);
+  });
+
+  it('projects an entry without a hull with its own unit_size and takes the margin from hullDecks', () => {
+    const r = computeStackSpacing({
+      ...base,
+      decks: [],
+      hullDecks: [{ id: 'a', unit_size: 60 }],
+      manifestHull: { polygon: sq(10) },
+    });
+    expect(r.source).toBe('hull');
+    expect(r.stepY).toBeCloseTo(10 * 60 * Math.SQRT1_2 + 60, 3);
+  });
+
+  it('applies a deck rotation like a view offset', () => {
+    const r = computeStackSpacing({
+      ...base,
+      decks: [bareDeck('a', { rotation: 90 })],
+      manifestHull: L_HULL,
+    });
+    expect(r.stepY).toBeCloseTo(20 * 30 * Math.SQRT1_2 + 30, 3);
+  });
+
+  it('is view-dependent: the four offsets of an L hull', () => {
+    const steps = ([0, 90, 180, 270] as const).map((rotationOffset) =>
+      computeStackSpacing({ ...base, rotationOffset, decks: [bareDeck('a')], manifestHull: L_HULL }).stepY,
+    );
+    const thin = 5 * 30 * Math.SQRT1_2 + 30;
+    const long = 20 * 30 * Math.SQRT1_2 + 30;
+    expect(steps[0]).toBeCloseTo(thin, 3);
+    expect(steps[1]).toBeCloseTo(long, 3);
+    expect(steps[2]).toBeCloseTo(thin, 3);
+    expect(steps[3]).toBeCloseTo(long, 3);
+  });
+
+  it('sanitises unit_size and rotation without throwing', () => {
+    const manifestHull = { polygon: sq(10) };
+    for (const unit of [0, -5, NaN]) {
+      const r = computeStackSpacing({ ...base, decks: [bareDeck('a', { unit_size: unit })], manifestHull });
+      expect(r.stepY).toBeCloseTo(10 * 40 * Math.SQRT1_2 + 40, 3);
+    }
+    const r = computeStackSpacing({ ...base, decks: [bareDeck('a', { rotation: NaN })], manifestHull });
+    expect(r.stepY).toBeCloseTo(SQ10_STEP, 3);
+  });
+
+  it('falls back to the fixed step when there is no outline at all', () => {
+    const r = computeStackSpacing({ ...base, decks: [bareDeck('a')], manifestHull: undefined });
+    expect(r.source).toBe('fixed');
+    expect(r.stepY).toBe(stackStepY(30));
+    expect(r.bounds).toBeNull();
+    const none = computeStackSpacing({ ...base, decks: [], manifestHull: undefined });
+    expect(none.source).toBe('fixed');
+    expect(none.stepY).toBe(stackStepY(40));
   });
 });
 
