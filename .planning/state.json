@@ -86,13 +86,13 @@
     {
       "number": "35",
       "name": "Stacked Deck View",
-      "status": "in_progress"
+      "status": "complete"
     }
   ],
   "next": {
     "command": "/gsd:progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 35 of 8 · 75% · executing"
+    "label": "Advance to the next step (plan phase 36)",
+    "reason": "Phase 36 of 8 — needs a plan"
   },
-  "updated_at": "2026-11-16T00:16:41.304Z"
+  "updated_at": "2026-11-16T20:32:23.912Z"
 }

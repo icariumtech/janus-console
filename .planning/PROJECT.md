@@ -10,9 +10,9 @@ Give the GM a single tool that enhances the tabletop experience with atmospheric
 
 ## Current State
 
-**Shipped:** v1.0 MVP (2026-05-07) · v2.0 AI Tooling (2026-06-12) · **Active:** v3.0 Better Deckplans — Phases 29–34 complete (through GM-Controlled Projection & Iso Rotation); Phase 35 (Stacked Deck View) remains
+**Shipped:** v1.0 MVP (2026-05-07) · v2.0 AI Tooling (2026-06-12) · **Active:** v3.0 Better Deckplans — Phases 29–35 complete (through Stacked Deck View); Phase 36 (Ladder and Elevator Shafts) remains
 
-- Phases 1–34 complete · v2.0 archived 2026-06-12
+- Phases 1–35 complete · v2.0 archived 2026-06-12
 - ~40k LOC first-party source (TypeScript + Python) + standalone `janus-skills` repo (10 Claude Code skills, schema resources, install.sh)
 - Tech stack: Django 5.2.7, React 19, TypeScript, Vite 5.4, React Three Fiber 9.0, Zustand, GSAP, Ant Design 6.1
 - Data: YAML/Markdown files, flat location directory, per-entity character files
@@ -88,6 +88,7 @@ Key systems shipped in v1.0:
 - ✓ Per-deck hull polygons — additive merge with the shared silhouette, multi-polygon + evenodd holes — v3.0 (Phase 31)
 - ✓ Map detail linework — room-interior + hull-exterior decorative linework, interior details reveal-gated via the room's own SVG reveal group — v3.0 (Phase 31)
 - ✓ Isometric view — true 30° iso projection; GM-broadcast top-down/iso toggle + 90° iso rotation mirrored live on player views; authored per-location `default_view` — v3.0 (Phases 33–34)
+- ✓ Stacked deck view — ±2 neighbouring decks as semi-transparent, fog-filtered, non-interactive ghosts in iso; whole-stack 0.7 s GSAP slide on deck switch, top-down fade, reduced-motion cut; non-overlapping hull-derived stack spacing — v3.0 (Phase 35)
 
 ### Active
 
@@ -146,6 +147,9 @@ Key systems shipped in v1.0:
 | Phase 26 shipped ad-hoc without plans | Small polish pass; formal planning overhead not justified | ✓ Accepted |
 | Per-deck hulls are additive, not override | Roadmap originally said a deck hull "overrides" the shared silhouette; discussion refined this so the shared outline always renders and deck hulls add geometry on top — avoids a deck hull ever hiding the ship's baseline shape | ✓ Good |
 | Projection/rotation is GM-broadcast, players read-only | One shared view at the table; only the GM tactical map carries controls, editor preview uses a private local mode | ✓ Good |
+| Stack step = tallest vertical slice of the union of all decks' projected hulls + 1 cell (G-35-1) | Fixed 3-unit step overlapped ghost slabs; hull-derived step is identical for every active deck and never overlaps | ✓ Good |
+| Player payload carries `deck_hulls` (hull outline only, every deck) — knowing D-17 amendment | Player stack spacing must match the GM's; hull outlines reveal no room geometry | ✓ Accepted |
+| Room ids unique across a location's decks; colliding ids dropped from ghosts (D-19/D-22) | Flat `encounter_room_visibility` map would otherwise apply one room's reveal state to another deck | ✓ Good |
 | GM map binds to its location (slug-bound bundle, frozen during load) | Eliminated top-down flash / mixed-frame flicker on location change and the latent A→B→C stale-map race | ✓ Good |
 
 ## Evolution
@@ -166,4 +170,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-10-16 — Phase 34 complete (GM-controlled projection + iso rotation validated)*
+*Last updated: 2026-11-16 after Phase 35 (stacked deck view + animated deck switches validated)*

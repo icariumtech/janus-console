@@ -198,7 +198,7 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 | 32. SVG Converter — Details/Hulls/Circles | v3.0 | 3/3 | Complete    | 2026-08-25 |
 | 33. Isometric View | v3.0 | 3/3 | Complete    | 2026-09-07 |
 | 34. GM-Controlled Projection & Iso Rotation | v3.0 | 7/7 | Complete    | 2026-10-16 |
-| 35. Stacked Deck View | v3.0 | 13/13 | In Progress | — |
+| 35. Stacked Deck View | v3.0 | 13/13 | Complete    | 2026-11-16 |
 
 ### Phase 36: Ladder and Elevator Shafts in Stacked Deck View
 

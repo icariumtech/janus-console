@@ -2,39 +2,39 @@
 gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: Better Deckplans
-current_phase: 35
-current_phase_name: Stacked Deck View with Animated Transitions
-current_plan: 4
-status: executing
-stopped_at: Completed 35-12-PLAN.md
-last_updated: "2026-11-16T00:16:43.042Z"
-last_activity: 2026-11-15
-last_activity_desc: Phase 35 execution started
-state_head: 8fedd8392f51f8da71294c579933463eb28e1e21
+current_phase: 36
+current_phase_name: Ladder and Elevator Shafts in Stacked Deck View
+current_plan: Not started
+status: planning
+stopped_at: Phase 35 complete, ready to plan Phase 36
+last_updated: "2026-11-16T20:32:23.901Z"
+last_activity: 2026-11-16
+last_activity_desc: Phase 35 complete, transitioned to Phase 36
+state_head: 584899159ee76c346517e18cd85f635e7538b9dc
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 36
   completed_plans: 36
-  percent: 75
+  percent: 35
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-10-16)
+See: .planning/PROJECT.md (updated 2026-11-16)
 
 **Core value:** Give the GM a single tool that enhances the tabletop experience with atmospheric digital interfaces without interrupting gameplay flow.
-**Current focus:** Phase 35 — Stacked Deck View with Animated Transitions
+**Current focus:** Phase 36 — Ladder and Elevator Shafts in Stacked Deck View
 
 ## Current Position
 
-Phase: 35 (Stacked Deck View with Animated Transitions) — EXECUTING
-Current Plan: 4
-Total Plans in Phase: 13
-Status: Ready to execute
-Last activity: 2026-11-15 — Phase 35 execution started
+Phase: 36 — Ladder and Elevator Shafts in Stacked Deck View
+Current Plan: Not started
+Total Plans in Phase: 0
+Status: Ready to plan
+Last activity: 2026-11-16 — Phase 35 complete, transitioned to Phase 36
 
 ## v1.0 Milestone Archive
 
@@ -63,6 +63,13 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full v1.0 decision log.
 
 ## Deferred Items
 
+### Phase 35 carry-over (2026-11-16)
+
+- ⚠️ [Phase 35] Live data on icarium: D-20 level swap for campaign/ship/deckplan.yaml not applied/checked (root-only file) — ROADMAP backlog 999.1
+- ⚠️ [Phase 35] `api_encounter_map_data` / `api_encounter_all_decks` remain unauthenticated (accepted risk AR-35-01, pre-existing)
+- [Phase 35] IN-01: room-outline fallback stack step depends on active deck/fog; docstring claims otherwise (no current location affected)
+
+
 Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-date v2.0 scope):
 
 | Category | Item | Status |
@@ -89,9 +96,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-11-16T00:16:42.833Z
-Stopped at: Completed 35-12-PLAN.md
-Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
+Last session: 2026-11-16T20:35:00Z
+Stopped at: Phase 35 complete, ready to plan Phase 36
+Next step: /gsd-discuss-phase 36 (no CONTEXT.md yet)
 
 ## Performance Metrics
 
