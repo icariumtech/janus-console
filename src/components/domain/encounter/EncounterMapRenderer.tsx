@@ -407,6 +407,15 @@ export function EncounterMapRenderer({
     }
     return cb;
   };
+  // Check if a room is visible (default to true if no visibility state)
+  const isRoomVisible = useCallback((roomId: string): boolean => {
+    if (!roomVisibility) return true;
+    return roomVisibility[roomId] !== false;
+  }, [roomVisibility]);
+
+  // Room ids shared across decks (D-22), read from the CURRENT deckStack.
+  const collidingRoomIds = deckStack?.collidingRoomIds;
+
   // Vertical distance between adjacent layers (G-35-1): the tallest vertical slice of the
   // union of every deck's hull plus one cell, measured under the DISPLAYED projection and
   // offset so it changes only where the orientation snaps (D-13). Top-down and single-deck
@@ -415,14 +424,30 @@ export function EncounterMapRenderer({
   const deckHulls = deckStack?.deckHulls;
   const stackSpacing = useMemo<StackSpacing>(() => {
     if (!hasGhostLayers) return { stepY: stackStepY(unitSize), source: 'fixed', bounds: null };
+    // Room-outline fallback only (no hull anywhere): colliding ids are dropped from every deck,
+    // the active one included (D-22), and a player counts visible rooms only (D-06, D-08).
+    const isRoomIncluded = (id: string) =>
+      !(collidingRoomIds?.has(id) ?? false) && (isGM || isRoomVisible(id));
     return computeStackSpacing({
       decks: Array.from(layerDecks.values()),
       hullDecks: deckHulls,
       manifestHull: hullProp,
       projection: displayed.projection,
       rotationOffset: displayed.rotationOffset,
+      isRoomIncluded,
     });
-  }, [hasGhostLayers, layerDecks, deckHulls, hullProp, displayed.projection, displayed.rotationOffset, unitSize]);
+  }, [
+    hasGhostLayers,
+    layerDecks,
+    deckHulls,
+    hullProp,
+    displayed.projection,
+    displayed.rotationOffset,
+    unitSize,
+    isGM,
+    isRoomVisible,
+    collidingRoomIds,
+  ]);
 
   const { exiting } = useDeckStackMotion({
     enabled: ghostLayers.length > 0,
@@ -442,7 +467,6 @@ export function EncounterMapRenderer({
   // the previous ACTIVE deck included, loses the rooms whose ids collide across decks
   // (D-22: no ghost layer is exempt). The set is read from the CURRENT deckStack, so it
   // and the visibility predicate come from the same commit.
-  const collidingRoomIds = deckStack?.collidingRoomIds;
   const exitingLayers = useMemo(
     () =>
       exiting.map((item) => ({
@@ -597,12 +621,6 @@ export function EncounterMapRenderer({
     () => partitionDetails(mapData.details, mapData.rooms, isGM),
     [mapData.details, mapData.rooms, isGM],
   );
-
-  // Check if a room is visible (default to true if no visibility state)
-  const isRoomVisible = useCallback((roomId: string): boolean => {
-    if (!roomVisibility) return true;
-    return roomVisibility[roomId] !== false;
-  }, [roomVisibility]);
 
   // Room reveal/hide cascade — extracted to animation/useRoomRevealAnimations.
   // scheduleReveal (pure) computes the per-room steps; the hook owns the timers.

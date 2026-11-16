@@ -155,6 +155,11 @@ export interface StackSpacingInput {
   /** The DISPLAYED projection and rotation offset, so the step follows what is on screen. */
   projection: ViewProjection;
   rotationOffset: RotationOffset;
+  /**
+   * Room stage only: whether a room id may be measured (default: every room). The caller
+   * decides the fog and collision rules (D-06, D-08, D-22); the hull stage never calls it.
+   */
+  isRoomIncluded?: (roomId: string) => boolean;
 }
 
 export type StackSpacingSource = 'hull' | 'rooms' | 'fixed';
@@ -189,14 +194,53 @@ function boundsOf(polygons: StackPoint[][]): { minY: number; maxY: number } {
   return { minY, maxY };
 }
 
+const CIRCLE_SEGMENTS = 32;
+
+/** Grid-space outlines of one room: rect corners (a chamfer is ignored so the step is never too small), the polygon outer boundary, a circle ring. */
+function roomOutlines(room: unknown): [number, number][][] {
+  const r = room as {
+    rects?: unknown;
+    polygon?: unknown;
+    circle?: { cx?: unknown; cy?: unknown; r?: unknown };
+  };
+  const out: [number, number][][] = [];
+  if (Array.isArray(r.rects)) {
+    for (const rc of r.rects) {
+      if (!rc || typeof rc !== 'object') continue;
+      const { x, y, w, h } = rc as Record<string, unknown>;
+      if ([x, y, w, h].every((n) => typeof n === 'number' && Number.isFinite(n))) {
+        const [x0, y0, x1, y1] = [x as number, y as number, (x as number) + (w as number), (y as number) + (h as number)];
+        out.push([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+      }
+    }
+  }
+  if (Array.isArray(r.polygon) && r.polygon.length >= 3) {
+    out.push(r.polygon.filter((p): p is [number, number] => Array.isArray(p) && p.length >= 2) as [number, number][]);
+  }
+  const c = r.circle;
+  if (c && typeof c === 'object' && [c.cx, c.cy, c.r].every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    const ring: [number, number][] = [];
+    for (let i = 0; i < CIRCLE_SEGMENTS; i++) {
+      const angle = (2 * Math.PI * i) / CIRCLE_SEGMENTS;
+      ring.push([(c.cx as number) + (c.r as number) * Math.cos(angle), (c.cy as number) + (c.r as number) * Math.sin(angle)]);
+    }
+    out.push(ring);
+  }
+  return out;
+}
+
 /**
  * The vertical distance between adjacent stack layers (G-35-1): the tallest
  * vertical slice through the union of every stacked deck's projected hull plus
  * one grid cell, measured under the displayed projection so no part of a deck
  * overlaps the deck one slot away.
  *
- * Stage order: the hull union, then (not yet) room outlines, then the fixed
- * `stackStepY` step. The hull stage reads `hullDecks` (the full location) when
+ * Stage order: the hull union, then the projected room outlines of `decks`, then
+ * the fixed `stackStepY` step. The room stage is a safety net for a location with
+ * no hull anywhere and is entered only then; it measures only the rooms the
+ * caller holds (a player holds the active deck and the +/-2 window only) and only
+ * those `isRoomIncluded` allows (the caller applies fog and collision rules,
+ * D-06, D-08, D-22). The hull path reads no room. The hull stage reads `hullDecks` (the full location) when
  * given, else `decks`; each deck contributes `mergeHulls(manifestHull, deck.hull)`
  * projected with that deck's own unit size and rotation, exactly as its layer
  * draws it. The one-cell margin is the largest usable unit size among them.
@@ -217,6 +261,29 @@ export function computeStackSpacing(input: StackSpacingInput): StackSpacing {
   if (outlines.length > 0) {
     const clearance = verticalClearance(outlines);
     if (clearance > 0) return { stepY: clearance + margin, source: 'hull', bounds: boundsOf(outlines) };
+    // A hull exists but is degenerate (no height): rooms are never read once any hull polygon exists.
+    return { stepY: stackStepY(margin), source: 'fixed', bounds: null };
+  }
+
+  const roomOutlinesProjected: StackPoint[][] = [];
+  const include = input.isRoomIncluded ?? (() => true);
+  for (const deck of decks) {
+    if (!Array.isArray(deck.rooms)) continue;
+    const proj = buildProjection(projection, rotationOffset, usableUnit(deck.unit_size), usableRotation(deck.rotation));
+    for (const room of deck.rooms as unknown[]) {
+      if (!room || typeof room !== 'object') continue;
+      const id = (room as { id?: unknown }).id;
+      if (typeof id !== 'string' || !include(id)) continue;
+      for (const ring of roomOutlines(room)) {
+        roomOutlinesProjected.push(ring.map(([gx, gy]) => proj.project({ gx, gy })));
+      }
+    }
+  }
+  if (roomOutlinesProjected.length > 0) {
+    const clearance = verticalClearance(roomOutlinesProjected);
+    if (clearance > 0) {
+      return { stepY: clearance + margin, source: 'rooms', bounds: boundsOf(roomOutlinesProjected) };
+    }
   }
   return { stepY: stackStepY(margin), source: 'fixed', bounds: null };
 }

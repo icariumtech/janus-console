@@ -24,8 +24,11 @@ const LEVEL: Record<string, number> = { a: 1, b: 2, c: 3, d1: 1, d2: 2, d3: 3, d
 // cells at x 0 (a second 2 by 2 room at x 3 has the same tallest slice), unit size 30, iso:
 // 2 * 30 * SQRT1_2 + 30.
 const STEP = 2 * 30 * Math.SQRT1_2 + 30;
-/** Round to 1e-6 and add 0 (no negative zero): y comes from projected floating-point arithmetic. */
-const near = (n: number) => Math.round(n * 1e6) / 1e6 + 0;
+/**
+ * Round to 1e-3 and add 0 (no negative zero): y comes from projected floating-point arithmetic
+ * and gsap.getProperty reports it rounded to 4 decimals, so both sides are rounded coarser.
+ */
+const near = (n: number) => Math.round(n * 1e3) / 1e3 + 0;
 
 const rect = (x = 0) => ({ x, y: 0, w: 2, h: 2 });
 const roomsOf = (...ids: string[]): GhostRoom[] => ids.map((id, i) => ({ id, rects: [rect(i * 3)] }));
