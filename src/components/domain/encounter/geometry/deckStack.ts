@@ -288,6 +288,57 @@ export function computeStackSpacing(input: StackSpacingInput): StackSpacing {
   return { stepY: stackStepY(margin), source: 'fixed', bounds: null };
 }
 
+/**
+ * Upper bound of the vertical svg-box multiplier (T-35-20): 12 times the active
+ * deck's band. Malformed or enormous ghost geometry can widen the box no further.
+ */
+export const STACK_MARGIN_MULTIPLIER_MAX = 12;
+
+export interface StackMarginInput {
+  /** Lowest and highest projected y of the union hull (`StackSpacing.bounds`); null when nothing was measured. */
+  bounds: { minY: number; maxY: number } | null;
+  /** Vertical distance between adjacent layers, in SVG pixels. */
+  stepY: number;
+  /** Decks of the whole location (the radius is min(STACK_RADIUS, deckCount - 1)). */
+  deckCount: number;
+  /** The active deck's band (top and bottom y in SVG pixels). */
+  band: { top: number; bottom: number };
+  /** One-sided padding added beyond the stack, in SVG pixels. */
+  pad: number;
+  /** The normal margin multiplier, returned whenever the stack needs no more. */
+  base: number;
+}
+
+/**
+ * Vertical margin multiplier of the svg viewBox and CSS box (G-35-1).
+ *
+ * The box and viewBox are the active band times `base`, centred on it. A stack of
+ * radius r reaches r steps above and below the union hull, which can be more than
+ * `base` allows. This returns the smallest multiplier that covers
+ * `[bounds.minY - r * stepY - pad, bounds.maxY + r * stepY + pad]` while staying
+ * centred on the band: growth is symmetric (the larger side decides), so the active
+ * deck stays centred and, with the CSS box grown by the same factor, the `meet` fit
+ * scale is unchanged (D-05). The bounds are the union hull's, so the result does not
+ * depend on which deck is active and a deck switch does not pan the camera (D-09).
+ * Never below `base`, never above the larger of `base` and
+ * `STACK_MARGIN_MULTIPLIER_MAX`; any non-finite number, no bounds, fewer than two
+ * decks or an empty band return `base` (T-35-20).
+ */
+export function stackMarginMultiplier(input: StackMarginInput): number {
+  const { bounds, stepY, deckCount, band, pad, base } = input;
+  if (!bounds || deckCount < 2) return base;
+  const numbers = [bounds.minY, bounds.maxY, stepY, deckCount, band.top, band.bottom, pad, base];
+  if (!numbers.every((n) => Number.isFinite(n))) return base;
+  const bandHeight = band.bottom - band.top;
+  if (!(bandHeight > 0)) return base;
+  const radius = Math.min(STACK_RADIUS, deckCount - 1);
+  const above = Math.max(0, band.top - (bounds.minY - radius * stepY));
+  const below = Math.max(0, bounds.maxY + radius * stepY - band.bottom);
+  const need = (bandHeight + 2 * (Math.max(above, below) + pad)) / bandHeight;
+  if (!Number.isFinite(need)) return base;
+  return Math.max(base, Math.min(need, Math.max(base, STACK_MARGIN_MULTIPLIER_MAX)));
+}
+
 /** Y offset of a slot. The trailing `+ 0` turns slot 0 into a positive zero, never negative zero. */
 export function slotOffsetY(slot: number, stepY: number): number {
   return STACK_Y_DIRECTION * slot * stepY + 0;

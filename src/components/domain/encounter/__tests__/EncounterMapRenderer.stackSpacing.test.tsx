@@ -595,6 +595,9 @@ describe('stackMarginMultiplier on the measured svg box (G-35-1)', () => {
     expect(stacked.vb.y).toBeLessThanOrEqual(needTop + 1e-6);
     expect(stacked.vb.y + stacked.vb.h).toBeGreaterThanOrEqual(needBottom - 1e-6);
     expect(stacked.vb.h).toBeGreaterThan(base.vb.h);
+    // Both sides need the same reach here, so the box is exactly as tall as the stack needs (no slack).
+    expect(stacked.vb.y).toBeCloseTo(needTop, 6);
+    expect(stacked.vb.y + stacked.vb.h).toBeCloseTo(needBottom, 6);
 
     // D-05: framing is the active deck's.
     expect(stacked.centreY).toBeCloseTo(BAND_CENTRE, 6);

@@ -713,7 +713,8 @@ describe('stackMarginMultiplier (G-35-1: the svg box grows only as far as the st
       (140 + 2 * (740 + 10)) / 140,
       10,
     );
-    expect(stackMarginMultiplier({ ...input, bounds: { minY: -500, maxY: 100 } })).toBeCloseTo(11.4286, 4);
+    // 1640 / 140; the plan's literal 11.4286 was an arithmetic slip, its formula is the one tested above.
+    expect(stackMarginMultiplier({ ...input, bounds: { minY: -500, maxY: 100 } })).toBeCloseTo(11.7143, 4);
   });
 
   it('is capped at STACK_MARGIN_MULTIPLIER_MAX for huge bounds or a huge step', () => {

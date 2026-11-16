@@ -11,7 +11,7 @@
  * structure, and the handlers those layers need.
  */
 
-import React, { useMemo, useCallback, useEffect, useRef, useState } from 'react';
+import React, { useMemo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePanZoom } from '../../../hooks/usePanZoom';
 import { useExclusivePopover } from '../../../hooks/useExclusivePopover';
 import { useTokenPlacement } from '../../../hooks/useTokenPlacement';
@@ -61,7 +61,13 @@ import { buildViewKey, shouldClosePopover } from './viewTransition';
 import { COLORS } from './renderer/mapColors';
 import { RoomsLayer } from './renderer/RoomsLayer';
 import { GhostDeckLayer } from './renderer/GhostDeckLayer';
-import { computeStackSpacing, stackLayers, stackStepY, type StackSpacing } from './geometry/deckStack';
+import {
+  computeStackSpacing,
+  stackLayers,
+  stackMarginMultiplier,
+  stackStepY,
+  type StackSpacing,
+} from './geometry/deckStack';
 import { DetailsLayer } from './renderer/DetailsLayer';
 import { DoorsLayer } from './renderer/DoorsLayer';
 import { PoiLayer } from './renderer/PoiLayer';
@@ -203,7 +209,13 @@ const ROTATE_BUTTON_STYLE: React.CSSProperties = {
   color: '#7ab8b8',
 };
 
-/** Oversize factor for the svg box + viewBox (pan margin) — see the render comment. */
+/**
+ * Oversize factor for the svg box + viewBox (pan margin) — see the render comment.
+ * Horizontally it is always this value. Vertically it is this value too, except that a
+ * stacked-deck view (G-35-1) grows it only as far as the stack needs
+ * (`stackMarginMultiplier`), symmetrically about the centre, so the active deck's
+ * scale and framing do not change.
+ */
 const GRID_MARGIN_MULTIPLIER = 4;
 
 /** Layer key of the active deck's wrapper when the displayed deck id is not known. */
@@ -277,11 +289,12 @@ export function EncounterMapRenderer({
   }, []);
 
   // The oversized svg's untransformed top-left within the container (matches
-  // its measured-branch left/top below), so zoom anchors at the cursor.
-  const { viewState, containerHandlers, resetView: handleResetView } = usePanZoom(containerRef, {
-    x: (containerSize.width * (1 - GRID_MARGIN_MULTIPLIER)) / 2,
-    y: (containerSize.height * (1 - GRID_MARGIN_MULTIPLIER)) / 2,
-  });
+  // its measured-branch left/top below), so zoom anchors at the cursor. usePanZoom
+  // must be called before the displayed orientation (and so the vertical margin) is
+  // known, so it is given ONE stable object that a layout effect overwrites below;
+  // the hook keeps it and reads x and y only when a wheel or touch event arrives.
+  const panOrigin = useRef({ x: 0, y: 0 });
+  const { viewState, containerHandlers, resetView: handleResetView } = usePanZoom(containerRef, panOrigin.current);
 
   // View orientation (D-04, D-17). Controlled modes ('readonly' / 'broadcast')
   // follow the broadcast value; 'local' owns private state that always opens
@@ -531,6 +544,29 @@ export function EncounterMapRenderer({
   // Residual SCREEN rotation (D-15): the authored rotation under top-down, 0
   // under iso (where it is already folded into the projection).
   const mapRotation = screenRotationFor(displayed.projection, authoredRotation);
+
+  // Vertical margin (G-35-1): a stack needs more than GRID_MARGIN_MULTIPLIER bands only for a
+  // tall location. A stack exists only in iso, where the residual screen rotation is 0, so
+  // the band height is svgHeight. The bounds come from the union hull and the deck count from
+  // the full-location list, so the value does not depend on which deck is active (D-05, D-09).
+  const marginY =
+    ghostLayers.length > 0 && mapRotation === 0
+      ? stackMarginMultiplier({
+          bounds: stackSpacing.bounds,
+          stepY: stackSpacing.stepY,
+          deckCount: deckStack?.deckHulls?.length ?? layerDecks.size,
+          band: { top: originY, bottom: originY + svgHeight },
+          pad: viewPadding * unitSize,
+          base: GRID_MARGIN_MULTIPLIER,
+        })
+      : GRID_MARGIN_MULTIPLIER;
+  const svgTopOffset = (containerSize.height * (1 - marginY)) / 2;
+  // Keep the object usePanZoom holds in step with the svg box's untransformed top-left.
+  useLayoutEffect(() => {
+    panOrigin.current.x = (containerSize.width * (1 - GRID_MARGIN_MULTIPLIER)) / 2;
+    panOrigin.current.y = svgTopOffset;
+  });
+
   const mapCenterX = originX + svgWidth / 2;
   const mapCenterY = originY + svgHeight / 2;
   // For 90/270° rotations the effective bounding box flips W↔H
@@ -552,7 +588,7 @@ export function EncounterMapRenderer({
   // gives panning/zooming room to move before an edge can appear.
   // (GRID_MARGIN_MULTIPLIER is module-level so usePanZoom can use it too.)
   const gridViewBoxW = rotViewBoxW * GRID_MARGIN_MULTIPLIER;
-  const gridViewBoxH = rotViewBoxH * GRID_MARGIN_MULTIPLIER;
+  const gridViewBoxH = rotViewBoxH * marginY;
   const gridViewBoxX = rotViewBoxX - (gridViewBoxW - rotViewBoxW) / 2;
   const gridViewBoxY = rotViewBoxY - (gridViewBoxH - rotViewBoxH) / 2;
 
@@ -1035,7 +1071,8 @@ export function EncounterMapRenderer({
           containerSize.width > 0 && containerSize.height > 0
             ? {
                 // Both the viewBox (above) and this CSS box are scaled up
-                // by GRID_MARGIN_MULTIPLIER together, which leaves the
+                // by GRID_MARGIN_MULTIPLIER together (vertically by marginY,
+                // which only a tall stack raises), which leaves the
                 // `meet` fit scale (and so the ship's on-screen size)
                 // unchanged — see the GRID_MARGIN_MULTIPLIER comment above.
                 // This just gives panning/zooming margin: the svg element
@@ -1049,9 +1086,9 @@ export function EncounterMapRenderer({
                 maxWidth: 'none',
                 maxHeight: 'none',
                 left: (containerSize.width * (1 - GRID_MARGIN_MULTIPLIER)) / 2,
-                top: (containerSize.height * (1 - GRID_MARGIN_MULTIPLIER)) / 2,
+                top: svgTopOffset,
                 width: containerSize.width * GRID_MARGIN_MULTIPLIER,
-                height: containerSize.height * GRID_MARGIN_MULTIPLIER,
+                height: containerSize.height * marginY,
                 transform: `translate(${viewState.panX}px, ${viewState.panY}px) scale(${viewState.zoom})`,
                 transformOrigin: '0 0',
               }
