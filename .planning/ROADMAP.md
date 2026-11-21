@@ -205,10 +205,18 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 **Goal:** In the iso stacked-deck view, draw vertical shaft columns between decks wherever ladder or elevator POIs line up, in the style of an exploded deck poster. The server normalizes POIs onto ghost/adjacent decks (typed `GhostDeck.poi`, no hidden-room POI leak on the player path); a dedicated `ShaftLayer` renders shafts in both directions, including over the active deck; shaft semantics are documented in `docs/schemas/schema-encounters.md`. Reference prototype: branch `scratch/35-ghost-depth-proto`, commit `41d7548`.
 **Requirements**: TBD
 **Depends on:** Phase 35
-**Plans:** 0 plans
+**Plans:** 9 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 36 to break down)
+- [ ] 36-01-PLAN.md — Tracer: one ladder shaft from authored YAML to a drawn column (server stop builder, ghost `poi` wire key, types, pure model, ShaftLayer, renderer mount)
+- [ ] 36-02-PLAN.md — Python shaft rule set `validate_shafts`, shared golden vectors, deduplicated injection-safe log helper
+- [ ] 36-03-PLAN.md — Server wire hardening: location-wide gate for ghost stops, `shaft_continuations`, GM all-decks `poi` with room
+- [ ] 36-04-PLAN.md — Loader warning, repo-wide shaft test, Morrigan UAT shafts, schema doc Shafts section and P6, `add_poi` validation
+- [ ] 36-05-PLAN.md — TypeScript rule mirror held to the golden vectors, editor normaliser fix, deckplan editor warning strip
+- [ ] 36-06-PLAN.md — Full shaft geometry model (fog, dim, collisions, clip, emphasis, order) and renderer inputs
+- [ ] 36-07-PLAN.md — janus-skills: default_view, deck rotation and shaft authoring (folded todo)
+- [ ] 36-08-PLAN.md — Shaft motion on the deck-stack timeline (`valuesAt`, `onFrame`, imperative layer handle)
+- [ ] 36-09-PLAN.md — GM path (listing poi, GM continuation list) and mount and parity tests
 
 ## Backlog
 
