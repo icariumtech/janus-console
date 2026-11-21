@@ -22,7 +22,7 @@ created: "2026-11-21"
 | Preset | not applicable |
 | Component library | None new. Shafts are SVG `<g>` groups inside the existing `EncounterMapRenderer` `<svg>`. The warning strip is plain DOM inside the existing deckplan preview pane. |
 | Icon library | None. Ladder and elevator POI icons are the existing `EncounterIcons` assets, unchanged. |
-| Font | Map: no text. Editor strip: `FONT_FAMILY` in `DeckplanPreviewPane.tsx` (`'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace`). CLAUDE.md names Cascadia Code only; the code value is authoritative for the editor. |
+| Font | Map: no text. Editor strip: the existing `FONT_FAMILY` in `DeckplanPreviewPane.tsx` (`'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace`). This is a deliberate choice: the editor keeps the stack its code already uses, which lists Share Tech Mono first. CLAUDE.md names Cascadia Code only. Open Decision 8 asks the user to confirm. |
 
 **Scope.** This phase adds (1) a `ShaftLayer` drawn over the iso stack, (2) shaft motion that rides the Phase 35 deck-switch timeline, and (3) a shaft warning strip in the deckplan editor preview. It adds no controls, no tooltips, no hover states, no click targets, and nothing in top-down view.
 
@@ -34,9 +34,9 @@ Component Inventory: omitted (Tool: none).
 
 ## Locked-Decision Reconciliation
 
-Recorded so the planner does not re-open these.
+Settled inputs from 36-CONTEXT.md, 36-RESEARCH.md and the Phase 35 UI-SPEC. Anything not settled here is listed under Open Decisions and is not binding until the user confirms it.
 
-- **D-09 vs D-08 (active-stop cap style).** D-09 says "solid iso diamond caps where it meets each stop deck". D-08 says the active deck's ladder or elevator POI "keeps its existing icon and popup". A solid cap drawn over the active stop would hide that icon. This spec resolves it: the cap on the **active** stop is an outline; caps on **ghost** stops stay solid, as D-09 says (rule G4). This departs from D-09's literal wording and is Open Decision 1.
+- **D-09 vs D-08 (active-stop cap style).** D-09 says "solid iso diamond caps where it meets each stop deck". D-08 says the active deck's ladder or elevator POI "keeps its existing icon and popup". A solid cap drawn over the active stop would hide that icon. This spec defaults to an outline cap on the **active** stop and keeps solid caps on **ghost** stops, as D-09 says (rule G4). That default departs from D-09's literal wording. A route that meets D-09 literally also exists. See Open Decision 1.
 - **D-13 vs D-17 (active-stop fog).** Hidden-room POIs on the active deck already reach players in `current_deck` (research F3). This phase does not change that. On the player path the shaft model applies the same client gate `PoiLayer` uses (`isRoomVisible(poi.room)`), so a hidden active stop is treated as absent. The no-leak guarantee covers ghost stops only, which is the Phase 35 D-17 scope.
 - **D-07 needs a continuation signal (research Q2).** The clip visual depends on it. See Open Decision 2.
 - **D-16 mounts.** Shafts mount wherever the Phase 35 stack mounts, after the D-21 override: the GM tactical map and the player encounter terminal. BridgeView, the GM side panel, the StatusSection thumbnail and the deckplan editor preview get no shafts. The 35-UI-SPEC mount table listed BridgeView and the side panel; D-21 already overrode those, and this phase follows D-21.
@@ -54,15 +54,15 @@ Declared values (multiples of 4). This phase adds no map spacing. The editor war
 | sm | 8px | Gap between the row marker square and the row text |
 | md | 16px | Strip horizontal padding; matches the existing `MAP PREVIEW` header (`paddingLeft: 16`) |
 
-Strip geometry: header row 24px high; row min-height 24px; strip `maxHeight: 96px` with vertical scroll. All values are multiples of 4.
+Strip geometry: header row 24px high; row min-height 24px; strip `maxHeight: 96px` with vertical scroll. Row marker: 8px square. All spacing values are multiples of 4.
 
-Exceptions: none introduced. The inherited 20px overlay inset from Phase 34 is unchanged and is not used by any surface this phase adds.
+Exceptions: none introduced. The inherited 20px overlay inset from Phase 34 is unchanged and is not used by any surface this phase adds. Values that are not spacing are outside this rule: the 1px strip border (matches the DeckSelector strip), the 1.25px cap outline stroke (`DETAIL_STROKE_WIDTH`, a derived line weight), and the 1px letter-spacing on the header label (existing editor style).
 
 ---
 
 ## Typography
 
-**Map.** Shafts carry no text, labels or deck names (inherits Phase 35 D-03). The map type scale is unchanged: 10, 11, 16 and 24px, plus the 18px rotate glyph, all as declared in 35-UI-SPEC.
+**Map.** The map's text scale is inherited from 35-UI-SPEC and is not restated or counted in this phase's declaration. Shafts carry no text, labels or deck names (inherits Phase 35 D-03). No map text changes.
 
 **Editor warning strip.** This is the only new text in the phase.
 
@@ -73,7 +73,7 @@ Exceptions: none introduced. The inherited 20px overlay inset from Phase 34 is u
 | Heading | not used | — | — | No heading is added. |
 | Display | not used | — | — | No display text is added. |
 
-Font sizes this phase introduces: none new. The two it uses (11px, 12px) already exist in the editor. Weights used: 400 and 600, both already in the editor.
+Font sizes declared by this phase: 2 (11px and 12px). Both already exist in the editor, so this phase introduces no new size. Font weights declared by this phase: 2 (400 and 600), both already in the editor.
 
 ---
 
@@ -87,8 +87,8 @@ Font sizes this phase introduces: none new. The two it uses (11px, 12px) already
 | Shaft: ladder | `#9a8065` (`COLORS.amberBright`) | Ladder columns and caps. A map data colour, not the UI accent. |
 | Shaft: elevator | `#5a7a7a` (`COLORS.tealBright`) | Elevator columns and caps. |
 | Editor warning text | `#7ab8b8` | Warning row text. About 8.7:1 on `#080e0e`. |
-| Editor header | `#4a7070` | Strip header. Existing `MAP PREVIEW` colour; about 3.4:1 on `#0d1616`. Not raised by this phase. |
-| Warning marker | `#8b5555` (`COLORS.hazard`) | 6px square at the start of each row. A non-text graphic: about 3.1:1 on `#0d1616`, which meets the 3:1 non-text bar. Never used for text. |
+| Editor header | `#4a7070` | Strip header. Existing `MAP PREVIEW` colour, about 3.4:1 on `#0d1616`. Out of scope for this phase: inherited unchanged and not raised here. |
+| Warning marker | `#8b5555` (`COLORS.hazard`) | 8×8 square at the start of each row. A non-text graphic: about 3.1:1 on `#0d1616`, which meets the 3:1 non-text bar. Never used for text. |
 | Destructive | none | No destructive action. |
 
 **Accent reserved for:** unchanged from 35-UI-SPEC (the Phase 34 projection button's border and text while the broadcast projection is isometric). This phase adds nothing to that list.
@@ -177,7 +177,7 @@ Shafts ride the Phase 35 deck-switch timeline. The shaft frame reads the same ea
 **Layout.**
 - Strip background `#0d1616`, bottom border `1px solid #1e3333`, the same as the DeckSelector strip.
 - Header row, 24px high: `SHAFT WARNINGS (N)` in the Label style, colour `#4a7070`, `paddingLeft: 16`.
-- Each row: a 6×6 marker square in `#8b5555`, an 8px gap, then the row text in the Body style and colour `#7ab8b8`. Padding `4px 16px`. Long text uses `overflowWrap: anywhere`, so an id wraps and is never clipped.
+- Each row: an 8×8 marker square in `#8b5555`, an 8px gap, then the row text in the Body style and colour `#7ab8b8`. Padding `4px 16px`. Long text uses `overflowWrap: anywhere`, so an id wraps and is never clipped.
 - The strip is `maxHeight: 96px` with `overflowY: auto`. The map area shrinks by the strip's height only while the strip is shown.
 - **Scope.** Location-wide. The strip lists issues from every deck, whatever tab is selected in `DeckSelector`.
 - **Order.** Shaft id ascending, then by the issue order in the table below.
@@ -196,7 +196,7 @@ Shafts ride the Phase 35 deck-switch timeline. The shaft frame reads the same ea
 | `mixed-kinds` | `shaft "{id}" mixes ladder and elevator icons. Not drawn. Use one kind.` |
 | `single-stop` | `shaft "{id}" has one stop ({deck}). Not drawn. Add a ladder or elevator with the same id on another deck.` |
 | `duplicate-stop-on-deck` | `shaft "{id}" has two stops on {deck}. Not drawn. Keep one.` |
-| `invalid-shaft-id` | `shaft on {deck} is not a non-empty string. Ignored.` |
+| `invalid-shaft-id` | `shaft on {deck} is not a non-empty string. Ignored. Give the shaft a non-empty id.` |
 | `unresolved-position` | `shaft "{id}" stop on {deck} has no position. Not drawn.` |
 
 Placeholders: `{id}` is the shaft id, `{decks}` is a comma-separated list of deck names, `{deck}` is a deck name (its `name`, or its `id` if no name), and `{icon}` is the icon name. Shaft ids and icon names are authored text. Render them as text, never as HTML.
@@ -244,7 +244,7 @@ Applicable state considerations resolved: 17 covered, 1 backstop, 3 unresolved.
 | touch | Tap on an active stop's icon | ✅ covered | The column never covers the icon (G3), so the popup stays reachable. |
 | performance | Phone frame rate during a slide with shafts | 🧪 backstop | Verified in the phone UAT run (D-16). Fallback if slow: cut the slide, as Phase 35 does. No reduced mode is added in advance. |
 | loading | Shaft data before the stack arrives | ✅ covered | Shaft data arrives in the same payload as the stack. No placeholder. |
-| populated | Morrigan UAT (two decks, one ladder pair and one elevator pair) | ✅ covered | The populated state is the Layout contract above. |
+| populated | Morrigan UAT (two decks, one ladder pair and one elevator pair) | ✅ covered | The populated state is the geometry contract, rules G1 to G14 in Shaft Geometry Contract. |
 | zero-one-many | GM ghost stop in a hidden room | ⚠ unresolved | Ghost stops carry no room id on the wire, so they cannot be dimmed. Open Decision 3. |
 
 <!-- Status vocabulary (locked by probe-core projectTruths):
@@ -266,7 +266,7 @@ Calls made in this contract where CONTEXT.md left the choice open, or where this
 | 2 | Full column fill 0.30; full caps 1.0 | D-09 "about 30%" for the column; caps solid. UAT-tunable. |
 | 3 | Faint = 0.5 times full (column 0.15, ghost caps 0.5) | Derived from the ±1 ghost opacity. Alternative: `ghostOpacity(max slot)`. UAT-tunable (D-05). |
 | 4 | The column starts at the active cell's far vertex, not its centre (G3) | Keeps the active icon clear. A column that started at the centre would lay a 30% wash over the icon's upper half. |
-| 5 | Active-stop cap is an outline at `DETAIL_STROKE_WIDTH` (1.25px, non-scaling) (G4) | Resolves D-09 against D-08. See Open Decision 1. |
+| 5 | Active-stop cap is an outline at `DETAIL_STROKE_WIDTH` (1.25px, non-scaling) (G4) | Departs from D-09's solid-cap wording for implementation simplicity; keeps D-08. A literal-D-09 route exists. See Open Decision 1. |
 | 6 | A pass-through across the active deck, with no active stop, is faint (G7) | Research Q8 and R8. Follows D-05 read literally: only an endpoint on the active deck makes a segment full. |
 | 7 | Alignment tolerance is 1.0 grid cell, pairwise, inclusive (G12) | D-03 "about 1 cell" and research A1. Matches the copy "more than 1 cell apart". |
 | 8 | Active stops in hidden rooms draw at ×0.3 for the GM | Matches `PoiLayer`'s GM dim for the same stop. |
@@ -279,21 +279,22 @@ Calls made in this contract where CONTEXT.md left the choice open, or where this
 | 15 | No `shaft` input field in the editor | Research Q14. POI edits are text-only in the editor (Phase 29 D-13). Open Decision 5 asks the user to confirm. |
 | 16 | Ladder and elevator are told apart by colour on ghost decks, which the spec accepts | D-10 requires the same shape, so no non-colour cue is added without user approval. Open Decision 7. |
 | 17 | The editor's existing 11px and 12px sizes are reused, so no new size is introduced | Keeps the phase inside the existing type scale. |
-| 18 | The strip header keeps the existing `#4a7070` colour | Matches the `MAP PREVIEW` header. About 3.4:1, an existing condition this phase does not change. |
+| 18 | The strip header keeps the existing `#4a7070` colour | Matches the `MAP PREVIEW` header. About 3.4:1. Out of scope for this phase: inherited and not changed. |
 
 ---
 
 ## Open Decisions
 
-These need the user's confirmation before approval. Each has a recommended default already written into the rules above.
+These need the user's confirmation before approval. Each has a current default already written into the rules above. The default is not necessarily the best option. Where a default was chosen for simplicity, the text says so.
 
-1. **Active-stop cap style (D-09 vs D-08).** Recommended: outline cap (G4). Alternative: a solid cap drawn beneath the active POI icon. That needs the active cap split out of the `ShaftLayer` and placed in the active deck's own layer order, between rooms and `PoiLayer`.
+1. **Active-stop cap style (D-09 vs D-08).** Current default: outline cap (G4). This departs from D-09's literal wording, which asks for solid caps at each stop. A route that satisfies D-09 literally is available: draw the active-stop cap as a solid diamond beneath the active POI icon, by placing it in the active deck's own layer order between the rooms and `PoiLayer`. That keeps D-06, because the column still sits on the `ShaftLayer` above everything, and it keeps D-08, because the icon stays visible and inert. Its cost is that the active cap rides the active wrapper's transform, so its motion must match the stack timeline exactly. The outline default was chosen for implementation simplicity, not because it reads better. The user may prefer the literal-D-09 route.
 2. **Continuation signal for D-07 (research Q2).** Recommended: option (a), a per-shaft continuation flag computed from revealed stops only. The flag reveals only that a revealed stop exists beyond the window, not where it is. Without it, use option (b): the column ends at its last in-window cap. Option (b) changes the clip behaviour the user chose at discussion.
 3. **GM ghost stops in hidden rooms (research Q11 and R3).** Ghost stops on the wire carry no `room`, so the GM cannot dim a hidden ghost stop. Recommended: add `room` to the GM all-decks listing only. That endpoint is already public and already sends hidden-room geometry (Phase 35 D-17), so this adds no new class of exposure, and the player wire stays without `room`. Otherwise, GM ghost stops in hidden rooms draw at full opacity.
 4. **Translucent column over active icons and tokens (research Q9).** Recommended: accept it, and check it in UAT. Alternative: move `PoiLayer` and `TokenLayer` out of the active wrapper, which is a scope increase.
 5. **No `shaft` input in the editor (research Q14).** Recommended: no field. The GM types `shaft: <id>` in Monaco. CONTEXT says "some way to set `shaft:` in the editor is expected", so confirm this is acceptable.
 6. **Editor preview draws no shafts (research F9).** Recommended: warnings only. Confirm.
 7. **Ladder and elevator told apart by colour alone on ghost decks.** Accepted limitation (Discretion 16). Any non-colour cue, such as a dash pattern, would change the shape that D-10 keeps identical, so it needs the user's approval.
+8. **Editor font stack.** The editor keeps its existing `FONT_FAMILY` (Share Tech Mono first, then Cascadia Code), a deliberate choice rather than an oversight. CLAUDE.md names Cascadia Code only. Recommended: keep the code value. Confirm, or ask for the stack to be changed to match CLAUDE.md.
 
 ---
 
