@@ -153,7 +153,7 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 
 #### Phase 35: Stacked Deck View with Animated Transitions
 
-- **Status:** Not started
+- **Status:** Complete (2026-11-16)
 - **Goal:** In iso view, show the location's other decks stacked above and below the selected deck as semi-transparent layers, and animate deck switches.
 - **Depends on:** Phase 34
 - **Requirements**: TBD
