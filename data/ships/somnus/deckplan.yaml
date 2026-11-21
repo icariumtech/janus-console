@@ -1,6 +1,7 @@
 name: "Somnus"
 facility_type: "ship"
 total_decks: 1
+default_view: {projection: iso, rotation_offset: 90}
 hull:
   polygon:
   - [2, 35]
