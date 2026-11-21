@@ -7,10 +7,10 @@ current_phase_name: Ladder and Elevator Shafts in Stacked Deck View
 current_plan: Not started
 status: planning
 stopped_at: Phase 35 complete, ready to plan Phase 36
-last_updated: "2026-11-21T21:58:25.294Z"
+last_updated: "2026-11-21T22:44:02.215Z"
 last_activity: 2026-11-16
 last_activity_desc: Phase 35 complete, transitioned to Phase 36
-state_head: d41a2948f17d3dc7ba07ee16ba4d1cae1438b163
+state_head: af5bdb31a90c5d5c977ab9b09a81d3773a8e41bd
 progress:
   total_phases: 8
   completed_phases: 7
@@ -94,9 +94,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 ## Session Continuity
 
-**Resume file:** .planning/phases/36-ladder-and-elevator-shafts-in-stacked-deck-view/36-CONTEXT.md
+**Resume file:** .planning/phases/36-ladder-and-elevator-shafts-in-stacked-deck-view/36-UI-SPEC.md
 
-Last session: 2026-11-21T21:58:24.791Z
+Last session: 2026-11-21T22:44:01.416Z
 Stopped at: Phase 35 complete, ready to plan Phase 36
 Next step: /gsd-discuss-phase 36 (no CONTEXT.md yet)
 
