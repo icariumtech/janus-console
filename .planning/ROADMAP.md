@@ -132,7 +132,7 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 
 #### Phase 34: GM-Controlled Projection and Iso Rotation
 
-- **Status:** Not started
+- **Status:** Complete (2026-11-21, UAT 15/15)
 - **Goal:** Make the map view (top-down vs. isometric, and iso rotation) a GM-owned setting broadcast to players, and let the GM rotate the iso view in 90° steps.
 - **Depends on:** Phase 33
 - **Requirements**: ISO-04, ISO-05, ISO-06, ISO-07
