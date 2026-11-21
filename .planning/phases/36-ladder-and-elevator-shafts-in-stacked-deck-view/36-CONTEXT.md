@@ -1,0 +1,222 @@
+# Phase 36: Ladder and Elevator Shafts in Stacked Deck View - Context
+
+**Gathered:** 2026-11-21
+**Status:** Ready for planning
+
+<domain>
+## Phase Boundary
+
+In the **iso stacked-deck view** (Phase 35), draw vertical **shaft columns** between decks
+wherever ladder or elevator POIs are linked by an explicit `shaft:` id, in the style of an
+exploded deck poster. The server normalizes POIs onto the ghost decks it sends (typed
+`GhostDeck.poi`, with no hidden-room POI leak on the player path). A dedicated `ShaftLayer`
+renders shafts in both directions, including on top of the active deck. Shaft semantics are
+documented in `docs/schemas/schema-encounters.md`. Shaft data problems are reported by a repo
+regression test, a server loader warning, and the deckplan map editor. The folded todo teaches
+janus-skills to author `default_view`, deck `rotation` and the new `shaft:` field.
+
+Not in this phase: clickable shafts or tooltips, top-down shaft markers, depth-correct
+occlusion, shafts on the BRIDGE ship maps (Phase 35 D-21 keeps those single-deck), and fixing
+the pre-existing player exposure on other endpoints (Phase 35 D-17).
+
+Reference prototype: branch `scratch/35-ghost-depth-proto`, commit `41d7548` (throwaway; it
+matches by icon + position, which this phase replaces with an explicit id).
+
+</domain>
+
+<decisions>
+## Implementation Decisions
+
+### Shaft matching (data model)
+- **D-01:** Shafts are linked by an **explicit, optional POI field `shaft: <id>`** (e.g.
+  `shaft: main_ladder`). POIs on different decks of a location that share the same `shaft`
+  id form one shaft. There is no icon + position auto-matching (the prototype approach is
+  dropped). — **Reversibility:** costly — this is a new published deckplan schema field, so
+  the schema doc, the janus-skills sync, the editor and any authored data all depend on it.
+- **D-02:** `shaft:` counts only on POIs whose icon is a **ladder or elevator** variant
+  (`ladder`, `ladder top`, `ladder bottom`, `elevator`, `elevator to top`,
+  `elevator to bottom`). **The icon sets the kind** (ladder vs elevator). On any other icon,
+  `shaft:` is ignored and flagged (D-15). If one shaft id mixes ladder and elevator icons,
+  that is flagged too. The top/bottom icon variants do not restrict direction.
+- **D-03:** **Alignment: skip + warn.** If any stop of a shaft is more than **~1 grid cell**
+  from the others, the shaft does not draw, and the problem is flagged (D-15). The exact
+  tolerance is Claude's discretion (prototype used `SHAFT_MATCH_CELLS = 1`).
+- **D-04:** **Pass-through.** A shaft id on decks 1 and 3 but not on deck 2 is one continuous
+  column from deck 1 to deck 3, passing deck 2. Stops are the decks that carry the id, in
+  `level` order. A shaft with only one stop draws nothing and is flagged.
+
+### Which segments draw
+- **D-05:** Draw **every shaft segment within the visible stack** (active deck plus up to ±2,
+  Phase 35 D-01), including ghost↔ghost spans. Segments with an end on the **active deck
+  draw at full strength**. Ghost↔ghost segments draw **faint, at ghost-level opacity**.
+- **D-06:** The `ShaftLayer` renders **on top of the active deck's rooms**, in both
+  directions (up and down), so columns are always fully visible. There is no depth-correct
+  occlusion or masking.
+- **D-07:** A shaft reaching past the drawn window is **clipped at the outermost drawn deck**:
+  no stub and no hint of further decks.
+- **D-08:** **Shafts are inert** (like ghost decks, Phase 35 D-15): no hover, tooltip or
+  click. The active deck's ladder/elevator POI keeps its existing icon and popup.
+
+### Shaft look
+- **D-09:** **Translucent column + caps** (prototype style). The column is a soft filled band
+  (~30% opacity) about the width of the POI footprint, with solid iso **diamond caps** where
+  it meets each stop deck. Exact widths and opacities are tuned in UAT.
+- **D-10:** **Colour by kind:** ladders **amber** (`COLORS.amberBright`), elevators **teal**
+  (`COLORS.tealBright`). The two kinds share the same shape.
+- **D-11:** **Ghost-deck ends show the cap only.** Ghost decks still show no POI icons, so
+  Phase 35 D-03 holds. Only the active deck shows the real POI icon.
+- **D-12:** **Pass-through decks get no marker.** The column is unbroken, with caps only at
+  real stops.
+
+### Fog, motion and mounts
+- **D-13:** **Player fog: drop hidden stops server-side.** A shaft stop in a hidden room
+  (visibility explicitly `false`, the Phase 35 D-18 rule) is **never sent** to players
+  (D-08 no-leak, Phase 35). The shaft draws only between revealed stops. With fewer than 2
+  revealed stops (in the sent window), nothing draws. The GM sees every stop. Ghost-deck
+  POIs are sent typed and allowlisted (`GhostDeck.poi`), and only shaft-relevant fields go
+  to players. — **Reversibility:** costly — this extends the player wire payload contract
+  built in Phase 35.
+- **D-14:** **Shafts ride the stack** during the ~700ms iso deck-switch slide (Phase 35 D-09).
+  Columns stretch and move with the deck planes they connect, and their full/faint emphasis
+  cross-fades as the active deck changes. `prefers-reduced-motion` gives a cut, and rapid
+  switches settle cleanly (Phase 35 D-13). **Top-down view shows no shafts**; this is an
+  iso-only feature.
+- **D-15:** **Shaft data problems are reported in three places:**
+  1. A **repo regression test** over every repo deckplan, like the Phase 35 unique-room-id
+     check.
+  2. A **server-side loader warning** in the Django log, for live data.
+  3. A **warning in the deckplan map editor** (Phase 29, `src/components/gm/views/deckplan/`)
+     when a shaft POI is placed, moved or edited.
+
+  The problems are: misaligned stops (D-03), `shaft:` on a non-ladder/elevator icon (D-02),
+  mixed kinds (D-02), and a single-stop shaft (D-04).
+- **D-16:** **Mounts.** Shafts appear wherever the Phase 35 stack appears: the GM tactical
+  map and the player encounter terminal. The BRIDGE ship maps stay single-deck (Phase 35
+  D-21).
+
+### Claude's Discretion
+- Exact misalignment tolerance (D-03), column width, cap size and the full/faint opacity
+  values (D-09, D-05). Tune in UAT.
+- The exact typed shape of `GhostDeck.poi` and which POI fields are sent to players beyond
+  `shaft`, `icon` and `position` (a minimal allowlist is preferred).
+- How the GM path gets ghost POIs (the all-decks bundle in `gmDeckStack.ts` /
+  `useLocationMapBundle.ts`) versus the player payload.
+- Whether shaft computation is a pure geometry module (like `geometry/deckStack.ts`).
+  Recommended, so it can be unit-tested.
+- How the editor warning is shown (inline, a list, or a badge), and whether the editor gets a
+  `shaft` field input on POIs. Some way to set `shaft:` in the editor is expected if the
+  editor edits POI fields today.
+- Whether any repo deckplan (e.g. Morrigan or Demeter) gets authored shafts for UAT. The
+  prototype added test-only ladder/elevator POIs to `data/campaign/ship/deckplan.yaml`.
+
+### Folded Todos
+- **Teach janus-skills to author deckplan default_view and deck rotation**
+  (`2026-10-14-janus-skills-default-view-authoring.md`, folded 2026-11-21).
+  - Originally: `janus-import-deckplan`, `janus-add-ship` and `janus-player-ship` never ask for
+    or write `default_view` or deck `rotation`.
+  - In this phase: update those skills in `../janus-skills/skills/` to optionally author
+    `default_view` and deck `rotation` (per the todo), **and** the new `shaft:` id on
+    ladder/elevator POIs that line up across decks.
+  - Edit the skills directly. **Never** edit `janus-skills/resources/schema-*.md`; the sync
+    workflow overwrites those from `docs/schemas/`.
+  - Respect schema pitfall P3. Keep writing `unit_size: 30`.
+
+</decisions>
+
+<canonical_refs>
+## Canonical References
+
+**Downstream agents MUST read these before planning or implementing.**
+
+### Phase scope and prior decisions
+- `.planning/ROADMAP.md` (Phase 36 entry): goal, typed `GhostDeck.poi`, no hidden-room POI
+  leak, `ShaftLayer`, schema doc.
+- `.planning/phases/35-stacked-deck-view-with-animated-transitions/35-CONTEXT.md`: stack
+  window (D-01), ghost opacity (D-02), ghosts have no POIs (D-03), player fog + no-leak
+  (D-06, D-08, D-17, D-18), slide animation and motion rules (D-09–D-13), inert ghosts
+  (D-15), encounter-only mounts (D-21), colliding room ids (D-22).
+- `.planning/phases/34-gm-controlled-projection-and-iso-rotation/34-CONTEXT.md`: broadcast
+  view ownership, fade/cut rules.
+- Prototype: `git show 41d7548` on branch `scratch/35-ghost-depth-proto`. See
+  `GhostDeckLayer.tsx` (`Shaft`, `shaftsFromPois`, `shaftsFromRooms`, `SHAFT_COLOUR`, the
+  column + caps SVG) and `deckStack.ts` (`verticalClearance`). It is a visual reference
+  only; its matching approach is superseded by D-01.
+
+### Data format (Schema Sync applies)
+- `docs/schemas/schema-encounters.md`: POI icon list (ladder/elevator variants around
+  line 252) and deck fields. Add the `shaft:` field, its semantics (D-01–D-04, D-13) and new
+  pitfalls in the same commit as the loader/schema change (CLAUDE.md Schema Sync rule).
+- `CLAUDE.md` § Schema Sync: the docs/schemas → janus-skills sync rule.
+
+### Folded todo
+- `.planning/todos/pending/2026-10-14-janus-skills-default-view-authoring.md`.
+- `../janus-skills/skills/janus-import-deckplan/SKILL.md`,
+  `../janus-skills/skills/janus-add-ship/SKILL.md`,
+  `../janus-skills/skills/janus-player-ship/SKILL.md`.
+
+</canonical_refs>
+
+<code_context>
+## Existing Code Insights
+
+### Reusable Assets
+- `core/encounter_utils.py`: `normalize_deck_poi` (backend POI positioning; room-centre
+  fallback), `ghost_room` and `ghost_hull` (the ghost allowlist builders). Ghost POI
+  normalization belongs here.
+- `core/payload_builder.py` (around line 179): the Phase 35 ghost-deck builder for the player
+  payload, fog-filtered and allowlisted. Extend it with `poi`, filtered per D-13.
+- `src/types/encounterMap.ts`: `GhostDeck` / `GhostRoom` (around line 231). Add typed
+  `GhostDeck.poi`.
+- `src/components/domain/encounter/renderer/GhostDeckLayer.tsx` and `geometry/deckStack.ts`:
+  stack slots, `slotOffsetY`, `ghostOpacity`. The `ShaftLayer` needs the same slot offsets.
+- `src/components/domain/encounter/EncounterMapRenderer.tsx`: stack layering and the slide
+  timeline (Phase 35 plans 07–09). The `ShaftLayer` mounts above the active deck and must ride
+  the same GSAP motion.
+- `src/components/gm/views/gmDeckStack.ts` and `useLocationMapBundle.ts`: GM all-decks bundle
+  into `deckStack`.
+- `src/components/gm/views/deckplan/` (`useDeckplanModel.ts`, `deckplanYamlEdits.ts`,
+  `DeckplanPreviewPane.tsx`): the map editor for the D-15 warnings and `shaft:` editing.
+
+### Established Patterns
+- Player no-leak: the server filters with the `visibility.get(id) is False` → excluded
+  rule; the client mirrors it with `roomVisibility[id] !== false`.
+- Repo-wide data integrity tests: `core/tests/test_deckplan_data` (Phase 35 unique room ids).
+  Add the shaft checks alongside.
+- Verify commands proven in Phase 35:
+  - `.venv/bin/python manage.py test core.tests.test_payload_builder core.tests.test_deckplan_passthrough`
+  - `pnpm exec vitest run src/components/domain/encounter`
+  - `pnpm run typecheck`
+
+### Integration Points
+- Server: `encounter_utils` → `payload_builder` (player) and the all-decks endpoint
+  (`core/views/encounter.py`, GM).
+- Client: `deckStack` input → `EncounterMapRenderer` → new `ShaftLayer`.
+- Editor: deckplan model → warning surface.
+- External: the janus-skills repo (folded todo).
+
+</code_context>
+
+<specifics>
+## Specific Ideas
+
+- The look is an "exploded deck poster": stacked slabs joined by coloured trunks.
+- Shafts are amber for ladders and teal for elevators, matching the prototype's look.
+- Active-deck shafts should read strongly; ghost↔ghost shafts are context only.
+
+</specifics>
+
+<deferred>
+## Deferred Ideas
+
+- Shaft tooltips or tap-to-switch-deck. Rejected; shafts stay inert (D-08).
+- Up/down badges on shaft POIs in top-down view. Rejected (D-14).
+- Depth-correct occlusion of shafts by deck floors. Rejected (D-06).
+- Pre-existing player hidden-room exposure on other endpoints (Phase 35 D-17). This is still
+  a backlog item.
+
+</deferred>
+
+---
+
+*Phase: 36-ladder-and-elevator-shafts-in-stacked-deck-view*
+*Context gathered: 2026-11-21*
