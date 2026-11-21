@@ -10,7 +10,9 @@ broadcast.
 import time
 from pathlib import Path
 from typing import Any
-from core.encounter_utils import normalize_deck_poi
+from core.encounter_utils import (
+    build_adjacent_decks, build_deck_hulls, normalize_deck_poi, wire_colliding_room_ids,
+)
 from core import encounter_state
 
 _NPC_TTL = 30.0
@@ -168,12 +170,29 @@ class PayloadBuilder:
             return
         current_deck = next((d for d in decks if d.get('id') == current_deck_id), None)
         if current_deck:
-            response['location_data']['map'] = {
+            map_dict = {
                 'is_multi_deck': True,
                 'manifest': manifest,
                 'current_deck': normalize_deck_poi(current_deck),
                 'current_deck_id': current_deck_id,
             }
+            # Phase 35: neighbouring decks as fog-filtered, allowlisted ghosts.
+            # Encounter maps only (D-21): _load_ship_deck is deliberately untouched.
+            visibility = state.get('encounter_room_visibility') or {}
+            adjacent = build_adjacent_decks(decks, current_deck_id, visibility)
+            if adjacent:
+                map_dict['adjacent_decks'] = adjacent
+                # Every deck's hull outline only, no rooms (G-35-1, user decision: amends
+                # D-17 for this one field) so the stack step is identical for every active deck.
+                deck_hulls = build_deck_hulls(decks)
+                if deck_hulls:
+                    map_dict['deck_hulls'] = deck_hulls
+                # Ids shared across decks and authored on a sent deck, so the client can
+                # filter the transient exiting ghost too (D-22). Ids only, no hidden ids.
+                colliding = wire_colliding_room_ids(decks, current_deck_id, visibility)
+                if colliding:
+                    map_dict['colliding_room_ids'] = colliding
+            response['location_data']['map'] = map_dict
             response['encounter_deck_name'] = current_deck.get('name', '')
 
     def invalidate_stable_cache(self) -> None:

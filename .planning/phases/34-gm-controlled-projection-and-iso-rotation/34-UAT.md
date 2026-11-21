@@ -3,7 +3,7 @@ status: complete
 phase: 34-gm-controlled-projection-and-iso-rotation
 source: [34-VERIFICATION.md, 34-06-SUMMARY.md, 34-07-SUMMARY.md]
 started: 2026-10-14T00:00:00Z
-updated: 2026-10-16T23:44:16.571Z
+updated: 2026-11-21T21:27:29.242Z
 ---
 
 ## Current Test
@@ -56,10 +56,30 @@ result: pass
 expected: While a new location is loading (easiest with network throttling), the still-visible old map is read-only: rotate/projection buttons absent, REVEAL ALL / HIDE ALL and deck picker disabled, token palette hidden, tokens not draggable. Everything returns once the new map appears.
 result: pass
 
+### 11. Rotation fade and pan/zoom snap on the current build (post-Phase 35)
+expected: On the GM map press rotate-cw several times, switch projection, then repeat with prefers-reduced-motion enabled; leave and re-enter the encounter view. Each rotation fades briefly and pan/zoom re-fits at the snap. Projection change and reduced motion cut instantly. The map is never left invisible.
+result: pass
+
+### 12. Drag cancel on a broadcast projection/rotation change
+expected: With two consoles open, drag a token and a POI in one while rotating or switching projection in the other (top-down and iso, offsets 0/90/180/270). The dragged token or POI snaps back to its cell with no move, no toast and no ghost.
+result: pass
+
+### 13. Location-change paint on the current build (post-Phase 35)
+expected: With DevTools throttling, switch between a top-down ship and an iso/90 ship both ways, run A→B→C quickly, and switch decks inside one ship. No top-down flash, no re-projected copy of the previous ship, no mixed rooms or hull; one cut to the new map. Requires the Somnus default_view line.
+result: pass
+
+### 14. Freeze-window controls including deck-switch freeze (post-Phase 35)
+expected: Under throttling, switch location, then switch deck inside a ship. While the new map loads, rotate/projection controls are absent, REVEAL ALL / HIDE ALL and the deck picker are disabled, the token palette is hidden, tokens cannot be dragged. Everything returns when the new map appears. A failed deck refetch shows a toast and does not leave controls disabled.
+result: pass
+
+### 15. Rotate glyph legibility and 360px cluster fit (optional re-look)
+expected: Cluster reads [⟲][ISO VIEW or TOP DOWN][⟳]; glyphs render (not boxes — else switch ROTATE_CCW_LABEL/ROTATE_CW_LABEL to 'CCW'/'CW'); every button ≥44x44; at 360px the cluster fits and the legend is hidden.
+result: pass
+
 ## Summary
 
-total: 10
-passed: 8
+total: 15
+passed: 13
 issues: 2
 pending: 0
 skipped: 0

@@ -501,7 +501,10 @@ def api_encounter_all_decks(request, location_slug):
         'is_multi_deck': True,
         'manifest': manifest,
         'decks': [{'id': d['id'], 'name': d.get('name', d['id']),
-                    'level': d.get('level', 1), 'rooms': d.get('rooms', [])}
+                    'level': d.get('level', 1), 'rooms': d.get('rooms', []),
+                    'rotation': d.get('rotation', 0),
+                    'unit_size': d.get('unit_size', 40),
+                    'hull': d.get('hull')}
                    for d in sorted(decks, key=lambda d: d.get('level', 0))],
         'room_visibility': active_view.get('encounter_room_visibility') or {},
         'current_deck_id': active_view.get('encounter_deck_id', ''),

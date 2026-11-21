@@ -24,6 +24,7 @@ import type {
 } from '@/types/encounterMap';
 import { toViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
 import { useLocationMapBundle, type LocationMapBundle } from './useLocationMapBundle';
+import { activeDeckIdOf, buildGmDeckStack } from './gmDeckStack';
 import { MapPreview } from '../MapPreview';
 import { ToolRail, type ToolRailButton } from '../layout/ToolRail';
 import { SlideOutPanel } from '../layout/SlideOutPanel';
@@ -123,7 +124,7 @@ export function EncounterView({
     [],
   );
   const handleLoadError = useCallback((text: string) => messageApi.error(text), [messageApi]);
-  const { bundle, loading } = useLocationMapBundle({
+  const { bundle, loading, deckMapSettled } = useLocationMapBundle({
     locationSlug,
     enabled: hasEncounterMap,
     currentDeckId,
@@ -133,6 +134,13 @@ export function EncounterView({
   const manifest = bundle?.manifest ?? null;
   const allDecks = bundle?.allDecks ?? NO_DECKS;
   const currentDeckMapData = bundle?.mapData ?? null;
+  // Ghost decks come from the already-loaded all-decks listing. The active deck id is read
+  // from the displayed map (committed with the bundle), not from activeView, so a deck
+  // switch slides only once the new deck's geometry is on screen.
+  const deckStack = useMemo(
+    () => (bundle ? buildGmDeckStack(bundle.allDecks, activeDeckIdOf(bundle.mapData)) : undefined),
+    [bundle],
+  );
 
   // Build flat list of all rooms with deck info
   const allRooms: RoomWithDeck[] = useMemo(() => {
@@ -403,9 +411,16 @@ export function EncounterView({
     return locationSlug ? findLocation(locations, locationSlug) : null;
   }, [locations, locationSlug]);
 
-  // The displayed bundle is current when it belongs to the selected location. Between a
-  // location change and the arrival of the new bundle the previous map stays frozen on screen.
-  const bundleIsCurrent = bundle !== null && bundle.slug === locationSlug;
+  // The displayed bundle is current when it belongs to the selected location AND deck. Between
+  // a location or deck change and the arrival of the new map the previous map stays frozen on
+  // screen, so the new deck's tokens never paint onto the old deck while its map loads. A deck
+  // mismatch only holds the map while the deck refetch is outstanding: once it settles (the
+  // server fell back to the default deck, or the refetch failed) the bundle is current again,
+  // so the controls are never left disabled with no way out.
+  const bundleDeckId = activeDeckIdOf(bundle?.mapData);
+  const deckMismatch = !!currentDeckId && !!bundleDeckId && bundleDeckId !== currentDeckId;
+  const bundleIsCurrent =
+    bundle !== null && bundle.slug === locationSlug && !(deckMismatch && !deckMapSettled);
 
   // Everything MapPreview renders that follows activeView. The orientation is always a
   // broadcast value (D-01). All five are held at the last values that were live for the
@@ -478,6 +493,7 @@ export function EncounterView({
             viewOrientation={shownMapInputs.viewOrientation}
             viewControl={viewControl}
             locationKey={bundle?.slug}
+            deckStack={deckStack}
           />
         ) : noLocationSelected ? (
           <div className="gm-encounter-view__empty">

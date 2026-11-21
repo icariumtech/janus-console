@@ -50,6 +50,9 @@ function pickDeckMap(data: MapDataResponse): DeckMapData {
  * - A superseded run (location changed again, or unmounted) never touches
  *   state or callbacks.
  * - A deck switch inside the committed location refetches only the deck map.
+ *   `deckMapSettled` is false from the render in which the deck changed until that
+ *   refetch succeeds or fails, so a caller can hold the old map only while a new one
+ *   is actually on its way; a failure is reported through `onError`.
  */
 export function useLocationMapBundle({
   locationSlug,
@@ -60,6 +63,10 @@ export function useLocationMapBundle({
 }: UseLocationMapBundleOptions) {
   const [bundle, setBundle] = useState<LocationMapBundle | null>(null);
   const [loading, setLoading] = useState(false);
+  // The {slug, deck} pair whose deck map has been fetched (or whose fetch failed). It is
+  // compared against the live inputs during render, so the first render after a deck change
+  // already reads as unsettled, before any effect runs.
+  const [settledKey, setSettledKey] = useState('');
 
   const bundleRef = useRef<LocationMapBundle | null>(null);
   const onLocationBundleRef = useRef(onLocationBundle);
@@ -77,11 +84,13 @@ export function useLocationMapBundle({
     if (!locationSlug || !enabled) {
       setBundle(null);
       setLoading(false);
+      setSettledKey('');
       onLocationBundleRef.current(null);
       return;
     }
 
     let cancelled = false;
+    const key = `${locationSlug}\n${currentDeckId}`;
 
     if (bundleRef.current?.slug === locationSlug) {
       // Deck switch (or returning to the displayed location): deck map only.
@@ -92,11 +101,15 @@ export function useLocationMapBundle({
           if (cancelled) return;
           const mapData = pickDeckMap(data);
           setBundle((prev) => (prev && prev.slug === locationSlug ? { ...prev, mapData } : prev));
+          setSettledKey(key);
         })
         .catch((err) => {
           if (cancelled) return;
-          // A transient deck-map failure must not blank the map.
+          // A transient deck-map failure must not blank the map: the previous deck's map
+          // stays, the caller is told, and the deck counts as settled so controls re-enable.
           console.error('Error loading current deck map:', err);
+          setSettledKey(key);
+          onErrorRef.current('Failed to load deck map');
         });
       return () => {
         cancelled = true;
@@ -120,6 +133,7 @@ export function useLocationMapBundle({
         };
         setBundle(next);
         setLoading(false);
+        setSettledKey(key);
         onLocationBundleRef.current(next);
       } catch (err) {
         if (cancelled) return;
@@ -136,5 +150,7 @@ export function useLocationMapBundle({
     };
   }, [locationSlug, enabled, currentDeckId]);
 
-  return { bundle, loading };
+  const deckMapSettled = settledKey === `${locationSlug}\n${currentDeckId}`;
+
+  return { bundle, loading, deckMapSettled };
 }

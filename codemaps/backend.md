@@ -20,9 +20,12 @@ core/                       # Main (only) Django app
 │                           #   Caches NPCs + ship deckplan (30s TTL).
 │                           #   invalidate_stable_cache() is called via
 │                           #   gm_data._announce_data_changed() on data edits.
+│                           #   Encounter maps carry `adjacent_decks` (fog-filtered,
+│                           #   allowlisted ghost decks) and `deck_hulls` (hull outline,
+│                           #   unit_size and rotation of every deck, never rooms).
 ├── sse_broadcaster.py      # SSE fan-out singleton (per-process listener queues)
 ├── encounter_state.py      # Centralized get→copy→mutate→sync for encounter dicts
-├── encounter_utils.py      # normalize_deck_poi etc.
+├── encounter_utils.py      # normalize_deck_poi, build_adjacent_decks, build_deck_hulls etc.
 ├── data_loader.py          # YAML/MD loader (see below)
 ├── janus_controller.py     # JANUS orchestration (submit_query / gm_generate)
 ├── janus_ai.py             # Claude API wrapper; per-location instance cache

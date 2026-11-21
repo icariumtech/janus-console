@@ -10,10 +10,13 @@
  * Automatically routes to the correct renderer based on map data.
  */
 
+import { useMemo } from 'react';
 import './EncounterMapDisplay.css';
 import { EncounterMapRenderer } from './EncounterMapRenderer';
+import { deckStackFromPayload } from './geometry/deckStack';
 import type { ViewOrientation } from './geometry/viewOrientation';
 import {
+  GhostDeck,
   GridEncounterMapData,
   HullDef,
   RoomVisibilityState,
@@ -41,6 +44,8 @@ interface LocationData {
     manifest?: any;
     current_deck?: any;
     current_deck_id?: string;
+    adjacent_decks?: GhostDeck[];
+    colliding_room_ids?: string[];
     room_visibility?: RoomVisibilityState;
     // Encounter map fields (when present, use SVG renderer)
     grid?: {
@@ -111,6 +116,12 @@ export function EncounterMapDisplay({
   // A location change cuts instead of fading through the wrong map
   const locationKey = locationData?.slug;
 
+  // Stacked-deck input from the payload's adjacent_decks (hooks stay above every return).
+  const deckStack = useMemo(
+    () => deckStackFromPayload(mapData && isMultiDeckMap(mapData) ? (mapData as MultiDeckMapData) : null, currentLevel),
+    [mapData, currentLevel],
+  );
+
   // Check if this is a multi-deck map
   if (mapData && isMultiDeckMap(mapData)) {
     const multiDeckData = mapData as MultiDeckMapData;
@@ -137,6 +148,7 @@ export function EncounterMapDisplay({
       onVentsToggle,
       viewOrientation,
       locationKey,
+      deckStack,
     };
 
     // IMPORTANT: check the deck's own format before choosing a renderer.

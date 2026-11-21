@@ -7,11 +7,13 @@ import {
   FADE_OUT_EASE,
   FADE_OUT_SECONDS,
   orientationOf,
+  planDeckSwitch,
   planTransition,
   shouldCancelDrag,
   shouldClosePopover,
   type ViewSnapshot,
 } from '../viewTransition';
+import { STACK_SLIDE_EASE, STACK_SLIDE_SECONDS } from '../geometry/deckStack';
 import type { RotationOffset, ViewProjection } from '../geometry/viewOrientation';
 
 const snap = (
@@ -139,6 +141,117 @@ describe('planTransition', () => {
   });
 });
 
+describe('planDeckSwitch', () => {
+  const deckSnap = (
+    projection: ViewProjection,
+    rotationOffset: RotationOffset,
+    locationKey: string | undefined,
+    deckId: string | undefined,
+  ): ViewSnapshot => ({ projection, rotationOffset, locationKey, deckId });
+  const ops = (steps: { op: string }[]) => steps.map((s) => s.op);
+  const displayedOf = (s: ViewSnapshot) => ({ ...orientationOf(s), deckId: s.deckId });
+
+  it.each<[ViewProjection]>([['iso'], ['top-down']])(
+    "plans 'none' with no steps for an identical deck id (%s), including both undefined",
+    (projection) => {
+      const withDeck = deckSnap(projection, 0, 'a', 'a');
+      expect(planDeckSwitch(withDeck, { ...withDeck }, displayedOf(withDeck))).toEqual({ change: 'none', steps: [] });
+      const noDeck = deckSnap(projection, 0, 'a', undefined);
+      expect(planDeckSwitch(noDeck, { ...noDeck }, displayedOf(noDeck))).toEqual({ change: 'none', steps: [] });
+    },
+  );
+
+  it.each<[string, string | undefined, string | undefined]>([
+    ['undefined -> a', undefined, 'a'],
+    ['a -> undefined', 'a', undefined],
+  ])("cuts when a deck id is unknown (%s)", (_label, from, to) => {
+    const prev = deckSnap('iso', 0, 'x', from);
+    const next = deckSnap('iso', 0, 'x', to);
+    const plan = planDeckSwitch(prev, next, displayedOf(prev));
+    expect(plan.change).toBe('cut');
+    expect(plan.steps).toEqual([{ op: 'swapDeck' }]);
+  });
+
+  it.each<[string, ViewSnapshot, ViewSnapshot]>([
+    ['iso location change', deckSnap('iso', 0, 'x', 'a'), deckSnap('iso', 0, 'y', 'b')],
+    ['top-down location change', deckSnap('top-down', 0, 'x', 'a'), deckSnap('top-down', 0, 'y', 'b')],
+    ['projection change', deckSnap('top-down', 0, 'x', 'a'), deckSnap('iso', 0, 'x', 'b')],
+  ])('cuts for a %s', (_label, prev, next) => {
+    const plan = planDeckSwitch(prev, next, displayedOf(prev));
+    expect(plan.change).toBe('cut');
+    expect(plan.steps).toEqual([{ op: 'swapDeck' }]);
+  });
+
+  it.each<[ViewProjection]>([['iso'], ['top-down']])(
+    'cuts a %s deck switch when reduced motion is requested (no fade, no stack)',
+    (projection) => {
+      const prev = deckSnap(projection, 0, 'x', 'a');
+      const next = deckSnap(projection, 0, 'x', 'b');
+      const normal = planDeckSwitch(prev, next, displayedOf(prev));
+      expect(normal.change).not.toBe('cut');
+      const plan = planDeckSwitch(prev, next, displayedOf(prev), true);
+      expect(plan.change).toBe('cut');
+      expect(plan.steps).toEqual([{ op: 'swapDeck' }]);
+      expect(ops(plan.steps)).not.toContain('stack');
+      expect(ops(plan.steps)).not.toContain('fadeOut');
+      expect(ops(plan.steps)).not.toContain('fadeIn');
+    },
+  );
+
+  it('plans a single stack step of 0.7 s power2.inOut for an iso deck switch', () => {
+    const prev = deckSnap('iso', 90, 'x', 'a');
+    const next = deckSnap('iso', 90, 'x', 'b');
+    const plan = planDeckSwitch(prev, next, displayedOf(prev));
+    expect(plan.change).toBe('stack');
+    expect(plan.steps).toEqual([{ op: 'stack', seconds: STACK_SLIDE_SECONDS, ease: STACK_SLIDE_EASE }]);
+    expect(plan.steps[0]).toEqual({ op: 'stack', seconds: 0.7, ease: 'power2.inOut' });
+  });
+
+  it('plans fadeOut, swapDeck, fadeIn for a top-down deck switch', () => {
+    const prev = deckSnap('top-down', 0, 'x', 'a');
+    const next = deckSnap('top-down', 0, 'x', 'b');
+    const plan = planDeckSwitch(prev, next, displayedOf(prev));
+    expect(plan.change).toBe('fade');
+    expect(ops(plan.steps)).toEqual(['fadeOut', 'swapDeck', 'fadeIn']);
+    expect(plan.steps[0]).toEqual({ op: 'fadeOut', seconds: FADE_OUT_SECONDS, ease: FADE_OUT_EASE });
+    expect(plan.steps[2]).toEqual({ op: 'fadeIn', seconds: FADE_IN_SECONDS, ease: FADE_IN_EASE });
+    expect(plan.steps.filter((s) => s.op === 'swapDeck')).toHaveLength(1);
+  });
+
+  it("plans only fadeIn with change 'restore' when the displayed deck already equals the request (A to B to A)", () => {
+    const prev = deckSnap('top-down', 0, 'x', 'b');
+    const next = deckSnap('top-down', 0, 'x', 'a');
+    const plan = planDeckSwitch(prev, next, { projection: 'top-down', rotationOffset: 0, deckId: 'a' });
+    expect(plan.change).toBe('restore');
+    expect(ops(plan.steps)).toEqual(['fadeIn']);
+  });
+
+  it('still plans the switch (not restore) while a rotation fade has not snapped yet', () => {
+    const prevTd = deckSnap('top-down', 0, 'x', 'a');
+    const nextTd = deckSnap('top-down', 90, 'x', 'b');
+    const td = planDeckSwitch(prevTd, nextTd, { projection: 'top-down', rotationOffset: 0, deckId: 'b' });
+    expect(td.change).toBe('fade');
+    const prevIso = deckSnap('iso', 0, 'x', 'a');
+    const nextIso = deckSnap('iso', 90, 'x', 'b');
+    const iso = planDeckSwitch(prevIso, nextIso, { projection: 'iso', rotationOffset: 0, deckId: 'a' });
+    expect(iso.change).toBe('stack');
+  });
+
+  it('is pure: repeatable, does not mutate its arguments and takes no viewer argument', () => {
+    const prev = deckSnap('top-down', 0, 'x', 'a');
+    const next = deckSnap('top-down', 0, 'x', 'b');
+    const displayed = displayedOf(prev);
+    const prevCopy = structuredClone(prev);
+    const nextCopy = structuredClone(next);
+    const displayedCopy = structuredClone(displayed);
+    expect(planDeckSwitch(prev, next, displayed)).toEqual(planDeckSwitch(prev, next, displayed));
+    expect(prev).toEqual(prevCopy);
+    expect(next).toEqual(nextCopy);
+    expect(displayed).toEqual(displayedCopy);
+    expect([3, 4]).toContain(planDeckSwitch.length);
+  });
+});
+
 describe('orientationOf', () => {
   it('returns only projection and rotationOffset', () => {
     expect(orientationOf(snap('iso', 90, 'a'))).toEqual({ projection: 'iso', rotationOffset: 90 });
@@ -168,6 +281,31 @@ describe('buildViewKey', () => {
   ])('differs when %s differs', (_label, other) => {
     expect(buildViewKey(other)).not.toBe(buildViewKey(snap('iso', 90, 'a')));
   });
+
+  const withDeck = (deckId: string | undefined): ViewSnapshot => ({ ...snap('iso', 90, 'a'), deckId });
+
+  it('differs when only the deck id differs, and is equal for the same deck id', () => {
+    expect(buildViewKey(withDeck('a'))).not.toBe(buildViewKey(withDeck('b')));
+    expect(buildViewKey(withDeck('a'))).toBe(buildViewKey(withDeck('a')));
+  });
+
+  it('treats an absent deck id like an empty one', () => {
+    expect(buildViewKey(withDeck(undefined))).toBe(buildViewKey(withDeck('')));
+  });
+});
+
+describe('deck id is ignored by the Phase 34 helpers', () => {
+  it('classifyChange returns none for snapshots that differ only in deckId', () => {
+    const a: ViewSnapshot = { ...snap('iso', 90, 'a'), deckId: 'a' };
+    const b: ViewSnapshot = { ...snap('iso', 90, 'a'), deckId: 'b' };
+    expect(classifyChange(a, b)).toBe('none');
+  });
+
+  it('orientationOf returns exactly projection and rotationOffset', () => {
+    const s: ViewSnapshot = { ...snap('iso', 90, 'a'), deckId: 'a' };
+    expect(orientationOf(s)).toEqual({ projection: 'iso', rotationOffset: 90 });
+    expect(Object.keys(orientationOf(s)).sort()).toEqual(['projection', 'rotationOffset']);
+  });
 });
 
 describe('shouldCancelDrag (D-18)', () => {
@@ -184,6 +322,14 @@ describe('shouldCancelDrag (D-18)', () => {
 
   it('is true when the view object changed during a drag', () => {
     expect(shouldCancelDrag({ viewKey: 'a', view: viewA }, { viewKey: 'a', view: viewB }, true)).toBe(true);
+  });
+
+  it('is true when only the requested deck changed during a drag, false when nothing is dragging', () => {
+    const view = { id: 'V' };
+    const a1: ViewSnapshot = { ...snap('iso', 90, 'a'), deckId: 'a1' };
+    const b1: ViewSnapshot = { ...snap('iso', 90, 'a'), deckId: 'b1' };
+    expect(shouldCancelDrag({ viewKey: buildViewKey(a1), view }, { viewKey: buildViewKey(b1), view }, true)).toBe(true);
+    expect(shouldCancelDrag({ viewKey: buildViewKey(a1), view }, { viewKey: buildViewKey(b1), view }, false)).toBe(false);
   });
 
   it('is false for any change when nothing is dragging', () => {

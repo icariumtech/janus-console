@@ -32,7 +32,7 @@ hull:
 decks:
 - id: main_deck
   name: Main Deck
-  level: 1
+  level: 2
   default: true
   unit_size: 30
   rooms:
@@ -165,7 +165,7 @@ decks:
   - {id: corridor_2_door_0, rooms: [corridor_2, corridor_3], type: standard, status: CLOSED, along: 0.5}
 - id: lower_deck
   name: Lower Deck
-  level: 2
+  level: 1
   unit_size: 30
   rooms:
   - id: cryo_bay

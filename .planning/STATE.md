@@ -2,39 +2,39 @@
 gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: Better Deckplans
-current_phase: 35
-current_phase_name: Stacked Deck View with Animated Transitions
+current_phase: 36
+current_phase_name: Ladder and Elevator Shafts in Stacked Deck View
 current_plan: Not started
 status: planning
-stopped_at: Phase 34 complete, ready to plan Phase 35
-last_updated: "2026-10-16T23:44:29.772Z"
-last_activity: 2026-10-16
-last_activity_desc: Phase 34 complete, transitioned to Phase 35
-state_head: 0cec3f49c489fc85c6511bc84569a476424a825f
+stopped_at: Phase 35 complete, ready to plan Phase 36
+last_updated: "2026-11-16T20:32:23.901Z"
+last_activity: 2026-11-16
+last_activity_desc: Phase 35 complete, transitioned to Phase 36
+state_head: 584899159ee76c346517e18cd85f635e7538b9dc
 progress:
-  total_phases: 7
+  total_phases: 8
   completed_phases: 6
-  total_plans: 23
-  completed_plans: 23
-  percent: 29
+  total_plans: 36
+  completed_plans: 36
+  percent: 35
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-10-16)
+See: .planning/PROJECT.md (updated 2026-11-16)
 
 **Core value:** Give the GM a single tool that enhances the tabletop experience with atmospheric digital interfaces without interrupting gameplay flow.
-**Current focus:** Phase 35 — Stacked Deck View with Animated Transitions
+**Current focus:** Phase 36 — Ladder and Elevator Shafts in Stacked Deck View
 
 ## Current Position
 
-Phase: 35 — Stacked Deck View with Animated Transitions
+Phase: 36 — Ladder and Elevator Shafts in Stacked Deck View
 Current Plan: Not started
-Total Plans in Phase: 7
+Total Plans in Phase: 0
 Status: Ready to plan
-Last activity: 2026-10-16 — Phase 34 complete, transitioned to Phase 35
+Last activity: 2026-11-16 — Phase 35 complete, transitioned to Phase 36
 
 ## v1.0 Milestone Archive
 
@@ -59,8 +59,16 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full v1.0 decision log.
 - Phase 30 added + executed (2026-06-06, out of order before 29): AI map editing — element resolver + find_map_element/edit_map_element MCP tools
 - Phase 34 added (2026-10-14): GM-Controlled Projection and Iso Rotation — GM-broadcast top-down/iso mode, 90° iso rotation
 - Phase 35 added (2026-10-14): Stacked Deck View with Animated Transitions — semi-transparent stacked decks in iso, GSAP deck-switch animation
+- Phase 36 added (2026-11-15): Ladder and Elevator Shafts in Stacked Deck View — shaft columns between stacked decks where ladder/elevator POIs align (from the 35 ghost-depth prototype)
 
 ## Deferred Items
+
+### Phase 35 carry-over (2026-11-16)
+
+- ⚠️ [Phase 35] Live data on icarium: D-20 level swap for campaign/ship/deckplan.yaml not applied/checked (root-only file) — ROADMAP backlog 999.1
+- ⚠️ [Phase 35] `api_encounter_map_data` / `api_encounter_all_decks` remain unauthenticated (accepted risk AR-35-01, pre-existing)
+- [Phase 35] IN-01: room-outline fallback stack step depends on active deck/fog; docstring claims otherwise (no current location affected)
+
 
 Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-date v2.0 scope):
 
@@ -88,9 +96,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-10-16T20:00:47.649Z
-Stopped at: Phase 34 complete, ready to plan Phase 35
-Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
+Last session: 2026-11-16T20:35:00Z
+Stopped at: Phase 35 complete, ready to plan Phase 36
+Next step: /gsd-discuss-phase 36 (no CONTEXT.md yet)
 
 ## Performance Metrics
 
@@ -119,6 +127,19 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 | Phase 34 P05 | 3 min | 3 tasks | 11 files |
 | Phase 34 P06 | 12 min | 2 tasks | 5 files |
 | Phase 34 P07 | 4 min | 2 tasks | 4 files |
+| Phase 35 P01 | 8 min | 2 tasks | 9 files |
+| Phase 35 P02 | 6 min | 2 tasks | 4 files |
+| Phase 35 P03 | 5 min | 2 tasks | 3 files |
+| Phase 35 P04 | 6 min | 2 tasks | 2 files |
+| Phase 35 P05 | 6 min | 2 tasks | 2 files |
+| Phase 35 P06 | 5 min | 3 tasks | 7 files |
+| Phase 35 P07 | 10 min | 2 tasks | 4 files |
+| Phase 35 P08 | 14 min | 2 tasks | 5 files |
+| Phase 35 P09 | 16 min | 2 tasks | 4 files |
+| Phase 35 P10 | 14min | 2 tasks | 4 files |
+| Phase 35 P13 | 4min | 2 tasks | 9 files |
+| Phase 35 P11 | 40min | 2 tasks | 7 files |
+| Phase 35 P12 | 35min | 2 tasks | 7 files |
 
 ## Operator Next Steps
 
@@ -143,6 +164,25 @@ Next step: /gsd-discuss-phase 35 (no CONTEXT.md yet)
 - [Phase 34]: 34-05: Only the GM tactical map passes viewControl mode 'broadcast'; player terminal, side panel and all thumbnails mirror viewOrientation read-only; editor preview uses mode 'local' with no service import
 - [Phase 34]: 34-06: rotate buttons flank projection toggle with 18px glyph style (ROTATE_BUTTON_STYLE); CONTEXT D-02 amended at GM request (G-34-5)
 - [Phase 34]: 34-07: GM encounter map renders from a slug-bound unit (useLocationMapBundle); previous map frozen in its own view until the new map+manifest arrive; mutating controls withheld during the freeze (endpoints take no slug)
+- [Phase 35]: 35-01: ghost room dropped only when visibility is explicitly False (D-18); D-22 collision drop is location-wide server-side while the colliding_room_ids wire list is scoped to ids authored on sent decks; adjacent_decks emitted for encounter locations only (D-21)
+- [Phase 35]: 35-02: Demeter deck_b ids renamed with _b suffix and campaign ship levels swapped (lower_deck 1, main_deck 2); live icarium data rename is a manual follow-up covered by D-22 collision drop
+- [Phase 35]: 35-03: ghost room dim (0.25) lives on a per-room wrapper group; a player ghost room renders iff isRoomVisible (D-18), malformed ghost rooms are dropped and reported with console.error
+- [Phase 35]: 35-04: planStackTween shift taken from first layer shared by prev and next; 0 when none shared
+- [Phase 35]: 35-05: planDeckSwitch checks iso before restore; restore is top-down only, and an unknown deck id on either side is a cut
+- [Phase 35]: 35-06: GM stack active deck id comes from bundle.mapData.deck_id (committed with the map), never activeView; GM colliding-id set is location-wide and carried on DeckStackInput.collidingRoomIds; D-21 keeps BRIDGE ship maps single-deck
+- [Phase 35]: 35-07: deck swap resets pan/zoom only when the orientation changes; iso deck switch sets the displayed deck id in the request's commit with no wrapper timeline
+- [Phase 35]: 35-07: old deck map/tokens held in useDisplayedDeckContent ref (written only when not lagging) during the top-down fade
+- [Phase 35]: 35-08: Active stack-layer wrapper keyed by displayed deck id (survives projection toggles); GSAP sole writer of wrapper y/opacity, 35-01 React-owned ghost transform/opacity stub removed
+- [Phase 35]: 35-08: useDeckStackMotion clears transform/opacity only on the enabled-to-disabled edge; ghost layers sharing the active key are dropped to avoid duplicate React keys
+- [Phase 35]: 35-09: in iso the active layer wrapper is keyed by the requested deck id so every wrapper persists across a deck switch — The displayed deck id lags the request by one layout pass; keying by it remounted the incoming ghost wrapper and lost its live GSAP values
+- [Phase 35]: 35-09: the stack slide tweens use lazy: false — GSAP otherwise defers fromTo start values to the next ticker tick, flashing entering layers at opacity 1
+- [Phase 35]: D-21 (locked, user-approved 2026-10-26): stack runs on GM tactical map and player encounter terminal only; BRIDGE ship maps stay single-deck — Overrides the UI-SPEC mount-table rows for the BridgeView thumbnail and GM side panel
+- [Phase 35]: D-22 (interim safeguard): colliding room ids dropped from every ghost layer, including the transient exiting ghost, on GM and player paths — Deliberate exception to D-18; inert once ids are unique (D-19 plus manual icarium rename)
+- [Phase 35]: 35-10: dropCollidingRooms returns non-array-rooms decks unchanged (WR-04 closed); TokenLayer unmount releases tokenTouchActive only when a drag is in progress
+- [Phase 35]: 35-13: D-17 amended for the additive location_data.map.deck_hulls field only (hull outline, unit_size, rotation of every deck, never rooms); emitted only when adjacent_decks is
+- [Phase 35]: 35-11: stack step = exact tallest vertical slice of the full-location union hull plus one cell (hull, then room outlines, then fixed 90); computed from displayed projection/offset so it changes only at the orientation snap
+- [Phase 35]: 35-12: svg box vertical margin from union hull bounds and full-location deck count (never the active deck), capped at 12x band; width and fit scale unchanged (D-05, D-09)
+- [Phase 35]: 35-12: usePanZoom origin is one stable object overwritten in a layout effect; hook not edited
 
 ### Blockers
 

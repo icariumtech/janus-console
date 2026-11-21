@@ -132,7 +132,7 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 
 #### Phase 34: GM-Controlled Projection and Iso Rotation
 
-- **Status:** Not started
+- **Status:** Complete (2026-11-21, UAT 15/15)
 - **Goal:** Make the map view (top-down vs. isometric, and iso rotation) a GM-owned setting broadcast to players, and let the GM rotate the iso view in 90° steps.
 - **Depends on:** Phase 33
 - **Requirements**: ISO-04, ISO-05, ISO-06, ISO-07
@@ -153,7 +153,7 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 
 #### Phase 35: Stacked Deck View with Animated Transitions
 
-- **Status:** Not started
+- **Status:** Complete (2026-11-16)
 - **Goal:** In iso view, show the location's other decks stacked above and below the selected deck as semi-transparent layers, and animate deck switches.
 - **Depends on:** Phase 34
 - **Requirements**: TBD
@@ -162,8 +162,20 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
   2. Selecting a different deck animates the stack: the current deck slides up/down and fades to semi-transparent while the new deck fades to opaque
   3. Only the active deck receives pointer interaction; top-down view shows the active deck only
 - **Open questions (for discuss-phase):** cross-deck coordinate alignment (may need per-deck offset/elevation schema field), deck spacing, fog-of-war on ghost decks for players, mobile performance
-- **Plans:** 0 plans
-  - [ ] TBD (run /gsd-plan-phase 35 to break down)
+- **Plans:** 13 plans (9 + 4 gap closure; execution order by wave: 35-13, then 35-11, then 35-12)
+  - [x] 35-01-PLAN.md — Tracer (9 files): neighbouring deck from payload to inert iso ghost layer on the player terminal (server `adjacent_decks` with fog filter and allowlist, pure stack model, `GhostDeckLayer`, renderer and mount), plus server hardening (nested allowlist, room ids that collide across decks dropped from ghost decks on both the player and GM paths per D-22, with the colliding-id list sent so the exiting ghost is filtered too, malformed-data policy)
+  - [x] 35-02-PLAN.md — Data and schema: unique Demeter room ids across decks (D-19), campaign ship level swap (D-20), repo-wide deckplan integrity test, schema doc rules; live-data rename on icarium recorded as a manual follow-up
+  - [x] 35-03-PLAN.md — Ghost layer completion: player visibility predicate, GM dimming, defensive rooms, inertness, framing unchanged, projection and offset, paint order, shared-hull dedupe
+  - [x] 35-04-PLAN.md — TDD, pure: pin the stack model and add `planStackTween` (whole-stack slide with entering, leaving and mid-slide layers, 0.7 s power2.inOut)
+  - [x] 35-05-PLAN.md — TDD, pure: `planDeckSwitch` (none, cut, stack, fade, restore), deck id in the snapshot, deck-aware view key
+  - [x] 35-06-PLAN.md — GM data path: all-decks endpoint adds rotation, unit_size and hull; `buildGmDeckStack`; MapPreview and GM EncounterView pass the stack
+  - [x] 35-07-PLAN.md — Deck-switch plumbing: deck-aware transition owner, top-down fade-swap-fade, cut and restore, old deck held until the swap, race tests
+  - [x] 35-08-PLAN.md — Keyed stack-layer wrappers with GSAP-owned rest y and opacity, interactivity and continuity guards
+  - [x] 35-09-PLAN.md — Iso stack slide: one `deck-stack-slide` timeline from live values, entering and leaving layers, settle on cut, race tests, phase handoff SUMMARY
+  - [x] 35-10-PLAN.md — Gap closure: guard `dropCollidingRooms` against non-array rooms on the exiting ghost (truth 18 / WR-04) with a regression test; renderer-level drag-cancel-on-deck-switch tests (row 20), with a touch-lock fix in TokenLayer only if the red run confirms it
+  - [x] 35-11-PLAN.md — Gap closure G-35-1 (UAT test 2), wave 2, the no-overlap step: exact `verticalClearance` and `computeStackSpacing` (tallest vertical slice of the full-location union hull plus one cell; room-outline then fixed fallback; fog and collision rules), wired to the stack motion, with the step changing only at the orientation snap and the older pinned fixtures moved to the new rule
+  - [x] 35-12-PLAN.md — Gap closure G-35-1 (UAT tests 2 and 4), wave 3: svg box and viewBox grow to cover the stack while fit and RESET VIEW keep framing the active deck, pan origin kept in sync, growth capped, real-ship geometry test; UI-SPEC and VALIDATION updated to the new spacing rule
+  - [x] 35-13-PLAN.md — Gap closure G-35-1 data leg (wave 1): the player payload gains the additive `deck_hulls` list (every deck's hull outline, unit_size and rotation, never rooms; knowing D-17 amendment for this field only) with backend tests, and both mounts' stack input carries it as `deckHulls`
 - **UI hint**: yes
 
 ## Progress
@@ -186,4 +198,24 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 | 32. SVG Converter — Details/Hulls/Circles | v3.0 | 3/3 | Complete    | 2026-08-25 |
 | 33. Isometric View | v3.0 | 3/3 | Complete    | 2026-09-07 |
 | 34. GM-Controlled Projection & Iso Rotation | v3.0 | 7/7 | Complete    | 2026-10-16 |
-| 35. Stacked Deck View | v3.0 | 0/? | Not started | — |
+| 35. Stacked Deck View | v3.0 | 13/13 | Complete    | 2026-11-16 |
+
+### Phase 36: Ladder and Elevator Shafts in Stacked Deck View
+
+**Goal:** In the iso stacked-deck view, draw vertical shaft columns between decks wherever ladder or elevator POIs line up, in the style of an exploded deck poster. The server normalizes POIs onto ghost/adjacent decks (typed `GhostDeck.poi`, no hidden-room POI leak on the player path); a dedicated `ShaftLayer` renders shafts in both directions, including over the active deck; shaft semantics are documented in `docs/schemas/schema-encounters.md`. Reference prototype: branch `scratch/35-ghost-depth-proto`, commit `41d7548`.
+**Requirements**: TBD
+**Depends on:** Phase 35
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 36 to break down)
+
+## Backlog
+
+### Phase 999.1: Follow-up — Phase 35 deferred UAT follow-up: Test 8 (BACKLOG)
+
+**Goal:** Resolve the UAT checkpoint deferred during Phase 35 verification
+**Source phase:** 35
+**Deferred at:** 2026-11-16 during /gsd-verify-work 35 session completion
+**Follow-ups:**
+- [ ] Test 8: later follow-up — apply D-20 level swap (lower_deck level 1, main_deck level 2) to live /opt/stacks/janus/data/campaign/ship/deckplan.yaml on icarium (root-only file); D-19 Demeter rename n/a on live (no ships/ dir) (deferred 2026-11-16)

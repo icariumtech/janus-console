@@ -310,6 +310,11 @@ export function TokenLayer({
     window.addEventListener('pointercancel', onPointerCancel);
 
     return () => {
+      // A deck switch remounts the active layer (the stack wrapper is keyed by the deck), so
+      // the unmount must release the touch lock the in-place cancel effect would have
+      // released. Only when a drag is in progress: an idle layer must not clear the lock of
+      // another mounted layer (T-35-16).
+      if (pendingDrag.current || isDraggingRef.current) tokenTouchActive = false;
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerCancel);

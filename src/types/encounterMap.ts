@@ -198,6 +198,72 @@ export interface MultiDeckMapData {
   current_deck: EncounterMapData;
   current_deck_id: string;
   room_visibility?: RoomVisibilityState;
+  /** Neighbouring decks (up to 2 below and 2 above, level order) for the stacked
+   *  iso view. Server-built, fog-filtered and allowlisted (Phase 35, D-08).
+   *  Absent for single-deck locations and for ship_deck_* maps (D-21). */
+  adjacent_decks?: GhostDeck[];
+  /** Room ids shared across decks (D-22), ids only, sorted. Scoped by the server
+   *  to ids authored on the decks this payload sends; hidden ids are omitted.
+   *  Used to filter the transient exiting ghost. */
+  colliding_room_ids?: string[];
+  /** Hull outline, unit_size and rotation of EVERY deck of the location, sent
+   *  beside `adjacent_decks` so the stack step is the same for every active
+   *  deck (G-35-1). Never carries rooms. */
+  deck_hulls?: DeckHullEntry[];
+}
+
+/**
+ * One deck of the location, hull outline only (G-35-1). Never carries rooms,
+ * doors, POIs, names or descriptions. `hull` is present only when authored.
+ */
+export interface DeckHullEntry {
+  id: string;
+  level: number;
+  unit_size?: number;
+  rotation?: number;
+  hull?: HullDef;
+}
+
+/**
+ * A room on a ghost deck. Geometry only: ghost rooms never carry doors, POIs
+ * or labels. `name` exists only for the GM path and is never rendered.
+ */
+export interface GhostRoom {
+  id: string;
+  name?: string;
+  rects?: GridRect[];
+  circle?: { cx: number; cy: number; r: number };
+  polygon?: [number, number][];
+  holes?: [number, number][][];
+}
+
+/** A neighbouring deck drawn as an inert, faded layer under the iso projection. */
+export interface GhostDeck {
+  id: string;
+  name?: string;
+  level: number;
+  rotation?: number;
+  unit_size?: number;
+  hull?: HullDef;
+  rooms: GhostRoom[];
+}
+
+/**
+ * Input for the stacked-deck model: the active deck plus candidate neighbours.
+ * `collidingRoomIds` is the set of room ids shared across decks (D-22): on the
+ * player path the server supplies only ids authored on the decks it sends
+ * (window-scoped, D-08 / D-17), on the GM path the bundle supplies the
+ * location-wide set. It filters the transient exiting ghost (35-09); optional,
+ * so fixtures that omit it stay valid.
+ */
+export interface DeckStackInput {
+  activeDeckId: string;
+  activeLevel: number;
+  decks: GhostDeck[];
+  collidingRoomIds?: ReadonlySet<string>;
+  /** The full-location hull list the step is measured from (G-35-1). When
+   *  absent the renderer measures the decks it holds. */
+  deckHulls?: DeckHullEntry[];
 }
 
 // Single-deck map data (legacy format or single deck)
