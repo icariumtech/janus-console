@@ -163,7 +163,7 @@ Add the new ghost-shaft builder to this import list, or call it from inside `bui
 ```python
                 'current_deck': normalize_deck_poi(current_deck),
 ```
-**Do not change this** for D-13 (F3). Hidden active-deck POIs already reach players here. Scope is stated in the spec: the server gate covers ghost stops only (Phase 35 D-17 is the backlog item).
+**Change this narrowly** for D-13 (plan revision 2026-11-21): wrap the flattened deck in the new `withhold_hidden_shaft_pois(deck, visibility)` from `core/encounter_shafts.py`, which drops only shaft-bearing POIs in hidden rooms (from `poi` and from the room-level `poi` list), copy-on-write, and leaves every other POI alone. Hidden-room POIs that carry no `shaft` still reach players here; that is the Phase 35 D-17 backlog item and stays deferred. Move the `visibility = state.get('encounter_room_visibility') or {}` line above the `map_dict` literal so both calls share it.
 
 **Test that pins the ghost shape:** see `core/tests/test_payload_builder.py` below.
 

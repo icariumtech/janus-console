@@ -135,7 +135,7 @@ Phase 36 is three coupled changes:
 2. **Wire.** Ghost decks gain a typed, allowlisted `poi` list on the player payload and on the GM all-decks listing. Shaft stops are the only POI data a ghost carries.
 3. **Render.** A pure shaft model plus a `ShaftLayer` that is drawn above the stack wrappers. Because it sits above the active deck and spans several decks, it cannot ride a single wrapper's GSAP transform. It has to be driven by the same deck-switch timeline.
 
-Ten findings change the plan before anything is written (F1 to F10 below). Three need a user decision: whether active-deck hidden stops may be sent (D-13 against D-17), how D-07's "clip at the outermost drawn deck" gets its information, and the z-order over active-deck icons. The rest are implementation constraints. Current baselines are green: 71 Python tests in the three deckplan and payload modules, 601 vitest tests across 24 files in the encounter, deckplan and GM-view folders, and `pnpm run typecheck` exits 0.
+Ten findings change the plan before anything is written (F1 to F10 below). Three need a user decision: whether active-deck hidden stops may be sent (D-13 against D-17), how D-07's "clip at the outermost drawn deck" gets its information, and the z-order over active-deck icons (all three are resolved under Open Questions). The rest are implementation constraints. Current baselines are green: 71 Python tests in the three deckplan and payload modules, 601 vitest tests across 24 files in the encounter, deckplan and GM-view folders, and `pnpm run typecheck` exits 0.
 
 **Primary recommendation:** Build the shared rule set Python-first, with a golden-vector JSON file that both test suites read. Ship the server fix (carry `shaft` through `normalize_deck_poi` and add a ghost-stop allowlist) before the client. Drive `ShaftLayer` from the existing `deck-stack-slide` timeline with a progress proxy (Pattern 3, option M3), not from per-wrapper anchoring.
 
@@ -145,7 +145,7 @@ Ten findings change the plan before anything is written (F1 to F10 below). Three
 
 **F2. Ghost decks carry no POIs today.** `GhostRoom` has no `poi` field. [VERIFIED: src/types/encounterMap.ts:231-238] `build_adjacent_decks` emits `id, name, level, rotation, unit_size, rooms` and optionally `hull`. [VERIFIED: core/encounter_utils.py:230-238] The payload test pins `GHOST_DECK_KEYS = {'id', 'name', 'level', 'rotation', 'unit_size', 'rooms', 'hull'}`. [VERIFIED: core/tests/test_payload_builder.py:285] `test_ghost_payload_is_an_allowlist` asserts that ghost rooms never carry `poi`. [VERIFIED: core/tests/test_payload_builder.py:330-339] Adding `poi` to ghosts therefore changes two pinned assertions on purpose.
 
-**F3. The active deck already carries every POI, including hidden-room POIs (conflicts with D-13 as written).** `_add_encounter_location` sends `normalize_deck_poi(current_deck)`. [VERIFIED: core/payload_builder.py:176] That function applies no visibility filter. [VERIFIED: core/encounter_utils.py:27-87] Hidden active-deck POIs are hidden only on the client, by `PoiLayer`: `if (!isGM && !isRoomVisible(poi.room)) return null;`. [VERIFIED: src/components/domain/encounter/renderer/PoiLayer.tsx:176] So D-13's "never sent" is achievable for ghost decks only. Sending nothing for active-deck stops would mean changing `current_deck`, which D-17 defers. See Open Question Q1.
+**F3. The active deck already carries every POI, including hidden-room POIs (conflicts with D-13 as written).** `_add_encounter_location` sends `normalize_deck_poi(current_deck)`. [VERIFIED: core/payload_builder.py:176] That function applies no visibility filter. [VERIFIED: core/encounter_utils.py:27-87] Hidden active-deck POIs are hidden only on the client, by `PoiLayer`: `if (!isGM && !isRoomVisible(poi.room)) return null;`. [VERIFIED: src/components/domain/encounter/renderer/PoiLayer.tsx:176] So D-13's "never sent" is achievable for ghost decks only. Sending nothing for active-deck stops would mean changing `current_deck`, which D-17 defers. See Open Question Q1 (resolved: shaft-bearing hidden-room POIs are withheld on the server; other hidden-room POIs stay under D-17).
 
 **F4. D-07 needs information the payload does not carry.** Clipping a shaft "at the outermost drawn deck" requires knowing that the shaft continues beyond the window. Stops outside ±2 are never sent (`select_adjacent_decks`, [VERIFIED: core/encounter_utils.py:149-163]), so the client cannot tell "continues" from "ends". The discussion log records the user's choice of "Clip at outermost deck" (stop at the furthest drawn deck). [VERIFIED: .planning/phases/36-ladder-and-elevator-shafts-in-stacked-deck-view/36-DISCUSSION-LOG.md:55-59] See Open Question Q2.
 
@@ -378,7 +378,7 @@ The matching SVG assets exist, one per name: `Elevator - Light - 64x64.svg`, `El
 
 ### R2. Active-deck hidden stops are already on the wire (F3)
 **What goes wrong:** Writing "no hidden-room POI leak" for the whole payload would be false. The active deck's full POI list is already sent.
-**How to avoid:** State the scope in the plan and the SUMMARY: ghost stops are fog-filtered on the server. Active stops are gated on the client exactly as `PoiLayer` gates them (`isRoomVisible(poi.room)`). Decide Q1 explicitly.
+**How to avoid:** State the scope in the plan and the SUMMARY: ghost stops are fog-filtered on the server. Active stops are gated on the client exactly as `PoiLayer` gates them (`isRoomVisible(poi.room)`). Decide Q1 explicitly. Resolved in the plans: the server withholds shaft-bearing hidden-room POIs from the active deck as well, and the client gate stays as defence in depth.
 
 ### R3. A ghost stop with no `room` cannot be re-gated on the client
 **What goes wrong:** Adding `room` to the wire later would leak the room id of a stop the client should not see. Omitting it means the server is the only gate.
@@ -563,46 +563,48 @@ Skills should refer to the synced schema (`resources/schema-encounters.md`) for 
 - **Live data:** not in the repo. Authored repo shafts reach icarium only with a deploy or a manual edit. The Phase 35 D-20 level swap is still pending there (backlog 999.1). [VERIFIED: .planning/ROADMAP.md backlog 999.1]
 - **Test guard:** the repo test (D-15 item 1) must pass on all repo data, including the new authored shafts. Add a "shafts exist" guard only if shafts are authored, following `test_glob_finds_deckplans` (`core/tests/test_deckplan_data.py:45-47`).
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-**Q1. Active-deck hidden stops (D-13 against D-17). Decision needed.**
+**Q1. Active-deck hidden stops (D-13 against D-17). Decided (see RESOLVED below).**
 - What we know: the active deck's full POI list is sent today (F3). D-17 defers that exposure.
 - Options: (a) keep active-stop gating on the client, exactly as `PoiLayer` does, and state in the SUMMARY that the no-leak claim covers ghost decks only; (b) amend D-17 to filter hidden-room POIs out of the SSE `current_deck`. Option (b) changes the shape of the active payload and is not visible to the GM, whose map comes from `getMapData`, but the planner should confirm that before choosing it.
 - Recommendation: (a). It matches the locked D-17 and needs no new filter.
+- RESOLVED: neither (a) alone nor a general D-17 amendment. The server withholds only shaft-bearing POIs in hidden rooms from the player `current_deck` (flattened `poi` list and room-level `poi` list) through `withhold_hidden_shaft_pois`; every other hidden-room POI stays under the Phase 35 D-17 deferral, and the client `PoiLayer`-style gate stays as defence in depth. The GM map reads the public map and all-decks endpoints, not this payload, so it is unaffected. — locked CONTEXT D-13 (literal 'never sent to players'), plan 36-01 Task 1 (threat T-36-18), UI-SPEC Locked-Decision Reconciliation (amended).
 
-**Q2. D-07 continuation signal. Decision needed.**
+**Q2. D-07 continuation signal. Decided (see RESOLVED below).**
 - What we know: stops beyond ±2 are never sent (F4). The user chose "clip at the outermost drawn deck".
 - Option (a): mark the nearest in-window stop of a shaft with a continuation direction when a revealed stop exists beyond the window, applying the same hidden-stop rule. The client draws the column to the outermost drawn deck with no cap. Active stops carry no such flag, because they come from `current_deck`, so the signal would be a separate per-shaft entry on the map. This honours D-07 exactly. It adds one field, and it reveals only that a revealed stop exists beyond the window.
 - Option (b): draw only between in-window stops. This removes the extension and the signal, but changes the visible behaviour the user chose.
 - Recommendation: (a), then confirm with the user.
+- RESOLVED: option (a), a per-shaft continuation list computed from revealed stops only. — UI-SPEC Open Decision 2 (user-approved 2026-11-21), CONTEXT D-07 amendment, plans 36-03 Task 1 (server list) and 36-10 (clip column).
 
-**Q3. Alignment in grid space or on screen? Decision needed.** Recommended: grid space, because the server can check it and P5 requires consistent `rotation` and `unit_size`. A warning for mismatched rotation or unit size is an extension beyond D-15, so it needs the user's approval.
+**Q3. Alignment in grid space or on screen? Decided (see RESOLVED below).** Recommended: grid space, because the server can check it and P5 requires consistent `rotation` and `unit_size`. A warning for mismatched rotation or unit size is an extension beyond D-15, so it needs the user's approval. RESOLVED: grid space, and no extra rotation or unit-size warning (it is outside D-15 and not planned; schema pitfall P5 stays documentation). — CONTEXT D-03 (tolerance and space are Claude's discretion), plan 36-02 Task 1.
 
-**Q4. Alignment tolerance.** Recommended: pairwise Euclidean distance at most 1.0 cell, inclusive. This follows the prototype's `hypot <= 1` (`SHAFT_MATCH_CELLS = 1`). Tune in UAT (A1).
+**Q4. Alignment tolerance.** Recommended: pairwise Euclidean distance at most 1.0 cell, inclusive. This follows the prototype's `hypot <= 1` (`SHAFT_MATCH_CELLS = 1`). Tune in UAT (A1). RESOLVED: 1.0 cell, pairwise Euclidean, inclusive, held in one constant. — CONTEXT D-03 (discretion), plan 36-02 (`SHAFT_ALIGN_TOLERANCE_CELLS`).
 
-**Q5. Mixed-kind shaft: draw or not?** Recommended: flag and do not draw, since a shaft cannot have one colour.
+**Q5. Mixed-kind shaft: draw or not?** Recommended: flag and do not draw, since a shaft cannot have one colour. RESOLVED: flag `mixed-kinds` and do not draw. — CONTEXT D-02, plan 36-02 golden vector `mixed-kinds`.
 
-**Q6. Two stops of one shaft on one deck.** Recommended: flag `duplicate-stop-on-deck` and do not draw.
+**Q6. Two stops of one shaft on one deck.** Recommended: flag `duplicate-stop-on-deck` and do not draw. RESOLVED: adopted as an extra code beside the four D-15 problems. — CONTEXT D-15 (the UI-SPEC row copy gives it a message), plan 36-02 golden vector `duplicate-stop-on-deck`.
 
-**Q7. Stops in colliding (D-22) rooms.** Recommended: drop them from ghost stops on both paths, server-side, the same way rooms are dropped. GM ghosts get the same filter from the server listing.
+**Q7. Stops in colliding (D-22) rooms.** Recommended: drop them from ghost stops on both paths, server-side, the same way rooms are dropped. GM ghosts get the same filter from the server listing. RESOLVED: stops in colliding rooms are dropped server-side on both paths. — CONTEXT D-13 with Phase 35 D-22, plans 36-01, 36-03 (player wire and GM listing).
 
-**Q8. Emphasis for a column with no active endpoint (R8).** Recommended: faint.
+**Q8. Emphasis for a column with no active endpoint (R8).** Recommended: faint. RESOLVED: faint (a pass-through across the active deck with no active stop is faint). — UI-SPEC rule G7, plan 36-10 Task 1.
 
-**Q9. Z-order over active-deck icons and tokens (D-06). Decision needed.** The `ShaftLayer` as a sibling after the wrappers paints above the active deck's POIs and tokens. D-06 requires the column above rooms, and nothing in the spec says icons must stay uncovered. Options: (a) accept a translucent column over icons, with `pointer-events="none"`, which keeps D-08's inertness; (b) move `PoiLayer` and `TokenLayer` out of the active wrapper into their own sibling layer (scope increase). Recommendation: (a), and check in UAT.
+**Q9. Z-order over active-deck icons and tokens (D-06). Decided (see RESOLVED below).** The `ShaftLayer` as a sibling after the wrappers paints above the active deck's POIs and tokens. D-06 requires the column above rooms, and nothing in the spec says icons must stay uncovered. Options: (a) accept a translucent column over icons, with `pointer-events="none"`, which keeps D-08's inertness; (b) move `PoiLayer` and `TokenLayer` out of the active wrapper into their own sibling layer (scope increase). Recommendation: (a), and check in UAT. RESOLVED: option (a), accept the translucent column over icons and tokens, with `pointer-events` none, and check it in UAT. — UI-SPEC Open Decision 4 (user-approved 2026-11-21), plan 36-06 Task 3 human check.
 
-**Q10. Per-frame callback exception. Decision needed.** Pattern 3 relies on a timeline `onUpdate`. The `useDeckStackMotion` header says "no per-frame callback". The callback is GSAP's, sets no React state, and runs only during a slide. Confirm the exception.
+**Q10. Per-frame callback exception. Decided (see RESOLVED below).** Pattern 3 relies on a timeline `onUpdate`. The `useDeckStackMotion` header says "no per-frame callback". The callback is GSAP's, sets no React state, and runs only during a slide. Confirm the exception. RESOLVED: the exception is adopted; the hook gains one `onFrame` callback driven by the stack timeline's own update, setting no React state and running only during a slide. — UI-SPEC Motion Contract implementer rule, plan 36-08 Task 2.
 
-**Q11. GM stops in hidden rooms.** Recommended: draw them dimmed at 0.3, which matches `PoiLayer`'s GM opacity for hidden-room POIs (`PoiLayer.tsx`, `opacity = isGM && !isRoomVisible(poi.room) ? 0.3 : 1.0`).
+**Q11. GM stops in hidden rooms.** Recommended: draw them dimmed at 0.3, which matches `PoiLayer`'s GM opacity for hidden-room POIs (`PoiLayer.tsx`, `opacity = isGM && !isRoomVisible(poi.room) ? 0.3 : 1.0`). RESOLVED: draw them dimmed at 0.3. — UI-SPEC Interaction Contract (per-viewer table) and Open Decision 3, plans 36-06 Task 2 and 36-09.
 
-**Q12. Which repo deckplans get UAT shafts?** Recommended: Morrigan, one ladder pair and one elevator pair (see Repo Data Plan). Confirm.
+**Q12. Which repo deckplans get UAT shafts?** Recommended: Morrigan, one ladder pair and one elevator pair (see Repo Data Plan). Confirm. RESOLVED: Morrigan gets one ladder pair and one elevator pair. — CONTEXT Claude's Discretion (repo UAT data), plan 36-04 Task 1.
 
-**Q13. Loader warning dedupe policy.** Recommended: warn once per `(path, mtime, code, shaft id)` per process.
+**Q13. Loader warning dedupe policy.** Recommended: warn once per `(path, mtime, code, shaft id)` per process. RESOLVED: adopted, with the deck id list added to the key and a bounded set. — plan 36-02 Task 2 (`log_shaft_issues`, `_WARNED_MAX`), threat T-36-04.
 
-**Q14. Editor `shaft:` input.** Recommended: no input field. POI fields are text-only in the editor (Phase 29 D-13, REQUIREMENTS.md EDIT constraints), and the editor edits only position (drag) and stub creation today. `shaft:` is typed in Monaco and the editor shows warnings. Confirm, because CONTEXT says "some way to set `shaft:` in the editor is expected".
+**Q14. Editor `shaft:` input.** Recommended: no input field. POI fields are text-only in the editor (Phase 29 D-13, REQUIREMENTS.md EDIT constraints), and the editor edits only position (drag) and stub creation today. `shaft:` is typed in Monaco and the editor shows warnings. Confirm, because CONTEXT says "some way to set `shaft:` in the editor is expected". RESOLVED: no input field; the GM types `shaft: <id>` in Monaco and the editor shows warnings. — UI-SPEC Open Decision 5 (user-approved 2026-11-21), plan 36-05 Task 3.
 
-**Q15. Exposure of the all-decks endpoint (GM listing).** The GM must see every stop (D-13), but `api_encounter_all_decks` is public, has no decorator, and already sends hidden-room rooms raw (`encounter.py:467, 503-508`). Recommended: include all stops there (the GM needs them), and record this as an extension of the accepted exposure (AR-35-01 and D-17) in the deferred items, not as a new class. Gating the endpoint would be scope creep. Confirm.
+**Q15. Exposure of the all-decks endpoint (GM listing).** The GM must see every stop (D-13), but `api_encounter_all_decks` is public, has no decorator, and already sends hidden-room rooms raw (`encounter.py:467, 503-508`). Recommended: include all stops there (the GM needs them), and record this as an extension of the accepted exposure (AR-35-01 and D-17) in the deferred items, not as a new class. Gating the endpoint would be scope creep. Confirm. RESOLVED: include every drawable stop with its `room` on the GM listing and record it as an extension of the accepted exposure, not a new class. — UI-SPEC Open Decision 3 (user-approved 2026-11-21), plan 36-03 Task 2, threat T-36-07.
 
-**Q16. Commit policy.** This research file is written but not committed, because no commit was requested. The orchestrator may commit it.
+**Q16. Commit policy.** This research file is written but not committed, because no commit was requested. The orchestrator may commit it. RESOLVED: the research file was committed with the phase documents (`docs(phase-36): add research and validation strategy`). — git history of this file.
 
 ## Assumptions Log
 
@@ -707,7 +709,7 @@ Skills should refer to the synced schema (`resources/schema-encounters.md`) for 
 | V5 Input Validation | Yes | Validate `shaft` as a non-empty string, `position` as finite numbers (precedent `_finite_number`, `encounter_utils.py:248-252`), and `icon` against the exact six-name set. `add_poi` validates only `icon` and `type` (`gm_data_mapedit.py:295-306`). |
 | V6 Cryptography | No | — |
 | V7 Error Handling and Logging | Yes | Log shaft ids with `%r`, so a crafted id cannot inject log lines. Deduplicate warnings (R5). |
-| V8 Data Protection | Yes | Hidden-room stops must not reach players (D-13). The active-deck POI exposure is pre-existing (F3, D-17). |
+| V8 Data Protection | Yes | Hidden-room stops must not reach players (D-13). Shaft-bearing POIs in hidden rooms are withheld from the active deck too (T-36-18); the exposure of other active-deck POIs is pre-existing (F3, D-17). |
 
 ### Known Threat Patterns for this stack
 | Pattern | STRIDE | Standard Mitigation |

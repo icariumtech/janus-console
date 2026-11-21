@@ -54,6 +54,12 @@ matches by icon + position, which this phase replaces with an explicit id).
   occlusion or masking.
 - **D-07:** A shaft reaching past the drawn window is **clipped at the outermost drawn deck**:
   no stub and no hint of further decks.
+  - **Amendment (user-approved 2026-11-21, 36-UI-SPEC Open Decision 2):** "no hint of further
+    decks" is relaxed to option (a). The server sends a per-shaft continuation signal
+    (`shaft_continuations`, computed from revealed stops only), and a shaft that continues past
+    the window is drawn up to the plane of the outermost drawn deck, ending flat with no cap,
+    no fade and no stub. The signal reveals only that a revealed stop exists further on, never
+    where or on which deck. The decision ID is unchanged.
 - **D-08:** **Shafts are inert** (like ghost decks, Phase 35 D-15): no hover, tooltip or
   click. The active deck's ladder/elevator POI keeps its existing icon and popup.
 
@@ -61,6 +67,10 @@ matches by icon + position, which this phase replaces with an explicit id).
 - **D-09:** **Translucent column + caps** (prototype style). The column is a soft filled band
   (~30% opacity) about the width of the POI footprint, with solid iso **diamond caps** where
   it meets each stop deck. Exact widths and opacities are tuned in UAT.
+  - **Amendment (user-approved 2026-11-21, 36-UI-SPEC Open Decision 1):** the cap at a stop on
+    the **active** deck is an outline diamond, not a solid one, so a solid cap never hides the
+    active ladder or elevator icon that D-08 keeps. Caps on ghost decks stay solid, as written.
+    The decision ID is unchanged.
 - **D-10:** **Colour by kind:** ladders **amber** (`COLORS.amberBright`), elevators **teal**
   (`COLORS.tealBright`). The two kinds share the same shape.
 - **D-11:** **Ghost-deck ends show the cap only.** Ghost decks still show no POI icons, so
@@ -76,6 +86,14 @@ matches by icon + position, which this phase replaces with an explicit id).
   POIs are sent typed and allowlisted (`GhostDeck.poi`), and only shaft-relevant fields go
   to players. — **Reversibility:** costly — this extends the player wire payload contract
   built in Phase 35.
+  - **Clarification (plan revision 2026-11-21, no change to the decision):** "never sent to
+    players" is read literally. It covers the active deck as well as ghost decks: a
+    shaft-bearing POI in a hidden room is withheld from the player's `current_deck` (both the
+    flattened `poi` list and the room-level `poi` list), by the server. Other hidden-room POIs
+    on `current_deck` stay under the Phase 35 D-17 deferral and are not touched. Whether a shaft
+    draws for a player is decided from the revealed stops only, so a hidden stop (aligned or
+    not, duplicated or positionless) cannot change the player payload. The GM-facing
+    validation, the loader warning and the repo test still see every stop.
 - **D-14:** **Shafts ride the stack** during the ~700ms iso deck-switch slide (Phase 35 D-09).
   Columns stretch and move with the deck planes they connect, and their full/faint emphasis
   cross-fades as the active deck changes. `prefers-reduced-motion` gives a cut, and rapid
