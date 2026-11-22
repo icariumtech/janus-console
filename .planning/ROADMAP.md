@@ -208,13 +208,13 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 **Plans:** 10 plans
 
 Plans:
-- [ ] 36-01-PLAN.md — Tracer: one ladder shaft from authored YAML to a drawn column (server stop builder, ghost `poi` wire key, hidden-room withholding on the active deck, types, pure model, ShaftLayer, renderer mount)
+- [ ] 36-01-PLAN.md — Tracer: one ladder shaft from authored YAML to a drawn column (server stop builder, ghost `poi` wire key, hidden-room withholding on the active deck and ship-deck fields, types, pure model, ShaftLayer, renderer mount, `shaft` schema row)
 - [ ] 36-02-PLAN.md — Python shaft rule set `validate_shafts`, shared golden vectors, deduplicated injection-safe log helper
-- [ ] 36-03-PLAN.md — Server wire hardening: revealed-stops gate for ghost stops, `shaft_continuations`, GM all-decks `poi` with room
+- [ ] 36-03-PLAN.md — Server wire hardening: revealed-stops gate for ghost stops, `shaft_continuations`, golden continuation vectors, GM all-decks `poi` with room
 - [ ] 36-04-PLAN.md — Loader warning, repo-wide shaft test, Morrigan UAT shafts, schema doc Shafts section and P6, `add_poi` validation
 - [ ] 36-05-PLAN.md — TypeScript rule mirror held to the golden vectors, editor normaliser fix, deckplan editor warning strip
 - [ ] 36-06-PLAN.md — Gated shaft model (validation, player fog, GM dim, collisions), continuation wire type and renderer inputs
-- [ ] 36-07-PLAN.md — janus-skills: default_view, deck rotation and shaft authoring (folded todo)
+- [ ] 36-07-PLAN.md — janus-skills: default_view, deck rotation and shaft authoring in import-deckplan, add-ship and player-ship (folded todo)
 - [ ] 36-08-PLAN.md — Shaft motion on the deck-stack timeline (`valuesAt`, `onFrame`, imperative layer handle)
 - [ ] 36-09-PLAN.md — GM path (listing poi, GM continuation list) and mount and parity tests
 - [ ] 36-10-PLAN.md — Shaft geometry rules: pass-through and emphasis pins, D-07 clip column, faint-first order, continuation wiring

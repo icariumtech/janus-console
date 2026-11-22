@@ -87,16 +87,32 @@ matches by icon + position, which this phase replaces with an explicit id).
   to players. — **Reversibility:** costly — this extends the player wire payload contract
   built in Phase 35.
   - **Clarification (plan revision 2026-11-21, no change to the decision):** "never sent to
-    players" is read literally. It covers the active deck as well as ghost decks: a
-    shaft-bearing POI in a hidden room is withheld from the player's `current_deck` (both the
-    flattened `poi` list and the room-level `poi` list), by the server. Plan revision round 2
-    applies the same reading to the `ship_deck_data.current_deck` and `ship_deck_all_decks` fields
-    that every payload carries (what is sent, not what a view draws), using the room visibility
-    map only while it belongs to the campaign ship. Other hidden-room POIs
-    on `current_deck` stay under the Phase 35 D-17 deferral and are not touched. Whether a shaft
-    draws for a player is decided from the revealed stops only, so a hidden stop (aligned or
-    not, duplicated or positionless) cannot change the player payload. The GM-facing
-    validation, the loader warning and the repo test still see every stop.
+    players" is read literally on the map payload. It covers the active deck as well as ghost
+    decks: a shaft-bearing POI in a hidden room is withheld from the player's
+    `location_data.map` `current_deck` (both the flattened `poi` list and the room-level `poi`
+    list) and from every ghost deck, by the server. Other hidden-room POIs on `current_deck`
+    stay under the Phase 35 D-17 deferral and are not touched. Whether a shaft draws for a
+    player is decided from the revealed stops only, so a hidden stop (aligned or not,
+    duplicated or positionless) cannot change the player payload. The GM-facing validation,
+    the loader warning and the repo test still see every stop.
+  - **Amendment under D-13 (user-approved 2026-11-22, plan revision round 2 owner rule, kept
+    in round 3):** the same withholding also covers the `ship_deck_data.current_deck` and
+    `ship_deck_all_decks` fields that every payload carries (what is sent, not what a view
+    draws), but the flat `encounter_room_visibility` map is applied to those ship-deck fields
+    only when the map's owner is the campaign ship's slug, or when its owner cannot be
+    established (fail closed). The map has no location key, `api_switch_view` replaces it with
+    the room ids of the newly selected encounter location, and 14 room ids are shared between
+    repo deckplans (among them `bridge` and `corridor_3`), so a hidden flag belongs to the
+    other location's room, not to the players' own ship. When another location owns the map,
+    nothing is withheld from the ship-deck fields. Stated consequences, both accepted:
+    1. Morrigan shaft stops that sit on room ids shared with another location are sent to
+       players in the ship-deck fields during encounters at that other location, whatever that
+       location hides.
+    2. While a ship room is hidden during an encounter ON the ship, a ladder or elevator POI
+       carrying `shaft` in that room is absent from the BRIDGE ship data until the room is
+       revealed. POIs without `shaft` are unchanged.
+    `location_data.map` fields (`current_deck`, `adjacent_decks`) keep the literal rule above
+    and take no owner exception. The decision ID is unchanged.
 - **D-14:** **Shafts ride the stack** during the ~700ms iso deck-switch slide (Phase 35 D-09).
   Columns stretch and move with the deck planes they connect, and their full/faint emphasis
   cross-fades as the active deck changes. `prefers-reduced-motion` gives a cut, and rapid
