@@ -89,7 +89,10 @@ matches by icon + position, which this phase replaces with an explicit id).
   - **Clarification (plan revision 2026-11-21, no change to the decision):** "never sent to
     players" is read literally. It covers the active deck as well as ghost decks: a
     shaft-bearing POI in a hidden room is withheld from the player's `current_deck` (both the
-    flattened `poi` list and the room-level `poi` list), by the server. Other hidden-room POIs
+    flattened `poi` list and the room-level `poi` list), by the server. Plan revision round 2
+    applies the same reading to the `ship_deck_data.current_deck` and `ship_deck_all_decks` fields
+    that every payload carries (what is sent, not what a view draws), using the room visibility
+    map only while it belongs to the campaign ship. Other hidden-room POIs
     on `current_deck` stay under the Phase 35 D-17 deferral and are not touched. Whether a shaft
     draws for a player is decided from the revealed stops only, so a hidden stop (aligned or
     not, duplicated or positionless) cannot change the player payload. The GM-facing
