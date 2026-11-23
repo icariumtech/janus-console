@@ -113,6 +113,13 @@ matches by icon + position, which this phase replaces with an explicit id).
        revealed. POIs without `shaft` are unchanged.
     `location_data.map` fields (`current_deck`, `adjacent_decks`) keep the literal rule above
     and take no owner exception. The decision ID is unchanged.
+  - **Amendment under D-13 (user-approved 2026-11-23, public GM read paths):** the two
+    unauthenticated encounter endpoints, `api_encounter_map_data` (single-deck map) and
+    `api_encounter_all_decks` (all-decks listing), keep returning hidden-room shaft stops
+    (with `shaft`, position and, on the listing, `room`). The GM tactical map needs them to dim
+    hidden stops. This exposure is accepted under the Phase 35 D-17 deferral (threats T-36-07,
+    T-36-21; test G7 pins the endpoint as unfiltered). D-13's "never sent to players" applies
+    to the player SSE payload. Closing both public endpoints stays the deferred D-17 backlog item.
 - **D-14:** **Shafts ride the stack** during the ~700ms iso deck-switch slide (Phase 35 D-09).
   Columns stretch and move with the deck planes they connect, and their full/faint emphasis
   cross-fades as the active deck changes. `prefers-reduced-motion` gives a cut, and rapid
@@ -249,7 +256,8 @@ matches by icon + position, which this phase replaces with an explicit id).
 - Up/down badges on shaft POIs in top-down view. Rejected (D-14).
 - Depth-correct occlusion of shafts by deck floors. Rejected (D-06).
 - Pre-existing player hidden-room exposure on other endpoints (Phase 35 D-17). This is still
-  a backlog item.
+  a backlog item. Since 2026-11-23 it also covers hidden-room shaft stops on the public map
+  and all-decks endpoints (see the D-13 amendment).
 
 </deferred>
 
