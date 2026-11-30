@@ -19,7 +19,13 @@ data/ships/<slug>/
 tools/blender/ship.sh export <slug> [--render]   # validate ship.blend -> model.glb (+ renders/<slug>.png)
 tools/blender/ship.sh check  <slug>              # validate only
 tools/blender/ship.sh convert <slug>             # ONE-TIME: legacy deckplan.yaml geometry -> ship.blend
+tools/blender/ship.sh hull   <slug>              # rebuild hull + engines in ship.blend from ships/<slug>.json
 ```
+
+`hull` replaces the hull and engine objects in the .blend (decks, rooms and doors are untouched)
+with one lofted hull: height from a side-profile trace (`hull_profile.stations`), width from the room
+floors, always wrapping every floor with a margin; plus optional `nacelles` with rings. Options are
+documented at the top of `hull_from_profile.py`. Re-export afterwards.
 
 Blender runs on Windows (`BLENDER=...` overrides the exe path). `convert` overwrites `ship.blend`, so
 only use it on a ship whose `.blend` nobody has edited.
@@ -29,6 +35,7 @@ only use it on a ship whose `.blend` nobody has edited.
 | `holo_lib.py` | Shared helpers: conventions (docstring), preview materials, preview camera/grid/bloom |
 | `export_ship.py` | Validates the .blend, reads outlines and door placement back from the meshes, exports `model.glb`, optional render |
 | `deckplan_to_blend.py` | One-time converter from legacy deckplan geometry |
+| `hull_from_profile.py` | Lofted hull + engine nacelles from a side-profile trace (`ship.sh hull`) |
 | `deckplan_to_json.mjs` | Feeds the converter: deckplan.yaml through the app's `doorNormalizer` / `hullNormalizer` -> `out/<slug>.json` (gitignored) |
 | `ships/<slug>.json` | Converter-only extras the deckplan can't express (`engines`, `hull_rings`, `accents`, `deck_spacing`, `room_height`) |
 | `renders/<slug>.png` | EEVEE preview renders |
