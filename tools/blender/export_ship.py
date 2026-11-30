@@ -253,7 +253,7 @@ if not errors and not CHECK_ONLY:
         bpy.ops.export_scene.gltf(
             filepath=path, export_format='GLB', use_selection=True, use_active_scene=True, export_extras=True,
             export_yup=True, export_apply=True, export_cameras=False, export_lights=False,
-            export_materials='EXPORT')
+            export_materials='EXPORT', use_mesh_edges=True)
     finally:
         restore_scene(win, prev)
     report['glb'] = path

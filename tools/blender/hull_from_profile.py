@@ -4,33 +4,34 @@
 
 Replaces every janus_type=hull / engine / engine_glow object in the .blend with:
 
-  * one smooth lofted hull: superellipse cross-sections along the ship's length.
-    Height comes from a side-profile trace, width from the deck floors themselves,
-    and every station is widened/raised as needed so the hull always wraps every
-    deck floor that passes through it (plus a margin);
-  * optional engine nacelles (capsules along the ship) with an optional ring.
+  * one hard-surface hull: flat panels between the side-profile stations, with a
+    chamfered-box cross-section (8 flat sides). Height comes from the side-profile
+    trace, width from the room floors; stations are pushed out wherever needed so the
+    hull always wraps every floor (plus a margin) along its whole length;
+  * optional engine nacelles (chamfered box prisms) with an optional round ring.
 
 Profile and nacelles come from tools/blender/ships/<slug>.json, in deckplan grid units
 (1 unit = 1 m; y runs bow -> stern; z is metres above the lowest deck floor):
 
   "hull_profile": {
-    "stations": [[y, z_bottom, z_top], ...],      # side-view silhouette of the main body
-    "exponent": 3.0,                              # cross-section superellipse (2 = ellipse)
-    "margin": 1.0,                                # clearance around room floors
-    "step": 1.5,                                  # station spacing along the ship
-    "smooth_window": 6.0,                         # metres; wider = smoother, roomier hull
-    "ignore_rooms": ["engine_pod_*"]              # rooms that should not widen the hull
+    "stations": [[y, z_bottom, z_top], ...],   # side-view silhouette of the main body; a
+                                               # 4th value forces that station's half width
+    "chamfer": 0.3,                            # corner cut, fraction of the smaller half-size
+    "margin": 1.0,                             # clearance around room floors
+    "ignore_rooms": ["engine_pod_*"]           # rooms that should not widen the hull
   },
   "nacelles": [{"name": "fore_port", "x": 2, "y0": 44, "y1": 82, "z": -2, "r": 5.5,
                 "ring": {"y": 54, "r": 9, "tube": 0.7}}]
 
-The decks, rooms and doors are not touched. Saves the .blend in place.
+Hull and nacelles also get an edges-only `<name>_Lines` object (janus_type=outline) holding their
+panel seams, exported as glTF lines; the solids themselves get edge_style=none so the app never
+outlines triangulation diagonals. Rings keep the default crease outlines. Decks, rooms and doors are not touched.
+Saves the .blend in place.
 """
-import bpy, bmesh, json, math, os, sys
-from mathutils import Matrix, Vector
+import bpy, bmesh, fnmatch, json, math, os, sys
+from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import importlib, holo_lib  # noqa: E402
 importlib.reload(holo_lib)
@@ -43,11 +44,11 @@ CX, CY = (float(v) for v in root['grid_center'])
 with open(os.path.join(HERE, 'ships', f'{SLUG}.json'), encoding='utf-8') as f:
     CFG = json.load(f)
 PROF = CFG['hull_profile']
-EXP = float(PROF.get('exponent', 3.0))
+CHAMFER = float(PROF.get('chamfer', 0.3))
 MARGIN = float(PROF.get('margin', 1.0))
-STEP = float(PROF.get('step', 1.5))
+IGNORE = PROF.get('ignore_rooms', [])
 ROOM_CLEAR = 2.6           # headroom above a floor the hull must clear
-SEGS = 28                  # vertices per cross-section ring
+SAMPLE = 0.5               # containment check spacing along the ship
 M = materials()
 
 
@@ -62,18 +63,16 @@ def BX(x_grid):
 # ---------------------------------------------------------------- remove the old hull
 removed = 0
 for ob in list(scn.objects):
-    if ob.get('janus_type') in ('hull', 'engine', 'engine_glow') or (is_preview(ob) and ob.parent and ob.parent.get('janus_type') in ('hull', 'engine')):
+    if ob.get('janus_type') in ('hull', 'engine', 'engine_glow', 'outline') or (
+            is_preview(ob) and ob.parent and ob.parent.get('janus_type') in ('hull', 'engine')):
         me = ob.data
         bpy.data.objects.remove(ob, do_unlink=True)
         if isinstance(me, bpy.types.Mesh) and me.users == 0:
             bpy.data.meshes.remove(me)
         removed += 1
 
-# ---------------------------------------------------------------- deck floor cross-sections
-# Each floor mesh's world-space edges; slicing them at a Blender Y gives the x extent there.
-import fnmatch
-IGNORE = PROF.get('ignore_rooms', [])   # e.g. corridors that lead out into nacelles
-floors = []   # (z_top, [(a, b) edge endpoints as Vector])
+# ---------------------------------------------------------------- what the hull has to wrap
+floors = []   # (z_top, [(a, b) world-space edge endpoints])
 for ob in scn.objects:
     if ob.type != 'MESH' or ob.get('janus_type') not in ('room', 'corridor'):
         continue
@@ -81,12 +80,17 @@ for ob in scn.objects:
         continue
     mw = ob.matrix_world
     vs = [mw @ v.co for v in ob.data.vertices]
-    z = max(v.z for v in vs)
-    floors.append((z, [(vs[e.vertices[0]], vs[e.vertices[1]]) for e in ob.data.edges]))
+    floors.append((max(v.z for v in vs), [(vs[e.vertices[0]], vs[e.vertices[1]]) for e in ob.data.edges]))
+
+XC = 0.0
+_all_x = [p.x for _, es in floors for e in es for p in e]
+if _all_x:
+    XC = (min(_all_x) + max(_all_x)) / 2   # one centreline: a symmetric hull
 
 
-def slice_at(Y):
-    """(x_min, x_max, z_min, z_max) of all floors crossing Blender Y, or None."""
+def need_at(y_grid):
+    """(half width, z_bottom, z_top) the hull needs at this grid y, or None if no floor."""
+    Y = BY(y_grid)
     xs, zs = [], []
     for z, edges in floors:
         hit = False
@@ -94,161 +98,140 @@ def slice_at(Y):
             if (a.y - Y) * (b.y - Y) <= 0 and abs(a.y - b.y) > 1e-9:
                 t = (Y - a.y) / (b.y - a.y)
                 xs.append(a.x + (b.x - a.x) * t); hit = True
-            elif abs(a.y - Y) < 1e-9 and abs(b.y - Y) < 1e-9:
-                xs += [a.x, b.x]; hit = True
         if hit:
             zs.append(z)
     if not xs:
         return None
-    return min(xs), max(xs), min(zs), max(zs)
+    return max(abs(x - XC) for x in xs) + MARGIN, min(zs) - MARGIN, max(zs) + ROOM_CLEAR
+
+
+def fits(a, zb, zt, need):
+    """Does a chamfered box (half width a, z zb..zt) contain the floors' bounding corners?"""
+    hw, nb, nt = need
+    if hw > a + 1e-6 or nb < zb - 1e-6 or nt > zt + 1e-6:
+        return False
+    b = (zt - zb) / 2; zc = (zt + zb) / 2
+    c = CHAMFER * min(a, b)
+    return all(hw + abs(z - zc) <= a + b - c + 1e-6 for z in (nb, nt))
+
+
+def grow(a, zb, zt, need):
+    """Smallest growth (width first, then height) that makes the section fit."""
+    hw, nb, nt = need
+    a, zb, zt = max(a, hw), min(zb, nb), max(zt, nt)
+    for _ in range(200):
+        if fits(a, zb, zt, need):
+            break
+        a += 0.1
+    return a, zb, zt
 
 
 # ---------------------------------------------------------------- stations
 st = sorted(PROF['stations'], key=lambda s: s[0])
+keys = []   # [y, a, zb, zt, forced_width]
+for s in st:
+    keys.append([s[0], s[3] if len(s) > 3 else 0.0, s[1], s[2], len(s) > 3])
+
+# 1. each station must wrap the floors in its own half-spans
+for i, k in enumerate(keys):
+    y0 = (keys[i - 1][0] + k[0]) / 2 if i else k[0]
+    y1 = (k[0] + keys[i + 1][0]) / 2 if i + 1 < len(keys) else k[0]
+    y = y0
+    while y <= y1 + 1e-9:
+        n = need_at(y)
+        if n:
+            k[1], k[2], k[3] = grow(k[1], k[2], k[3], n)
+        y += SAMPLE
+
+# 2. stations with no floors nearby (bow tip, stern) taper from the nearest floored one by height
+floored = [k for k in keys if k[1] > 0]
+for k in keys:
+    if k[1] <= 0:
+        near = min(floored, key=lambda f: abs(f[0] - k[0]))
+        k[1] = max(1.0, near[1] * min(1.0, (k[3] - k[2]) / max(near[3] - near[2], 1e-6)))
+
+# 3. flat panels interpolate linearly between stations; push both ends out until every
+#    sample in between contains its floors
+for _ in range(30):
+    changed = False
+    for k0, k1 in zip(keys, keys[1:]):
+        y = k0[0]
+        while y <= k1[0]:
+            n = need_at(y)
+            if n:
+                t = (y - k0[0]) / (k1[0] - k0[0])
+                a, zb, zt = (k0[j] + (k1[j] - k0[j]) * t for j in (1, 2, 3))
+                if not fits(a, zb, zt, n):
+                    ga, gb, gt = grow(a, zb, zt, n)
+                    for k in (k0, k1):
+                        k[1] += ga - a; k[2] += gb - zb; k[3] += gt - zt
+                    changed = True
+            y += SAMPLE
+    if not changed:
+        break
 
 
-def prof_at(y):
-    if y <= st[0][0]:
-        return st[0][1], st[0][2]
-    for (y0, b0, t0), (y1, b1, t1) in zip(st, st[1:]):
-        if y0 <= y <= y1:
-            k = (y - y0) / (y1 - y0) if y1 > y0 else 0
-            return b0 + (b1 - b0) * k, t0 + (t1 - t0) * k
-    return st[-1][1], st[-1][2]
+# ---------------------------------------------------------------- mesh helpers
+def section(xc, a, zb, zt, Y):
+    """Chamfered box, 8 corners, counter-clockwise seen from the bow."""
+    b = (zt - zb) / 2; zc = (zt + zb) / 2
+    c = CHAMFER * min(a, b)
+    pts = [(a, -b + c), (a, b - c), (a - c, b), (-a + c, b), (-a, b - c), (-a, -b + c), (-a + c, -b), (a - c, -b)]
+    return [Vector((xc + x, Y, zc + z)) for x, z in pts]
 
 
-ys = []
-y = st[0][0]
-while y < st[-1][0]:
-    ys.append(y); y += STEP
-ys.append(st[-1][0])
-
-rows = []   # [y_grid, xc, half_w, z_bot, z_top]
-for y in ys:
-    zb, zt = prof_at(y)
-    s = None
-    for dy in (-STEP / 2, 0, STEP / 2):   # widest floor within this station's span
-        s2 = slice_at(BY(y + dy))
-        if s2:
-            s = s2 if not s else (min(s[0], s2[0]), max(s[1], s2[1]), min(s[2], s2[2]), max(s[3], s2[3]))
-    if s:
-        x0, x1, f0, f1 = s
-        rows.append([y, (x0 + x1) / 2, (x1 - x0) / 2, min(zb, f0 - MARGIN), max(zt, f1 + ROOM_CLEAR), True])
-    else:
-        rows.append([y, None, None, zb, zt, False])
-
-# stations with no floors (bow tip, stern engines): carry centre/width from the nearest floored
-# station and taper the width by how much the profile height shrinks there
-floored = [r for r in rows if r[5]]
-for r in rows:
-    if r[5]:
-        continue
-    near = min(floored, key=lambda f: abs(f[0] - r[0]))
-    h_near = near[4] - near[3]; h = r[4] - r[3]
-    r[1] = near[1]; r[2] = max(1.0, near[2] * min(1.0, h / max(h_near, 1e-6)))
+def loft(name, rings_pts, mat):
+    bm = bmesh.new()
+    rings = [[bm.verts.new(p) for p in ring] for ring in rings_pts]
+    n = len(rings[0])
+    for r0, r1 in zip(rings, rings[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((r0[i], r0[j], r1[j], r1[i]))
+    for ring in (rings[0], rings[-1]):
+        bm.faces.new(ring)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    me.materials.append(mat)
+    for p in me.polygons:
+        p.use_smooth = False
+    return me
 
 
-# A superellipse is narrower near its top/bottom than at mid-height, so the half width needed
-# to contain a floor at height z is larger than the floor's own half width. Grow a/b until the
-# floor corners at both the lowest and highest floor z are inside.
-def contains(a, b, zc, dx, dz):
-    return (abs(dx) / a) ** EXP + (abs(dz) / b) ** EXP <= 1.0
-
-
-for r in rows:
-    y, xc, hw, zb, zt, has = r
-    a, b, zc = hw + MARGIN, (zt - zb) / 2, (zt + zb) / 2
-    if has:
-        s = slice_at(BY(y))
-        lows = [s[2], s[3] + ROOM_CLEAR - 0.6] if s else []
-        for _ in range(60):
-            if all(contains(a, b, zc, hw + MARGIN * 0.5, z - zc) for z in lows):
-                break
-            a *= 1.04
-    r[2] = a; r.append(b); r.append(zc)
-
-# Smooth the envelope without ever cutting into a floor: widen each value to the max over a
-# window (plateaus instead of spikes), then relax with neighbour averaging clamped from below
-# by what the floors require. Width (2), half height (6) and centre height (7) all get it.
-WINDOW = max(1, int(round(PROF.get('smooth_window', 6.0) / STEP)))
-
-
-def relax(i, passes=40):
-    req = [r[i] for r in rows]
-    env = [max(req[max(0, k - WINDOW):k + WINDOW + 1]) for k in range(len(req))]
-    vals = env[:]
-    for _ in range(passes):
-        nxt = vals[:]
-        for k in range(1, len(vals) - 1):
-            nxt[k] = max(req[k], env[k] * 0.97, (vals[k - 1] + 2 * vals[k] + vals[k + 1]) / 4)
-        vals = nxt
-    for r, v in zip(rows, vals):
-        r[i] = v
-
-
-# smooth bottom and top separately (as half height + centre they would fight each other)
-for r in rows:
-    r.append(r[7] - r[6]); r.append(r[7] + r[6])        # 8: z_bot, 9: z_top of the section
-for r in rows:
-    r[8] = -r[8]                                          # relax() only ever raises values
-relax(2); relax(8); relax(9)
-for r in rows:
-    zb, zt = -r[8], r[9]
-    r[6], r[7] = (zt - zb) / 2, (zt + zb) / 2
-    del r[8:]
-
-# ---------------------------------------------------------------- hull mesh
-def section(xc, a, b, zc, Y):
-    pts = []
-    for i in range(SEGS):
-        t = 2 * math.pi * i / SEGS
-        c, s = math.cos(t), math.sin(t)
-        x = a * math.copysign(abs(c) ** (2 / EXP), c)
-        z = b * math.copysign(abs(s) ** (2 / EXP), s)
-        pts.append(Vector((xc + x, Y, zc + z)))
-    return pts
-
-
-bm = bmesh.new()
-rings = []
-for y, xc, a, zb, zt, has, b, zc in rows:
-    rings.append([bm.verts.new(p) for p in section(xc, a, b, zc, BY(y))])
-for r0, r1 in zip(rings, rings[1:]):
-    for i in range(SEGS):
-        j = (i + 1) % SEGS
-        bm.faces.new((r0[i], r0[j], r1[j], r1[i]))
-for ring in (rings[0], rings[-1]):
-    bm.faces.new(ring)
-bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-me = bpy.data.meshes.new('Hull'); bm.to_mesh(me); bm.free()
-me.materials.append(M['hull'])
-for p in me.polygons:
-    p.use_smooth = True
 hull_col = next((c for c in root.users_collection), scn.collection)
-hull = bpy.data.objects.new('Hull', me); hull_col.objects.link(hull)
-hull.parent = root
-hull['janus_type'] = 'hull'
-hull['edge_style'] = 'none'     # smooth loft: crease outlines would only leave fragments
+
+
+def add(name, me, loc=(0, 0, 0), panel_lines=True):
+    """Link a hull/engine mesh. With panel_lines, its quad edges also go out as a separate
+    edges-only `outline` object (glTF LINES), and the solid itself gets no crease outlines:
+    the app then draws exactly the panel seams, never the triangulation diagonals."""
+    ob = bpy.data.objects.new(name, me); hull_col.objects.link(ob)
+    ob.parent = root; ob.location = loc
+    ob['janus_type'] = 'engine' if name.startswith('Engine_') else 'hull'
+    if panel_lines:
+        ob['edge_style'] = 'none'
+        lm = bpy.data.meshes.new(f'{name}_Lines')
+        lm.from_pydata([v.co.copy() for v in me.vertices], [tuple(e.vertices) for e in me.edges], [])
+        lo = bpy.data.objects.new(f'{name}_Lines', lm); hull_col.objects.link(lo)
+        lo.parent = root; lo.location = loc
+        lo['janus_type'] = 'outline'; lo['outline_of'] = name
+    return ob
+
+
+add('Hull', loft('Hull', [section(XC, k[1], k[2], k[3], BY(k[0])) for k in keys], M['hull']))
 
 # ---------------------------------------------------------------- nacelles
 made = []
 for n in CFG.get('nacelles', []):
     y0, y1, r = n['y0'], n['y1'], n['r']
-    L = abs(y1 - y0)
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=14, radius=1.0)
-    # stretch a sphere into a capsule-ish pod: rounded ends, long straight body
-    for v in bm.verts:
-        v.co.x *= r; v.co.z *= r
-        v.co.y = math.copysign(min(abs(v.co.y) * r, r) + max(0.0, L / 2 - r), v.co.y)
-    me = bpy.data.meshes.new(f"Engine_{n['name']}"); bm.to_mesh(me); bm.free()
-    me.materials.append(M['hull'])
-    ob = bpy.data.objects.new(f"Engine_{n['name']}", me); hull_col.objects.link(ob)
-    ob.parent = root
-    ob.location = (BX(n['x']), BY((y0 + y1) / 2), n['z'])
-    ob['janus_type'] = 'engine'
-    ob['edge_style'] = 'none'
-    made.append(ob.name)
+    taper = min(r * 0.8, abs(y1 - y0) / 3)
+    lo, hi = min(y0, y1), max(y0, y1)
+    prof = [(lo, 0.55), (lo + taper, 1.0), (hi - taper, 1.0), (hi, 0.7)]
+    rings = [section(0, r * s, -r * s, r * s, BY(y) - BY((y0 + y1) / 2)) for y, s in prof]
+    name = f"Engine_{n['name']}"
+    add(name, loft(name, rings, M['hull']), (BX(n['x']), BY((y0 + y1) / 2), n['z']))
+    made.append(name)
     if 'ring' in n:
         rg = n['ring']
         bm = bmesh.new()
@@ -266,17 +249,13 @@ for n in CFG.get('nacelles', []):
             verts.append(ring)
         for i in range(segs):
             for k in range(tsegs):
-                a, b2 = verts[i], verts[(i + 1) % segs]
-                bm.faces.new((a[k], a[(k + 1) % tsegs], b2[(k + 1) % tsegs], b2[k]))
-        me = bpy.data.meshes.new(f"Engine_{n['name']}_Ring"); bm.to_mesh(me); bm.free()
+                a_, b_ = verts[i], verts[(i + 1) % segs]
+                bm.faces.new((a_[k], a_[(k + 1) % tsegs], b_[(k + 1) % tsegs], b_[k]))
+        me = bpy.data.meshes.new(f'{name}_Ring'); bm.to_mesh(me); bm.free()
         me.materials.append(M['hull'])
-        ob = bpy.data.objects.new(f"Engine_{n['name']}_Ring", me); hull_col.objects.link(ob)
-        ob.parent = root
-        ob.location = (BX(n['x']), BY(rg['y']), n['z'])
-        ob['janus_type'] = 'engine'
-        made.append(ob.name)
+        add(f'{name}_Ring', me, (BX(n['x']), BY(rg['y']), n['z']), panel_lines=False)
+        made.append(f'{name}_Ring')
 
 bpy.ops.wm.save_mainfile()
-report = {'slug': SLUG, 'removed': removed, 'stations': len(rows),
-          'floored_stations': sum(1 for r in rows if r[5]), 'engines': made}
-print('SHIP_RESULT ' + json.dumps(report))
+print('SHIP_RESULT ' + json.dumps({'slug': SLUG, 'removed': removed, 'stations': len(keys),
+                                   'engines': made, 'hull': [[round(v, 1) for v in k[:4]] for k in keys]}))

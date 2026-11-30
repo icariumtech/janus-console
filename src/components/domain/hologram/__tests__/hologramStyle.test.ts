@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COLORS } from '../../encounter/renderer/mapColors';
-import { isRevealed, roomsOf, styleFor, wantsEdges } from '../hologramStyle';
+import { DEFAULT_EDGE_ANGLE, edgeAngle, isRevealed, roomsOf, styleFor } from '../hologramStyle';
 
 describe('styleFor', () => {
   it('colors rooms by accent and leaves unknown nodes undrawn', () => {
@@ -37,9 +37,14 @@ describe('fog of war', () => {
     expect(isRevealed({ janus_type: 'hull' }, { everything: false })).toBe(true);
   });
 
-  it('draws crease outlines unless a node opts out with edge_style none', () => {
-    expect(wantsEdges({ janus_type: 'hull' })).toBe(true);
-    expect(wantsEdges({ janus_type: 'hull', edge_style: 'none' })).toBe(false);
-    expect(wantsEdges({ janus_type: 'engine', edge_style: 'crease' })).toBe(true);
+  it('styles explicit outline line sets', () => {
+    expect(styleFor({ janus_type: 'outline' })).toMatchObject({ fill: 0 });
+  });
+
+  it('picks the outline crease angle per node', () => {
+    expect(edgeAngle({ janus_type: 'hull' })).toBe(DEFAULT_EDGE_ANGLE);
+    expect(edgeAngle({ janus_type: 'hull', edge_angle: 1 })).toBe(1);
+    expect(edgeAngle({ janus_type: 'hull', edge_angle: -3 })).toBe(DEFAULT_EDGE_ANGLE);
+    expect(edgeAngle({ janus_type: 'hull', edge_style: 'none', edge_angle: 1 })).toBeNull();
   });
 });

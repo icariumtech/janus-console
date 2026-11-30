@@ -16,10 +16,8 @@ import { Bounds, useGLTF } from '@react-three/drei';
 import { COLORS } from '../encounter/renderer/mapColors';
 import type { DoorStatusState, RoomVisibilityState } from '../../../types/encounterMap';
 import { createEdgeMaterial, createHoloMaterial, type HoloMaterial } from './holoMaterial';
-import { isRevealed, styleFor, wantsEdges, type HoloExtras } from './hologramStyle';
+import { edgeAngle, isRevealed, styleFor, type HoloExtras } from './hologramStyle';
 
-/** Edges between faces meeting at less than this angle are not outlined. */
-const EDGE_THRESHOLD_DEG = 20;
 const HIDDEN_ROOM_DIM = 0.22;
 const OTHER_DECK_DIM = 0.3;
 
@@ -39,11 +37,13 @@ export interface ShipHologramProps {
 }
 
 interface Part {
-  mesh: THREE.Mesh;
+  /** A surface mesh, or a line set for janus_type 'outline' nodes. */
+  mesh: THREE.Mesh | THREE.LineSegments;
   extras: HoloExtras;
-  surface: HoloMaterial;
+  /** null for outline line sets (they only have the edge material). */
+  surface: HoloMaterial | null;
   edgeMaterial: THREE.LineBasicMaterial;
-  /** null when the node opts out of crease outlines (extras.edge_style = 'none'). */
+  /** null when the node opts out of outlines (extras.edge_style = 'none'). */
   edges: THREE.LineSegments | null;
 }
 
@@ -71,6 +71,21 @@ export function ShipHologram({
     const clone = scene.clone(true);
     const found: Part[] = [];
     clone.traverse((obj) => {
+      // Explicit outlines exported from Blender as loose edges (glTF LINES): draw as-is.
+      if ((obj as THREE.LineSegments).isLineSegments) {
+        const lines = obj as THREE.LineSegments;
+        const extras = extrasOf(lines);
+        const style = styleFor(extras);
+        if (!style) {
+          lines.visible = false;
+          return;
+        }
+        const edgeMaterial = createEdgeMaterial(style.color, style.edge);
+        lines.material = edgeMaterial;
+        lines.renderOrder = 1;
+        found.push({ mesh: lines, extras, surface: null, edgeMaterial, edges: null });
+        return;
+      }
       if (!(obj as THREE.Mesh).isMesh) return;
       const mesh = obj as THREE.Mesh;
       const extras = extrasOf(mesh);
@@ -82,8 +97,9 @@ export function ShipHologram({
       const surface = createHoloMaterial(style.color, style.fill);
       const edgeMaterial = createEdgeMaterial(style.color, style.edge);
       let edges: THREE.LineSegments | null = null;
-      if (wantsEdges(extras)) {
-        edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, EDGE_THRESHOLD_DEG), edgeMaterial);
+      const angle = edgeAngle(extras);
+      if (angle !== null) {
+        edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, angle), edgeMaterial);
         edges.renderOrder = 1;
         mesh.add(edges);
       }
@@ -97,7 +113,7 @@ export function ShipHologram({
   useEffect(
     () => () => {
       for (const p of parts) {
-        p.surface.dispose();
+        p.surface?.dispose();
         p.edgeMaterial.dispose();
         p.edges?.geometry.dispose();
       }
@@ -114,8 +130,10 @@ export function ShipHologram({
       p.mesh.visible = revealed || isGM;
       const otherDeck = !!currentDeckId && !!p.extras.deck_id && p.extras.deck_id !== currentDeckId;
       const dim = (revealed ? 1 : HIDDEN_ROOM_DIM) * (otherDeck ? OTHER_DECK_DIM : 1);
-      p.surface.uniforms.uColor.value.set(style.color);
-      p.surface.uniforms.uOpacity.value = style.fill * dim;
+      if (p.surface) {
+        p.surface.uniforms.uColor.value.set(style.color);
+        p.surface.uniforms.uOpacity.value = style.fill * dim;
+      }
       p.edgeMaterial.color.set(style.color).multiplyScalar(style.edge * dim);
     }
   }, [parts, roomVisibility, doorStatus, currentDeckId, isGM]);

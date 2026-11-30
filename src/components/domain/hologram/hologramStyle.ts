@@ -4,7 +4,7 @@
  * palette so the 3D view reads as the same system as the 2D map.
  *
  * Extras come from the ship.blend via tools/blender/export_ship.py (see tools/blender/README.md):
- * janus_type, accent, door_type, rooms, deck_id, room_id, edge_style.
+ * janus_type, accent, door_type, rooms, deck_id, room_id, edge_style, edge_angle.
  */
 import { COLORS, CONNECTION_STYLES } from '../encounter/renderer/mapColors';
 import type { DoorStatusState, RoomVisibilityState } from '../../../types/encounterMap';
@@ -20,7 +20,13 @@ export interface HoloExtras {
   /** 'none' = no crease outlines (smooth curved parts, where a fixed crease angle leaves
    *  broken fragments; the fresnel rim outlines them). Default: crease outlines. */
   edge_style?: string;
+  /** Crease angle in degrees for this node's outlines. Low values (e.g. 1) suit flat-panelled
+   *  hard-surface hulls: every real crease is outlined, coplanar faces are not. */
+  edge_angle?: number;
 }
+
+/** Default crease angle for outlines (degrees). */
+export const DEFAULT_EDGE_ANGLE = 20;
 
 export interface HoloStyle {
   color: string;
@@ -48,6 +54,8 @@ export function styleFor(extras: HoloExtras, doorStatus: DoorStatusState = {}): 
       return { color: COLORS.hullFill, fill: 0.35, edge: 0.5 };
     case 'engine':
       return { color: COLORS.teal, fill: 0.06, edge: 1.2 };
+    case 'outline': // explicit panel lines of a hull/engine (drawn as lines, fill unused)
+      return { color: COLORS.teal, fill: 0, edge: 1.4 };
     case 'engine_glow':
       return { color: COLORS.amberBright, fill: 0.6, edge: 3.0 };
     case 'corridor':
@@ -68,9 +76,11 @@ export function styleFor(extras: HoloExtras, doorStatus: DoorStatusState = {}): 
   }
 }
 
-/** Whether a node gets EdgesGeometry crease outlines. */
-export function wantsEdges(extras: HoloExtras): boolean {
-  return extras.edge_style !== 'none';
+/** Crease angle (degrees) for a node's EdgesGeometry outlines, or null for no outlines. */
+export function edgeAngle(extras: HoloExtras): number | null {
+  if (extras.edge_style === 'none') return null;
+  const a = Number(extras.edge_angle);
+  return Number.isFinite(a) && a > 0 ? a : DEFAULT_EDGE_ANGLE;
 }
 
 /** Room ids a node depends on for player visibility ([] = always visible). */

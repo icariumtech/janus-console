@@ -23,8 +23,9 @@ tools/blender/ship.sh hull   <slug>              # rebuild hull + engines in shi
 ```
 
 `hull` replaces the hull and engine objects in the .blend (decks, rooms and doors are untouched)
-with one lofted hull: height from a side-profile trace (`hull_profile.stations`), width from the room
-floors, always wrapping every floor with a margin; plus optional `nacelles` with rings. Options are
+with one hard-surface hull: flat panels between the side-profile stations (`hull_profile.stations`)
+with a chamfered-box section, width from the room floors, always wrapping every floor with a margin;
+plus optional chamfered-box `nacelles` with round rings. Options are
 documented at the top of `hull_from_profile.py`. Re-export afterwards.
 
 Blender runs on Windows (`BLENDER=...` overrides the exe path). `convert` overwrites `ship.blend`, so
@@ -35,7 +36,7 @@ only use it on a ship whose `.blend` nobody has edited.
 | `holo_lib.py` | Shared helpers: conventions (docstring), preview materials, preview camera/grid/bloom |
 | `export_ship.py` | Validates the .blend, reads outlines and door placement back from the meshes, exports `model.glb`, optional render |
 | `deckplan_to_blend.py` | One-time converter from legacy deckplan geometry |
-| `hull_from_profile.py` | Lofted hull + engine nacelles from a side-profile trace (`ship.sh hull`) |
+| `hull_from_profile.py` | Hard-surface hull + engine nacelles from a side-profile trace (`ship.sh hull`) |
 | `deckplan_to_json.mjs` | Feeds the converter: deckplan.yaml through the app's `doorNormalizer` / `hullNormalizer` -> `out/<slug>.json` (gitignored) |
 | `ships/<slug>.json` | Converter-only extras the deckplan can't express (`engines`, `hull_rings`, `accents`, `deck_spacing`, `room_height`) |
 | `renders/<slug>.png` | EEVEE preview renders |
@@ -45,9 +46,10 @@ only use it on a ship whose `.blend` nobody has edited.
 - **1 Blender unit = 1 grid cell.** Grid (x right, y down) maps to Blender `X = x - cx`, `Y = cy - y`,
   with `[cx, cy]` in the root's `grid_center` property. Z is up.
 - Objects are recognised by the custom property `janus_type`; names are for humans.
-- Optional `edge_style = "none"` on any object turns off the app's crease outlines for it. Use it on
-  smooth curved parts (lofted hulls, pods): a fixed crease angle on a smooth surface draws broken
-  fragments, and the hologram's fresnel rim already outlines them. `ship.sh hull` sets it.
+- Outlines: by default the app outlines creases sharper than 20 degrees. Per object, `edge_angle`
+  (degrees) changes that and `edge_style = "none"` turns it off. For exact lines, add an edges-only
+  mesh with `janus_type = "outline"`: its edges are exported as glTF lines and drawn as-is.
+  `ship.sh hull` does this for the hull and pods (their quad seams, no triangulation diagonals).
 
 ```
 Ship_<slug>            empty  janus_type=ship, slug, grid_center=[cx, cy]
