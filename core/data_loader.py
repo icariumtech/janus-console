@@ -8,6 +8,7 @@ import logging
 import os
 import tempfile
 import threading
+import time
 import yaml
 from pathlib import Path
 from datetime import datetime
@@ -294,6 +295,12 @@ class _CampaignReader:
         return {'slug': slug, 'title': title, 'content': body}
 
 
+# How often load_all_locations() re-checks the data directory for changes made outside
+# the app (seconds). Small enough to feel immediate, large enough that one request's
+# several calls cost a single directory walk.
+LOCATIONS_RECHECK_SECONDS = 2.0
+
+
 class DataLoader:
     """Loads campaign data from the data/ directory structure."""
 
@@ -308,6 +315,8 @@ class DataLoader:
         self._campaign = _CampaignReader(self.data_dir)
         self._locations_cache: Optional[List[Dict[str, Any]]] = None
         self._locations_lock = threading.Lock()
+        self._locations_fingerprint: Optional[int] = None
+        self._fingerprint_checked_at = 0.0
 
     def resolve_model_url(self, location_dir: Path, location: Dict[str, Any]) -> None:
         """Turn an optional `model:` field into a servable `model_url` (mutates `location`).
@@ -337,16 +346,25 @@ class DataLoader:
 
         Cached in-process — one broadcast/request can call this (directly or
         via find_location_by_slug/get_location_path/load_orbit_map) several
-        times; the tree is only rebuilt from disk after invalidate_locations_cache()
-        is called (wired to core.views.gm_data_files._announce_data_changed, the
-        single choke point for "a data file changed").
+        times. The tree is rebuilt from disk after invalidate_locations_cache()
+        (wired to core.views.gm_data_files._announce_data_changed) or when files
+        under the tree's source directories change on disk (added, removed,
+        edited, e.g. a ship exported from Blender). That disk check runs at most
+        once per LOCATIONS_RECHECK_SECONDS.
 
         Returns a deep copy every call — callers (e.g. PayloadBuilder) mutate the
         returned location dicts in place, and a deep copy keeps that from
         corrupting the shared cache.
         """
         with self._locations_lock:
+            now = time.monotonic()
+            if self._locations_cache is not None and now - self._fingerprint_checked_at >= LOCATIONS_RECHECK_SECONDS:
+                self._fingerprint_checked_at = now
+                if self._locations_source_fingerprint() != self._locations_fingerprint:
+                    self._locations_cache = None
             if self._locations_cache is None:
+                self._locations_fingerprint = self._locations_source_fingerprint()
+                self._fingerprint_checked_at = now
                 self._locations_cache = self._build_all_locations()
             return copy.deepcopy(self._locations_cache)
 
@@ -354,6 +372,24 @@ class DataLoader:
         """Force load_all_locations() to rebuild the galaxy tree from disk next call."""
         with self._locations_lock:
             self._locations_cache = None
+
+    def _locations_source_fingerprint(self) -> int:
+        """Hash of (path, mtime, size) for every file and directory the location tree is built
+        from (galaxy/, ships/, campaign/). Any add, remove, rename or edit changes it."""
+        entries = []
+        for sub in ('galaxy', 'ships', 'campaign'):
+            root = self.data_dir / sub
+            if not root.exists():
+                continue
+            for dirpath, dirnames, filenames in os.walk(root):
+                dirnames[:] = [d for d in dirnames if not d.startswith('.')]
+                for name in (*dirnames, *filenames):
+                    try:
+                        st = os.stat(os.path.join(dirpath, name))
+                    except OSError:
+                        continue  # vanished mid-walk; the next check sees the new state
+                    entries.append((dirpath, name, st.st_mtime_ns, st.st_size))
+        return hash(tuple(sorted(entries)))
 
     def _build_all_locations(self) -> List[Dict[str, Any]]:
         """Build the galaxy hierarchy tree from disk (uncached — see load_all_locations).
