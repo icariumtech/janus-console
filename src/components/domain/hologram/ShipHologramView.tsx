@@ -4,7 +4,7 @@
  * maps), optional bloom, a loading line while the GLB streams in, and an error
  * fallback so a missing or corrupt model never takes the console down.
  */
-import { Component, Suspense, type ReactNode } from 'react';
+import { Component, memo, Suspense, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, useProgress } from '@react-three/drei';
 import { PostProcessing } from '../maps/r3f/shared/PostProcessing';
@@ -47,7 +47,15 @@ function LoadingLine() {
   return <div className="ship-hologram-view__status">RECONSTRUCTING SCHEMATIC {Math.round(progress)}%</div>;
 }
 
-export function ShipHologramView({ bloom = true, autoRotate = true, label, ...hologram }: ShipHologramViewProps) {
+// Stable identity: a new bloom config object would make EffectComposer rebuild its pass.
+const BLOOM = { intensity: 0.9, luminanceThreshold: 0.35, luminanceSmoothing: 0.2 };
+
+/**
+ * Memoized: the consoles re-render every few seconds (polling), and any re-render
+ * of the Canvas children makes EffectComposer remove and re-add its EffectPass,
+ * recompiling the bloom shader. That showed up as a visible hitch in the rotation.
+ */
+export const ShipHologramView = memo(function ShipHologramView({ bloom = true, autoRotate = true, label, ...hologram }: ShipHologramViewProps) {
   return (
     <div className="ship-hologram-view">
       <HologramErrorBoundary resetKey={hologram.url}>
@@ -68,11 +76,11 @@ export function ShipHologramView({ bloom = true, autoRotate = true, label, ...ho
             enableDamping
             maxPolarAngle={Math.PI * 0.49}
           />
-          <PostProcessing enabled={bloom} bloom={{ intensity: 0.9, luminanceThreshold: 0.35, luminanceSmoothing: 0.2 }} />
+          <PostProcessing enabled={bloom} bloom={BLOOM} />
         </Canvas>
         <LoadingLine />
       </HologramErrorBoundary>
       {label && <div className="ship-hologram-view__label">{label}</div>}
     </div>
   );
-}
+});
