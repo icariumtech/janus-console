@@ -45,6 +45,9 @@ only use it on a ship whose `.blend` nobody has edited.
 - **1 Blender unit = 1 grid cell.** Grid (x right, y down) maps to Blender `X = x - cx`, `Y = cy - y`,
   with `[cx, cy]` in the root's `grid_center` property. Z is up.
 - Objects are recognised by the custom property `janus_type`; names are for humans.
+- Optional `edge_style = "none"` on any object turns off the app's crease outlines for it. Use it on
+  smooth curved parts (lofted hulls, pods): a fixed crease angle on a smooth surface draws broken
+  fragments, and the hologram's fresnel rim already outlines them. `ship.sh hull` sets it.
 
 ```
 Ship_<slug>            empty  janus_type=ship, slug, grid_center=[cx, cy]

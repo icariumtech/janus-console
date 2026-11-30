@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COLORS } from '../../encounter/renderer/mapColors';
-import { isRevealed, roomsOf, styleFor } from '../hologramStyle';
+import { isRevealed, roomsOf, styleFor, wantsEdges } from '../hologramStyle';
 
 describe('styleFor', () => {
   it('colors rooms by accent and leaves unknown nodes undrawn', () => {
@@ -35,5 +35,11 @@ describe('fog of war', () => {
     expect(isRevealed({ janus_type: 'door', rooms: 'bridge,cargo' }, vis)).toBe(true);
     expect(isRevealed({ janus_type: 'door', rooms: 'bridge' }, vis)).toBe(false);
     expect(isRevealed({ janus_type: 'hull' }, { everything: false })).toBe(true);
+  });
+
+  it('draws crease outlines unless a node opts out with edge_style none', () => {
+    expect(wantsEdges({ janus_type: 'hull' })).toBe(true);
+    expect(wantsEdges({ janus_type: 'hull', edge_style: 'none' })).toBe(false);
+    expect(wantsEdges({ janus_type: 'engine', edge_style: 'crease' })).toBe(true);
   });
 });

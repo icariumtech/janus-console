@@ -228,6 +228,7 @@ hull_col = next((c for c in root.users_collection), scn.collection)
 hull = bpy.data.objects.new('Hull', me); hull_col.objects.link(hull)
 hull.parent = root
 hull['janus_type'] = 'hull'
+hull['edge_style'] = 'none'     # smooth loft: crease outlines would only leave fragments
 
 # ---------------------------------------------------------------- nacelles
 made = []
@@ -246,6 +247,7 @@ for n in CFG.get('nacelles', []):
     ob.parent = root
     ob.location = (BX(n['x']), BY((y0 + y1) / 2), n['z'])
     ob['janus_type'] = 'engine'
+    ob['edge_style'] = 'none'
     made.append(ob.name)
     if 'ring' in n:
         rg = n['ring']

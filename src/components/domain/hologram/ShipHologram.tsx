@@ -16,7 +16,7 @@ import { Bounds, useGLTF } from '@react-three/drei';
 import { COLORS } from '../encounter/renderer/mapColors';
 import type { DoorStatusState, RoomVisibilityState } from '../../../types/encounterMap';
 import { createEdgeMaterial, createHoloMaterial, type HoloMaterial } from './holoMaterial';
-import { isRevealed, styleFor, type HoloExtras } from './hologramStyle';
+import { isRevealed, styleFor, wantsEdges, type HoloExtras } from './hologramStyle';
 
 /** Edges between faces meeting at less than this angle are not outlined. */
 const EDGE_THRESHOLD_DEG = 20;
@@ -43,7 +43,8 @@ interface Part {
   extras: HoloExtras;
   surface: HoloMaterial;
   edgeMaterial: THREE.LineBasicMaterial;
-  edges: THREE.LineSegments;
+  /** null when the node opts out of crease outlines (extras.edge_style = 'none'). */
+  edges: THREE.LineSegments | null;
 }
 
 /** glTF extras land in userData; a multi-primitive node puts them on the parent group. */
@@ -80,10 +81,13 @@ export function ShipHologram({
       }
       const surface = createHoloMaterial(style.color, style.fill);
       const edgeMaterial = createEdgeMaterial(style.color, style.edge);
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, EDGE_THRESHOLD_DEG), edgeMaterial);
-      edges.renderOrder = 1;
+      let edges: THREE.LineSegments | null = null;
+      if (wantsEdges(extras)) {
+        edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, EDGE_THRESHOLD_DEG), edgeMaterial);
+        edges.renderOrder = 1;
+        mesh.add(edges);
+      }
       mesh.material = surface;
-      mesh.add(edges);
       found.push({ mesh, extras, surface, edgeMaterial, edges });
     });
     clone.updateMatrixWorld(true);
@@ -95,7 +99,7 @@ export function ShipHologram({
       for (const p of parts) {
         p.surface.dispose();
         p.edgeMaterial.dispose();
-        p.edges.geometry.dispose();
+        p.edges?.geometry.dispose();
       }
     },
     [parts],

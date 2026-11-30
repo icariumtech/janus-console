@@ -4,7 +4,7 @@
  * palette so the 3D view reads as the same system as the 2D map.
  *
  * Extras come from the ship.blend via tools/blender/export_ship.py (see tools/blender/README.md):
- * janus_type, accent, door_type, rooms, deck_id, room_id.
+ * janus_type, accent, door_type, rooms, deck_id, room_id, edge_style.
  */
 import { COLORS, CONNECTION_STYLES } from '../encounter/renderer/mapColors';
 import type { DoorStatusState, RoomVisibilityState } from '../../../types/encounterMap';
@@ -17,6 +17,9 @@ export interface HoloExtras {
   door_id?: string;
   door_type?: string;
   rooms?: string;
+  /** 'none' = no crease outlines (smooth curved parts, where a fixed crease angle leaves
+   *  broken fragments; the fresnel rim outlines them). Default: crease outlines. */
+  edge_style?: string;
 }
 
 export interface HoloStyle {
@@ -63,6 +66,11 @@ export function styleFor(extras: HoloExtras, doorStatus: DoorStatusState = {}): 
     default:
       return null;
   }
+}
+
+/** Whether a node gets EdgesGeometry crease outlines. */
+export function wantsEdges(extras: HoloExtras): boolean {
+  return extras.edge_style !== 'none';
 }
 
 /** Room ids a node depends on for player visibility ([] = always visible). */
