@@ -77,6 +77,13 @@ def set_vents_visible(visible: bool) -> dict:
     return _sync(encounter_vents_visible=bool(visible))
 
 
+def set_hologram(enabled: bool) -> dict:
+    """Show the location's 3D hologram (True) or the 2D map (False). Raises ValueError for non-bools."""
+    if not isinstance(enabled, bool):
+        raise ValueError(f"Invalid hologram flag {enabled!r}. Must be true or false.")
+    return _sync(encounter_hologram=enabled)
+
+
 # ---------------------------------------------------------------------------
 # View orientation (Phase 34)
 # ---------------------------------------------------------------------------

@@ -75,6 +75,7 @@ urlpatterns = [
     path('api/gm/encounter/switch-level/', views.api_encounter_switch_level, name='encounter_switch_level'),
     path('api/gm/encounter/toggle-room/', views.api_encounter_toggle_room, name='encounter_toggle_room'),
     path('api/gm/encounter/set-vents-visible/', views.api_encounter_set_vents_visible, name='encounter_set_vents_visible'),
+    path('api/gm/encounter/set-hologram/', views.api_encounter_set_hologram, name='encounter_set_hologram'),
     path('api/gm/encounter/rotate-view/', views.api_encounter_rotate_view, name='encounter_rotate_view'),
     path('api/gm/encounter/set-projection/', views.api_encounter_set_projection, name='encounter_set_projection'),
     path('api/gm/encounter/room-visibility/', views.api_encounter_room_visibility, name='encounter_room_visibility'),

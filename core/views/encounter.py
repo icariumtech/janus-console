@@ -99,6 +99,23 @@ def api_encounter_set_vents_visible(request, data):
 
 @login_required
 @post_json
+def api_encounter_set_hologram(request, data):
+    """
+    Switch the shared encounter display between the 2D map and the 3D hologram.
+    POST: { enabled: boolean }
+    """
+    if not isinstance(data, dict):
+        return JsonResponse({'error': 'Request body must be a JSON object'}, status=400)
+    try:
+        new_state = enc.set_hologram(data.get('enabled'))
+    except ValueError as e:
+        return JsonResponse({'error': str(e)}, status=400)
+
+    return JsonResponse({'success': True, 'hologram': new_state['encounter_hologram']})
+
+
+@login_required
+@post_json
 def api_encounter_rotate_view(request, data):
     """
     Rotate the shared encounter view one 90-degree step.

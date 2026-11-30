@@ -51,6 +51,7 @@ Located at `data/ships/<ship-slug>/location.yaml`.
 | `body_slug` | string | yes (orbit) | Lowercase-hyphenated, exact match to planet directory |
 | `system_slug` | string | yes (orbit) | Exact match to system directory name |
 | `orbital` | mapping | no | Orbit map visualization block (see below) |
+| `model` | string | no | 3D hologram model, path relative to this directory (normally `model.glb`). Enables the GM's **3D HOLO** toggle in the ENCOUNTER view. Must be an existing `.glb` inside `data/` - see P6 |
 
 Without an `orbital:` block the ship is loaded into the tree but does NOT appear as an
 orbiting object on the orbit map.
@@ -78,6 +79,7 @@ Minimal required fields for the campaign player ship:
 | `type` | string | `"ship"` |
 | `slug` | string | Unique identifier slug |
 | `status` | string | Operational status |
+| `model` | string | Optional 3D hologram model, same as the mobile-ship field |
 
 The player ship identity and systems live in `campaign/ship/ship.yaml` (not documented here —
 see `get_data_schema()` for the full `ship.yaml` field set).
@@ -93,6 +95,11 @@ see `get_data_schema()` for the full `ship.yaml` field set).
   (planets only — NOT moons). If the user provides a moon slug, warn them: the injection will
   silently fail. Only top-level bodies (planets, direct system children) are valid `body_slug`
   targets. Example: use `tau-ceti-f` (planet), not `verdant` (moon orbiting tau-ceti-f).
+- **P6 - model is generated, not authored:** `model.glb` is built from `deckplan.yaml` by
+  `tools/blender/build_ship.sh <slug> --export` (janus-console repo, needs Blender). Skills must
+  not write or invent `.glb` files; only set `model: model.glb` when the file already exists.
+  A missing or non-`.glb` path is ignored with a server warning (no toggle shown). Rebuild the
+  model after changing the deckplan, or the hologram shows the old layout.
 
 ---
 
@@ -105,6 +112,7 @@ name: "USCSS Patrol Gunboat"
 type: "ship"
 description: "Colonial patrol vessel on standby"
 status: "OPERATIONAL"
+model: model.glb
 
 parent_type: orbit
 body_slug: tau-ceti-f

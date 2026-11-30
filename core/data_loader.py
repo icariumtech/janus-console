@@ -309,6 +309,29 @@ class DataLoader:
         self._locations_cache: Optional[List[Dict[str, Any]]] = None
         self._locations_lock = threading.Lock()
 
+    def resolve_model_url(self, location_dir: Path, location: Dict[str, Any]) -> None:
+        """Turn an optional `model:` field into a servable `model_url` (mutates `location`).
+
+        `model` is a path relative to the location directory and must name an existing
+        .glb file inside the data directory. The URL carries the file's mtime as `?v=`
+        so a regenerated model is not served stale from the browser cache. An invalid
+        value is logged and ignored; it never blocks the location from loading.
+        """
+        location.pop('model_url', None)
+        model = location.get('model')
+        if model is None:
+            return
+        if not isinstance(model, str) or not model.strip():
+            logger.warning("Ignoring invalid model %r in %s", model, location_dir)
+            return
+        data_root = self.data_dir.resolve()
+        path = (Path(location_dir) / model.strip()).resolve()
+        if path.suffix.lower() != '.glb' or not path.is_relative_to(data_root) or not path.is_file():
+            logger.warning("Ignoring model %r in %s: not a .glb file inside the data directory", model, location_dir)
+            return
+        rel = path.relative_to(data_root).as_posix()
+        location['model_url'] = f"/data/{rel}?v={int(path.stat().st_mtime)}"
+
     def load_all_locations(self) -> List[Dict[str, Any]]:
         """Load all visitable locations, organized as a galaxy hierarchy.
 
@@ -368,6 +391,7 @@ class DataLoader:
             loc['slug'] = slug
             loc['directory'] = str(ship_dir)
             loc['has_map'] = len(self.load_deckplan(ship_dir)['decks']) > 0
+            self.resolve_model_url(ship_dir, loc)
             loc['terminals'] = self._terminals.load_terminals(ship_dir)
             loc['children'] = []
             system_slug = loc.get('system_slug')
@@ -422,6 +446,7 @@ class DataLoader:
 
         # Set has_map flag for tree selection (sourced from deckplan)
         location_data['has_map'] = len(self.load_deckplan(location_dir)['decks']) > 0
+        self.resolve_model_url(location_dir, location_data)
 
         # Load comm terminals at this level
         location_data['terminals'] = self._terminals.load_terminals(location_dir)

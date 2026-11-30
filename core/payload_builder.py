@@ -127,6 +127,7 @@ class PayloadBuilder:
             'encounter_vents_visible': state.get('encounter_vents_visible', False),
             'encounter_projection': state.get('encounter_projection', 'top-down'),
             'encounter_rotation_offset': state.get('encounter_rotation_offset', 0),
+            'encounter_hologram': state.get('encounter_hologram', False),
             'encounter_tokens': encounter_state.get_tokens_for_location(
                 state.get('location_slug', ''), state.get('encounter_deck_id', '')
             ),

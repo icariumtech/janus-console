@@ -2,6 +2,7 @@ name: "USCSS Somnus"
 type: "ship"
 description: "Long-haul sleeper transport carrying 432 colonists in cryogenic stasis — registered to Weyland-Yutani Colonial Transport Division"
 status: "OPERATIONAL"
+model: model.glb
 
 parent_type: orbit
 body_slug: tau-ceti-e

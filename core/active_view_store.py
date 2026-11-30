@@ -37,6 +37,8 @@ _DEFAULT_STATE: dict = {
     'encounter_vents_visible': False,
     'encounter_projection': 'top-down',
     'encounter_rotation_offset': 0,
+    # 3D hologram instead of the 2D map, for locations with a `model:` (GM toggle).
+    'encounter_hologram': False,
     # Slug of the encounter location whose authored default view was last
     # applied. Internal only (not in the SSE payload): BRIDGE/STANDBY switches
     # clear location_slug, so it cannot detect a return to the same location
@@ -70,6 +72,8 @@ def normalize_view_fields(state: dict) -> dict:
     offset = state.get('encounter_rotation_offset')
     if not (isinstance(offset, int) and not isinstance(offset, bool) and offset in ROTATION_OFFSETS):
         state['encounter_rotation_offset'] = _DEFAULT_STATE['encounter_rotation_offset']
+    if not isinstance(state.get('encounter_hologram'), bool):
+        state['encounter_hologram'] = _DEFAULT_STATE['encounter_hologram']
     return state
 
 
