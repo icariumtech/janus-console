@@ -1,6 +1,6 @@
 /**
  * ShipHologram — R3F scene content that loads a ship's model.glb (built by
- * tools/blender/build_ship.py) and renders it as a see-through hologram:
+ * tools/blender/export_ship.py from ship.blend) and renders it as a see-through hologram:
  * additive fresnel surfaces plus EdgesGeometry outlines, colored from each
  * node's glTF extras with the encounter-map palette.
  *

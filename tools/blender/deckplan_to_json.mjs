@@ -3,7 +3,8 @@
  * deckplan_to_json.mjs <ship-slug> [out.json]
  *
  * Reads data/ships/<slug>/deckplan.yaml on the WSL side (Blender's Python has
- * no PyYAML) and writes a flat JSON scene description for build_ship.py.
+ * no PyYAML) and writes a flat JSON scene description for deckplan_to_blend.py (one-time conversion
+ * of legacy deckplan geometry into data/ships/<slug>/ship.blend).
  *
  * Doors and hulls go through the app's own normalizers (loaded with Vite's SSR
  * module loader), so door positions/angles/ids match the 2D encounter map

@@ -95,11 +95,11 @@ see `get_data_schema()` for the full `ship.yaml` field set).
   (planets only — NOT moons). If the user provides a moon slug, warn them: the injection will
   silently fail. Only top-level bodies (planets, direct system children) are valid `body_slug`
   targets. Example: use `tau-ceti-f` (planet), not `verdant` (moon orbiting tau-ceti-f).
-- **P6 - model is generated, not authored:** `model.glb` is built from `deckplan.yaml` by
-  `tools/blender/build_ship.sh <slug> --export` (janus-console repo, needs Blender). Skills must
-  not write or invent `.glb` files; only set `model: model.glb` when the file already exists.
-  A missing or non-`.glb` path is ignored with a server warning (no toggle shown). Rebuild the
-  model after changing the deckplan, or the hologram shows the old layout.
+- **P6 - model is generated, not authored:** `model.glb` is exported from the ship's master
+  geometry `ship.blend` (same directory) by `tools/blender/ship.sh export <slug>` (janus-console
+  repo, needs Blender). Skills must not write or invent `.glb` files; only set `model: model.glb`
+  when the file already exists. A missing or non-`.glb` path is ignored with a server warning (no
+  toggle shown). Re-export after editing `ship.blend`, or the hologram shows the old layout.
 
 ---
 

@@ -3,7 +3,7 @@
  * hologram look (color, fill opacity, edge strength), using the encounter-map
  * palette so the 3D view reads as the same system as the 2D map.
  *
- * Extras come from tools/blender/build_ship.py (see tools/blender/README.md):
+ * Extras come from the ship.blend via tools/blender/export_ship.py (see tools/blender/README.md):
  * janus_type, accent, door_type, rooms, deck_id, room_id.
  */
 import { COLORS, CONNECTION_STYLES } from '../encounter/renderer/mapColors';
