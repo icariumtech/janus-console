@@ -16,6 +16,7 @@ import { GalaxyMap } from '@components/domain/maps/GalaxyMap';
 import { SystemMap } from '@components/domain/maps/SystemMap';
 import { OrbitMap } from '@components/domain/maps/OrbitMap';
 import { EncounterMapDisplay } from './EncounterMapDisplay';
+import { ShipHologramView } from '../hologram/ShipHologramView';
 import type { ViewOrientation } from './geometry/viewOrientation';
 import type { StarMapData } from '../../../types/starMap';
 import type { RoomVisibilityState, DoorStatusState, TokenState, TokenStatus } from '../../../types/encounterMap';
@@ -48,6 +49,8 @@ interface LocationData {
   // For systems/planets, we need parent info
   parent_slug?: string;
   system_slug?: string;
+  /** Ship hologram .glb, present when the location has a `model:` field */
+  model_url?: string;
 }
 
 interface EncounterViewProps {
@@ -71,6 +74,10 @@ interface EncounterViewProps {
   ventsVisible?: boolean;
   /** GM-broadcast projection + rotation, rendered read-only (no controls) */
   viewOrientation?: ViewOrientation;
+  /** GM toggle: show the 3D hologram instead of the 2D map (needs locationData.model_url) */
+  hologram?: boolean;
+  /** Active deck id, emphasised in the hologram */
+  currentDeckId?: string;
   /** Token state */
   tokens?: TokenState;
   /** Is this a GM view? */
@@ -117,6 +124,8 @@ export function EncounterView({
   doorStatus,
   ventsVisible,
   viewOrientation,
+  hologram = false,
+  currentDeckId,
   tokens,
   isGM = false,
   onTokenMove,
@@ -211,9 +220,21 @@ export function EncounterView({
         />
       )}
 
+      {/* 3D ship hologram - GM toggle, only for locations with a model */}
+      {viewMode === 'map' && hologram && locationData?.model_url && (
+        <ShipHologramView
+          url={locationData.model_url}
+          roomVisibility={roomVisibility}
+          doorStatus={doorStatus}
+          currentDeckId={currentDeckId}
+          isGM={isGM}
+          label="HOLOGRAPHIC SCHEMATIC"
+        />
+      )}
+
       {/* 2D Map display - shown for facilities (stations, ships, decks, rooms) */}
       {/* Level indicator is now rendered inside EncounterMapRenderer via CSS Grid */}
-      {viewMode === 'map' && (
+      {viewMode === 'map' && !(hologram && locationData?.model_url) && (
         <div ref={mapWrapperRef} className="encounter-map-wrapper encounter-deck-glitch">
           <EncounterMapDisplay
             locationData={locationData}

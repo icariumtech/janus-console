@@ -26,6 +26,7 @@ import { toViewOrientation } from '@/components/domain/encounter/geometry/viewOr
 import { useLocationMapBundle, type LocationMapBundle } from './useLocationMapBundle';
 import { activeDeckIdOf, buildGmDeckStack } from './gmDeckStack';
 import { MapPreview } from '../MapPreview';
+import { ShipHologramView } from '@/components/domain/hologram/ShipHologramView';
 import { ToolRail, type ToolRailButton } from '../layout/ToolRail';
 import { SlideOutPanel } from '../layout/SlideOutPanel';
 import { TokenPalettePanel } from '../panels/TokenPalettePanel';
@@ -234,6 +235,17 @@ export function EncounterView({
     } catch (err) {
       console.error('Error rotating map:', err);
       messageApi.error('Failed to rotate map — try again');
+    }
+  }, [messageApi]);
+
+  // Same contract as handleProjectionChange: the display follows the SSE echo
+  // of encounter_hologram, for the GM and every player at once.
+  const handleHologramToggle = useCallback(async (enabled: boolean) => {
+    try {
+      await encounterApi.setHologram(enabled);
+    } catch (err) {
+      console.error('Error switching hologram:', err);
+      messageApi.error('Failed to switch hologram — try again');
     }
   }, [messageApi]);
 
@@ -472,13 +484,26 @@ export function EncounterView({
     [bundleIsCurrent, handleProjectionChange, handleRotate],
   );
 
+  // The model belongs to the active location, so only offer it while the shown bundle is that location.
+  const modelUrl = bundleIsCurrent ? activeView?.location_data?.model_url : undefined;
+  const showHologram = !!modelUrl && !!activeView?.encounter_hologram;
+
   return (
     <div className="gm-encounter-view">
       {contextHolder}
 
       {/* Full-screen map */}
       <div className="gm-encounter-view__map">
-        {currentDeckMapData ? (
+        {showHologram && modelUrl ? (
+          <ShipHologramView
+            url={modelUrl}
+            roomVisibility={shownMapInputs.roomVisibility}
+            doorStatus={shownMapInputs.doorStatus}
+            currentDeckId={currentDeckId}
+            isGM={true}
+            label={activeView?.location_data?.name}
+          />
+        ) : currentDeckMapData ? (
           <MapPreview
             mapData={currentDeckMapData}
             roomVisibility={shownMapInputs.roomVisibility}
@@ -522,6 +547,16 @@ export function EncounterView({
               <Button size="small" disabled={!bundleIsCurrent} onClick={handleHideAll} style={{ color: '#8b5555', borderColor: '#2a3a3a' }}>
                 HIDE ALL
               </Button>
+              {modelUrl && (
+                <Button
+                  size="small"
+                  onClick={() => handleHologramToggle(!showHologram)}
+                  title={showHologram ? 'Show the 2D tactical map to everyone' : 'Show the 3D ship hologram to everyone'}
+                  style={{ color: '#8b7355', borderColor: showHologram ? '#8b7355' : '#2a3a3a' }}
+                >
+                  {showHologram ? '2D MAP' : '3D HOLO'}
+                </Button>
+              )}
             </div>
             {manifest && manifest.decks.length > 1 && (
               <Select

@@ -1,0 +1,39 @@
+.ship-hologram-view {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  overflow: hidden;
+}
+
+.ship-hologram-view__status,
+.ship-hologram-view__label {
+  position: absolute;
+  font-family: 'Cascadia Code', monospace;
+  letter-spacing: 0.12em;
+  pointer-events: none;
+}
+
+.ship-hologram-view__status {
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  color: #4a6b6b;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ship-hologram-view__status--error {
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  color: #8b5555;
+  font-size: 14px;
+}
+
+.ship-hologram-view__label {
+  top: 16px;
+  left: 16px;
+  color: #8b7355;
+  font-size: 12px;
+  text-transform: uppercase;
+}

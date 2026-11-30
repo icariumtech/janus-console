@@ -75,6 +75,8 @@ interface ActiveView {
     };
     parent_slug?: string;
     system_slug?: string;
+    /** Ship hologram .glb (from the location's optional `model:` field). */
+    model_url?: string;
   };
   // Multi-deck encounter fields
   encounter_level?: number;
@@ -85,6 +87,8 @@ interface ActiveView {
   // GM-controlled map view (Phase 34)
   encounter_projection?: string;
   encounter_rotation_offset?: number;
+  /** GM toggle: show the 3D ship hologram instead of the 2D map. */
+  encounter_hologram?: boolean;
   // Multi-deck manifest info (added by API)
   encounter_total_decks?: number;
   encounter_deck_name?: string;
@@ -1061,6 +1065,8 @@ function SharedConsole() {
           doorStatus={activeView?.encounter_door_status}
           ventsVisible={activeView?.encounter_vents_visible}
           viewOrientation={viewOrientation}
+          hologram={!!activeView?.encounter_hologram}
+          currentDeckId={activeView?.encounter_deck_id}
           tokens={encounterTokens}
           isGM={false}
           onTokenMove={handleTokenMove}

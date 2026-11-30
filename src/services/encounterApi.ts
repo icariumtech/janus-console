@@ -270,6 +270,18 @@ async function setProjection(projection: 'top-down' | 'iso'): Promise<{ success:
 }
 
 /**
+ * Switch the shared encounter display between the 2D map and the 3D hologram (GM only).
+ * Same contract as setProjection: the view follows the SSE echo of encounter_hologram.
+ */
+async function setHologram(enabled: boolean): Promise<{ success: boolean; hologram: boolean }> {
+  const response = await api.post<{ success: boolean; hologram: boolean }>(
+    '/gm/encounter/set-hologram/',
+    { enabled }
+  );
+  return response.data;
+}
+
+/**
  * Toggle an NPC portrait display on the terminal (GM only).
  * If npcId is active, dismisses it. If not active, shows it.
  */
@@ -292,6 +304,7 @@ export const encounterApi = {
   setVentsVisible,
   rotateView,
   setProjection,
+  setHologram,
   placeToken,
   moveToken,
   removeToken,

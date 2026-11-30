@@ -74,6 +74,10 @@ export interface ActiveView {
   encounter_vents_visible: boolean;
   encounter_projection?: string;
   encounter_rotation_offset?: number;
+  /** GM toggle: 3D ship hologram instead of the 2D map. */
+  encounter_hologram?: boolean;
+  /** Active location (ENCOUNTER view); only the fields the GM console reads. */
+  location_data?: { name?: string; model_url?: string };
   encounter_active_portraits: string[];          // ordered list of NPC IDs
   encounter_npc_data: { [id: string]: NpcPortraitData };  // NPC lookup map
   // Ship deck map data (populated when view_type == 'BRIDGE')
