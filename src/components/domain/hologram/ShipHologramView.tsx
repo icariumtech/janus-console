@@ -1,6 +1,6 @@
 /**
  * ShipHologramView — self-contained full-bleed Canvas around <ShipHologram>:
- * slow auto-rotating orbit camera (local to each screen, like the other 3D
+ * orbit camera (optional slow auto-rotate) (local to each screen, like the other 3D
  * maps), optional bloom, a loading line while the GLB streams in, and an error
  * fallback so a missing or corrupt model never takes the console down.
  */
@@ -14,7 +14,7 @@ import './ShipHologramView.css';
 export interface ShipHologramViewProps extends Omit<ShipHologramProps, 'fit' | 'grid'> {
   /** Bloom post-processing. Default true. */
   bloom?: boolean;
-  /** Slow turntable rotation. Default true. */
+  /** Slow turntable rotation. Default false. */
   autoRotate?: boolean;
   /** Caption shown top-left, e.g. the ship name. */
   label?: string;
@@ -55,7 +55,7 @@ const BLOOM = { intensity: 0.9, luminanceThreshold: 0.35, luminanceSmoothing: 0.
  * of the Canvas children makes EffectComposer remove and re-add its EffectPass,
  * recompiling the bloom shader. That showed up as a visible hitch in the rotation.
  */
-export const ShipHologramView = memo(function ShipHologramView({ bloom = true, autoRotate = true, label, ...hologram }: ShipHologramViewProps) {
+export const ShipHologramView = memo(function ShipHologramView({ bloom = true, autoRotate = false, label, ...hologram }: ShipHologramViewProps) {
   return (
     <div className="ship-hologram-view">
       <HologramErrorBoundary resetKey={hologram.url}>
