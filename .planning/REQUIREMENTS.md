@@ -109,7 +109,7 @@
 |-------------|-------|--------|
 
 **Coverage:**
-- v4.0 requirements: 41 total
+- v4.0 requirements: 43 total
 - Mapped to phases: 0 (roadmap pending)
 
 ---
