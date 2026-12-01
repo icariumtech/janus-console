@@ -2,9 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: 3D Ships & Encounters
+current_phase: 37
+current_phase_name: v4.0 covers Phases 37–47
 status: planning
-last_updated: "2026-12-01T18:30:00.000Z"
+stopped_at: v4.0 roadmap created (Phases 37–47, 43/43 requirements mapped)
+last_updated: "2026-12-01T23:13:55.490Z"
 last_activity: 2026-12-01
+last_activity_desc: v4.0 roadmap created (43/43 requirements mapped to Phases 37–47)
+state_head: fc60f28462d04353c93e796625473e7ccbf9bfdc
 progress:
   total_phases: 11
   completed_phases: 0
@@ -132,11 +137,11 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 ## Session Continuity
 
-**Resume file:** None
+**Resume file:** .planning/phases/37-fixed-position-doors/37-CONTEXT.md
 
-Last session: 2026-12-01T18:30:00.000Z
-Stopped at: v4.0 roadmap created (Phases 37–47, 43/43 requirements mapped)
-Next step: /gsd-discuss-phase 37
+Last session: 2026-12-01T23:13:55.451Z
+Stopped at: Phase 37 context gathered
+Next step: /gsd-plan-phase 37
 
 ## Performance Metrics
 
