@@ -1,20 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.0
-milestone_name: Better Deckplans
-status: Awaiting next milestone
-stopped_at: Phase 36 complete — all phases complete
-last_updated: "2026-12-01T15:51:38.155Z"
+milestone: v4.0
+milestone_name: 3D Ships & Encounters
+status: planning
+last_updated: "2026-12-01T17:39:54.862Z"
 last_activity: 2026-12-01
-last_activity_desc: Milestone v3.0 completed and archived
-state_head: f96f7cbb043d1b1ee70fa2454dd3d6e04aedae51
 progress:
-  total_phases: 8
-  completed_phases: 7
-  total_plans: 55
-  completed_plans: 55
-  percent: 88
-current_phase: 36
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -28,10 +24,11 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 
 ## Current Position
 
-Phase: Milestone v3.0 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-01 — Milestone v3.0 completed and archived
+Status: Defining requirements
+Last activity: 2026-12-01 — Milestone v4.0 started
+
 
 ## v1.0 Milestone Archive
 

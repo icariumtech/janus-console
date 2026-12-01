@@ -10,7 +10,7 @@ Give the GM a single tool that enhances the tabletop experience with atmospheric
 
 ## Current State
 
-**Shipped:** v1.0 MVP (2026-05-07) · v2.0 AI Tooling (2026-06-12) · v3.0 Better Deckplans (2026-12-01) · **Next:** planning next milestone
+**Shipped:** v1.0 MVP (2026-05-07) · v2.0 AI Tooling (2026-06-12) · v3.0 Better Deckplans (2026-12-01) · **Current:** v4.0 3D Ships & Encounters
 
 - Phases 1–36 complete · v3.0 archived 2026-12-01
 - ~52k LOC first-party source excluding tests (~63k with tests; TypeScript + Python) + standalone `janus-skills` repo (10 Claude Code skills, schema resources, install.sh)
@@ -43,12 +43,20 @@ Key systems shipped in v1.0:
 - NPC portrait overlays on player terminal
 - Flat location hierarchy with orbit map self-registration
 
-## Next Milestone Goals
+## Current Milestone: v4.0 3D Ships & Encounters
 
-To be defined with `/gsd-new-milestone`. Carry-forward candidates:
-- v3.0 tech debt (see `milestones/v3.0-MILESTONE-AUDIT.md`): unauthenticated GM encounter endpoints (AR-35-01), open Phase 34/36 review warnings, Nyquist validation for phases 29/31/32/33
-- Backlog 999.1 — apply the Phase 35 live-data follow-up on icarium
-- Deferred feature ideas: dedicated map-editor view with property forms, Monaco caret → map highlight, polygon vertex drag, POI rename/type/icon/delete via UI
+**Goal:** Every map in JANUS becomes a 3D view: simple maps are generated in the browser from `deckplan.yaml`, detailed ships are authored in Blender (with props), and the 2D/iso SVG renderer is retired.
+
+**Target features:**
+- Door simplification: drop relative (`along`) doors; every door has a fixed position; existing maps converted; `doorNormalizer` becomes a validator
+- 3D from YAML: any deckplan without a `model.glb` gets 3D floors, doors and hull generated in the browser (incl. procedural side-profile hull from `model.yaml`)
+- 3D encounter view: top-down and orbit modes, tokens, room reveal/fog, door status, vents, POIs, shafts, deck switching; GM and players in sync over SSE
+- All map surfaces move to 3D: BRIDGE ship map, ship STATUS tab, GM map preview, deckplan editor preview (POI drag in top-down); 2D/iso renderer deleted
+- Blender-authored ships: `ship.blend` master for detailed ships; export writes `model.glb` + geometry back into `deckplan.yaml`; hand-edited hull and props survive re-imports; stale-model warning
+- Scatter props: chairs, consoles, computers placed in Blender and shown in 3D
+- Out-of-repo build: Blender scripts distributed via janus-skills, `/janus-build-ship` skill, upload endpoint for `.glb`/`.blend`
+
+**Starting point:** prototype branch `feat/somnus-3d-model` (Blender pipeline + `ShipHologram` renderer + `encounter_hologram` toggle). Production-ready pieces: location-cache fingerprint, test DATA_DIR isolation, hologram toggle/`model:` field/`.glb` serving, `hologramStyle`/`holoMaterial`. Prototype pieces to rework: `tools/blender/*`, generated `model.glb` files, `model.yaml` schema, preview renders.
 
 ## Requirements
 
@@ -95,6 +103,16 @@ To be defined with `/gsd-new-milestone`. Carry-forward candidates:
 
 ### Active
 
+**v4.0 (this milestone)** — see `.planning/REQUIREMENTS.md`
+- [ ] Fixed-position doors only (relative `along` doors removed)
+- [ ] In-browser 3D generation from `deckplan.yaml` (floors, doors, procedural hull)
+- [ ] 3D encounter view replacing the 2D/iso map (modes, tokens, fog, doors, vents, POIs, shafts, deck switching)
+- [ ] All map surfaces (bridge, status, preview, editor) on the 3D view; 2D/iso renderer removed
+- [ ] Blender-authored ships with write-back to `deckplan.yaml`, preserved hull/props, stale-model warning
+- [ ] Scatter props from Blender in the 3D view
+- [ ] Out-of-repo Blender build via janus-skills + `.glb`/`.blend` upload endpoint
+
+**Later**
 - [ ] UI audio — click sounds, transition effects, ambient atmosphere (AUDI-01..03, deferred since v1.0)
 - [ ] Deckplan editor v2 — dedicated map-editor view with property/widget forms; bidirectional Monaco caret → map highlight
 - [ ] Map geometry editing — room/hull polygon vertex drag; POI rename/type/icon/delete via UI
@@ -109,6 +127,8 @@ To be defined with `/gsd-new-milestone`. Carry-forward candidates:
 - Token editing in the deckplan editor — tokens are runtime encounter state, not map data
 - Animated projection toggle — top-down↔iso stays a cut (CRT aesthetic); deck-switch slides and rotation fades are the only map tweens
 - Per-map projection lock — projection is a live GM view setting; `deckplan.yaml` only authors a `default_view` applied on location change
+- v3.0 tech debt in v4.0 (AR-35-01 endpoint auth, Phase 34/36 review warnings) — handled as a separate cleanup to keep v4.0 focused on 3D
+- Relative (`along`) door placement — v4.0 removes it; fixed positions are what Inkscape/Blender produce and need no shared-wall solver
 
 ## Context
 
@@ -164,6 +184,9 @@ To be defined with `/gsd-new-milestone`. Carry-forward candidates:
 | Shafts are a dedicated `ShaftLayer` split below/above the active deck (2026-11-29 UAT) | Columns drawn in one layer floated over the active deck; splitting lets opaque floors hide columns underneath | ✓ Good |
 | Revealed shaft sends hidden ends to players as `{shaft, icon, position}` only (D-13 amendment, AR-36-04) | Column must reach its far stop to read as a shaft; no room id or name leaks | ✓ Accepted |
 | Python `validate_shafts` + TS `validateShafts` held to shared golden vectors | Server and GM editor must agree on every warning byte-for-byte | ✓ Good |
+| Two map tiers (v4.0): `deckplan.yaml` master for simple maps (3D generated in the browser), `ship.blend` master for detailed ships (exports `model.glb` + writes geometry back to YAML) | Inkscape/YAML stays the low-effort path; Blender gives props, hand-shaped hulls and quick visual iteration | — Pending |
+| 3D view replaces the 2D/iso SVG renderer everywhere (v4.0) | One renderer to maintain; top-down mode covers the flat-map use | — Pending |
+| Blender build runs on the GM's machine via janus-skills, not in the Docker image | Server image stays small; ship-building sessions want Blender on the desk anyway | — Pending |
 
 ## Evolution
 
@@ -183,4 +206,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-01 after v3.0 milestone*
+*Last updated: 2026-12-01 after starting v4.0 milestone*

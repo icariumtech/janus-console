@@ -1,7 +1,7 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v3.0 — Better Deckplans",
+  "milestone": "v4.0",
   "phases": [
     {
       "number": "1",
@@ -10,89 +10,24 @@
     },
     {
       "number": "21",
-      "name": "Encounter Geometry Deepening",
-      "status": "pending"
-    },
-    {
-      "number": "22",
-      "name": "Renderer Interaction Seams",
-      "status": "pending"
-    },
-    {
-      "number": "23",
-      "name": "Containerization",
-      "status": "pending"
-    },
-    {
-      "number": "24",
-      "name": "JANUS Skills",
-      "status": "pending"
-    },
-    {
-      "number": "25",
-      "name": "Map Rotation Controls",
-      "status": "pending"
-    },
-    {
-      "number": "26",
-      "name": "Map Polish (ad-hoc)",
-      "status": "pending"
-    },
-    {
-      "number": "27",
-      "name": "MCP Image Upload",
-      "status": "pending"
-    },
-    {
-      "number": "28",
-      "name": "GM Console File Editor",
-      "status": "pending"
-    },
-    {
-      "number": "28.1",
-      "name": "Audit Gap Closure (INSERTED)",
+      "name": "28.1 (see v2.0 archive)",
       "status": "pending"
     },
     {
       "number": "29",
-      "name": "Deckplan Map Editor",
+      "name": ", 31–36 (see v3.0 archive)",
       "status": "pending"
     },
     {
       "number": "30",
       "name": "AI Map Editing MCP Tools",
-      "status": "complete"
-    },
-    {
-      "number": "31",
-      "name": "Deckplan Format — Hulls & Details",
-      "status": "complete"
-    },
-    {
-      "number": "32",
-      "name": "SVG Converter — Details/Hulls/Circles",
-      "status": "complete"
-    },
-    {
-      "number": "33",
-      "name": "Isometric View",
-      "status": "complete"
-    },
-    {
-      "number": "34",
-      "name": "GM-Controlled Projection & Iso Rotation",
-      "status": "complete"
-    },
-    {
-      "number": "35",
-      "name": "Stacked Deck View",
-      "status": "complete"
+      "status": "pending"
     }
   ],
   "next": {
-    "command": "/gsd-progress",
-    "label": "Show progress",
-    "reason": "Unsure of state — showing progress"
+    "command": "/gsd-discuss-phase",
+    "label": "Discuss the first phase",
+    "reason": "Project initialized — plan your first phase"
   },
-  "updated_at": "2026-12-01T15:51:38.166Z"
+  "updated_at": "2026-12-01T17:39:54.869Z"
 }
