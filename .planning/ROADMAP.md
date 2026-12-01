@@ -5,8 +5,11 @@
 - ✅ **v1.0 MVP** — Phases 1–20 (shipped 2026-05-07)
 - ✅ **v2.0 AI Tooling** — Phases 21–28 + 28.1 (shipped 2026-06-12)
 - ✅ **v3.0 Better Deckplans** — Phases 29, 31–36 (shipped 2026-12-01)
+- 🚧 **v4.0 3D Ships & Encounters** — Phases 37–47 (in progress)
 
 ## Phases
+
+**Phase Numbering:** integer phases continue from v3.0 (last phase 36); v4.0 starts at Phase 37. Decimal phases (e.g. 39.1) are reserved for urgent insertions.
 
 <details>
 <summary>✅ v1.0 MVP (Phases 1–20) — SHIPPED 2026-05-07</summary>
@@ -69,7 +72,179 @@ See `.planning/milestones/v3.0-ROADMAP.md` for full phase details.
 
 </details>
 
+### 🚧 v4.0 3D Ships & Encounters (Phases 37–47) — IN PROGRESS
+
+**Milestone Goal:** Every map in JANUS becomes a 3D view. Simple maps are generated in the browser from `deckplan.yaml`, detailed ships are authored in Blender (with props), and the 2D/iso SVG renderer is retired.
+
+**Sequencing:** Phase 37 (fixed-position doors) comes first because the generator, the Blender write-back and door dragging all need explicit ids and fixed positions. Two tracks follow it. The web track is 38 → 39 → 40 → 41 → 42. The Blender track starts with Phase 43, which needs only Phases 37 and 38 and can run in parallel with 39–42. Phase 44 joins the two tracks, and 45 → 46 finish the Blender track. Phase 47 deletes the 2D renderer last, so every earlier phase reverts independently. Fog stays client-side and uploads keep the trusted-network model (both decided at scoping), so there is no separate decisions phase; the remaining open questions are listed on the phase where they get decided.
+
+- [ ] **Phase 37: Fixed-Position Doors** - Every door gets an explicit id and a fixed position; `along` doors are converted and rejected from then on
+- [ ] **Phase 38: Scene Contract and 3D Generation** - Any deckplan without a model renders as a stacked 3D ship (floors, doors, procedural hull) generated in the browser
+- [ ] **Phase 39: 3D Encounter View (Camera, Fog, Doors, POIs)** - Players and GM see the active deck in 3D with camera modes, room reveal, door status, vents and POIs, behind a flag
+- [ ] **Phase 40: 3D Encounter View (Tokens, Decks, Shafts)** - Token placement and movement, deck switching with ghost decks, shaft columns and reconnect restore in 3D
+- [ ] **Phase 41: Map Surfaces on 3D** - The BRIDGE ship map, STATUS tab and GM map preview move to 3D without exhausting WebGL contexts
+- [ ] **Phase 42: Editor Preview on 3D** - The deckplan editor previews in 3D top-down; POI drag/add and new door drag stay surgical YAML edits
+- [ ] **Phase 43: Blender Authoring Pipeline** - Import and re-import a `ship.blend` that keeps hand-shaped hull and props; export `model.glb` and write geometry back to `deckplan.yaml`
+- [ ] **Phase 44: Ship Models in the 3D View** - Blender-built models show in 3D with YAML-driven rooms and doors, a stale-model warning, safe upload and gzip serving
+- [ ] **Phase 45: Scatter Props** - Chairs, consoles and computers placed in Blender appear in their rooms, revealed with the room, smooth on a phone
+- [ ] **Phase 46: Build Outside the Repo** - janus-skills installs the Blender scripts; `/janus-build-ship` builds, previews, uploads and writes back from any machine
+- [ ] **Phase 47: Retire the 2D Renderer** - After a parity gate, the SVG/iso renderer and hologram toggle are deleted; `default_view` maps to 3D camera presets
+
+## Phase Details
+
+Phase details below are for the current milestone (v4.0). Earlier milestones are archived under `.planning/milestones/`.
+
+### Phase 37: Fixed-Position Doors
+**Goal**: Every door in every map has a stable id and a fixed position, so the 3D generator, the Blender write-back and door dragging all work from one unambiguous door model.
+**Depends on**: Nothing (first phase)
+**Requirements**: DOOR-01, DOOR-02, DOOR-03, DOOR-04, DOOR-05
+**Success Criteria** (what must be TRUE):
+  1. Every door in every shipped deckplan has an explicit `id` and a fixed `position` and no `along` door remains; on the GM map and on player displays each door sits in the same place with the same state (LOCKED, DAMAGED, ...) as before the conversion
+  2. Saving a deckplan that contains an `along` door (editor save, data PUT, MCP edit) is refused with a message naming the door, and loading such a file reports the same door by name
+  3. Running `svg_to_map.py` on an Inkscape SVG produces doors that all have explicit ids and fixed positions
+  4. A door status, including BROKEN, is accepted or rejected the same way by the server, the app, the MCP tools and the Blender export, because they share one status list
+  5. The schema docs and janus-skills skill instructions describe only fixed-position doors; nothing tells an author to use `along`
+**Plans**: TBD
+**Reuses**: `doorNormalizer.ts` (becomes a validator that rejects `along`), the surgical text-patch builders in `deckplanYamlEdits.ts`, the door emission in `svg_to_map.py`, the existing door-status handling in `data_loader`, the MCP tools and the app.
+**Notes**: Pin explicit `id:` on every door as its own step before converting any `along` door. Without it, ids derive from list position (`a__b__index`) and door status is keyed by them, so a conversion would silently move state. Convert with before/after snapshots of `{x, y, width, rooms}` per door and count implicit 0.5 doors too. Relative doors today: cronus 82 of 92, campaign ship 12, somnus 14, patrol_gunboat 6, base_alpha 3. Keep the conversion re-runnable, because the live data directory on icarium is a separate copy (see Backlog 999.1). The door-status list needs one decision: BROKEN valid everywhere (research leans this way) or removed everywhere.
+
+### Phase 38: Scene Contract and 3D Generation
+**Goal**: Any deckplan without a model renders as a 3D ship generated in the browser (stacked decks, rooms of every shape, doors, hull), built on one headless-tested scene contract that Blender and the glb adapter later share.
+**Depends on**: Phase 37
+**Requirements**: GEN-01, GEN-02, GEN-03, GEN-04
+**Success Criteria** (what must be TRUE):
+  1. With the 3D toggle on, a deckplan that has no `model.glb` shows 3D deck plates, room floors, outlines and door markers for rect, chamfered, polygon-with-holes and circle rooms
+  2. A multi-deck ship shows its decks stacked at their levels with the configured spacing, and a deck that sets `rotation` appears rotated
+  3. A ship whose `model.yaml` has a `hull_profile` shows a hard-surface hull with nacelles that wraps every deck's floors, and a profile that would clip a floor is rejected with a clear message instead of rendering wrong
+  4. A map with no hull profile gets a default hull derived from its hull polygons
+**Plans**: TBD
+**Reuses**: Prototype from `feat/somnus-3d-model`: the `encounter_hologram` toggle is the flag surface (generated ships plug into it; `ShipHologram` keeps rendering glb models until Phase 44), `hologramStyle.ts`/`holoMaterial.ts` for styling, `tools/blender/hull_from_profile.py` as the reference for the TypeScript hull port (it stays authoritative for the `.blend` path), the reworked `model.yaml` schema. Existing `roomGeometry.ts`, `polygon2d.ts` and `hullNormalizer.ts` are kept.
+**Notes**: Build the pure layer first and test it without WebGL in Vitest: `scene/contract.ts` (grid-to-world transform `[x - cx, y - cy]`, deck floor `Y = (level - lowest) * deckSpacing`, node vocabulary, door-status enum), `buildSceneModel`, `geometryKey` fingerprint, polygon winding normalisation, circle tessellation constant, and area golden tests per shape kind. Then the generator (floors, rooms, walls, doors), then the hull as the last plan. Discussion items: whether a deck's `rotation` also rotates the hull (Blender ignores `rotation` today; define it once in the contract); profile-hull validation rules and parity with the Blender result need a spike. The hull port is the riskiest part and can be split into its own phase if discussion shows it is large.
+
+### Phase 39: 3D Encounter View (Camera, Fog, Doors, POIs)
+**Goal**: Players and the GM see the active deck of an encounter in 3D (top-down or orbit, rotated in 90° steps) with rooms revealing and hiding, door status, vents, POIs and blueprint linework, kept in sync over SSE, behind a feature flag. The player display comes first, then the GM tactical map.
+**Depends on**: Phase 38
+**Requirements**: VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, VIEW-08, DET-04
+**Success Criteria** (what must be TRUE):
+  1. The GM can switch the camera between top-down and orbit and rotate it in 90° steps, and every player display follows both changes
+  2. When the GM reveals a room it appears on player displays with the existing reveal timing, together with its blueprint detail linework, and hiding it removes it again; players never see hidden rooms, the GM sees them dimmed
+  3. Door status (LOCKED, DAMAGED, ...) is shown on every door, and the GM can change it from the 3D view with players seeing the change
+  4. Vents and POIs show in revealed rooms, and tapping a POI opens its popup
+  5. On a phone or tablet the view pans and zooms by touch, labels are readable at phone size, and it stays smooth on a mid-range phone
+**Plans**: TBD
+**UI hint**: yes
+**Reuses**: The `ShipHologram`/`ShipHologramView` renderer and the `encounter_hologram` toggle become the flagged renderer switch (2D stays the default until Phase 47). `scheduleReveal.ts` for reveal timing, `doorVisibility.ts` and `roomGeometry.ts` for rules, the unchanged wire fields (`encounter_projection`, rotation, room visibility) and SSE channels, so an authored `default_view` keeps applying on location change.
+**Notes**: Discussion items: whether drei `CameraControls` can swap between an orthographic top-down camera and a perspective orbit camera (unverified; fallback is keying the controls on mode); fog is client-side (decided; accepted risk AR-35-01 extends to 3D); iOS WebGL behaviour needs a device test; keep the view component independent of who owns the Canvas so Phase 41's context decision does not force a rewrite; phone budget (~150 draw calls, DPR cap 1.5 on coarse pointers, `frameloop="demand"`, `touch-action: none` on the canvas only). Start the 2D-to-3D parity checklist here; it becomes the gate in Phase 47.
+
+### Phase 40: 3D Encounter View (Tokens, Decks, Shafts)
+**Goal**: The 3D encounter view is complete: the GM places and moves tokens, switches decks with neighbouring decks shown as ghosts, shafts connect decks, and a reconnecting player display returns to the same state.
+**Depends on**: Phase 39
+**Requirements**: VIEW-06, VIEW-07, VIEW-09, TOKN-08, TOKN-09
+**Success Criteria** (what must be TRUE):
+  1. The GM can place, select and move tokens in 3D and players see each move live
+  2. Token status indicators and the token popup work in 3D
+  3. The GM can switch decks; neighbouring decks appear as non-interactive ghosts and player displays follow the switch
+  4. Ladder and elevator shafts appear as 3D columns between decks, and a player sees only what the existing fog-aware payload reveals
+  5. A player display that reloads or reconnects comes back to the same deck, camera mode and reveal state
+**Plans**: TBD
+**UI hint**: yes
+**Reuses**: The v3.0 payload fields (`adjacent_decks`, `deck_hulls`, `shaft_continuations`, `hidden_shaft_stops`), `shaftRules.ts` and the shared golden vectors, the hull-derived stack step, and the existing token placement and popup components and SSE token events.
+**Notes**: Open questions decided in this phase's discussion: (1) deck-switch style, either keep the validated 0.7 s slide look or use camera focus plus an opacity crossfade, with a reduced-motion cut either way (confirm with the GM); (2) token interaction model, drag versus click-to-move, using a ground-plane raycast with snap-to-cell, pick proxies of at least 44 px, and camera controls disabled during a drag. Carry D-21 forward (stack on the tactical map and player encounter terminal; BRIDGE ship maps stay single-deck) unless the discussion revisits it. Re-check the phone budget from Phase 39 with tokens and three decks loaded.
+
+### Phase 41: Map Surfaces on 3D
+**Goal**: The BRIDGE ship map, the ship STATUS tab and the GM map preview all use the 3D view, and several 3D surfaces on one page never exhaust WebGL contexts.
+**Depends on**: Phase 40
+**Requirements**: SURF-01, SURF-02, SURF-03, SURF-04
+**Success Criteria** (what must be TRUE):
+  1. The BRIDGE tab shows the ship map in 3D, and the GM's set-ship-location still moves it
+  2. The ship STATUS tab shows the 3D map behind its dual terminal panels, and the panels stay readable and usable
+  3. The GM map preview (side panel and thumbnails) shows the 3D view
+  4. With the encounter view, bridge, status and previews all in play on an iPad or phone, switching tabs and views repeatedly never leaves a blank or lost canvas
+**Plans**: TBD
+**UI hint**: yes
+**Reuses**: The Phase 39/40 view behind a single facade (`EncounterMapDisplay`), `MapPreview` as a thin wrapper, and the existing BRIDGE selection and set-ship-location flow.
+**Notes**: Open question decided in this phase's discussion: the WebGL context architecture, either one shared Canvas (drei `View`) or one Canvas per visible surface that calls `loseContext()` on unmount; never hide a Canvas with `display:none`. Needs a device test on an iPad and a phone. Extend the parity checklist with every surface migrated here.
+
+### Phase 42: Editor Preview on 3D
+**Goal**: GM authoring in the deckplan editor runs against a 3D top-down preview, and doors can be dragged along walls, with every edit still a surgical YAML text patch.
+**Depends on**: Phase 37, Phase 41
+**Requirements**: EDIT-07, EDIT-08
+**Success Criteria** (what must be TRUE):
+  1. Editing a deckplan in the editor updates a 3D top-down preview, and the deck tabs and click-to-jump still work
+  2. Dragging an existing POI or adding a new one in the preview changes only that POI's text in the YAML; comments and formatting elsewhere are untouched
+  3. Dragging a door along its wall in the preview writes the door's fixed position to the YAML as a surgical patch and the door stays on its wall
+**Plans**: TBD
+**UI hint**: yes
+**Reuses**: The `deckplanYamlEdits.ts` builders (`buildPositionEdit`, `buildAddPoiEdit`) plus a new `buildDoorPositionEdit`, the deck selector, click-to-jump, and the editor's private local camera mode.
+**Notes**: Picking in a top-down 3D view on touch hardware needs a prototype before planning. Door drag depends on Phase 37 (fixed positions only). Finish the parity checklist for the editor here.
+
+### Phase 43: Blender Authoring Pipeline
+**Goal**: A GM can build a detailed ship in Blender from a deckplan: import it into a `ship.blend`, shape the hull by hand, re-import after YAML changes without losing that work, and export a `model.glb` with the geometry written back into `deckplan.yaml`.
+**Depends on**: Phase 37, Phase 38
+**Requirements**: BLND-01, BLND-02, BLND-05
+**Success Criteria** (what must be TRUE):
+  1. The GM imports a deckplan into a `ship.blend`, hand-edits the hull and places an object, changes the deckplan, and re-imports; the YAML change appears and the hand-edited hull and the placed object are still there
+  2. Exporting the `.blend` produces `model.glb` and updates room, door and hull geometry in `deckplan.yaml`; a diff shows only geometry values changed (names, descriptions, POIs, comments and key order are untouched) and a second export with no edits produces no diff
+  3. A Blender build with validation errors stops with a non-zero exit and a clear message, and writes neither `model.glb` nor any YAML
+**Plans**: TBD
+**Reuses**: Prototype from `feat/somnus-3d-model`: `tools/blender/deckplan_to_blend.py`, `deckplan_to_json.mjs`, `export_ship.py`, `holo_lib.py`, `hull_from_profile.py` and `ship.sh`, reworked for stable object identity, a preserved hand-edited hull, a geometry stamp and loud failure. The preview renders under `tools/blender/renders/` are prototype output to regenerate.
+**Notes**: Runs against the local data directory in this phase; out-of-repo use is Phase 46. Open question decided in discussion: the write-back mechanism, either host Python with a fenced text splice (no Node needed on the GM machine) or a Node CST patch (`yaml` library) shared with the editor. The choice decides whether GM machines need Node. Both avoid `yaml.dump`. Write-back is limited to an allowlist (`rooms[].rects/polygon/circle/holes`, `doors[].position/width`, `hull`) using stable `janus_id` values, world-space transforms and 3-decimal quantisation. Interactive data stays out of the glb (explicit extras allowlist) because `/data/` serves `.glb` files without login. Blender exporter behaviour (extras, `--python-exit-code 1`, Blender 5.x Python) is only medium-confidence, so start with a test-export spike. `ship.blend` storage (server-side and gitignored is the current lean) and the dev-versus-server data copies need a decision here.
+
+### Phase 44: Ship Models in the 3D View
+**Goal**: A ship with a Blender-built model shows its hull, props and outlines in the 3D view while rooms, doors and fog still come from the YAML; the GM is warned when the model is out of date; the server accepts and serves models safely.
+**Depends on**: Phase 40, Phase 43
+**Requirements**: BLND-03, BLND-04, GEN-05, SKIL-03, SKIL-04
+**Success Criteria** (what must be TRUE):
+  1. A ship with a `model.glb` shows the Blender hull, props and outlines, while its rooms, doors and door states still follow the YAML
+  2. A generated ship and a Blender-built ship look and behave the same in one session: same styling, same fog, same deck dimming
+  3. After `deckplan.yaml` geometry changes without a re-export, the GM sees a stale-model warning; re-exporting clears it
+  4. The GM can upload a `.glb` or `.blend` for a ship; oversized files and wrong file types are rejected, the file lands in `data/ships/<slug>/`, and the `.blend` cannot be fetched from the public data URL
+  5. `.glb` files are served gzip-compressed, visibly smaller on the wire than the raw file
+**Plans**: TBD
+**UI hint**: yes
+**Reuses**: Prototype: `ShipHologram`'s extras walking becomes a `glbAdapter` that emits the Phase 38 contract nodes, plus the `model:` field, `.glb` serving, the location-cache fingerprint, and `hologramStyle`/`holoMaterial` as the one styling path.
+**Notes**: Rooms and doors always come from the YAML; the glb supplies hull shape, engines and outlines. The stale check compares the geometry stamp in the glb with the YAML fingerprint (the current `?v=<mtime>` is not enough); the GM-facing warning placement is undesigned and is settled here. Upload: multipart, streamed, size caps, magic-byte checks (`glTF`, `BLENDER`), external-URI rejection, 422 on a stamp mismatch, 409 when the deckplan changed under a write-back. Fix the `startswith` containment check in `serve_data_file` (`Path.is_relative_to`) because the new serving path inherits it, add `GZipMiddleware` and `nosniff`, and check the reverse-proxy body limit on icarium before relying on large uploads. Uploads keep the trusted-network model (decided) and the glb stays public (decided).
+
+### Phase 45: Scatter Props
+**Goal**: Props (chairs, consoles, computers) placed in Blender show up in the 3D view inside their rooms, visible to players only in revealed rooms, and a ship with a few hundred of them stays smooth on a phone.
+**Depends on**: Phase 43, Phase 44
+**Requirements**: PROP-01, PROP-02, PROP-03
+**Success Criteria** (what must be TRUE):
+  1. The GM places props in Blender, exports, and sees them in the 3D view inside the room where they were placed
+  2. A prop in a hidden room is invisible to players and appears with its room when the GM reveals it
+  3. A ship with a few hundred props pans, zooms and rotates smoothly on a mid-range phone
+**Plans**: TBD
+**Reuses**: The Phase 43 write-back and Blender scripts (a scatter tool is added), the Phase 44 glb adapter, and the Phase 39 room-reveal gating.
+**Notes**: Open question decided in discussion: prop storage. Research recommends prototypes in the glb and placements in the YAML (`props: [{type, pos, room_id, deck_id}]`, written back with the Phase 43 allowlist extended), because room membership inside a public glb leaks hidden rooms and the YAML gives reveal gating for free. Render with instancing and per-kind materials and cap textures at 512 px. A new YAML key changes the loader and the schema, so `docs/schemas/schema-encounters.md` is updated in the same commit.
+
+### Phase 46: Build Outside the Repo
+**Goal**: A GM with Blender and a janus-skills install (no janus-console checkout) can build a detailed ship end to end with `/janus-build-ship`.
+**Depends on**: Phase 44, Phase 45
+**Requirements**: SKIL-01, SKIL-02, SKIL-05
+**Success Criteria** (what must be TRUE):
+  1. On Windows, macOS or Linux with only Blender and a janus-skills install, the installer finds Blender and a self-test builds a sample ship
+  2. `/janus-build-ship` pulls the deckplan from the server, builds the ship, renders a preview image, uploads the `.glb`/`.blend` and writes the YAML back, and the ship then shows in 3D on the server
+  3. Changing the Blender scripts in janus-console updates the copies in janus-skills automatically, the way the schema docs already sync
+**Plans**: TBD
+**Reuses**: The `.github/workflows/sync-skills-schemas.yml` pattern, the janus-skills `install.sh` and skill layout, and the Phase 44 upload endpoint.
+**Notes**: The scene-spec the Blender scripts need is bundled with esbuild in CI (generated, not committed) rather than shipped as source. Add `install.ps1` (ASCII-only), Blender detection (`BLENDER` env var, PATH, per-OS install locations, WSL detection), a Blender version gate and a self-test fixture. The scripts carry a provenance file so a janus-skills copy can be traced to its janus-console commit. This phase has a human-verification gate on a machine without a janus-console checkout.
+
+### Phase 47: Retire the 2D Renderer
+**Goal**: One renderer remains. After a parity gate proves the 3D view covers everything the 2D renderer did, the SVG/iso renderer and the hologram toggle are deleted. This runs last so every earlier phase can be reverted on its own.
+**Depends on**: Phase 41, Phase 42, Phase 44
+**Requirements**: RETR-01, RETR-02
+**Success Criteria** (what must be TRUE):
+  1. Before any deletion, every item on the parity checklist (built up in Phases 39–42) works in 3D on desktop, an iPad and a phone
+  2. After the removal the GM console, player terminal, BRIDGE, STATUS, previews and editor all work, and the build, typecheck and tests pass with no reference to the deleted modules
+  3. The hologram toggle is gone and 3D is the only map view
+  4. A location's authored `default_view` selects the matching 3D camera preset when the location changes, and the schema docs describe it
+**Plans**: TBD
+**Notes**: Plan 1 is the parity gate and blocks the deletion plans. Candidates to delete (verify against the code at planning time): `EncounterMapRenderer`, `geometry/gridProjection.ts`, `mapView.ts`, `shaftGeometry.ts`, `useDeckStackMotion.ts`, `GhostDeckLayer`, `RoomsLayer`, `ShaftLayer`, `usePanZoom`, `svgCoordinates.ts` and their tests. Keep `roomGeometry.ts`, `shaftRules.ts`, `doorVisibility.ts`, `scheduleReveal.ts`, `hullNormalizer.ts`, `polygon2d.ts` and the `deckplanYamlEdits.ts` builders. The schema update for `default_view` follows the CLAUDE.md schema-sync rule.
+
 ## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only on Phases 37 and 38, so it can run in parallel with 39–42.
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -77,6 +252,17 @@ See `.planning/milestones/v3.0-ROADMAP.md` for full phase details.
 | 21–28.1 (see v2.0 archive) | v2.0 | 36/36 + ad-hoc 26 | ✓ Complete | 2026-06-12 |
 | 29, 31–36 (see v3.0 archive) | v3.0 | 52/52 | ✓ Complete | 2026-12-01 |
 | 30. AI Map Editing MCP Tools | (ad-interim) | 3/3 | ✓ Complete | 2026-06-06 |
+| 37. Fixed-Position Doors | v4.0 | 0/TBD | Not started | - |
+| 38. Scene Contract and 3D Generation | v4.0 | 0/TBD | Not started | - |
+| 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 0/TBD | Not started | - |
+| 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 0/TBD | Not started | - |
+| 41. Map Surfaces on 3D | v4.0 | 0/TBD | Not started | - |
+| 42. Editor Preview on 3D | v4.0 | 0/TBD | Not started | - |
+| 43. Blender Authoring Pipeline | v4.0 | 0/TBD | Not started | - |
+| 44. Ship Models in the 3D View | v4.0 | 0/TBD | Not started | - |
+| 45. Scatter Props | v4.0 | 0/TBD | Not started | - |
+| 46. Build Outside the Repo | v4.0 | 0/TBD | Not started | - |
+| 47. Retire the 2D Renderer | v4.0 | 0/TBD | Not started | - |
 
 ## Backlog
 

@@ -107,11 +107,55 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| DOOR-01 | Phase 37 | Pending |
+| DOOR-02 | Phase 37 | Pending |
+| DOOR-03 | Phase 37 | Pending |
+| DOOR-04 | Phase 37 | Pending |
+| DOOR-05 | Phase 37 | Pending |
+| GEN-01 | Phase 38 | Pending |
+| GEN-02 | Phase 38 | Pending |
+| GEN-03 | Phase 38 | Pending |
+| GEN-04 | Phase 38 | Pending |
+| GEN-05 | Phase 44 | Pending |
+| DET-04 | Phase 39 | Pending |
+| VIEW-01 | Phase 39 | Pending |
+| VIEW-02 | Phase 39 | Pending |
+| VIEW-03 | Phase 39 | Pending |
+| VIEW-04 | Phase 39 | Pending |
+| VIEW-05 | Phase 39 | Pending |
+| VIEW-06 | Phase 40 | Pending |
+| VIEW-07 | Phase 40 | Pending |
+| VIEW-08 | Phase 39 | Pending |
+| VIEW-09 | Phase 40 | Pending |
+| TOKN-08 | Phase 40 | Pending |
+| TOKN-09 | Phase 40 | Pending |
+| SURF-01 | Phase 41 | Pending |
+| SURF-02 | Phase 41 | Pending |
+| SURF-03 | Phase 41 | Pending |
+| SURF-04 | Phase 41 | Pending |
+| EDIT-07 | Phase 42 | Pending |
+| EDIT-08 | Phase 42 | Pending |
+| BLND-01 | Phase 43 | Pending |
+| BLND-02 | Phase 43 | Pending |
+| BLND-03 | Phase 44 | Pending |
+| BLND-04 | Phase 44 | Pending |
+| BLND-05 | Phase 43 | Pending |
+| PROP-01 | Phase 45 | Pending |
+| PROP-02 | Phase 45 | Pending |
+| PROP-03 | Phase 45 | Pending |
+| SKIL-01 | Phase 46 | Pending |
+| SKIL-02 | Phase 46 | Pending |
+| SKIL-03 | Phase 44 | Pending |
+| SKIL-04 | Phase 44 | Pending |
+| SKIL-05 | Phase 46 | Pending |
+| RETR-01 | Phase 47 | Pending |
+| RETR-02 | Phase 47 | Pending |
 
 **Coverage:**
 - v4.0 requirements: 43 total
-- Mapped to phases: 0 (roadmap pending)
+- Mapped to phases: 43 (Phases 37–47)
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-01*
-*Last updated: 2026-12-01 after initial definition*
+*Last updated: 2026-12-01 after roadmap creation (traceability filled)*

@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: 3D Ships & Encounters
 status: planning
-last_updated: "2026-12-01T17:39:54.862Z"
+last_updated: "2026-12-01T18:30:00.000Z"
 last_activity: 2026-12-01
 progress:
-  total_phases: 0
+  total_phases: 11
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,14 +20,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-01)
 
 **Core value:** Give the GM a single tool that enhances the tabletop experience with atmospheric digital interfaces without interrupting gameplay flow.
-**Current focus:** Planning next milestone (v3.0 Better Deckplans shipped 2026-12-01)
+**Current focus:** v4.0 3D Ships & Encounters — Phase 37: Fixed-Position Doors (roadmap defined, phases 37–47)
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-12-01 — Milestone v4.0 started
+Phase: 37 of 47 (Fixed-Position Doors) — v4.0 covers Phases 37–47 (11 phases)
+Plan: — (not yet planned)
+Status: Ready to plan
+Last activity: 2026-12-01 — v4.0 roadmap created (43/43 requirements mapped to Phases 37–47)
+
+Progress: [░░░░░░░░░░] 0% (0/11 phases)
 
 
 ## v1.0 Milestone Archive
@@ -55,6 +57,18 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full v1.0 decision log.
 - Phase 34 added (2026-10-14): GM-Controlled Projection and Iso Rotation — GM-broadcast top-down/iso mode, 90° iso rotation
 - Phase 35 added (2026-10-14): Stacked Deck View with Animated Transitions — semi-transparent stacked decks in iso, GSAP deck-switch animation
 - Phase 36 added (2026-11-15): Ladder and Elevator Shafts in Stacked Deck View — shaft columns between stacked decks where ladder/elevator POIs align (from the 35 ghost-depth prototype)
+- v4.0 roadmap created (2026-12-01): Phases 37–47 added — 37 Fixed-Position Doors, 38 Scene Contract and 3D Generation, 39–40 3D Encounter View (two halves), 41 Map Surfaces on 3D, 42 Editor Preview on 3D, 43 Blender Authoring Pipeline, 44 Ship Models in the 3D View, 45 Scatter Props, 46 Build Outside the Repo, 47 Retire the 2D Renderer. Blender track (43) needs only 37 + 38 and can run in parallel with 39–42; 44 joins both tracks; 47 runs last.
+
+### v4.0 Open Questions (decided in the named phase's discussion)
+
+- Phase 38: does a deck's `rotation` also rotate the hull (Blender ignores `rotation` today); profile-hull validation rules and parity with the Blender result (spike); hull port may split into its own phase
+- Phase 39: drei `CameraControls` swap between orthographic top-down and perspective orbit (fallback: key controls on mode); iOS WebGL device test
+- Phase 40: deck-switch style (validated 0.7 s slide vs camera focus plus crossfade; confirm with the GM); token interaction model (drag vs click-to-move)
+- Phase 41: WebGL context architecture (one shared Canvas via drei `View` vs one Canvas per visible surface with `loseContext()`)
+- Phase 43: write-back mechanism (host Python text splice vs Node CST patch); Blender exporter behaviour spike; `ship.blend` storage and dev-vs-server data copies
+- Phase 44: stale-model warning placement; reverse-proxy body limit on icarium
+- Phase 45: prop storage (YAML placements + glb prototypes recommended)
+- Decided at scoping (do not reopen): fog stays client-side (AR-35-01 extends to 3D and the public glb); uploads keep the trusted-network model with size caps and file-type checks; blueprint detail stays flat lines in 3D
 
 ## Deferred Items
 
@@ -120,9 +134,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-11-30T21:00:00.000Z
-Stopped at: Phase 36 complete — all phases complete
-Next step: /gsd-complete-milestone v3.0
+Last session: 2026-12-01T18:30:00.000Z
+Stopped at: v4.0 roadmap created (Phases 37–47, 43/43 requirements mapped)
+Next step: /gsd-discuss-phase 37
 
 ## Performance Metrics
 
@@ -186,7 +200,7 @@ Next step: /gsd-complete-milestone v3.0
 ## Operator Next Steps
 
 
-- Start the next milestone with /gsd-new-milestone
+- Discuss and plan the first v4.0 phase: /gsd-discuss-phase 37, then /gsd-plan-phase 37
 
 
 ## Decisions
