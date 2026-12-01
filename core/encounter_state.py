@@ -44,7 +44,9 @@ def toggle_room(room_id: str, visible: bool | None = None) -> tuple[bool, dict]:
 
 
 def set_room_visibility(visibility: dict) -> dict:
-    return _sync(encounter_room_visibility=visibility)
+    # A posted map carries no location key, so its owner is unknown: clear the owner in the
+    # same write that replaces the map and the ship-deck rule fails closed (WR-01, T-36-20).
+    return _sync(encounter_room_visibility=visibility, encounter_visibility_owner_slug='')
 
 
 # ---------------------------------------------------------------------------

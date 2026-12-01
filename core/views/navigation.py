@@ -67,6 +67,9 @@ def api_switch_view(request, data):
             # Collect all room IDs from all decks and set them to hidden
             all_room_ids = [r['id'] for deck in decks for r in deck.get('rooms', [])]
             update_kwargs['encounter_room_visibility'] = {rid: False for rid in all_room_ids}
+            # The map now holds THIS location's rooms; record the owner in the same write
+            # (a location without decks changes neither the map nor its owner, WR-01).
+            update_kwargs['encounter_visibility_owner_slug'] = new_location_slug
 
             # Set default deck level and ID
             default_deck = next((d for d in decks if d.get('default')), decks[0] if decks else None)

@@ -42,6 +42,10 @@ _DEFAULT_STATE: dict = {
     # clear location_slug, so it cannot detect a return to the same location
     # and the GM's live view would be reset on every return (D-16).
     'encounter_view_location_slug': '',
+    # Slug of the location whose room ids the flat `encounter_room_visibility` map
+    # currently holds. Internal only (not in the SSE payload); empty means unknown,
+    # and an unknown owner makes the ship-deck fields apply the map (fail closed).
+    'encounter_visibility_owner_slug': '',
     'encounter_tokens_by_location': {},
     'encounter_active_portraits': [],
 }

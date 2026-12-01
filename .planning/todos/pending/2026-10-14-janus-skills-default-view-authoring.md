@@ -7,6 +7,9 @@ files:
   - ../janus-skills/skills/janus-import-deckplan/SKILL.md
   - ../janus-skills/skills/janus-add-ship/SKILL.md
   - ../janus-skills/skills/janus-player-ship/SKILL.md
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
 ---
 
 ## Problem

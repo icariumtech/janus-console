@@ -45,6 +45,26 @@ Settled inputs from 36-CONTEXT.md, 36-RESEARCH.md and the Phase 35 UI-SPEC. Open
 
 ---
 
+## Amendments (2026-11-24, post-execution UAT)
+
+User-approved in UAT and recorded in 36-CONTEXT.md (D-09 amendment, D-13 amendment, D-23). They supersede or extend the rules named below; the original rules above and in the Shaft Geometry Contract are left as written.
+
+- **G2 and G3 are superseded by the prism rule (D-09 amendment).** The column is a solid iso prism: six vertices, clockwise from the upper end's top corner (upper top, upper right, lower right, lower bottom, lower left, upper left). Its vertical sides sit at the lower footprint's left and right corners; the lower end follows the lower edges to the bottom corner, the upper end the upper edges to the top corner. Active and ghost ends are identical, so the active-vertex rule and the activeness vertex shift no longer exist (activeness drives emphasis only).
+- **G1 and G10 are extended.** G1's width is the projected footprint width on the lower stop. G10's clip column keeps a flat edge at the virtual end (the outermost drawn plane's centre line) and uses the prism at its real end (five vertices). Every vertex still rides its own deck plane through the slide (D-14).
+- **The Definitions "Cell diamond" is the 1 by 1 case of the projected footprint (D-23).** A `shafts:` block entry gives a shaft a `{w, h}` size in grid cells (w along grid x, h along grid y of each deck, so deck rotation applies); no entry or an unusable size (not finite, zero, negative, boolean, over 20 cells) is 1 by 1. G4 and G5 caps follow the footprint. Stop centres still decide alignment, so size never changes validation.
+- **G9's note about the active icon changes.** The column no longer stops short of the active stop's icon: the translucent fill now covers it (user-accepted). Clicks still pass through (D-08) and the outline cap still draws on top (paint order: columns, then caps).
+- **Per-viewer table, player row (D-13 amendment).** A stop in a hidden room is sent whenever its shaft has at least one revealed stop, and is drawn like any other stop with its cap and no dim, with no POI icon or popup. The player wire never carries `room`.
+- **D-13 versus D-17 bullet.** Unchanged for POIs and for `current_deck`: shaft POIs of hidden rooms stay out of it (CONTEXT D-13 amendment "Wire for the active deck", user-approved 2026-11-28). Relaxed only for the stops of ghost decks, `shaft_continuations` and the active deck's `hidden_shaft_stops` geometry list.
+
+## Amendments (2026-11-29, UAT visual pass)
+
+User-approved in UAT ("much better", 2026-11-29). They supersede the rules named below; the original rules are left as written.
+
+- **G9 and D-06 are split by depth.** The `ShaftLayer` is mounted twice. The `below` part (columns whose upper end is on or below the active deck, caps on decks below it) is drawn just before the active deck's wrapper, inside the same keyed wrapper list, so the active deck's opaque floors cover it. The `above` part (everything else) stays after the stack wrappers, as before. A column that passes through the active deck with no stop there stays in the `above` part (known limit: its lower half is not occluded).
+- **The column is shaded as a glass box.** Over the prism silhouette each column draws a lit left face (kind colour, `SHAFT_LIT_OPACITY` 0.15), a shaded right face (black, `SHAFT_SHADE_OPACITY` 0.35), a top face (kind colour, `SHAFT_TOP_OPACITY` 0.2; none at a clip column's flat top), solid front edges (`SHAFT_EDGE_OPACITY` 0.7) and dashed back edges seen through it (`SHAFT_BACK_EDGE_OPACITY` 0.25, dash `3 3`), each a fraction of the column's own multiplier (emphasis, fade, dim). The faces use the lower footprint's left, bottom and right corners, so they ride the planes through a slide like the prism (D-14). Edge strokes use `DETAIL_STROKE_WIDTH`, non-scaling.
+
+---
+
 ## Spacing Scale
 
 Declared values (multiples of 4). This phase adds no map spacing. The editor warning strip uses:
@@ -103,6 +123,8 @@ Font sizes declared by this phase: 2 (11px and 12px). Both already exist in the 
 ## Shaft Geometry Contract
 
 Applies to the output of `geometry/shaftGeometry.ts`, as drawn by `renderer/ShaftLayer.tsx`. Each rule describes what the viewer sees. The numbers are starting values for UAT.
+
+**Amended 2026-11-24:** G2 and G3 are replaced by the solid prism rule, and G1, G9, G10 and the Cell diamond definition are extended. See the Amendments section dated 2026-11-24 (post-execution UAT), above.
 
 **Definitions.**
 - **Cell diamond.** The iso projection of one grid cell (`gx ± 0.5`, `gy ± 0.5`) of a stop's own deck, using that deck's `rotation` and `unit_size`. This is the same footprint the prototype used for its caps.

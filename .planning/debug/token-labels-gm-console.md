@@ -3,6 +3,10 @@ status: investigating
 trigger: "Investigate why token labels in the GM console map preview always show full name (instead of initial by default) and the text color is black (unreadable against dark background)."
 created: 2026-02-16T00:00:00Z
 updated: 2026-02-16T00:00:00Z
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  status: investigating
 ---
 
 ## Current Focus

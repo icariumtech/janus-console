@@ -11,6 +11,8 @@ import {
   TokenStatus,
   TokenImage,
   HullDef,
+  GhostPoi,
+  ShaftSize,
 } from '@/types/encounterMap';
 
 interface SwitchLevelResponse {
@@ -29,6 +31,9 @@ interface DeckWithRooms {
   rotation?: number;
   unit_size?: number;
   hull?: HullDef;
+  /** Shaft stops of this deck (Phase 36 D-16): the GM listing, every drawable stop with its `room`,
+   *  collision-filtered by the server. Always sent; `[]` for a stopless deck. */
+  poi?: GhostPoi[];
 }
 
 interface AllDecksResponse {
@@ -37,6 +42,10 @@ interface AllDecksResponse {
   decks: DeckWithRooms[];
   room_visibility: RoomVisibilityState;
   current_deck_id?: string;
+  /** Footprints of the drawable shafts with a non-default size (Phase 36 D-23): `{<shaft id>: {w, h}}`.
+   *  The GM listing, fog-free; the server always sends it (`{}` when none). Untrusted, so the stack
+   *  builder sanitises it. */
+  shaft_sizes?: Record<string, ShaftSize>;
 }
 
 interface ToggleRoomResponse {

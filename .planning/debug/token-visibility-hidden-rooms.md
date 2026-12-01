@@ -5,6 +5,10 @@ created: 2026-02-16T00:00:00Z
 updated: 2026-02-16T00:20:00Z
 symptoms_prefilled: true
 goal: find_root_cause_only
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  status: diagnosed
 ---
 
 ## Current Focus

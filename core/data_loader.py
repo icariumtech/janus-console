@@ -13,6 +13,7 @@ from pathlib import Path
 from datetime import datetime
 from typing import Callable, Dict, List, Any, Optional
 
+from core.encounter_shafts import log_shaft_issues, validate_shafts
 from core.encounter_view import DEFAULT_VIEW, normalize_default_view
 
 logger = logging.getLogger(__name__)
@@ -698,12 +699,14 @@ class DataLoader:
           - total_decks: len(decks)
           - default_view: {'projection': 'top-down'|'iso', 'rotation_offset': 0|90|180|270}
             (normalized per field; defaults to top-down / 0)
+          - shafts: the authored top-level `shafts:` block (shaft id to `{size: {w, h}}`, D-23) when it
+            is a mapping, else {}. Passed through as authored; consumers normalise each size.
 
         Replaces load_encounter_manifest() for locations using the new deckplan format.
         """
         deckplan_path = Path(location_dir) / 'deckplan.yaml'
         if not deckplan_path.exists():
-            return {'decks': [], 'hull': None, 'total_decks': 0, 'default_view': dict(DEFAULT_VIEW)}
+            return {'decks': [], 'hull': None, 'total_decks': 0, 'default_view': dict(DEFAULT_VIEW), 'shafts': {}}
 
         with open(deckplan_path) as f:
             data = yaml.safe_load(f)
@@ -712,11 +715,21 @@ class DataLoader:
         decks_sorted = sorted(decks, key=lambda d: d.get('level', 0))
         hull = data.get('hull', None)
 
+        # D-15 item 2: report shaft problems once per file version. Diagnostics only, so a
+        # failure here can never stop a deckplan from loading.
+        try:
+            issues = validate_shafts(decks_sorted, data.get('shafts'))['issues']
+            if issues:
+                log_shaft_issues(str(deckplan_path), deckplan_path.stat().st_mtime_ns, issues)
+        except (OSError, KeyError, TypeError, AttributeError, ValueError, ArithmeticError):
+            logger.debug("Shaft validation skipped for %s", deckplan_path, exc_info=True)
+
         return {
             'decks': decks_sorted,
             'hull': hull,
             'total_decks': len(decks_sorted),
             'default_view': normalize_default_view(data.get('default_view')),
+            'shafts': data['shafts'] if isinstance(data.get('shafts'), dict) else {},
         }
 
     def load_ship_status(self) -> Dict[str, Any]:

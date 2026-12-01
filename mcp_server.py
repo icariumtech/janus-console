@@ -210,8 +210,10 @@ async def edit_map_element(
       set:        dict of fields to deep-merge into the element. Works for any field —
                   rooms: description, label_offset ([dx,dy] grid cells), name, type;
                   doors: status (OPEN|CLOSED|LOCKED|SEALED|DAMAGED|BROKEN), type.
-      add_poi:    a POI to append to a ROOM (not a door): {icon, label?, type?, position?, description?}.
+      add_poi:    a POI to append to a ROOM (not a door): {icon, label?, type?, position?, description?, shaft?}.
                   icon is a lowercase icon name; type is item|objective|hazard|npc|player.
+                  shaft is an optional id linking ladder and elevator POIs on different decks; the stops
+                  must share the id and sit within 1 cell of each other.
       remove_poi: a POI label (str) or 0-based index (int) to remove from the room.
 
     POIs are addressed through their room (you never target a POI directly). Use plain ASCII in

@@ -113,6 +113,12 @@ matches by icon + position, which this phase replaces with an explicit id).
        revealed. POIs without `shaft` are unchanged.
     `location_data.map` fields (`current_deck`, `adjacent_decks`) keep the literal rule above
     and take no owner exception. The decision ID is unchanged.
+  - **Clarification (gap closure 36-11, no change to the decision):** the owner of the flat
+    map is now the explicit state key `encounter_visibility_owner_slug`, written by the view
+    switch that replaces the map. The room-visibility POST (`set_room_visibility`) replaces
+    the map without naming a location, so it clears the owner, and after one the ship-deck
+    fields follow the posted map (owner unknown, fail closed) until the next location switch
+    names an owner, which is stricter than accepted consequence 1 and never looser.
   - **Amendment under D-13 (user-approved 2026-11-23, public GM read paths):** the two
     unauthenticated encounter endpoints, `api_encounter_map_data` (single-deck map) and
     `api_encounter_all_decks` (all-decks listing), keep returning hidden-room shaft stops
@@ -120,6 +126,38 @@ matches by icon + position, which this phase replaces with an explicit id).
     hidden stops. This exposure is accepted under the Phase 35 D-17 deferral (threats T-36-07,
     T-36-21; test G7 pins the endpoint as unfiltered). D-13's "never sent to players" applies
     to the player SSE payload. Closing both public endpoints stays the deferred D-17 backlog item.
+  - **Amendment under D-13 (user-approved 2026-11-24, post-execution UAT, gap closure):** the
+    player view matches the GM view. If **at least one** of a shaft's stops is in a revealed
+    room, the **whole shaft** is drawn for players: every stop, including stops in hidden rooms
+    (user option A, not "only segments touching a revealed stop"). A shaft with no revealed
+    stop draws nothing and sends nothing, as before. Validity (alignment, kinds, duplicates) is
+    then judged over all the shaft's stops, the way the GM sees it. Colliding-room stops (D-22)
+    are still dropped. A hidden-end stop sends only `shaft`, `icon` and `position`, never `room`,
+    `label` or any other POI field. On the active deck it adds no POI icon and no popup. Only
+    the shaft geometry shows it. A player is not dimmed: the hidden end draws like any other
+    stop, **with its diamond cap**. The user will judge the cap in UAT and may drop it later.
+    Accepted disclosure: players learn that a revealed shaft reaches a deck, and where. The
+    hidden room itself stays fogged. This replaces the earlier "draws only between revealed
+    stops / fewer than 2 revealed → nothing" rule for players. It also relaxes the
+    `revealed_decks` gate used by the ghost stops and `shaft_continuations`.
+    **Wire for the active deck (user-approved 2026-11-28, gap-closure planning):** the
+    `current_deck` withholding is **not** relaxed. Shaft-bearing POIs of hidden rooms stay out
+    of `location_data.map.current_deck`. The hidden active-deck ends travel instead in a new key
+    `location_data.map.hidden_shaft_stops` (`[{shaft, icon, position}]`, only for shafts that
+    are drawn, absent when empty). This is stricter than relaxing `current_deck`, and the
+    client cannot draw a POI icon or popup for a hidden room by accident. Update T-36-01,
+    T-36-06, T-36-18 and T-36-19 in 36-SECURITY.md to match. The ship-deck owner rule (WR-01, T-36-20) is a separate fix and still applies.
+- **D-09 amendment (user-approved 2026-11-24, post-execution UAT, gap closure): the column
+  fills into the floor.** The column is drawn as a solid iso prism through the stop cells,
+  replacing UI-SPEC G2 and G3. Its vertical sides run to the cell diamond's left and right
+  corners. At the lower stop, its outline follows that diamond's two lower edges to the
+  bottom corner. At the upper stop, it follows the upper diamond's two upper edges to the top
+  corner. So the column fills the whole floor cell at each end, instead of stopping at the
+  active diamond's top corner or a ghost diamond's centre. The user accepts that the
+  translucent fill covers the active stop's POI icon. Clicks still pass through (D-08), and
+  the active outline cap still draws on top. The same shape applies to active and ghost ends
+  (consistency default, since the user did not ask for a difference), and to clip columns at
+  their real end. It must still stretch and move with the deck planes during the slide (D-14).
 - **D-14:** **Shafts ride the stack** during the ~700ms iso deck-switch slide (Phase 35 D-09).
   Columns stretch and move with the deck planes they connect, and their full/faint emphasis
   cross-fades as the active deck changes. `prefers-reduced-motion` gives a cut, and rapid
@@ -137,6 +175,42 @@ matches by icon + position, which this phase replaces with an explicit id).
 - **D-16:** **Mounts.** Shafts appear wherever the Phase 35 stack appears: the GM tactical
   map and the player encounter terminal. The BRIDGE ship maps stay single-deck (Phase 35
   D-21).
+- **D-23 (user-approved 2026-11-24, post-execution UAT, folded into gap closure): shafts
+  larger than 1x1.** Example use: a vehicle elevator.
+  - **Where the size lives.** An optional **top-level `shafts:` block** in `deckplan.yaml`,
+    a sibling of `decks:`. It maps a shaft id to `{size: {w, h}}`, in grid cells. The user
+    chose this over a per-stop field. Example:
+    ```yaml
+    shafts:
+      cargo_lift:
+        size: {w: 3, h: 2}
+    decks:
+    - id: cargo_deck
+      level: 1
+      rooms: [...]   # stop: {icon: elevator, shaft: cargo_lift, position: {x: 15, y: 8}}
+    ```
+  - **Shape.** Rectangles are allowed: `w` and `h` are independent. `w` runs along grid x,
+    `h` along grid y, in each deck's own grid, so deck rotation applies as it does to rooms.
+    A shaft with no entry, or with an unusable size, is drawn 1x1, so the size is opt-in and
+    every existing deckplan is unchanged. A size needs finite positive numbers, non-boolean,
+    with a sane upper cap on cells (planner picks the value, for DoS safety).
+  - **Stops and reach are unchanged.** Each stop's `position` is the footprint centre. A shaft
+    reaches exactly the decks that carry a stop with its id. D-04 pass-through still applies.
+    The alignment tolerance (D-03) still compares stop centres.
+  - **Drawing.** The D-09 prism amendment uses the footprint rectangle (projected
+    corners) instead of the single cell diamond. That covers the column silhouette, the caps
+    and the floor fill at each end.
+  - **Validation (D-15).** New warnings: a `shafts:` entry with an unusable size, and a
+    `shafts:` entry whose id has no stops. The warnings appear in all three places (repo test,
+    loader log, editor strip). Python and TypeScript stay mirrored, and the shared golden
+    vectors are extended.
+  - **Wire.** The size for each shaft drawn for a player rides in the player payload (sizes
+    only for shafts that are sent, no other fields). The GM path gets it from the all-decks
+    listing or map bundle.
+  - **Schema Sync.** Update `docs/schemas/schema-encounters.md` (the new block, an example and
+    pitfalls), the loader, and the janus-skills deckplan skills that write or copy
+    `deckplan.yaml`: keep the `shafts:` block verbatim. The campaign ship's existing 1x1
+    shafts need no change.
 
 ### Claude's Discretion
 - Exact misalignment tolerance (D-03), column width, cap size and the full/faint opacity

@@ -103,14 +103,61 @@
 
 ---
 
+## Milestone: v3.0 — Better Deckplans
+
+**Shipped:** 2026-12-01
+**Phases:** 7 in scope (29, 31–36) + Phase 30 out of scope | **Plans:** 52 (+3 for Phase 30)
+
+### What Was Built
+
+- Deckplan editor in the GM Console: live preview under Monaco, deck tabs, click-to-jump, and surgical POI drag/add patches. `deckplan.yaml` is now the only map format (Phase 29)
+- Blueprint detail: additive multi-polygon per-deck hulls and reveal-gated detail linework (31). `svg_to_map.py` gained circle rooms, per-deck hulls and Details layers (32)
+- True isometric projection (33), then GM-broadcast projection and 90° rotation with an authored `default_view` (34)
+- Stacked deck view with ±2 ghost decks and a 0.7 s GSAP slide (35); ladder and elevator shaft prisms across decks (36)
+
+### What Worked
+
+- Pure planners and models first, wiring second (`viewTransition`, `planDeckSwitch`, `planStackTween`, the shaft model). Renderer plans became thin wiring over well-tested pure code.
+- Shared golden vectors held the Python `validate_shafts` and the TypeScript `validateShafts` to the same output. GM editor warnings and server behaviour cannot drift.
+- Re-verifying an earlier phase after a later one changed its code paths caught real exposure. Phase 34 was re-run after Phase 35 and 13 UAT checks were re-confirmed on the new build.
+- The milestone audit's 3-source cross-check (VERIFICATION, SUMMARY, REQUIREMENTS) showed that the six "unchecked" EDIT requirements were a bookkeeping gap, not missing work.
+
+### What Was Inefficient
+
+- Scope grew inside phases. Phase 35 took 13 plans and Phase 36 took 19, of which 9 were gap closure, mostly from UAT-driven amendments (shaft occlusion, footprint size, the hidden-end player rule).
+- Phases 35 and 36 were added without REQ-IDs ("Requirements: TBD"), so their coverage is traceable only through decision IDs (D-xx, G-35-x), and some of those have no canonical definition.
+- REQUIREMENTS.md checkboxes for Phase 29 were never updated at phase close. The milestone close flagged them as incomplete five months later.
+- Nyquist validation and security review were not run for phases 29–33. They became standard only from Phase 34.
+- Code-review dispositions were left `open` instead of triaged, so 20+ warning and info items carried to milestone close.
+
+### Patterns Established
+
+- An encounter view-orientation pipeline: GM-owned broadcast state, read-only player mounts, and a private `local` mode for the editor preview.
+- A fog-aware payload: the server withholds hidden-room data, and the client re-sanitises with an allowlist of wire keys.
+- One GSAP timeline drives every moving layer (decks and shafts) through a `valuesAt` proxy, never separate competing tweens.
+- UAT amendments are recorded as dated decision amendments in CONTEXT/UI-SPEC rather than silently changing scope.
+
+### Key Lessons
+
+- Give every phase REQ-IDs when it is added to the roadmap, even mid-milestone, so the audit can trace it.
+- Tick requirement checkboxes in the phase-close commit, not at milestone close.
+- Triage code-review findings at phase close (fix, accept or defer). An `open` disposition is a debt marker that nobody owns.
+- An accepted security risk (AR-35-01, unauthenticated encounter endpoints) needs a backlog entry, or it is easy to forget.
+
+### Cost Observations
+
+- Model profile: budget, with a haiku integration checker; per-model mix not tracked
+- Sessions: not tracked
+- Notable: ~500 commits over ~178 days, ~6× v2.0's duration, driven by the depth of the iso, stack and shaft work rather than the number of phases
+
 ## Cross-Milestone Trends
 
-| Metric | v1.0 | v2.0 |
-|--------|------|------|
-| Duration | ~85 days | ~29 days |
-| Phases | 19 active | 8 + 1 inserted |
-| Plans | 49 | 28 |
-| Requirements | 51 | ~44 (per-phase, no REQUIREMENTS.md) |
-| Commits | 367 | ~287 |
-| Audit cycles | 2 | 1 |
-| Verification skipped, fixed retroactively | 5 phases (Phase 20) | 3 phases (Phase 28.1) |
+| Metric | v1.0 | v2.0 | v3.0 |
+|--------|------|------|------|
+| Duration | ~85 days | ~29 days | ~178 days |
+| Phases | 19 active | 8 + 1 inserted | 7 + 1 out of scope |
+| Plans | 49 | 28 | 52 |
+| Requirements | 51 | ~44 (per-phase, no REQUIREMENTS.md) | 20 (19 satisfied + 1 superseded) |
+| Commits | 367 | ~287 | ~500 |
+| Audit cycles | 2 | 1 | 1 |
+| Verification skipped, fixed retroactively | 5 phases (Phase 20) | 3 phases (Phase 28.1) | 0 (Nyquist/security not run for 29–33) |

@@ -138,7 +138,7 @@ export function EncounterView({
   // from the displayed map (committed with the bundle), not from activeView, so a deck
   // switch slides only once the new deck's geometry is on screen.
   const deckStack = useMemo(
-    () => (bundle ? buildGmDeckStack(bundle.allDecks, activeDeckIdOf(bundle.mapData)) : undefined),
+    () => (bundle ? buildGmDeckStack(bundle.allDecks, activeDeckIdOf(bundle.mapData), bundle.shaftSizes) : undefined),
     [bundle],
   );
 

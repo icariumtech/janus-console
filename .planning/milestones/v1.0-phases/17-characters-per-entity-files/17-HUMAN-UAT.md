@@ -4,6 +4,10 @@ phase: 17-characters-per-entity-files
 source: [17-VERIFICATION.md]
 started: 2026-04-18T00:00:00Z
 updated: 2026-04-18T00:00:00Z
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  gap_snapshot: "partial::scenarios=2"
 ---
 
 ## Current Test

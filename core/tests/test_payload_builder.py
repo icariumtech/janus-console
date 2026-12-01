@@ -9,21 +9,31 @@ handed (adding system_slug/parent_slug) — DataLoader.load_all_locations()
 must deep-copy on every read because of this, and this suite pins that
 mutation's shape so a future change can't silently break the cache contract.
 """
+import copy
+import json
+import shutil
+import tempfile
 from pathlib import Path
+import yaml
 from django.test import TestCase
 
+from core.data_loader import DataLoader
+from core.encounter_utils import normalize_deck_poi
+from core.encounter_shafts import GHOST_POI_KEYS, reset_shaft_warnings, ship_deck_visibility
 from core.payload_builder import PayloadBuilder
 
 
 class FakeLoader:
     """Minimal stand-in for DataLoader exposing only what PayloadBuilder uses."""
 
-    def __init__(self, data_dir: Path, npcs=None, deckplans=None, locations=None, location_paths=None):
+    def __init__(self, data_dir: Path, npcs=None, deckplans=None, locations=None, location_paths=None,
+                 ship_status=None):
         self.data_dir = data_dir
         self._npcs = npcs or []
         self._deckplans = deckplans or {}  # keyed by str(directory)
         self._locations = locations or {}  # keyed by slug
         self._location_paths = location_paths or {}  # keyed by slug
+        self._ship_status = ship_status  # the ship.yaml mapping, or None
 
     def load_npcs(self):
         return self._npcs
@@ -36,6 +46,9 @@ class FakeLoader:
 
     def get_location_path(self, slug):
         return self._location_paths.get(slug, [])
+
+    def load_ship_status(self):
+        return self._ship_status
 
 
 def _deckplan(deck_id='main_deck', default=True):
@@ -75,6 +88,11 @@ class BuildViewOrientationTests(TestCase):
     def test_internal_location_marker_is_never_exposed(self):
         response = self.builder.build({'encounter_view_location_slug': 'somnus'})
         self.assertNotIn('encounter_view_location_slug', response)
+
+    def test_internal_owner_key_is_never_exposed(self):
+        # Test O9 (T-36-23)
+        response = self.builder.build({'encounter_visibility_owner_slug': 'somnus'})
+        self.assertNotIn('encounter_visibility_owner_slug', response)
 
 
 class BuildBasicFieldsTests(TestCase):
@@ -282,7 +300,7 @@ def _six_deck_collision_plan():
     return {'name': 'Six', 'total_decks': 6, 'hull': None, 'decks': decks}
 
 
-GHOST_DECK_KEYS = {'id', 'name', 'level', 'rotation', 'unit_size', 'rooms', 'hull'}
+GHOST_DECK_KEYS = {'id', 'name', 'level', 'rotation', 'unit_size', 'rooms', 'hull', 'poi'}
 GHOST_ROOM_ALLOWED_KEYS = {'id', 'rects', 'circle', 'polygon', 'holes'}
 
 
@@ -818,3 +836,907 @@ class DeckHullsPayloadTests(TestCase):
         self.assertIn('adjacent_decks', map_data)
         self.assertNotIn('deck_hulls', map_data)
         self.assertEqual(map_data['current_deck_id'], 'middle')
+
+
+# ----------------------------------------------------------------------
+# Phase 36 (ladder and elevator shafts): ghost stops and hidden-room withholding
+# ----------------------------------------------------------------------
+
+# The player wire shape of one ghost stop (D-13): exactly these three keys. The client
+# Test C1 of the renderer suite mounts the same literal, so both halves share one shape.
+MAIN_LADDER_GHOST_STOP = {'shaft': 'main_ladder', 'icon': 'ladder', 'position': {'x': 2, 'y': 2}}
+GHOST_STOP_KEYS = {'shaft', 'icon', 'position'}
+
+
+def _ladder_room(room_id, shaft='main_ladder', position=None, **extra):
+    """A 4 by 4 room holding one room-level ladder POI that carries `shaft`."""
+    poi = {'icon': 'ladder', 'shaft': shaft, 'position': dict(position or {'x': 2, 'y': 2})}
+    poi.update(extra)
+    return {'id': room_id, 'rects': [{'x': 0, 'y': 0, 'w': 4, 'h': 4}], 'poi': [poi]}
+
+
+def _shaft_plan(**poi_extra):
+    """Two decks (lower = default, level 1; upper, level 2), one aligned main_ladder stop on each."""
+    return {
+        'name': 'Shaft Ship', 'total_decks': 2, 'hull': None,
+        'decks': [
+            {'id': 'lower', 'name': 'Lower', 'level': 1, 'default': True,
+             'rooms': [_ladder_room('lo_room')]},
+            {'id': 'upper', 'name': 'Upper', 'level': 2,
+             'rooms': [_ladder_room('up_room', **poi_extra)]},
+        ],
+    }
+
+
+def _three_shaft_plan():
+    """Three decks, one aligned main_ladder stop on each; lower is the default deck."""
+    return {
+        'name': 'Shaft Ship', 'total_decks': 3, 'hull': None,
+        'decks': [
+            {'id': 'lower', 'name': 'Lower', 'level': 1, 'default': True, 'rooms': [_ladder_room('lo_room')]},
+            {'id': 'middle', 'name': 'Middle', 'level': 2, 'rooms': [_ladder_room('mid_room')]},
+            {'id': 'upper', 'name': 'Upper', 'level': 3, 'rooms': [_ladder_room('up_room')]},
+        ],
+    }
+
+
+class _ShaftPayloadCase(TestCase):
+    """Shared harness: install a deckplan on the fake loader and build the ENCOUNTER payload."""
+
+    def setUp(self):
+        self.loader = FakeLoader(data_dir=Path('/nonexistent'))
+        self.builder = PayloadBuilder(self.loader)
+
+    def _response(self, plan, deck_id, visibility=None, slug='fixture'):
+        loc_dir = Path(f'/fake/{slug}')
+        self.loader._locations[slug] = {'type': 'ship', 'name': slug, 'directory': str(loc_dir)}
+        self.loader._deckplans[str(loc_dir)] = plan
+        return self.builder.build({
+            'view_type': 'ENCOUNTER',
+            'location_slug': slug,
+            'encounter_deck_id': deck_id,
+            'encounter_room_visibility': visibility if visibility is not None else {},
+        })
+
+    def _map(self, plan, deck_id, visibility=None, slug='fixture'):
+        return self._response(plan, deck_id, visibility, slug)['location_data']['map']
+
+    def _ghosts(self, plan, deck_id, visibility=None):
+        return {d['id']: d for d in self._map(plan, deck_id, visibility).get('adjacent_decks', [])}
+
+
+class GhostShaftPoiTests(_ShaftPayloadCase):
+    """adjacent_decks[].poi: allowlisted ladder and elevator stops, fog-filtered (D-01, D-13, T-36-01, T-36-02)."""
+
+    def test_authored_shaft_reaches_the_active_deck_and_the_neighbour_as_a_ghost_stop(self):
+        # Test S1 (tracer, server half)
+        map_data = self._map(_shaft_plan(), 'lower')
+        flagged = [p for p in map_data['current_deck']['poi'] if p.get('shaft') == 'main_ladder']
+        self.assertEqual(len(flagged), 1)
+        self.assertEqual(map_data['adjacent_decks'][0].get('poi'), [MAIN_LADDER_GHOST_STOP])
+
+    def test_a_poi_without_shaft_keeps_its_exact_key_set(self):
+        # Test S2
+        deck = {'id': 'd', 'rooms': [{
+            'id': 'r', 'rects': [{'x': 0, 'y': 0, 'w': 2, 'h': 2}],
+            'poi': [{'icon': 'terminal', 'label': 'Console'}],
+        }]}
+        entry = normalize_deck_poi(deck)['poi'][0]
+        self.assertEqual(set(entry), {'id', 'type', 'room', 'position', 'name', 'icon', 'status', 'description'})
+        self.assertNotIn('shaft', entry)
+
+    def test_ghost_rooms_still_never_carry_poi_and_the_deck_key_set_is_pinned(self):
+        # Test S3: `poi` joined the allowed ghost DECK keys; ghost ROOMS stay geometry only.
+        for ghost in self._ghosts(_shaft_plan(), 'lower').values():
+            self.assertTrue(set(ghost) <= GHOST_DECK_KEYS, set(ghost) - GHOST_DECK_KEYS)
+            self.assertIn('poi', ghost)
+            for room in ghost['rooms']:
+                self.assertNotIn('poi', room)
+
+    def test_a_hidden_stop_of_a_revealed_shaft_is_sent_as_geometry_only(self):
+        # Test P1 (T-36-01, D-13 amendment 2026-11-24): the shaft has revealed stops on lower and upper,
+        # so the whole shaft is sent and the hidden middle end rides as exactly {shaft, icon, position}.
+        plan = _three_shaft_plan()
+        hidden = self._ghosts(plan, 'lower', {'mid_room': False})
+        self.assertEqual(hidden['middle'].get('poi'), [MAIN_LADDER_GHOST_STOP])
+        self.assertEqual(set(hidden['middle']['poi'][0]), GHOST_STOP_KEYS)
+        self.assertNotIn('mid_room', json.dumps(hidden['middle']))
+        self.assertEqual(hidden['upper'].get('poi'), [MAIN_LADDER_GHOST_STOP])
+        for label, visibility in (('empty map', {}), ('explicit True', {'mid_room': True}),
+                                  ('key absent', {'unrelated_room': False})):
+            with self.subTest(label):
+                ghosts = self._ghosts(plan, 'lower', visibility)
+                self.assertEqual(ghosts['middle'].get('poi'), [MAIN_LADDER_GHOST_STOP])
+                self.assertEqual(ghosts['upper'].get('poi'), [MAIN_LADDER_GHOST_STOP])
+
+    def test_a_shaft_with_no_revealed_stop_sends_nothing_and_changes_no_byte(self):
+        # Test P1b (T-36-25): every room hidden, so no stop is revealed and the shaft is not sent at all.
+        plan = _three_shaft_plan()
+        everything = {'lo_room': False, 'mid_room': False, 'up_room': False}
+        response = self._response(plan, 'lower', everything)
+        for ghost in response['location_data']['map']['adjacent_decks']:
+            self.assertNotIn('poi', ghost)
+        self.assertNotIn('hidden_shaft_stops', response['location_data']['map'])
+        deleted = copy.deepcopy(plan)
+        for deck in deleted['decks']:
+            deck['rooms'][0]['poi'] = []
+        self.assertEqual(response, self._response(deleted, 'lower', everything))
+
+    def test_one_revealed_stop_sends_the_whole_shaft(self):
+        # Test P1c: only the active deck's own stop is revealed; both hidden ghost ends are still sent.
+        ghosts = self._ghosts(_three_shaft_plan(), 'lower', {'mid_room': False, 'up_room': False})
+        self.assertEqual(ghosts['middle'].get('poi'), [MAIN_LADDER_GHOST_STOP])
+        self.assertEqual(ghosts['upper'].get('poi'), [MAIN_LADDER_GHOST_STOP])
+
+    def test_a_ghost_stop_has_exactly_shaft_icon_and_position(self):
+        # Test P3 (T-36-02): authored extras never reach a player.
+        plan = _shaft_plan(
+            id='secret_poi_id', label='Secret Label', name='Secret Name', description='Secret Description',
+            status='secret_status', type='objective', room='up_room', zzz_probe='secret_probe',
+        )
+        stops = self._ghosts(plan, 'lower')['upper'].get('poi') or []
+        self.assertEqual(len(stops), 1)
+        self.assertEqual(set(stops[0]), GHOST_STOP_KEYS)
+        for secret in ('secret_poi_id', 'Secret Label', 'Secret Name', 'Secret Description',
+                       'secret_status', 'objective', 'secret_probe'):
+            self.assertNotIn(secret, json.dumps(stops))
+
+
+def _hidden_stop_plan():
+    """Active deck `lower` holds a hidden-able room `hid` with a shaft stop no other stop shares."""
+    hid = _ladder_room('hid', shaft='secret_lift', position={'x': 1, 'y': 1})
+    hid['poi'].append({'icon': 'terminal', 'label': 'Console'})
+    return {
+        'name': 'Fog Ship', 'total_decks': 2, 'hull': None,
+        'decks': [
+            {'id': 'lower', 'name': 'Lower', 'level': 1, 'default': True,
+             'rooms': [hid, {'id': 'open', 'rects': [{'x': 4, 'y': 0, 'w': 4, 'h': 4}]}]},
+            {'id': 'upper', 'name': 'Upper', 'level': 2, 'rooms': [_room('up_plain')]},
+        ],
+    }
+
+
+class ActiveDeckShaftFogTests(_ShaftPayloadCase):
+    """current_deck never carries a shaft-bearing POI of a hidden room (D-13, T-36-18); D-17 stays deferred."""
+
+    def _hid_room(self, map_data):
+        return next(r for r in map_data['current_deck']['rooms'] if r['id'] == 'hid')
+
+    def test_a_hidden_active_stop_is_withheld_everywhere_in_the_payload(self):
+        # Test A1
+        response = self._response(_hidden_stop_plan(), 'lower', {'hid': False})
+        map_data = response['location_data']['map']
+        self.assertEqual(
+            [p for p in map_data['current_deck']['poi'] if p.get('shaft') is not None and p.get('room') == 'hid'], [])
+        self.assertEqual([p for p in self._hid_room(map_data).get('poi', []) if p.get('shaft') is not None], [])
+        self.assertNotIn('secret_lift', json.dumps(response))
+
+    def test_a_revealed_active_stop_is_kept_unchanged(self):
+        # Test A2
+        deck = _hidden_stop_plan()['decks'][0]
+        expected = normalize_deck_poi(deck)
+        for label, visibility in (('empty map', {}), ('explicit True', {'hid': True}),
+                                  ('key absent', {'open': False})):
+            with self.subTest(label):
+                map_data = self._map(_hidden_stop_plan(), 'lower', visibility)
+                kept = [p for p in map_data['current_deck']['poi'] if p.get('shaft') == 'secret_lift']
+                self.assertEqual(len(kept), 1)
+                self.assertEqual(map_data['current_deck'], expected)
+                self.assertEqual(self._hid_room(map_data)['poi'], deck['rooms'][0]['poi'])
+
+    def test_other_hidden_room_pois_still_reach_players_d17_stays_deferred(self):
+        # Test A3
+        deck = _hidden_stop_plan()['decks'][0]
+        unfiltered = normalize_deck_poi(deck)
+        terminal = next(p for p in unfiltered['poi'] if p['icon'] == 'terminal')
+        map_data = self._map(_hidden_stop_plan(), 'lower', {'hid': False})
+        self.assertIn(terminal, map_data['current_deck']['poi'])
+        self.assertIn({'icon': 'terminal', 'label': 'Console'}, self._hid_room(map_data)['poi'])
+
+    def test_the_filter_is_copy_on_write_and_handles_top_level_pois(self):
+        # Test A4
+        plan = _hidden_stop_plan()
+        plan['decks'][0]['poi'] = [
+            {'id': 'top_secret', 'type': 'item', 'room': 'hid', 'icon': 'ladder', 'shaft': 'top_secret_lift',
+             'position': {'x': 1, 'y': 1}, 'name': 'Top Secret'},
+            {'id': 'top_open', 'type': 'item', 'icon': 'ladder', 'shaft': 'top_open_lift',
+             'position': {'x': 6, 'y': 1}, 'name': 'Top Open'},
+        ]
+        before = copy.deepcopy(plan)
+        response = self._response(plan, 'lower', {'hid': False})
+        self.assertEqual(plan, before)
+        pois = response['location_data']['map']['current_deck']['poi']
+        self.assertNotIn('top_secret', [p.get('id') for p in pois])
+        self.assertIn('top_open', [p.get('id') for p in pois])
+        self.assertNotIn('top_secret_lift', json.dumps(response))
+
+    def _secret_lift_plan(self, upper_x=1, upper_y=1):
+        """`lower` (active) hides `hid` with `secret_lift`; `upper` holds the revealed partner stop."""
+        plan = _hidden_stop_plan()
+        plan['decks'][1]['rooms'] = [_ladder_room('up_secret', shaft='secret_lift', position={'x': upper_x, 'y': upper_y})]
+        return plan
+
+    def test_a_hidden_active_end_of_a_drawn_shaft_travels_as_geometry_in_hidden_shaft_stops(self):
+        # Test A5 (T-36-18, D-13 wire for the active deck 2026-11-28)
+        response = self._response(self._secret_lift_plan(), 'lower', {'hid': False})
+        map_data = response['location_data']['map']
+        self.assertEqual(map_data['hidden_shaft_stops'], [
+            {'shaft': 'secret_lift', 'icon': 'ladder', 'position': {'x': 1, 'y': 1}}])
+        for entry in map_data['hidden_shaft_stops']:
+            self.assertEqual(set(entry), set(GHOST_POI_KEYS))
+        self.assertNotIn('hid', json.dumps(map_data['hidden_shaft_stops']))
+        self.assertEqual(
+            [p for p in map_data['current_deck']['poi'] if p.get('shaft') is not None and p.get('room') == 'hid'], [])
+        self.assertEqual([p for p in self._hid_room(map_data).get('poi', []) if p.get('shaft') is not None], [])
+
+    def test_hidden_shaft_stops_is_absent_unless_a_drawn_shaft_has_a_hidden_active_end(self):
+        # Test A6
+        def stops(plan, visibility):
+            return self._map(plan, 'lower', visibility).get('hidden_shaft_stops')
+
+        self.assertIsNone(stops(self._secret_lift_plan(), {}))  # no hidden stop
+        self.assertIsNone(stops(_hidden_stop_plan(), {'hid': False}))  # the shaft has no revealed stop (A1 plan)
+        self.assertIsNone(stops(self._secret_lift_plan(9, 9), {'hid': False}))  # the shaft is invalid
+        single = {'name': 'One', 'total_decks': 1, 'hull': None, 'decks': [
+            {'id': 'lower', 'name': 'Lower', 'level': 1, 'default': True, 'rooms': [
+                _ladder_room('hid', shaft='secret_lift', position={'x': 1, 'y': 1})]}]}
+        self.assertIsNone(stops(single, {'hid': False}))  # single deck location
+        colliding = self._secret_lift_plan()
+        colliding['decks'][1]['rooms'].append(_room('hid'))  # the id `hid` is shared with the upper deck
+        colliding['decks'].append({'id': 'top', 'name': 'Top', 'level': 3, 'rooms': [
+            _ladder_room('top_secret', shaft='secret_lift', position={'x': 1, 'y': 1})]})
+        self.assertIsNone(stops(colliding, {'hid': False}))  # a hidden colliding stop never travels
+        two = _hidden_stop_plan()
+        two['decks'][0]['rooms'] = [
+            _ladder_room('hid_b', shaft='b_lift', position={'x': 1, 'y': 1}),
+            _ladder_room('hid_a', shaft='a_lift', position={'x': 5, 'y': 1}),
+        ]
+        two['decks'][1]['rooms'] = [
+            _ladder_room('up_b', shaft='b_lift', position={'x': 1, 'y': 1}),
+            _ladder_room('up_a', shaft='a_lift', position={'x': 5, 'y': 1}),
+        ]
+        sent = stops(two, {'hid_b': False, 'hid_a': False})
+        self.assertEqual([s['shaft'] for s in sent], ['a_lift', 'b_lift'])  # sorted by shaft id
+
+    def test_the_ship_deck_fields_stay_strict_while_hidden_shaft_stops_carries_the_geometry(self):
+        # Test A7 (T-36-20): the encounter location is the campaign ship; the ship-deck rule is unchanged.
+        plan = self._secret_lift_plan()
+        response = _ship_encounter_response(self, plan, 'lower', {'hid': False})
+        self.assertEqual(response['location_data']['map']['hidden_shaft_stops'], [
+            {'shaft': 'secret_lift', 'icon': 'ladder', 'position': {'x': 1, 'y': 1}}])
+        for deck in (response['ship_deck_data']['current_deck'], response['ship_deck_all_decks']['lower']):
+            self.assertEqual([p for p in deck['poi'] if p.get('shaft') is not None and p.get('room') == 'hid'], [])
+            self.assertEqual([p for p in self._hid_room({'current_deck': deck}).get('poi', [])
+                              if p.get('shaft') is not None], [])
+
+
+# ----------------------------------------------------------------------
+# Phase 36 (task 3): the ship-deck fields never carry a hidden-room shaft stop
+# ----------------------------------------------------------------------
+
+def _ship_plan():
+    """The campaign ship deckplan: `hid` (shaft stop plus a plain terminal) and `open` on lower, `up` on upper."""
+    hid = _ladder_room('hid', shaft='secret_lift', position={'x': 1, 'y': 1})
+    hid['poi'].append({'icon': 'terminal', 'label': 'Console'})
+    open_room = _ladder_room('open', shaft='open_lift', position={'x': 5, 'y': 1})
+    open_room['rects'] = [{'x': 4, 'y': 0, 'w': 4, 'h': 4}]
+    return {
+        'name': 'Ship', 'total_decks': 2, 'hull': None,
+        'decks': [
+            {'id': 'lower', 'name': 'Lower', 'level': 1, 'default': True, 'rooms': [hid, open_room]},
+            {'id': 'upper', 'name': 'Upper', 'level': 2,
+             'rooms': [_ladder_room('up', shaft='open_lift', position={'x': 5, 'y': 1})]},
+        ],
+    }
+
+
+def _loader_with_ship_deck(test_case, ship_plan, ship_slug='', locations=None):
+    """A FakeLoader whose data dir holds `campaign/ship` (removed on cleanup) with `ship_plan` as its deckplan."""
+    data_dir = Path(tempfile.mkdtemp())
+    test_case.addCleanup(shutil.rmtree, data_dir, True)
+    ship_dir = data_dir / 'campaign' / 'ship'
+    ship_dir.mkdir(parents=True)
+    return FakeLoader(
+        data_dir=data_dir,
+        deckplans={str(ship_dir): ship_plan},
+        locations=locations,
+        ship_status={'slug': ship_slug} if ship_slug else None,
+    )
+
+
+SHIP_FIELDS = ('ship_deck_data', 'ship_deck_total_decks', 'ship_deck_all_decks')
+
+
+class ShipDeckShaftFogTests(TestCase):
+    """ship_deck_data / ship_deck_all_decks: hidden-room shaft stops withheld per request (D-13, T-36-20)."""
+
+    SHIP = 'uscss_test'
+    HIDDEN = {'hid': False}
+
+    def _builder(self, ship_slug=SHIP, locations=None):
+        self.loader = _loader_with_ship_deck(self, _ship_plan(), ship_slug, locations)
+        return PayloadBuilder(self.loader)
+
+    def _bridge(self, owner=SHIP, visibility=None):
+        state = {'view_type': 'BRIDGE', 'encounter_room_visibility': visibility if visibility is not None else {}}
+        if owner:
+            state['encounter_visibility_owner_slug'] = owner
+        return state
+
+    @staticmethod
+    def _ship_fields(response):
+        return {key: response[key] for key in SHIP_FIELDS}
+
+    @staticmethod
+    def _hid_room(deck):
+        return next(r for r in deck['rooms'] if r['id'] == 'hid')
+
+    def test_hidden_ship_stop_is_withheld_from_the_whole_response(self):
+        # Test H1 (T-36-20)
+        response = self._builder().build(self._bridge(visibility=self.HIDDEN))
+        self.assertNotIn('secret_lift', json.dumps(response))
+        current = response['ship_deck_data']['current_deck']
+        lower = response['ship_deck_all_decks']['lower']
+        for deck in (current, lower):
+            self.assertEqual([p for p in deck['poi'] if p.get('shaft') is not None and p.get('room') == 'hid'], [])
+            self.assertEqual([p for p in self._hid_room(deck)['poi'] if p.get('shaft') is not None], [])
+        self.assertIn('open_lift', [p.get('shaft') for p in current['poi']])
+        self.assertIn('open_lift', [p.get('shaft') for p in response['ship_deck_all_decks']['upper']['poi']])
+
+    def test_encounter_on_the_ship_filters_both_paths_consistently(self):
+        # Test H2: accepted consequence 2 of the D-13 amendment (the hid stop is absent from the ship data).
+        builder = self._builder(locations={self.SHIP: {'type': 'ship', 'name': 'Morrigan', 'directory': None}})
+        ship_dir = self.loader.data_dir / 'campaign' / 'ship'
+        self.loader._locations[self.SHIP]['directory'] = str(ship_dir)
+        response = builder.build({
+            'view_type': 'ENCOUNTER', 'location_slug': self.SHIP, 'encounter_deck_id': 'lower',
+            'encounter_room_visibility': self.HIDDEN,
+        })
+        self.assertIn('location_data', response)
+        self.assertNotIn('secret_lift', json.dumps(response))
+        map_pois = response['location_data']['map']['current_deck']['poi']
+        ship_pois = response['ship_deck_data']['current_deck']['poi']
+        self.assertIn('open_lift', [p.get('shaft') for p in map_pois])
+        self.assertIn('open_lift', [p.get('shaft') for p in ship_pois])
+
+    def test_revealed_stops_and_plain_pois_are_kept_unchanged(self):
+        # Test H3 (D-17 untouched)
+        baseline = self._ship_fields(self._builder().build(self._bridge()))
+        self.assertIn('secret_lift', json.dumps(baseline))
+        for label, visibility in (('empty map', {}), ('explicit True', {'hid': True}),
+                                  ('map without hid', {'nowhere': False})):
+            with self.subTest(label):
+                response = self._builder().build(self._bridge(visibility=visibility))
+                self.assertEqual(self._ship_fields(response), baseline)
+        terminal = {'icon': 'terminal', 'label': 'Console'}
+        response = self._builder().build(self._bridge(visibility=self.HIDDEN))
+        unfiltered_terminal = next(
+            p for p in baseline['ship_deck_data']['current_deck']['poi'] if p.get('icon') == 'terminal')
+        for deck in (response['ship_deck_data']['current_deck'], response['ship_deck_all_decks']['lower']):
+            self.assertIn(unfiltered_terminal, deck['poi'])
+            self.assertIn(terminal, self._hid_room(deck)['poi'])
+
+    def test_the_cached_ship_deck_is_never_mutated(self):
+        # Test H4
+        builder = self._builder()
+        builder.build(self._bridge())
+        snapshot = copy.deepcopy(builder._get_ship_deck())
+        builder.build(self._bridge(visibility=self.HIDDEN))
+        self.assertEqual(builder._get_ship_deck(), snapshot)
+        again = builder.build(self._bridge())
+        self.assertIn('secret_lift', json.dumps(self._ship_fields(again)))
+
+    def test_owner_rule_decides_whether_the_map_applies_to_the_ship(self):
+        # Test H5: the map applies when it belongs to the ship or its owner is unknown (fail closed).
+        ship, other = self.SHIP, 'demeter'
+        withheld = [
+            ('bridge view, owner is the ship', ship, self._bridge(ship, self.HIDDEN)),
+            ('encounter at the ship', ship, {'view_type': 'ENCOUNTER', 'location_slug': ship,
+                                            'encounter_visibility_owner_slug': ship,
+                                            'encounter_room_visibility': self.HIDDEN}),
+            ('owner unknown', ship, self._bridge(None, self.HIDDEN)),
+            ('ship slug unknown', '', self._bridge(other, self.HIDDEN)),
+            ('encounter at the ship, view marker elsewhere', ship, {
+                'view_type': 'ENCOUNTER', 'location_slug': ship, 'encounter_view_location_slug': other,
+                'encounter_visibility_owner_slug': ship, 'encounter_room_visibility': self.HIDDEN}),
+            ('encounter at a deckless location while the map is still the ship\'s', ship, {
+                'view_type': 'ENCOUNTER', 'location_slug': other, 'encounter_view_location_slug': other,
+                'encounter_visibility_owner_slug': ship, 'encounter_room_visibility': self.HIDDEN}),
+            ('encounter elsewhere, owner unknown', ship, {
+                'view_type': 'ENCOUNTER', 'location_slug': other, 'encounter_view_location_slug': other,
+                'encounter_room_visibility': self.HIDDEN}),
+        ]
+        kept = [
+            ('encounter at another location', ship, {'view_type': 'ENCOUNTER', 'location_slug': other,
+                                                     'encounter_visibility_owner_slug': other,
+                                                     'encounter_room_visibility': self.HIDDEN}),
+            ('bridge view, owner elsewhere', ship, self._bridge(other, self.HIDDEN)),
+        ]
+        for label, ship_slug, state in withheld:
+            with self.subTest('withheld: ' + label):
+                response = self._builder(ship_slug).build(state)
+                self.assertNotIn('secret_lift', json.dumps(self._ship_fields(response)))
+        for label, ship_slug, state in kept:
+            with self.subTest('kept: ' + label):
+                response = self._builder(ship_slug).build(state)
+                open_state = {**state, 'encounter_room_visibility': {}}
+                baseline = self._builder(ship_slug).build(open_state)
+                self.assertEqual(self._ship_fields(response), self._ship_fields(baseline))
+                self.assertIn('secret_lift', json.dumps(self._ship_fields(response)))
+
+    def test_hostile_owner_values_fail_closed(self):
+        # Test O10 (T-36-22)
+        ship, visibility = self.SHIP, self.HIDDEN
+        for bad in (None, 5, ['uscss_test'], {}, ''):
+            with self.subTest(owner=bad):
+                state = {'encounter_visibility_owner_slug': bad}
+                self.assertEqual(ship_deck_visibility(state, ship, visibility), visibility)
+        self.assertEqual(ship_deck_visibility({}, ship, visibility), visibility)
+        self.assertEqual(ship_deck_visibility({'encounter_visibility_owner_slug': ship}, ship, visibility), visibility)
+        self.assertEqual(ship_deck_visibility({'encounter_visibility_owner_slug': 'demeter'}, ship, visibility), {})
+        self.assertEqual(
+            ship_deck_visibility({'encounter_visibility_owner_slug': 'demeter'}, '', visibility), visibility)
+
+    def test_ship_slug_is_cached_and_a_failing_read_fails_closed(self):
+        # Test H6
+        builder = self._builder()
+        calls = {'n': 0}
+        original = self.loader.load_ship_status
+
+        def counting():
+            calls['n'] += 1
+            return original()
+
+        self.loader.load_ship_status = counting
+        state = self._bridge(visibility=self.HIDDEN)
+        builder.build(state)
+        builder.build(state)
+        self.assertEqual(calls['n'], 1)
+        builder.invalidate_stable_cache()
+        builder.build(state)
+        self.assertEqual(calls['n'], 2)
+
+        failing = self._builder()
+
+        def explode():
+            raise OSError('ship.yaml unreadable')
+
+        failing.build(self._bridge())  # warm the deck cache so only the slug read is under test
+        self.loader.load_ship_status = explode
+        failing.invalidate_stable_cache()
+        with self.assertLogs('core.payload_builder', level='WARNING'):
+            response = failing.build(self._bridge(visibility=self.HIDDEN))
+        self.assertNotIn('secret_lift', json.dumps(self._ship_fields(response)))
+
+
+# ----------------------------------------------------------------------
+# Phase 36 plan 03: revealed-stops gate and shaft_continuations (D-07, D-13)
+# ----------------------------------------------------------------------
+
+def _stop(shaft='S', x=2, y=2, icon='ladder', **extra):
+    """One room-level ladder POI entry carrying `shaft` at an explicit position."""
+    poi = {'icon': icon, 'shaft': shaft, 'position': {'x': x, 'y': y}}
+    poi.update(extra)
+    return poi
+
+
+def _stack_plan(stops=None, n=6, default=3, extra_rooms=None, hidden_rooms=False, deck_poi=None):
+    """
+    `n` decks d1..dN (levels 1..N), deck dI holding room rI (4 by 4) and, with `hidden_rooms`, a second
+    room hI. `stops` maps a deck number (room rI) or a `(deck number, room id)` pair to a list of POI
+    entries placed in that room; `extra_rooms` maps a deck number to extra plain room ids; `deck_poi`
+    maps a deck number to authored deck-level POI entries. `default` is the default deck number.
+    """
+    decks = []
+    for i in range(1, n + 1):
+        rooms = [{'id': f'r{i}', 'rects': [{'x': 0, 'y': 0, 'w': 4, 'h': 4}], 'poi': []}]
+        if hidden_rooms:
+            rooms.append({'id': f'h{i}', 'rects': [{'x': 10, 'y': 0, 'w': 4, 'h': 4}], 'poi': []})
+        for room_id in (extra_rooms or {}).get(i, []):
+            rooms.append({'id': room_id, 'rects': [{'x': 20, 'y': 0, 'w': 1, 'h': 1}], 'poi': []})
+        deck = {'id': f'd{i}', 'name': f'D{i}', 'level': i, 'default': i == default, 'rooms': rooms}
+        if deck_poi and i in deck_poi:
+            deck['poi'] = copy.deepcopy(deck_poi[i])
+        decks.append(deck)
+    for key, entries in (stops or {}).items():
+        deck_no, room_id = key if isinstance(key, tuple) else (key, f'r{key}')
+        room = next(r for r in decks[deck_no - 1]['rooms'] if r['id'] == room_id)
+        room['poi'].extend(copy.deepcopy(entries))
+    return {'name': 'Stack', 'total_decks': n, 'hull': None, 'decks': decks}
+
+
+def _loc_stops(shaft, decks, x=2, y=2):
+    """`{deck number: [stop]}` for one aligned stop of `shaft` on each listed deck number."""
+    return {d: [_stop(shaft, x, y)] for d in decks}
+
+
+def _merge_stops(*groups):
+    merged = {}
+    for group in groups:
+        for key, entries in group.items():
+            merged.setdefault(key, []).extend(entries)
+    return merged
+
+
+def _ship_encounter_response(test_case, plan, active, visibility, slug=ShipDeckShaftFogTests.SHIP):
+    """
+    The whole ENCOUNTER response at the campaign ship, where `plan` is BOTH the location deckplan and the
+    ship deckplan (the ship slug equals the location slug, so the owner rule applies the visibility map to
+    the ship-deck fields). Each call uses a fresh builder; the data directory is reused across calls on the
+    same test case so that two responses compare equal byte for byte.
+    """
+    loader = getattr(test_case, '_ship_loader', None)
+    if loader is None:
+        loader = test_case._ship_loader = _loader_with_ship_deck(test_case, plan, slug)
+    ship_dir = loader.data_dir / 'campaign' / 'ship'
+    loader._deckplans[str(ship_dir)] = copy.deepcopy(plan)
+    loader._locations[slug] = {'type': 'ship', 'name': 'Morrigan', 'directory': str(ship_dir)}
+    return copy.deepcopy(PayloadBuilder(loader).build({
+        'view_type': 'ENCOUNTER', 'location_slug': slug, 'encounter_deck_id': active,
+        'encounter_room_visibility': copy.deepcopy(visibility),
+    }))
+
+
+class ShaftContinuationPayloadTests(_ShaftPayloadCase):
+    """
+    location_data.map.shaft_continuations and the revealed-stops gate (D-07, D-13, T-36-06, T-36-19).
+
+    A shaft is drawable for a player when it is valid among the REVEALED stops, so a hidden stop of any
+    authoring shape can never suppress, alter or disclose anything the player receives.
+    """
+
+    def setUp(self):
+        super().setUp()
+        reset_shaft_warnings()
+
+    def _continuations(self, plan, active, visibility=None):
+        return self._map(plan, active, visibility).get('shaft_continuations')
+
+    def _stop_decks(self, plan, active, visibility=None):
+        """`{deck id: [shaft ids sent on its ghost]}` for the ghosts that carry a poi key."""
+        return {
+            deck_id: [s['shaft'] for s in ghost['poi']]
+            for deck_id, ghost in self._ghosts(plan, active, visibility).items() if 'poi' in ghost
+        }
+
+    def test_a_revealed_stop_beyond_the_top_of_the_window_signals_up(self):
+        # Test W1
+        plan = _stack_plan(_loc_stops('S', [3, 4, 6]))
+        map_data = self._map(plan, 'd3')
+        self.assertEqual(map_data['shaft_continuations'], [{'shaft': 'S', 'direction': 'up'}])
+
+    def test_no_continuation_when_the_far_stop_is_inside_the_window(self):
+        # Test W2
+        map_data = self._map(_stack_plan(_loc_stops('S', [3, 4, 6])), 'd4')
+        self.assertNotIn('shaft_continuations', map_data)
+
+    def test_a_revealed_stop_beyond_the_bottom_of_the_window_signals_down(self):
+        # Test W3
+        plan = _stack_plan(_loc_stops('T', [1, 4, 5]))
+        self.assertEqual(self._continuations(plan, 'd5'), [{'shaft': 'T', 'direction': 'down'}])
+
+    def test_no_entry_without_two_stops_in_the_window(self):
+        # Test W4
+        plan = _stack_plan(_loc_stops('U', [1, 2]))
+        self.assertIsNone(self._continuations(plan, 'd5'))
+
+    def test_a_hidden_beyond_stop_of_a_revealed_shaft_still_counts(self):
+        # Test W5 (T-36-06, D-13 amendment): S is revealed by d3 and d4, so the hidden d6 stop counts too.
+        plan = _stack_plan(_loc_stops('S', [3, 4, 6]))
+        response = self._response(plan, 'd3', {'r6': False})
+        self.assertEqual(response['location_data']['map']['shaft_continuations'], [{'shaft': 'S', 'direction': 'up'}])
+        self.assertNotIn('"r6"', json.dumps(response['location_data']))  # d6 is outside the window
+        self.assertEqual(self._continuations(plan, 'd3', {'r6': True}), [{'shaft': 'S', 'direction': 'up'}])
+
+    def test_a_hidden_in_window_stop_of_a_revealed_shaft_is_sent_as_geometry(self):
+        # Test W6 (T-36-06, D-13 amendment)
+        plan = _stack_plan(_loc_stops('S', [3, 4, 6]))
+        visibility = {'r4': False}
+        self.assertEqual(self._continuations(plan, 'd3', visibility), [{'shaft': 'S', 'direction': 'up'}])
+        stops = self._ghosts(plan, 'd3', visibility)['d4']['poi']
+        self.assertEqual(stops, [{'shaft': 'S', 'icon': 'ladder', 'position': {'x': 2, 'y': 2}}])
+        self.assertEqual(set(stops[0]), set(GHOST_POI_KEYS))
+
+    def test_a_colliding_beyond_stop_counts_as_absent(self):
+        # Test W7 (D-22)
+        plan = _stack_plan(_loc_stops('S', [3, 4, 6]), extra_rooms={1: ['r6']})
+        self.assertIsNone(self._continuations(plan, 'd3'))
+
+    def test_a_shaft_misaligned_among_the_revealed_stops_is_not_sent_at_all(self):
+        # Test W8
+        stops = _merge_stops(_loc_stops('S', [3, 4]), {6: [_stop('S', 9, 9)]})
+        plan = _stack_plan(stops)
+        map_data = self._map(plan, 'd3')
+        self.assertNotIn('shaft_continuations', map_data)
+        self.assertEqual(self._stop_decks(plan, 'd3'), {})
+
+    def test_a_hidden_misaligned_stop_invalidates_a_revealed_shaft_and_never_an_unrevealed_one(self):
+        """
+        Test W12 (T-36-19, T-36-20, T-36-25): validity is judged over ALL stops of a shaft that has a
+        revealed stop, exactly as the GM sees it, so a hidden misaligned d6 stop makes S undrawable for
+        players too. A hidden misaligned stop of a shaft with NO revealed stop changes no byte of the whole
+        response (ship_deck_data and ship_deck_all_decks included, not only location_data.map).
+        """
+        stops = _merge_stops(_loc_stops('S', [3, 4]), {6: [_stop('S', 9, 9)]})
+        with_stop = _ship_encounter_response(self, _stack_plan(stops), 'd3', {'r6': False})
+        self.assertEqual(self._sent_stops(with_stop), {})
+        self.assertNotIn('shaft_continuations', with_stop['location_data']['map'])
+        self.assertNotIn('hidden_shaft_stops', with_stop['location_data']['map'])
+
+        unrevealed = _merge_stops(_loc_stops('S', [4]), {6: [_stop('S', 9, 9)]})
+        plan, visibility = _stack_plan(unrevealed), {'r4': False, 'r6': False}
+        with_stop = _ship_encounter_response(self, plan, 'd3', visibility)
+        self.assertEqual(self._sent_stops(with_stop), {})
+        deleted = copy.deepcopy(plan)
+        deleted['decks'][3]['rooms'][0]['poi'] = []
+        deleted['decks'][5]['rooms'][0]['poi'] = []
+        self.assertEqual(with_stop, _ship_encounter_response(self, deleted, 'd3', visibility))
+
+    @staticmethod
+    def _sent_stops(response):
+        return {
+            ghost['id']: [s['shaft'] for s in ghost['poi']]
+            for ghost in response['location_data']['map'].get('adjacent_decks', []) if 'poi' in ghost
+        }
+
+    def test_a_hidden_stop_of_any_authoring_shape_follows_the_rule_on_the_whole_response(self):
+        """
+        Test W13 (T-36-19, T-36-20): six hidden-stop variants, each placed once on a ghost deck inside the
+        window and once on the active deck (in a hidden room of its own). A stop that makes a revealed shaft
+        invalid sends the shaft to nobody; a stop that is the only partner of one revealed stop makes the
+        shaft valid and is sent as three keys; a non-stop (numeric shaft value) changes no byte. In every
+        variant the `ship_deck_*` fields equal those of the deleted-stop response (the ship rule is unchanged).
+        """
+        elevator = _stop('S', 2, 2, icon='elevator')
+        variants = {
+            'misaligned': ('room', _stop('S', 9, 9), 'pair', 'invalid'),
+            'deck-level entry with a room and no position': (
+                'deck', {'id': 'deck_level', 'type': 'item', 'icon': 'ladder', 'shaft': 'S'}, 'pair', 'invalid'),
+            'second stop on a deck that has a revealed one': ('room', _stop('S', 2, 2), 'pair', 'invalid'),
+            'elevator icon on a ladder shaft': ('room', elevator, 'pair', 'invalid'),
+            'only partner of one revealed stop': ('room', _stop('S', 2, 2), 'lone', 'sent'),
+            'numeric shaft value': ('room', _stop(7, 2, 2), 'pair', 'ignored'),
+        }
+        for name, (where, entry, base, expected) in variants.items():
+            for placement, hidden_deck, revealed in (('ghost deck', 4, 3), ('active deck', 3, 4)):
+                with self.subTest(f'{name} / {placement}'):
+                    hidden_room = f'h{hidden_deck}'
+                    revealed_stops = _loc_stops('S', [3, 4] if base == 'pair' else [revealed])
+
+                    def plan_with(include):
+                        kwargs = {}
+                        stops = copy.deepcopy(revealed_stops)
+                        if where == 'room':
+                            stops[(hidden_deck, hidden_room)] = [copy.deepcopy(entry)] if include else []
+                        else:
+                            kwargs['deck_poi'] = {hidden_deck: [dict(entry, room=hidden_room)] if include else []}
+                        return _stack_plan(stops, hidden_rooms=True, **kwargs)
+
+                    visibility = {hidden_room: False}
+                    with_stop = _ship_encounter_response(self, plan_with(True), 'd3', visibility)
+                    deleted = _ship_encounter_response(self, plan_with(False), 'd3', visibility)
+                    for field in SHIP_FIELDS:
+                        self.assertEqual(with_stop[field], deleted[field])
+                    map_data = with_stop['location_data']['map']
+                    if expected == 'ignored':
+                        self.assertEqual(with_stop, deleted)
+                    elif expected == 'invalid':
+                        self.assertEqual(self._sent_stops(with_stop), {})
+                        self.assertNotIn('hidden_shaft_stops', map_data)
+                        self.assertNotIn('shaft_continuations', map_data)
+                    else:
+                        self.assertEqual(self._sent_stops(with_stop), {'d4': ['S']})
+                        for ghost in map_data['adjacent_decks']:
+                            for stop in ghost.get('poi', []):
+                                self.assertEqual(set(stop), set(GHOST_POI_KEYS))
+                        if placement == 'active deck':
+                            self.assertEqual(map_data['hidden_shaft_stops'], [
+                                {'shaft': 'S', 'icon': 'ladder', 'position': {'x': 2, 'y': 2}}])
+                        else:
+                            self.assertNotIn('hidden_shaft_stops', map_data)
+
+    def test_a_misaligned_stop_in_a_colliding_room_does_not_suppress_the_revealed_pair(self):
+        # Test W14 (D-22)
+        stops = _merge_stops(_loc_stops('S', [3, 4]), {(5, 'shared'): [_stop('S', 9, 9)]})
+        plan = _stack_plan(stops, extra_rooms={1: ['shared'], 5: ['shared']})
+        self.assertEqual(self._stop_decks(plan, 'd3'), {'d4': ['S']})
+        self.assertIsNone(self._continuations(plan, 'd3'))
+
+    def test_entries_are_sorted_have_exactly_two_keys_and_never_name_a_room(self):
+        # Test W9
+        stops = _merge_stops(_loc_stops('B', [4, 5, 8]), _loc_stops('A', [1, 4, 5, 8]))
+        plan = _stack_plan(stops, n=8)
+        map_data = self._map(plan, 'd4')
+        self.assertEqual(map_data['shaft_continuations'], [
+            {'shaft': 'A', 'direction': 'down'}, {'shaft': 'A', 'direction': 'up'},
+            {'shaft': 'B', 'direction': 'up'},
+        ])
+        for entry in map_data['shaft_continuations']:
+            self.assertEqual(set(entry), {'shaft', 'direction'})
+        self.assertNotIn('"room"', json.dumps(map_data['adjacent_decks']))
+
+    def test_the_key_is_absent_for_a_single_deck_location(self):
+        # Test W9 (single deck)
+        plan = _stack_plan({1: [_stop('S')]}, n=1, default=1)
+        map_data = self._map(plan, 'd1')
+        self.assertNotIn('adjacent_decks', map_data)
+        self.assertNotIn('shaft_continuations', map_data)
+
+    def test_a_malformed_neighbour_loses_only_its_own_poi_and_warns_once(self):
+        # Test W11 (T-36-08, the 36-01 pin P5)
+        plan = _stack_plan(_loc_stops('S', [3, 4, 5]))
+        plan['decks'][3]['rooms'][0]['rects'] = [{'y': 0, 'w': 4, 'h': 4}]  # a rect without x
+        with self.assertLogs('core.encounter_shafts', level='WARNING') as first:
+            ghosts = self._ghosts(plan, 'd3')
+        self.assertNotIn('poi', ghosts['d4'])
+        self.assertEqual([s['shaft'] for s in ghosts['d5']['poi']], ['S'])
+        self.assertEqual(len([r for r in first.records if 'd4' in r.getMessage()]), 1)
+        with self.assertNoLogs('core.encounter_shafts', level='WARNING'):
+            self._ghosts(plan, 'd3')
+
+
+# ----------------------------------------------------------------------
+# Phase 36 plan 14: shaft_sizes on the player wire (D-23, D-13)
+# ----------------------------------------------------------------------
+
+class _RealLoaderFake(FakeLoader):
+    """A FakeLoader whose `load_deckplan` is the REAL DataLoader reading a temporary directory."""
+
+    def __init__(self, data_dir, real):
+        super().__init__(data_dir=data_dir)
+        self._real = real
+
+    def load_deckplan(self, directory):
+        return self._real.load_deckplan(directory)
+
+
+class ShaftSizesTracerTests(TestCase):
+    """Test Z1 (the tracer): a `shafts:` entry in a real deckplan.yaml reaches the player payload."""
+
+    def test_an_authored_shaft_size_flows_from_the_yaml_file_to_the_player_wire(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+
+        def deck(deck_id, level, default):
+            return {
+                'id': deck_id, 'name': deck_id, 'level': level, 'default': default,
+                'rooms': [{
+                    'id': f'{deck_id}_room', 'rects': [{'x': 0, 'y': 0, 'w': 30, 'h': 20}],
+                    'poi': [{'icon': 'ladder', 'shaft': 'cargo_lift', 'position': {'x': 15, 'y': 8}}],
+                }],
+            }
+
+        with open(Path(tmp) / 'deckplan.yaml', 'w', encoding='utf-8') as fh:
+            yaml.safe_dump({
+                'shafts': {'cargo_lift': {'size': {'w': 3, 'h': 2}}},
+                'decks': [deck('lower', 1, True), deck('upper', 2, False)],
+            }, fh)
+        real = DataLoader(tmp)
+        self.assertEqual(real.load_deckplan(tmp)['shafts'], {'cargo_lift': {'size': {'w': 3, 'h': 2}}})
+        loader = _RealLoaderFake(Path(tmp), real)
+        loader._locations['fixture'] = {'type': 'ship', 'name': 'fixture', 'directory': tmp}
+        response = PayloadBuilder(loader).build({
+            'view_type': 'ENCOUNTER', 'location_slug': 'fixture', 'encounter_deck_id': 'lower',
+            'encounter_room_visibility': {},
+        })
+        self.assertEqual(response['location_data']['map']['shaft_sizes'], {'cargo_lift': {'w': 3, 'h': 2}})
+
+
+class ShaftSizesPayloadTests(_ShaftPayloadCase):
+    """Test Z2: `shaft_sizes` names only drawable, shown shafts with a usable non-default size (T-36-32, T-36-34)."""
+
+    SIZE = {'size': {'w': 3, 'h': 2}}
+
+    def setUp(self):
+        super().setUp()
+        reset_shaft_warnings()
+
+    def _sizes(self, shafts, stops=None, active='d3', visibility=None, **plan_kwargs):
+        plan = _stack_plan(stops if stops is not None else _loc_stops('S', [3, 4]), **plan_kwargs)
+        if shafts is not None:
+            plan['shafts'] = shafts
+        return self._map(plan, active, visibility).get('shaft_sizes')
+
+    def test_a_shaft_with_a_stop_in_the_window_lists_its_size(self):
+        self.assertEqual(self._sizes({'S': self.SIZE}), {'S': {'w': 3, 'h': 2}})
+
+    def test_the_cap_is_inclusive_and_rectangles_and_floats_pass(self):
+        for label, size, expected in (
+            ('cap', {'w': 20, 'h': 20}, {'w': 20, 'h': 20}),
+            ('thin', {'w': 20, 'h': 0.5}, {'w': 20, 'h': 0.5}),
+            ('float', {'w': 2.5, 'h': 1}, {'w': 2.5, 'h': 1}),
+        ):
+            with self.subTest(label):
+                self.assertEqual(self._sizes({'S': {'size': size}}), {'S': expected})
+
+    def test_a_shaft_whose_stops_all_lie_outside_the_window_is_absent(self):
+        stops = _merge_stops(_loc_stops('S', [1, 2]), _loc_stops('T', [7, 8]))
+        shafts = {'S': self.SIZE, 'T': self.SIZE}
+        # active d4 sends d2..d6: S has a stop on d2 (in), T has none in d2..d6.
+        self.assertEqual(self._sizes(shafts, stops, active='d4', n=8), {'S': {'w': 3, 'h': 2}})
+        # active d5 sends d3..d7: S has no stop in the window, T has d7.
+        self.assertEqual(self._sizes(shafts, stops, active='d5', n=8), {'T': {'w': 3, 'h': 2}})
+        # active d1 sends d1..d3: neither shaft has a stop there.
+        self.assertIsNone(self._sizes({'T': self.SIZE}, _loc_stops('T', [6, 7]), active='d1', n=8))
+
+    def test_a_shaft_with_no_revealed_stop_is_absent_but_one_revealed_stop_lists_it(self):
+        stops = {(3, 'h3'): [_stop('S')], (4, 'h4'): [_stop('S')]}
+        both_hidden = {'h3': False, 'h4': False}
+        self.assertIsNone(self._sizes({'S': self.SIZE}, stops, visibility=both_hidden, hidden_rooms=True))
+        only_active_hidden = {'h3': False}
+        self.assertEqual(
+            self._sizes({'S': self.SIZE}, {(3, 'h3'): [_stop('S')], 4: [_stop('S')]},
+                        visibility=only_active_hidden, hidden_rooms=True),
+            {'S': {'w': 3, 'h': 2}})
+
+    def test_a_default_unusable_or_stopless_entry_is_omitted(self):
+        for label, entry in (
+            ('1 by 1', {'size': {'w': 1, 'h': 1}}),
+            ('1.0 by 1.0', {'size': {'w': 1.0, 'h': 1.0}}),
+            ('zero', {'size': {'w': 0, 'h': 2}}),
+            ('negative', {'size': {'w': -1, 'h': 2}}),
+            ('nan', {'size': {'w': float('nan'), 'h': 2}}),
+            ('infinity', {'size': {'w': float('inf'), 'h': 2}}),
+            ('huge int', {'size': {'w': 10 ** 400, 'h': 2}}),
+            ('boolean', {'size': {'w': True, 'h': 2}}),
+            ('string', {'size': {'w': '3', 'h': 2}}),
+            ('null', {'size': {'w': None, 'h': 2}}),
+            ('over the cap', {'size': {'w': 20.0001, 'h': 2}}),
+            ('missing h', {'size': {'w': 3}}),
+            ('missing w', {'size': {'h': 3}}),
+            ('missing size', {}),
+            ('size is a list', {'size': [3, 2]}),
+            ('size is a string', {'size': '3x2'}),
+            ('entry is a list', [3, 2]),
+            ('entry is a string', '3x2'),
+            ('entry is null', None),
+        ):
+            with self.subTest(label):
+                self.assertIsNone(self._sizes({'S': entry}))
+        self.assertIsNone(self._sizes({'ghost_only': self.SIZE}))
+
+    def test_a_good_entry_survives_next_to_a_bad_one(self):
+        stops = _merge_stops(_loc_stops('S', [3, 4]), _loc_stops('T', [3, 4], x=9))
+        self.assertEqual(
+            self._sizes({'S': {'size': {'w': 0, 'h': 2}}, 'T': self.SIZE}, stops),
+            {'T': {'w': 3, 'h': 2}})
+
+    def test_extra_keys_are_ignored_and_every_entry_has_exactly_w_and_h(self):
+        entry = {'size': {'w': 3, 'h': 2, 'depth': 9, 'zzz_probe': 'secret'}, 'label': 'secret_label'}
+        sizes = self._sizes({'S': entry})
+        self.assertEqual(sizes, {'S': {'w': 3, 'h': 2}})
+        self.assertEqual(set(sizes['S']), {'w', 'h'})
+        self.assertNotIn('secret', json.dumps(sizes))
+
+    def test_a_hostile_block_gives_no_key_and_no_exception(self):
+        for label, block in (
+            ('list', [{'S': self.SIZE}]),
+            ('string', 'S'),
+            ('number', 7),
+            ('null', None),
+            ('empty', {}),
+            ('empty id', {'': self.SIZE}),
+            ('non-string key', {7: self.SIZE, None: self.SIZE, ('a', 'b'): self.SIZE}),
+            ('nested lists', {'S': {'size': {'w': [[[3]]], 'h': [2]}}}),
+            ('huge ints', {'S': {'size': {'w': 10 ** 9999, 'h': -10 ** 9999}}}),
+        ):
+            with self.subTest(label):
+                self.assertIsNone(self._sizes(block))
+
+    def test_the_key_is_absent_without_a_block_and_for_a_single_deck_location(self):
+        self.assertIsNone(self._sizes(None))
+        plan = _stack_plan({1: [_stop('S')]}, n=1, default=1)
+        plan['shafts'] = {'S': self.SIZE}
+        self.assertNotIn('shaft_sizes', self._map(plan, 'd1'))
+
+    def test_an_invalid_shaft_is_absent(self):
+        stops = {3: [_stop('S', 2, 2)], 4: [_stop('S', 9, 9)]}  # misaligned
+        self.assertIsNone(self._sizes({'S': self.SIZE}, stops))
+
+    def test_the_ship_deck_fields_never_carry_the_key(self):
+        plan = _stack_plan(_loc_stops('S', [3, 4]))
+        plan['shafts'] = {'S': self.SIZE}
+        response = _ship_encounter_response(self, plan, 'd3', {})
+        self.assertEqual(response['location_data']['map']['shaft_sizes'], {'S': {'w': 3, 'h': 2}})
+        for field in SHIP_FIELDS:
+            self.assertNotIn('shaft_sizes', json.dumps(response[field]))

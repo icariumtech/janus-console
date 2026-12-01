@@ -8,10 +8,12 @@ import {
   ghostOpacity,
   planStackTween,
   restValues,
+  sanitizeShaftSizes,
   slotOffsetY,
   stackLayers,
   stackMarginMultiplier,
   stackStepY,
+  valuesAt,
   verticalClearance,
   type LayerValues,
   type StackLayer,
@@ -523,6 +525,177 @@ describe('deckStackFromPayload', () => {
       expect(deckStackFromPayload(payload({ adjacent_decks: [], deck_hulls: entries() }), 1)).toBeUndefined();
     });
   });
+
+  describe('shaft_continuations (Phase 36, D-07)', () => {
+    const withContinuations = (shaft_continuations: unknown) =>
+      deckStackFromPayload(payload({ shaft_continuations: shaft_continuations as MultiDeckMapData['shaft_continuations'] }), 1);
+
+    it('Test K1: maps the list into shaftContinuations, as new objects', () => {
+      const list = [
+        { shaft: 'S', direction: 'up' },
+        { shaft: 'T', direction: 'down' },
+      ] as const;
+      const map = payload({ shaft_continuations: list.map((e) => ({ ...e })) });
+      const stack = deckStackFromPayload(map, 1);
+      expect(stack?.shaftContinuations).toEqual(list);
+      expect(stack?.shaftContinuations?.[0]).not.toBe(map.shaft_continuations?.[0]);
+    });
+
+    it('Test K2: leaves shaftContinuations off when the list is absent, empty or not an array', () => {
+      for (const stack of [withContinuations(undefined), withContinuations([]), withContinuations('up'), withContinuations({})]) {
+        expect(stack).toBeDefined();
+        expect(stack && 'shaftContinuations' in stack).toBe(false);
+      }
+    });
+
+    it('Test K3: drops malformed entries, keeps the rest and never mutates the payload', () => {
+      const junk = [
+        null,
+        'S',
+        7,
+        { shaft: '', direction: 'up' },
+        { shaft: 5, direction: 'up' },
+        { shaft: 'S', direction: 'left' },
+        { shaft: 'S' },
+        { shaft: 'S', direction: 'up', extra: 'planted' },
+        { shaft: 'T', direction: 'down' },
+      ];
+      const map = payload({ shaft_continuations: junk as unknown as MultiDeckMapData['shaft_continuations'] });
+      const before = JSON.parse(JSON.stringify(map));
+      const stack = deckStackFromPayload(map, 1);
+      expect(stack?.shaftContinuations).toEqual([
+        { shaft: 'S', direction: 'up' },
+        { shaft: 'T', direction: 'down' },
+      ]);
+      expect(Object.keys(stack?.shaftContinuations?.[0] ?? {}).sort()).toEqual(['direction', 'shaft']);
+      expect(JSON.parse(JSON.stringify(map))).toEqual(before);
+      expect('shaftContinuations' in withContinuations([null, { shaft: '', direction: 'up' }])!).toBe(false);
+    });
+  });
+
+  describe('hidden_shaft_stops (Phase 36, D-13 amendment)', () => {
+    const withHidden = (hidden_shaft_stops: unknown) =>
+      deckStackFromPayload(payload({ hidden_shaft_stops: hidden_shaft_stops as MultiDeckMapData['hidden_shaft_stops'] }), 1);
+    const good = () => ({ shaft: 'S', icon: 'ladder', position: { x: 2, y: 3 } });
+
+    it('Test H2: rebuilds each entry to exactly shaft, icon and position, as new objects', () => {
+      const planted = {
+        ...good(),
+        label: 'L',
+        name: 'N',
+        description: 'D',
+        status: 'open',
+        id: 'i',
+        type: 'item',
+        zzz_probe: 1,
+        position: { x: 2, y: 3, extra: 'p' },
+      };
+      const map = payload({ hidden_shaft_stops: [planted] as unknown as MultiDeckMapData['hidden_shaft_stops'] });
+      const before = JSON.parse(JSON.stringify(map));
+      const stack = deckStackFromPayload(map, 1);
+      expect(stack?.hiddenActiveStops).toEqual([good()]);
+      expect(Object.keys(stack?.hiddenActiveStops?.[0] ?? {}).sort()).toEqual(['icon', 'position', 'shaft']);
+      expect(Object.keys(stack?.hiddenActiveStops?.[0]?.position ?? {}).sort()).toEqual(['x', 'y']);
+      expect(JSON.parse(JSON.stringify(map))).toEqual(before);
+      // Shares no object with the payload.
+      const entry = stack?.hiddenActiveStops?.[0];
+      expect(entry).not.toBe(planted);
+      expect(entry?.position).not.toBe(planted.position);
+      (entry as { shaft: string }).shaft = 'changed';
+      (entry?.position as { x: number }).x = 99;
+      expect(JSON.parse(JSON.stringify(map))).toEqual(before);
+    });
+
+    it('Test H2: drops an entry with a room key, however harmless it looks', () => {
+      const stack = withHidden([{ ...good(), room: 'r1' }, { ...good(), shaft: 'T' }, { ...good(), shaft: 'U', room: undefined }]);
+      expect(stack?.hiddenActiveStops?.map((e) => e.shaft)).toEqual(['T']);
+    });
+
+    it('Test H2: drops unusable entries and keeps the usable ones', () => {
+      const junk = [
+        null,
+        7,
+        'S',
+        [],
+        { ...good(), shaft: '' },
+        { ...good(), shaft: 5 },
+        { ...good(), icon: 5 },
+        { shaft: 'S', position: { x: 1, y: 1 } },
+        { shaft: 'S', icon: 'ladder' },
+        { ...good(), position: null },
+        { ...good(), position: [1, 2] },
+        { ...good(), position: { x: NaN, y: 1 } },
+        { ...good(), position: { x: 1, y: Infinity } },
+        { ...good(), position: { x: true, y: 1 } },
+        { ...good(), position: { x: '1', y: 1 } },
+        { ...good(), position: { x: 1 } },
+        { ...good(), shaft: 'KEEP' },
+      ];
+      expect(withHidden(junk)?.hiddenActiveStops).toEqual([{ ...good(), shaft: 'KEEP' }]);
+    });
+
+    it('Test H2: gives no hiddenActiveStops for a non-array, an empty list or an all-bad list', () => {
+      const bad = [undefined, 'S', {}, null, 4, [], [null, { ...good(), room: 'r' }]];
+      for (const value of bad) {
+        const stack = withHidden(value);
+        expect(stack).toBeDefined();
+        expect(stack && 'hiddenActiveStops' in stack).toBe(false);
+      }
+    });
+  });
+
+  describe('shaft_sizes (Phase 36, D-23)', () => {
+    const withSizes = (shaft_sizes: unknown) =>
+      deckStackFromPayload(payload({ shaft_sizes: shaft_sizes as MultiDeckMapData['shaft_sizes'] }), 1);
+
+    it('Test H5: reads sizes through deckStackFromPayload and sanitizeShaftSizes as new objects', () => {
+      const raw = { S: { w: 3, h: 2 } };
+      const map = payload({ shaft_sizes: raw });
+      const stack = deckStackFromPayload(map, 1);
+      expect(stack?.shaftSizes).toEqual({ S: { w: 3, h: 2 } });
+      expect(stack?.shaftSizes?.S).not.toBe(raw.S);
+      expect(sanitizeShaftSizes(raw)).toEqual({ S: { w: 3, h: 2 } });
+      expect(sanitizeShaftSizes(raw)?.S).not.toBe(raw.S);
+    });
+
+    it('Test H5: drops unusable entries, keeps usable siblings', () => {
+      const raw = {
+        zero: { w: 0, h: 1 },
+        neg: { w: -1, h: 1 },
+        nan: { w: NaN, h: 1 },
+        big: { w: 20.5, h: 1 },
+        bool: { w: true, h: 1 },
+        str: { w: '3', h: 1 },
+        nil: null,
+        half: { w: 3 },
+        arr: [3, 2],
+        ok: { w: 2, h: 5, extra: 'x' },
+      };
+      expect(sanitizeShaftSizes(raw)).toEqual({ ok: { w: 2, h: 5 } });
+      expect(withSizes(raw)?.shaftSizes).toEqual({ ok: { w: 2, h: 5 } });
+    });
+
+    it('Test H5: gives no shaftSizes for a non-object, an empty map or only unusable entries', () => {
+      for (const value of [[{ w: 3, h: 2 }], 'S', null, 4, undefined, {}, { a: { w: 0, h: 0 }, b: null }]) {
+        expect(sanitizeShaftSizes(value)).toBeUndefined();
+        const stack = withSizes(value);
+        expect(stack).toBeDefined();
+        expect(stack && 'shaftSizes' in stack).toBe(false);
+      }
+    });
+
+    it('Test H5: ids such as __proto__ and constructor stay ordinary and nothing is polluted', () => {
+      const raw = JSON.parse('{"__proto__": {"w": 2, "h": 2}, "constructor": {"w": 3, "h": 1}, "S": {"w": 1.5, "h": 1}}');
+      const out = sanitizeShaftSizes(raw);
+      expect(Object.getPrototypeOf(out)).toBeNull();
+      expect(Object.keys(out ?? {}).sort()).toEqual(['S', '__proto__', 'constructor']);
+      expect(out?.['__proto__']).toEqual({ w: 2, h: 2 });
+      expect(out?.['constructor']).toEqual({ w: 3, h: 1 });
+      expect(({} as Record<string, unknown>).w).toBeUndefined();
+      expect(({} as Record<string, unknown>).h).toBeUndefined();
+      expect(Object.prototype).not.toHaveProperty('w');
+    });
+  });
 });
 
 const STEP = 90;
@@ -675,6 +848,77 @@ describe('planStackTween', () => {
     const input = { prev: layers([['A', 0], ['B', 1]]), next: layers([['B', 0], ['A', -1]]), stepY: STEP };
     expect(planStackTween({ ...input })).toEqual(planStackTween({ ...input }));
     expect(Object.keys(planStackTween(input)).sort()).toEqual(['ease', 'seconds', 'tweens']);
+  });
+});
+
+describe('valuesAt (Phase 36, D-14)', () => {
+  const planA = () =>
+    planStackTween({ prev: layers([['A', 0], ['B', 1]]), next: layers([['B', 0], ['A', -1]]), stepY: STEP });
+  const planC = () =>
+    planStackTween({
+      prev: layers([['d1', -2], ['d2', -1], ['d3', 0], ['d4', 1], ['d5', 2]]),
+      next: layers([['d2', -2], ['d3', -1], ['d4', 0], ['d5', 1], ['d6', 2]]),
+      stepY: STEP,
+    });
+
+  it('equals each tween from at progress 0 and to at progress 1, with fade 1 for a layer that stays (Test F1)', () => {
+    const plan = planA();
+    const start = valuesAt(plan, 0);
+    const end = valuesAt(plan, 1);
+    for (const tween of plan.tweens) {
+      expect(start[tween.deckId]).toEqual({ ...tween.from, fade: 1 });
+      expect(end[tween.deckId]).toEqual({ ...tween.to, fade: 1 });
+    }
+  });
+
+  it('is the midpoint of from and to at progress 0.5 (Test F2)', () => {
+    const v = valuesAt(planA(), 0.5);
+    expect(v.A.y).toBeCloseTo(45, 9);
+    expect(v.A.opacity).toBeCloseTo(0.75, 9);
+    expect(v.B.y).toBeCloseTo(-45, 9);
+    expect(v.B.opacity).toBeCloseTo(0.75, 9);
+  });
+
+  it('fades an entering layer in by its opacity ratio against its target (Test F3)', () => {
+    const plan = planC();
+    expect(valuesAt(plan, 0).d6.fade).toBe(0);
+    expect(valuesAt(plan, 0.5).d6.fade).toBeCloseTo(0.5, 9);
+    expect(valuesAt(plan, 1).d6.fade).toBe(1);
+  });
+
+  it('fades a leaving layer out by its opacity ratio against where it started (Test F4)', () => {
+    const plan = planC();
+    expect(valuesAt(plan, 0).d1.fade).toBe(1);
+    expect(valuesAt(plan, 0.5).d1.fade).toBeCloseTo(0.5, 9);
+    expect(valuesAt(plan, 1).d1.fade).toBe(0);
+  });
+
+  it('starts from live values and keeps fade 1 for an entering layer interrupted above opacity 0 (Test F5)', () => {
+    const plan = planStackTween({
+      prev: layers([['A', 0], ['B', 1]]),
+      next: layers([['B', 0], ['A', -1], ['R', -2]]),
+      current: { A: { y: 40, opacity: 0.8 }, B: { y: -60, opacity: 0.6 }, R: { y: 150, opacity: 0.2 } },
+      stepY: STEP,
+    });
+    const start = valuesAt(plan, 0);
+    expect(start.A).toEqual({ y: 40, opacity: 0.8, fade: 1 });
+    expect(start.B).toEqual({ y: -60, opacity: 0.6, fade: 1 });
+    expect(start.R).toEqual({ y: 150, opacity: 0.2, fade: 1 });
+  });
+
+  it('clamps t, treats non-finite as 0, never mutates the plan, is deterministic and lists a layer once (Test F6)', () => {
+    const plan = planC();
+    const copy = JSON.parse(JSON.stringify(plan));
+    expect(valuesAt(plan, -3)).toEqual(valuesAt(plan, 0));
+    expect(valuesAt(plan, 7)).toEqual(valuesAt(plan, 1));
+    expect(valuesAt(plan, Number.NaN)).toEqual(valuesAt(plan, 0));
+    expect(valuesAt(plan, Number.POSITIVE_INFINITY)).toEqual(valuesAt(plan, 0));
+    expect(valuesAt(plan, 0.3)).toEqual(valuesAt(plan, 0.3));
+    expect(plan).toEqual(copy);
+    expect(Object.keys(valuesAt(plan, 0.3)).sort()).toEqual(['d1', 'd2', 'd3', 'd4', 'd5', 'd6']);
+    for (const f of Object.values(valuesAt(plan, 0.5))) {
+      expect(Number.isNaN(f.y) || Number.isNaN(f.opacity) || Number.isNaN(f.fade)).toBe(false);
+    }
   });
 });
 

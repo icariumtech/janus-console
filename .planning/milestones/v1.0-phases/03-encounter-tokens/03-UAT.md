@@ -4,6 +4,10 @@ phase: 03-encounter-tokens
 source: [03-01-SUMMARY.md, 03-02-SUMMARY.md, 03-03-SUMMARY.md]
 started: 2026-02-16T18:30:00Z
 updated: 2026-02-16T18:45:00Z
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  gap_snapshot: "diagnosed::scenarios=0"
 ---
 
 ## Current Test

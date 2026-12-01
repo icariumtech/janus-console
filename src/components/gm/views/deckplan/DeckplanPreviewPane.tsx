@@ -17,8 +17,10 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { MapPreview } from '@/components/gm/MapPreview';
-import { parseYamlSafe, deckToMapData } from './useDeckplanModel';
+import { parseYamlSafe, deckToMapData, shaftReportFromDoc } from './useDeckplanModel';
 import { DeckSelector, type DeckSelectorDeck } from './DeckSelector';
+import { ShaftWarningStrip } from './ShaftWarningStrip';
+import { shaftWarningRows, type ShaftWarningRow } from './shaftWarnings';
 import type { GridEncounterMapData } from '@/types/encounterMap';
 
 const FONT_FAMILY = "'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace";
@@ -90,6 +92,8 @@ export function DeckplanPreviewPane({
   const [decks, setDecks] = useState<DeckSelectorDeck[]>([]);
   const [mapData, setMapData] = useState<GridEncounterMapData | null>(null);
   const [parseError, setParseError] = useState(false);
+  // Shaft problems of the whole location from the last good parse (D-15 item 3)
+  const [shaftRows, setShaftRows] = useState<ShaftWarningRow[]>([]);
 
   // Debounce ref for YAML re-parse
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -114,6 +118,13 @@ export function DeckplanPreviewPane({
     const resolvedId = resolveSelectedDeckId(deckList, currentDeckId);
 
     setDecks(deckList.map((d) => ({ id: d.id, name: d.name })));
+
+    // Location-wide shaft warnings, recomputed on every good parse; a failed parse leaves them as-is.
+    const deckNames: Record<string, string> = Object.create(null);
+    for (const d of deckList) {
+      if (typeof d.name === 'string' && d.name !== '') deckNames[d.id] = d.name;
+    }
+    setShaftRows(shaftWarningRows(shaftReportFromDoc(parsed).issues, deckNames));
 
     if (resolvedId) {
       // If the resolved id differs from current, notify parent
@@ -187,6 +198,9 @@ export function DeckplanPreviewPane({
           onSelect={onDeckSelect}
         />
       )}
+
+      {/* Shaft problems of the whole location; a sibling placed before the map so the map never remounts */}
+      <ShaftWarningStrip rows={shaftRows} />
 
       {/* Map preview or empty state */}
       <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>

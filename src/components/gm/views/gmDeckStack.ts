@@ -14,13 +14,19 @@
  * carried on the returned stack so the transient exiting ghost (35-09) can be
  * filtered with it too.
  *
+ * Shaft stops (Phase 36): each ghost carries the listing's `poi` unchanged, `room` included, and
+ * nothing is filtered by visibility (D-13: the GM sees every stop, a hidden-room stop draws dimmed).
+ * `shaftContinuations` is derived by `gmShaftContinuations` (D-07). The listing's `shaft_sizes` (D-23)
+ * arrives as the optional third argument, sanitised by the shared `sanitizeShaftSizes` into
+ * `shaftSizes`; no usable entry leaves the key out.
+ *
  * `deckHulls` (G-35-1) lists the hull data of EVERY unique deck of the listing,
  * the active deck included and never rooms: the GM list is the whole location,
  * so the GM union of hulls covers every deck whichever one is active.
  */
 import type { DeckWithRooms } from '@/services/encounterApi';
-import type { DeckStackInput, GhostDeck, GhostRoom } from '@/types/encounterMap';
-import { toDeckHullEntry } from '@/components/domain/encounter/geometry/deckStack';
+import type { DeckStackInput, GhostDeck, GhostRoom, ShaftContinuation } from '@/types/encounterMap';
+import { STACK_RADIUS, sanitizeShaftSizes, toDeckHullEntry } from '@/components/domain/encounter/geometry/deckStack';
 
 /** The displayed map's own deck id, or undefined when absent / not a non-empty string. */
 export function activeDeckIdOf(mapData: unknown): string | undefined {
@@ -70,6 +76,46 @@ export function collidingRoomIds(allDecks: DeckWithRooms[]): Set<string> {
 }
 
 /**
+ * The D-07 continuation list for the GM stack: the same rule as `shaft_continuations` in
+ * core/encounter_shafts.py (golden file core/tests/fixtures/shaft_continuation_vectors.json).
+ *
+ * The window is the active deck plus `STACK_RADIUS` decks each side in level order (list order is
+ * irrelevant, a repeated deck id counts once). A shaft is listed `up` when at least two of its
+ * stops lie on decks inside the window and another lies above it, `down` mirrored. The listing is
+ * already filtered by the server (invalid shafts, colliding rooms) and nothing here reads
+ * visibility: the GM sees every stop. Sorted by shaft then direction with plain string
+ * comparison so the order matches Python. Never throws; malformed `poi` adds nothing.
+ */
+export function gmShaftContinuations(allDecks: DeckWithRooms[], activeDeckId: string): ShaftContinuation[] {
+  const ordered = [...uniqueDecks(allDecks)].sort((a, b) => a.level - b.level);
+  const activeIndex = ordered.findIndex((d) => d.id === activeDeckId);
+  if (activeIndex < 0) return [];
+  const low = Math.max(0, activeIndex - STACK_RADIUS);
+  const high = Math.min(ordered.length - 1, activeIndex + STACK_RADIUS);
+
+  const positions = new Map<string, number[]>();
+  ordered.forEach((d, index) => {
+    if (!Array.isArray(d.poi)) return;
+    for (const entry of d.poi as unknown[]) {
+      const shaft = entry && typeof entry === 'object' ? (entry as { shaft?: unknown }).shaft : undefined;
+      if (typeof shaft !== 'string' || shaft === '') continue;
+      const list = positions.get(shaft);
+      if (list) list.push(index);
+      else positions.set(shaft, [index]);
+    }
+  });
+
+  const entries: ShaftContinuation[] = [];
+  positions.forEach((indices, shaft) => {
+    if (indices.filter((i) => i >= low && i <= high).length < 2) return;
+    if (indices.some((i) => i > high)) entries.push({ shaft, direction: 'up' });
+    if (indices.some((i) => i < low)) entries.push({ shaft, direction: 'down' });
+  });
+  const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return entries.sort((a, b) => compare(a.shaft, b.shaft) || compare(a.direction, b.direction));
+}
+
+/**
  * Turn the committed all-decks listing and the displayed map's deck id into the
  * renderer's `deckStack`. Returns undefined (active deck alone) when the id is
  * missing or unknown, or the location has fewer than two decks.
@@ -77,6 +123,7 @@ export function collidingRoomIds(allDecks: DeckWithRooms[]): Set<string> {
 export function buildGmDeckStack(
   allDecks: DeckWithRooms[],
   activeDeckId: string | undefined,
+  shaftSizes?: unknown,
 ): DeckStackInput | undefined {
   if (!activeDeckId) return undefined;
   const decks = uniqueDecks(allDecks);
@@ -97,6 +144,7 @@ export function buildGmDeckStack(
         rotation: d.rotation,
         unit_size: d.unit_size,
         hull: d.hull,
+        poi: d.poi,
         rooms: keepsAll ? rooms : rooms.filter((r) => !colliding.has(roomIdOf(r) ?? '')),
       };
     });
@@ -108,5 +156,9 @@ export function buildGmDeckStack(
     deckHulls: decks.map(toDeckHullEntry),
   };
   if (colliding.size > 0) stack.collidingRoomIds = colliding;
+  const shaftContinuations = gmShaftContinuations(decks, activeDeckId);
+  if (shaftContinuations.length > 0) stack.shaftContinuations = shaftContinuations;
+  const sizes = sanitizeShaftSizes(shaftSizes);
+  if (sizes !== undefined) stack.shaftSizes = sizes;
   return stack;
 }

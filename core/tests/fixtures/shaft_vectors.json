@@ -1,0 +1,2230 @@
+{
+  "version": 1,
+  "tolerance": 1.0,
+  "cases": [
+    {
+      "name": "two-deck-ladder-ok",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "shafts": {
+          "L": {
+            "kind": "ladder",
+            "stops": [
+              {
+                "deck": "a",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              },
+              {
+                "deck": "b",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "centre-fallback-rects",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 2
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 2
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "shafts": {
+          "L": {
+            "kind": "ladder",
+            "stops": [
+              {
+                "deck": "a",
+                "x": 2,
+                "y": 1,
+                "icon": "ladder"
+              },
+              {
+                "deck": "b",
+                "x": 2,
+                "y": 1,
+                "icon": "ladder"
+              }
+            ]
+          }
+        }
+      },
+      "note": "Room centre is the mean of the rect centres."
+    },
+    {
+      "name": "centre-order-rects-before-polygon",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "polygon": [
+                [
+                  10,
+                  10
+                ],
+                [
+                  12,
+                  10
+                ],
+                [
+                  12,
+                  12
+                ],
+                [
+                  10,
+                  12
+                ]
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "shafts": {
+          "L": {
+            "kind": "ladder",
+            "stops": [
+              {
+                "deck": "a",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              },
+              {
+                "deck": "b",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              }
+            ]
+          }
+        }
+      },
+      "note": "Centre order is rects, then circle, then polygon, then (0, 0)."
+    },
+    {
+      "name": "centre-circle",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "circle": {
+                "cx": 5,
+                "cy": 6,
+                "r": 2
+              },
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 5,
+                    "y": 6
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "shafts": {
+          "L": {
+            "kind": "ladder",
+            "stops": [
+              {
+                "deck": "a",
+                "x": 5,
+                "y": 6,
+                "icon": "ladder"
+              },
+              {
+                "deck": "b",
+                "x": 5,
+                "y": 6,
+                "icon": "ladder"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "centre-polygon",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "polygon": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  4,
+                  0
+                ],
+                [
+                  4,
+                  4
+                ],
+                [
+                  0,
+                  4
+                ]
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "shafts": {
+          "L": {
+            "kind": "ladder",
+            "stops": [
+              {
+                "deck": "a",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              },
+              {
+                "deck": "b",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "empty-position-falls-back-to-centre",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {}
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": null
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "shafts": {
+          "L": {
+            "kind": "ladder",
+            "stops": [
+              {
+                "deck": "a",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              },
+              {
+                "deck": "b",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              }
+            ]
+          }
+        }
+      },
+      "note": "Any falsy room-level position falls back to the room centre; mirrors must match."
+    },
+    {
+      "name": "pass-through-three-decks",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "level": 3,
+          "rooms": [
+            {
+              "id": "c_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "shafts": {
+          "L": {
+            "kind": "ladder",
+            "stops": [
+              {
+                "deck": "a",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              },
+              {
+                "deck": "c",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "tolerance-boundary-inclusive",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 3,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "shafts": {
+          "L": {
+            "kind": "ladder",
+            "stops": [
+              {
+                "deck": "a",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              },
+              {
+                "deck": "b",
+                "x": 3,
+                "y": 2,
+                "icon": "ladder"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "tolerance-exceeded",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 3.01,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "misaligned",
+            "shaft": "L",
+            "decks": [
+              "a",
+              "b"
+            ]
+          }
+        ],
+        "shafts": {}
+      }
+    },
+    {
+      "name": "tolerance-euclidean-not-chebyshev",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2.8,
+                    "y": 2.8
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "misaligned",
+            "shaft": "L",
+            "decks": [
+              "a",
+              "b"
+            ]
+          }
+        ],
+        "shafts": {}
+      }
+    },
+    {
+      "name": "single-stop",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "single-stop",
+            "shaft": "L",
+            "decks": [
+              "a"
+            ]
+          }
+        ],
+        "shafts": {}
+      }
+    },
+    {
+      "name": "mixed-kinds",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "elevator",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "mixed-kinds",
+            "shaft": "L",
+            "decks": [
+              "a",
+              "b"
+            ]
+          }
+        ],
+        "shafts": {}
+      }
+    },
+    {
+      "name": "ladder-variants-one-kind",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder top",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "level": 3,
+          "rooms": [
+            {
+              "id": "c_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder bottom",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "shafts": {
+          "L": {
+            "kind": "ladder",
+            "stops": [
+              {
+                "deck": "a",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder top"
+              },
+              {
+                "deck": "b",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              },
+              {
+                "deck": "c",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder bottom"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "elevator-variants-one-kind",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "elevator to top",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "elevator to bottom",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "shafts": {
+          "L": {
+            "kind": "elevator",
+            "stops": [
+              {
+                "deck": "a",
+                "x": 2,
+                "y": 2,
+                "icon": "elevator to top"
+              },
+              {
+                "deck": "b",
+                "x": 2,
+                "y": 2,
+                "icon": "elevator to bottom"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "icon-not-ladder",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "airlock",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "level": 3,
+          "rooms": [
+            {
+              "id": "c_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "icon-not-ladder-or-elevator",
+            "shaft": "L",
+            "decks": [
+              "a"
+            ],
+            "icon": "airlock"
+          }
+        ],
+        "shafts": {
+          "L": {
+            "kind": "ladder",
+            "stops": [
+              {
+                "deck": "b",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              },
+              {
+                "deck": "c",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "icon-prefix-is-not-a-match",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder rung",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "icon-not-ladder-or-elevator",
+            "shaft": "L",
+            "decks": [
+              "a"
+            ],
+            "icon": "ladder rung"
+          },
+          {
+            "code": "single-stop",
+            "shaft": "L",
+            "decks": [
+              "b"
+            ]
+          }
+        ],
+        "shafts": {}
+      }
+    },
+    {
+      "name": "room-id-elevator-is-not-an-icon",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "elevator",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "terminal"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "shafts": {}
+      }
+    },
+    {
+      "name": "duplicate-stop-on-deck",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                },
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2.5,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "duplicate-stop-on-deck",
+            "shaft": "L",
+            "decks": [
+              "a"
+            ]
+          }
+        ],
+        "shafts": {}
+      }
+    },
+    {
+      "name": "invalid-shaft-id",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": 5,
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                },
+                {
+                  "icon": "ladder",
+                  "shaft": "",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-id",
+            "shaft": null,
+            "decks": [
+              "a"
+            ]
+          }
+        ],
+        "shafts": {}
+      }
+    },
+    {
+      "name": "unresolved-position-top-level",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ]
+            }
+          ],
+          "poi": [
+            {
+              "icon": "ladder",
+              "shaft": "L",
+              "room": "a_r"
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "unresolved-position",
+            "shaft": "L",
+            "decks": [
+              "a"
+            ]
+          }
+        ],
+        "shafts": {}
+      },
+      "note": "A top-level entry has no centre fallback."
+    },
+    {
+      "name": "bool-and-string-position-rejected",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": true,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": "2",
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "level": 3,
+          "rooms": [
+            {
+              "id": "c_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "unresolved-position",
+            "shaft": "L",
+            "decks": [
+              "a"
+            ]
+          },
+          {
+            "code": "unresolved-position",
+            "shaft": "L",
+            "decks": [
+              "b"
+            ]
+          }
+        ],
+        "shafts": {}
+      }
+    },
+    {
+      "name": "level-order-not-list-order",
+      "decks": [
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "shafts": {
+          "L": {
+            "kind": "ladder",
+            "stops": [
+              {
+                "deck": "a",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              },
+              {
+                "deck": "b",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "two-shafts-independent",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                },
+                {
+                  "icon": "elevator",
+                  "shaft": "E",
+                  "position": {
+                    "x": 5,
+                    "y": 5
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                },
+                {
+                  "icon": "elevator",
+                  "shaft": "E",
+                  "position": {
+                    "x": 9,
+                    "y": 9
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "misaligned",
+            "shaft": "E",
+            "decks": [
+              "a",
+              "b"
+            ]
+          }
+        ],
+        "shafts": {
+          "L": {
+            "kind": "ladder",
+            "stops": [
+              {
+                "deck": "a",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              },
+              {
+                "deck": "b",
+                "x": 2,
+                "y": 2,
+                "icon": "ladder"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "top-level-poi-with-explicit-position-valid",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ]
+            }
+          ],
+          "poi": [
+            {
+              "icon": "ladder",
+              "shaft": "L",
+              "room": "a_r",
+              "position": {
+                "x": 1,
+                "y": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ]
+            }
+          ],
+          "poi": [
+            {
+              "icon": "ladder",
+              "shaft": "L",
+              "room": "b_r",
+              "position": {
+                "x": 1,
+                "y": 1
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "shafts": {
+          "L": {
+            "kind": "ladder",
+            "stops": [
+              {
+                "deck": "a",
+                "x": 1,
+                "y": 1,
+                "icon": "ladder"
+              },
+              {
+                "deck": "b",
+                "x": 1,
+                "y": 1,
+                "icon": "ladder"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "no-shaft-no-noise",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                },
+                {
+                  "icon": "terminal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "shafts": {}
+      }
+    },
+    {
+      "name": "shaft-id-is-case-sensitive",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "l",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "single-stop",
+            "shaft": "L",
+            "decks": [
+              "a"
+            ]
+          },
+          {
+            "code": "single-stop",
+            "shaft": "l",
+            "decks": [
+              "b"
+            ]
+          }
+        ],
+        "shafts": {}
+      },
+      "note": "Shaft ids sort by code point, so L sorts before l; a mirror must not use locale compare."
+    },
+    {
+      "name": "mixed-kinds-and-misaligned-both-reported",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "elevator",
+                  "shaft": "L",
+                  "position": {
+                    "x": 9,
+                    "y": 9
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "misaligned",
+            "shaft": "L",
+            "decks": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "code": "mixed-kinds",
+            "shaft": "L",
+            "decks": [
+              "a",
+              "b"
+            ]
+          }
+        ],
+        "shafts": {}
+      },
+      "note": "The checks are independent; issues sort in canonical code order."
+    },
+    {
+      "name": "issue-sort-null-shaft-first",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                },
+                {
+                  "icon": "ladder",
+                  "shaft": 5,
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-id",
+            "shaft": null,
+            "decks": [
+              "a"
+            ]
+          },
+          {
+            "code": "single-stop",
+            "shaft": "L",
+            "decks": [
+              "a"
+            ]
+          }
+        ],
+        "shafts": {}
+      }
+    }
+  ]
+}

@@ -61,13 +61,20 @@ import { buildViewKey, shouldClosePopover } from './viewTransition';
 import { COLORS } from './renderer/mapColors';
 import { RoomsLayer } from './renderer/RoomsLayer';
 import { GhostDeckLayer } from './renderer/GhostDeckLayer';
+import { ShaftLayer, type ShaftLayerHandle } from './renderer/ShaftLayer';
 import {
   computeStackSpacing,
   stackLayers,
   stackMarginMultiplier,
   stackStepY,
+  type FrameLayerValues,
   type StackSpacing,
 } from './geometry/deckStack';
+import {
+  buildShaftModel,
+  restFrameValues,
+  type ShaftLayerInput,
+} from './geometry/shaftGeometry';
 import { DetailsLayer } from './renderer/DetailsLayer';
 import { DoorsLayer } from './renderer/DoorsLayer';
 import { PoiLayer } from './renderer/PoiLayer';
@@ -219,6 +226,8 @@ const ROTATE_BUTTON_STYLE: React.CSSProperties = {
 const GRID_MARGIN_MULTIPLIER = 4;
 
 /** Layer key of the active deck's wrapper when the displayed deck id is not known. */
+/** React key of the below-deck shaft part inside the stack wrapper list; never a deck id. */
+const SHAFT_BELOW_KEY = '\u0000shaft-below';
 const ACTIVE_LAYER_KEY = 'active';
 
 /**
@@ -390,6 +399,22 @@ export function EncounterMapRenderer({
     [ghostLayers, activeLayerKey],
   );
 
+  // The displayed deck's shaft stops (Phase 36): its POIs that carry a shaft id, reduced to the
+  // fields the model reads. The same list feeds the active shaft layer and, through `layerDecks`,
+  // the converted deck that keeps its stops while it slides out of the window.
+  // The hidden ends of a revealed shaft (D-13 amendment) follow the POIs: geometry only, they feed the
+  // shaft model and never reach the PoiLayer.
+  const hiddenActiveStops = deckStack?.hiddenActiveStops;
+  const activeShaftStops = useMemo(
+    () => [
+      ...(mapData.poi ?? [])
+        .filter((poi) => typeof poi.shaft === 'string' && poi.shaft !== '')
+        .map((poi) => ({ shaft: poi.shaft as string, icon: poi.icon, position: poi.position, room: poi.room })),
+      ...(hiddenActiveStops ?? []),
+    ],
+    [mapData.poi, hiddenActiveStops],
+  );
+
   // Drawable data for every layer: the ghost decks, plus the displayed active deck
   // converted to the same shape so it can be drawn as a ghost when it leaves the window.
   const layerDecks = useMemo(() => {
@@ -402,9 +427,10 @@ export function EncounterMapRenderer({
       unit_size: mapData.unit_size,
       hull: mapData.hull,
       rooms: mapData.rooms,
+      poi: activeShaftStops,
     });
     return byId;
-  }, [deckStack, activeLayerKey, mapData, currentLevel]);
+  }, [deckStack, activeLayerKey, mapData, currentLevel, activeShaftStops]);
 
   // Layer wrapper elements by key. GSAP writes their y and opacity, React never does.
   const layerEls = useRef(new Map<string, SVGGElement>());
@@ -462,6 +488,16 @@ export function EncounterMapRenderer({
     collidingRoomIds,
   ]);
 
+  // The shaft overlay's imperative handle (Phase 36, D-14): the motion hook writes the shaft frame
+  // through it from the stack timeline, so React never owns a shaft node's geometry.
+  // Two parts (UAT 2026-11-29): `below` under the active deck, `above` over it; one frame drives both.
+  const shaftControl = useRef<ShaftLayerHandle | null>(null);
+  const shaftBelowControl = useRef<ShaftLayerHandle | null>(null);
+  const onStackFrame = useCallback((values: Record<string, FrameLayerValues>) => {
+    shaftBelowControl.current?.apply(values);
+    shaftControl.current?.apply(values);
+  }, []);
+
   const { exiting } = useDeckStackMotion({
     enabled: ghostLayers.length > 0,
     layers: renderLayers.map((l) => ({ deckId: l.key, slot: l.slot })),
@@ -474,6 +510,7 @@ export function EncounterMapRenderer({
       locationKey,
       deckId: layerDeckId,
     },
+    onFrame: onStackFrame,
   });
 
   // Layers that left the window stay mounted until the slide ends. Every exiting layer,
@@ -498,6 +535,79 @@ export function EncounterMapRenderer({
     );
     return [...ghosts, active];
   }, [renderLayers, exitingLayers]);
+
+  // Shaft columns and caps (Phase 36, iso only, D-14): one input per drawn stack layer. A ghost
+  // layer reads its stops from its GhostDeck; the active layer reads the shaft-bearing POIs of
+  // the displayed deck. Layers that are only still sliding out are flagged `exiting`.
+  const shaftLayerInputs: ShaftLayerInput[] = useMemo(() => {
+    if (displayed.projection !== 'iso' || ghostLayers.length === 0) return [];
+    const live = new Set(renderLayers.map((l) => l.key));
+    return stackLayersToDraw.map((layer) => {
+      if (layer.deck) {
+        return {
+          key: layer.key,
+          slot: layer.slot,
+          level: layer.deck.level,
+          unitSize: layer.deck.unit_size ?? 40,
+          rotation: layer.deck.rotation ?? 0,
+          exiting: !live.has(layer.key),
+          stops: layer.deck.poi ?? [],
+        };
+      }
+      return {
+        key: layer.key,
+        slot: layer.slot,
+        level: deckStack?.activeLevel ?? currentLevel,
+        unitSize,
+        rotation: authoredRotation,
+        exiting: false,
+        stops: activeShaftStops,
+      };
+    });
+  }, [
+    displayed.projection,
+    ghostLayers.length,
+    renderLayers,
+    stackLayersToDraw,
+    deckStack?.activeLevel,
+    currentLevel,
+    unitSize,
+    authoredRotation,
+    activeShaftStops,
+  ]);
+  // The model gates every stop for the viewer: the room fog (a player drops a hidden-room stop,
+  // the GM keeps it dimmed, D-13) and the colliding room ids (D-22). The continuation list lets it
+  // end a shaft that runs on past the window in a flat clip column (D-07).
+  const shaftModel = useMemo(
+    () =>
+      buildShaftModel({
+        layers: shaftLayerInputs,
+        projection: displayed.projection,
+        rotationOffset: displayed.rotationOffset,
+        isGM,
+        isRoomVisible,
+        collidingRoomIds,
+        continuations: deckStack?.shaftContinuations,
+        shaftSizes: deckStack?.shaftSizes,
+      }),
+    [
+      shaftLayerInputs,
+      displayed.projection,
+      displayed.rotationOffset,
+      isGM,
+      isRoomVisible,
+      collidingRoomIds,
+      deckStack?.shaftContinuations,
+      deckStack?.shaftSizes,
+    ],
+  );
+  // Rest values: the first frame of a model whose layers the motion hook has not applied yet.
+  // Every slide frame and every settle then comes through `shaftControl` (the single writer).
+  const showShafts = displayed.projection === 'iso' && ghostLayers.length > 0;
+  const shaftValues = useMemo(
+    () => restFrameValues(renderLayers.map((l) => ({ key: l.key, slot: l.slot })), stackSpacing.stepY),
+    [renderLayers, stackSpacing.stepY],
+  );
 
   // Canonical Door[] derived from top-level mapData.doors via doorNormalizer.
   // After plan 21-04 the YAML carries `doors:` at the map root (canonical
@@ -1145,7 +1255,12 @@ export function EncounterMapRenderer({
             active deck last. GSAP owns each wrapper's y and opacity (useDeckStackMotion);
             React sets neither. The active wrapper keeps its key across projection
             toggles, so its interactive layers are never remounted. */}
-        {stackLayersToDraw.map((layer) => (
+        {stackLayersToDraw.flatMap((layer, index) => [
+          // Shafts under the active deck (UAT 2026-11-29): drawn just before the active wrapper so its
+          // floor covers them. Kept in this keyed list so no wrapper changes position among siblings.
+          ...(showShafts && index === stackLayersToDraw.length - 1
+            ? [<ShaftLayer key={SHAFT_BELOW_KEY} part="below" model={shaftModel} values={shaftValues} controlRef={shaftBelowControl} />]
+            : []),
           <g
             key={layer.key}
             ref={layerRef(layer.key)}
@@ -1164,9 +1279,14 @@ export function EncounterMapRenderer({
             ) : (
               activeLayerContent
             )}
-          </g>
-        ))}
+          </g>,
+        ])}
 
+        {/* Shafts at or above the active deck (Phase 36): an inert sibling AFTER the stack wrappers
+            so they paint over the active deck (D-06). Iso with a stack only; top-down mounts nothing. */}
+        {showShafts && (
+          <ShaftLayer part="above" model={shaftModel} values={shaftValues} controlRef={shaftControl} />
+        )}
 
         </g>{/* end fixed rotation wrapper */}
       </svg>

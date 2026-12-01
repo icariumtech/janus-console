@@ -3,6 +3,10 @@ status: diagnosed
 trigger: "Investigate why dragging a token template from the TokenPalette shows a full-size semi-transparent portrait image instead of a small token-sized drag preview."
 created: 2026-02-16T00:00:00Z
 updated: 2026-02-16T00:00:00Z
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  status: diagnosed
 ---
 
 ## Current Focus

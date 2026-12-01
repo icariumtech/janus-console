@@ -19,7 +19,10 @@ from core.active_view_store import get_state
 from core.sse_broadcaster import broadcaster
 from core import encounter_state
 from core.tests.state_test_utils import IsolatedStateMixin
-from core.tests.test_payload_builder import FakeLoader
+from core.payload_builder import PayloadBuilder
+from core.tests.test_payload_builder import (
+    SHIP_FIELDS, FakeLoader, _ladder_room, _loader_with_ship_deck, _ship_plan,
+)
 from core.views.active_view import build_active_view_payload
 
 
@@ -331,3 +334,184 @@ class SwitchViewDefaultViewTests(IsolatedStateMixin, TestCase):
         self.assertEqual(state['encounter_room_visibility'], {'engine': False, 'bridge': False})
         self.assertEqual(state['encounter_level'], 1)
         self.assertEqual(state['encounter_deck_id'], 'main_deck')
+
+
+class ShipOwnerNavigationTests(IsolatedStateMixin, TestCase):
+    """The ship-deck fields never carry a hidden ship-room shaft stop across navigation (WR-01, T-36-20, D-13)."""
+
+    SHIP = 'uscss_test'
+
+    def setUp(self):
+        super().setUp()
+        user = get_user_model().objects.create_user('gm', password='pw')
+        self.client = Client()
+        self.client.force_login(user)
+        self.url = reverse('api_switch_view')
+        self.listener = broadcaster.listen()
+        self.addCleanup(broadcaster.unlisten, self.listener)
+
+        locations = {
+            self.SHIP: {'type': 'ship', 'name': 'Morrigan', 'directory': None},
+            'deckless': {'type': 'ship', 'name': 'Deckless', 'directory': '/nonexistent/deckless'},
+            'emptydecks': {'type': 'ship', 'name': 'Empty', 'directory': '/nonexistent/emptydecks'},
+            'nodir': {'type': 'ship', 'name': 'Nodir', 'directory': None},
+            'other': {'type': 'ship', 'name': 'Other', 'directory': '/nonexistent/other'},
+        }
+        self.loader = _loader_with_ship_deck(self, _ship_plan(), self.SHIP, locations)
+        ship_dir = self.loader.data_dir / 'campaign' / 'ship'
+        locations[self.SHIP]['directory'] = str(ship_dir)
+        self.loader._deckplans[str(Path('/nonexistent/emptydecks'))] = {'name': 'Empty', 'decks': []}
+        self.loader._deckplans[str(Path('/nonexistent/other'))] = {
+            'name': 'Other', 'total_decks': 1, 'hull': None,
+            'decks': [{'id': 'other_deck', 'name': 'Other', 'level': 1, 'default': True,
+                       'rooms': [_ladder_room('other_room', shaft='other_lift')]}],
+        }
+        self.builder = PayloadBuilder(self.loader)
+        patcher = mock.patch('core.views.navigation.get_loader', return_value=self.loader)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _switch(self, view_type, slug=None):
+        body = {'view_type': view_type}
+        if slug is not None:
+            body['location_slug'] = slug
+        return self.client.post(self.url, data=json.dumps(body), content_type='application/json')
+
+    def _ship_fields(self):
+        response = self.builder.build(get_state())
+        return {key: response[key] for key in SHIP_FIELDS}
+
+    @staticmethod
+    def _stops(fields):
+        """Every shaft-bearing POI in the ship-deck fields (deck level and room level)."""
+        decks = [fields['ship_deck_data']['current_deck'], *fields['ship_deck_all_decks'].values()]
+        stops = []
+        for deck in decks:
+            stops += [p for p in deck.get('poi') or [] if p.get('shaft') is not None]
+            for room in deck.get('rooms') or []:
+                stops += [p for p in room.get('poi') or [] if p.get('shaft') is not None]
+        return stops
+
+    def test_ship_then_deckless_switch_still_withholds_hidden_ship_stops(self):
+        # Test O1 (WR-01, the tracer)
+        self._switch('ENCOUNTER', self.SHIP)
+        control = self._ship_fields()
+        self.assertEqual(self._stops(control), [])
+        self._switch('ENCOUNTER', 'deckless')
+        fields = self._ship_fields()
+        self.assertEqual(self._stops(fields), [])
+        self.assertNotIn('secret_lift', json.dumps(fields))
+
+    def test_owner_key_is_written_with_the_map_and_survives_a_deckless_switch(self):
+        # Test O2
+        self._switch('ENCOUNTER', self.SHIP)
+        self.assertEqual(get_state()['encounter_visibility_owner_slug'], self.SHIP)
+        self._switch('ENCOUNTER', 'deckless')
+        state = get_state()
+        self.assertEqual(state['encounter_visibility_owner_slug'], self.SHIP)
+        self.assertEqual(state['encounter_view_location_slug'], 'deckless')
+        self.assertEqual(state['view_type'], 'ENCOUNTER')
+
+    def _post_json(self, url, body):
+        return self.client.post(url, data=json.dumps(body), content_type='application/json')
+
+    def _ship_visibility(self):
+        return {'hid': False, 'open': False, 'up': False}
+
+    def test_ship_then_bridge_still_withholds(self):
+        # Test O3
+        self._switch('ENCOUNTER', self.SHIP)
+        self._switch('BRIDGE')
+        self.assertEqual(get_state()['encounter_visibility_owner_slug'], self.SHIP)
+        self.assertEqual(self._stops(self._ship_fields()), [])
+
+    def test_ship_then_another_deck_location_hands_the_owner_over(self):
+        # Test O4 (AR-36-03 consequence 1, unchanged)
+        self._switch('ENCOUNTER', self.SHIP)
+        self._switch('ENCOUNTER', 'other')
+        state = get_state()
+        self.assertEqual(state['encounter_visibility_owner_slug'], 'other')
+        self.assertEqual(state['encounter_room_visibility'], {'other_room': False})
+        self.assertIn('secret_lift', json.dumps(self._ship_fields()))
+        self.assertGreater(len(self._stops(self._ship_fields())), 0)
+
+    def test_ship_deckless_ship_replaces_the_map_and_names_the_ship(self):
+        # Test O5
+        self._switch('ENCOUNTER', self.SHIP)
+        self._switch('ENCOUNTER', 'deckless')
+        encounter_state.toggle_room('hid', True)
+        self._switch('ENCOUNTER', self.SHIP)
+        state = get_state()
+        self.assertEqual(state['encounter_room_visibility'], self._ship_visibility())
+        self.assertEqual(state['encounter_visibility_owner_slug'], self.SHIP)
+        self.assertEqual(self._stops(self._ship_fields()), [])
+
+    def test_reselecting_the_active_location_leaves_map_and_owner_alone(self):
+        # Test O6
+        self._switch('ENCOUNTER', self.SHIP)
+        encounter_state.toggle_room('hid', True)
+        before = get_state()['encounter_room_visibility']
+        self._switch('ENCOUNTER', self.SHIP)
+        state = get_state()
+        self.assertEqual(state['encounter_room_visibility'], before)
+        self.assertTrue(state['encounter_room_visibility']['hid'])
+        self.assertEqual(state['encounter_visibility_owner_slug'], self.SHIP)
+        self.assertIn('secret_lift', json.dumps(self._ship_fields()))
+
+    def test_unknown_slug_and_empty_decks_leave_map_and_owner_alone(self):
+        # Test O7
+        for slug in ('nowhere', 'emptydecks', 'nodir'):
+            with self.subTest(slug=slug):
+                self._switch('STANDBY')
+                self._switch('ENCOUNTER', self.SHIP)
+                encounter_state.set_projection('iso')
+                self._switch('ENCOUNTER', slug)
+                state = get_state()
+                self.assertEqual(state['encounter_room_visibility'], self._ship_visibility())
+                self.assertEqual(state['encounter_visibility_owner_slug'], self.SHIP)
+                self.assertEqual((state['encounter_projection'], state['encounter_rotation_offset']), ('top-down', 0))
+                self.assertEqual(state['encounter_view_location_slug'], slug)
+                self.assertEqual(self._stops(self._ship_fields()), [])
+
+    def test_ship_standby_deckless_withholds(self):
+        # Test O8
+        self._switch('ENCOUNTER', self.SHIP)
+        self._switch('STANDBY')
+        self._switch('ENCOUNTER', 'deckless')
+        self.assertEqual(self._stops(self._ship_fields()), [])
+
+    def test_room_visibility_post_clears_the_owner_and_follows_the_posted_map(self):
+        # Test O12
+        url = reverse('encounter_room_visibility')
+        self._switch('ENCOUNTER', self.SHIP)
+        self._post_json(url, {'room_visibility': {'hid': False, 'open': True}})
+        state = get_state()
+        self.assertEqual(state['encounter_visibility_owner_slug'], '')
+        shafts = {p['shaft'] for p in self._stops(self._ship_fields())}
+        self.assertNotIn('secret_lift', shafts)
+        self.assertIn('open_lift', shafts)
+
+        # (b) the stale-owner direction: the owner was `other`, the posted map hides the ship's rooms
+        self._switch('ENCOUNTER', 'other')
+        self.assertEqual(get_state()['encounter_visibility_owner_slug'], 'other')
+        self.assertIn('secret_lift', json.dumps(self._ship_fields()))
+        self._post_json(url, {'room_visibility': self._ship_visibility()})
+        self.assertEqual(get_state()['encounter_visibility_owner_slug'], '')
+        self.assertEqual(self._stops(self._ship_fields()), [])
+
+        # (c) a GET changes neither the map nor the owner
+        before = {k: get_state()[k] for k in ('encounter_room_visibility', 'encounter_visibility_owner_slug')}
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual({k: get_state()[k] for k in before}, before)
+
+    def test_single_room_toggle_leaves_the_owner_alone(self):
+        # Test O13
+        self._switch('ENCOUNTER', self.SHIP)
+        self._post_json(reverse('encounter_toggle_room'), {'room_id': 'hid', 'visible': True})
+        state = get_state()
+        self.assertEqual(state['encounter_visibility_owner_slug'], self.SHIP)
+        self.assertEqual(state['encounter_room_visibility'], {**self._ship_visibility(), 'hid': True})
+        self.assertIn('secret_lift', json.dumps(self._ship_fields()))
+        self._post_json(reverse('encounter_toggle_room'), {'room_id': 'hid', 'visible': False})
+        self.assertEqual(get_state()['encounter_room_visibility'], self._ship_visibility())
+        self.assertEqual(self._stops(self._ship_fields()), [])

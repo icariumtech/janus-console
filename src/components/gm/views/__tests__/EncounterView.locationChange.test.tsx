@@ -99,6 +99,8 @@ interface Fixture {
   doors: DoorStatusState;
   vis: RoomVisibilityState;
   vents: boolean;
+  /** `shaft_sizes` of the all-decks listing (D-23); absent for a location with no sized shaft. */
+  shaftSizes?: Record<string, { w: number; h: number }>;
 }
 
 function makeFixture(
@@ -144,7 +146,7 @@ function makeFixture(
 }
 
 const FIX: Record<string, Fixture> = {
-  a: makeFixture('a', 'top-down', 0, false, true),
+  a: { ...makeFixture('a', 'top-down', 0, false, true), shaftSizes: { main_lift: { w: 3, h: 2 } } },
   b: makeFixture('b', 'iso', 90, true, false),
   c: makeFixture('c', 'top-down', 180, false, false),
 };
@@ -188,6 +190,7 @@ function decksResponse(f: Fixture) {
     manifest: f.manifest,
     decks: f.deckList,
     room_visibility: f.vis,
+    ...(f.shaftSizes ? { shaft_sizes: f.shaftSizes } : {}),
   };
 }
 
@@ -603,5 +606,37 @@ describe('EncounterView location change (G-34-6)', () => {
     expect(buttonState('REVEAL ALL')).toBe('absent');
     expect(buttonState('HIDE ALL')).toBe('absent');
     expect(calledMutating()).toBe('');
+  });
+
+  // D-23 (GM path): the listing's `shaft_sizes` reaches the deck stack with the committed bundle.
+  const stackSizes = (r: Rendered) => (r.deckStack as { shaftSizes?: unknown } | undefined)?.shaftSizes;
+
+  it('Test J1: the listing\'s shaft_sizes reaches the map\'s deck stack', async () => {
+    await mountAndLoad('a');
+    expect(stackSizes(last())).toEqual({ main_lift: { w: 3, h: 2 } });
+  });
+
+  it('Test J2: sizes follow the committed bundle across a location change and a deck switch', async () => {
+    await mountAndLoad('a');
+    await render(makeActiveView('c'));
+    // Frozen on a: the old bundle's stack and sizes stay while c loads.
+    expect(stackSizes(last())).toEqual({ main_lift: { w: 3, h: 2 } });
+    await settle('map', 'c');
+    expect(stackSizes(last())).toEqual({ main_lift: { w: 3, h: 2 } });
+    await settle('decks', 'c');
+    // c is a single-deck location: no stack, so no sizes.
+    expect(last().deckStack).toBeUndefined();
+    expect(stackSizes(last())).toBeUndefined();
+
+    // A deck switch inside a refetches only the deck map and keeps the bundle's sizes.
+    await render(makeActiveView('a'));
+    await loadLocation('a');
+    expect(stackSizes(last())).toEqual({ main_lift: { w: 3, h: 2 } });
+    h.fns.getAllDecks.mockClear();
+    await render(makeActiveView('a', 'a-d2'));
+    expect(h.fns.getAllDecks.mock.calls.length).toBe(0);
+    await settle('map', 'a', 'ok', true);
+    expect(last().mapData).toBe(FIX.a.map2);
+    expect(stackSizes(last())).toEqual({ main_lift: { w: 3, h: 2 } });
   });
 });

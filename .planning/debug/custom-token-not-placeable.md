@@ -3,6 +3,10 @@ status: investigating
 trigger: "Investigate why custom token creation in TokenPalette shows a 'created' notification but the token can't be placed on the map. There's nothing to select or drag after clicking Create."
 created: 2026-02-16T00:00:00Z
 updated: 2026-02-16T00:00:00Z
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  status: investigating
 ---
 
 ## Current Focus

@@ -2,7 +2,7 @@
 
 ## What This Is
 
-A retro-futuristic game master tool for running Mothership RPG campaigns. Full-stack web app (Django + React/TypeScript) that serves as an interactive command center with atmospheric CRT-styled interfaces, 3D galaxy maps, grid-based encounter maps with token tracking, CHARON AI terminal, NPC portrait overlays, real-time SSE state push, and a structured campaign data system.
+A retro-futuristic game master tool for running Mothership RPG campaigns. Full-stack web app (Django + React/TypeScript) that serves as an interactive command center with atmospheric CRT-styled interfaces, 3D galaxy maps, grid-based encounter maps with token tracking, top-down/isometric deckplans with stacked decks and shafts, an in-browser deckplan editor, CHARON AI terminal, NPC portrait overlays, real-time SSE state push, and a structured campaign data system.
 
 ## Core Value
 
@@ -10,13 +10,20 @@ Give the GM a single tool that enhances the tabletop experience with atmospheric
 
 ## Current State
 
-**Shipped:** v1.0 MVP (2026-05-07) · v2.0 AI Tooling (2026-06-12) · **Active:** v3.0 Better Deckplans — Phases 29–35 complete (through Stacked Deck View); Phase 36 (Ladder and Elevator Shafts) remains
+**Shipped:** v1.0 MVP (2026-05-07) · v2.0 AI Tooling (2026-06-12) · v3.0 Better Deckplans (2026-12-01) · **Next:** planning next milestone
 
-- Phases 1–35 complete · v2.0 archived 2026-06-12
-- ~40k LOC first-party source (TypeScript + Python) + standalone `janus-skills` repo (10 Claude Code skills, schema resources, install.sh)
+- Phases 1–36 complete · v3.0 archived 2026-12-01
+- ~52k LOC first-party source excluding tests (~63k with tests; TypeScript + Python) + standalone `janus-skills` repo (10 Claude Code skills, schema resources, install.sh)
 - Tech stack: Django 5.2.7, React 19, TypeScript, Vite 5.4, React Three Fiber 9.0, Zustand, GSAP, Ant Design 6.1
-- Data: YAML/Markdown files, flat location directory, per-entity character files
+- Data: YAML/Markdown files, flat location directory, per-entity character files; `deckplan.yaml` is the sole map format
 - Deployed: Docker image on GHCR, docker-compose homelab deploy (icarium), MCP server on port 8001
+
+Key systems shipped in v3.0:
+- Deckplan editor — live map preview under Monaco, deck selector, click-to-jump, POI drag/add as surgical text patches; legacy `map/` format removed
+- Blueprint detail — per-deck (additive, multi-polygon) hulls, reveal-gated detail linework, `svg_to_map.py` details/hulls/circle rooms
+- Isometric view — true 30° iso, GM-broadcast projection + 90° rotation, authored `default_view`
+- Stacked deck view — ±2 ghost decks, 0.7 s GSAP slide on deck switch
+- Ladder/elevator shafts — prism columns across decks with fog-aware player payload and live editor warnings
 
 Key systems shipped in v2.0:
 - Encounter renderer deepening — four-module geometry stack, canonical Door model, reveal-cascade scheduler, interaction hooks; Vitest infrastructure
@@ -36,18 +43,12 @@ Key systems shipped in v1.0:
 - NPC portrait overlays on player terminal
 - Flat location hierarchy with orbit map self-registration
 
-## Current Milestone: v3.0 Better Deckplans
+## Next Milestone Goals
 
-**Goal:** Make deckplan maps richer and easier to author — a visual editor in the GM Console, blueprint-grade visual detail, and an isometric presentation mode.
-
-**Target features:**
-- Interactive deckplan editor (Phase 29 context ready) — legacy `map/` format removal, live preview under Monaco, deck selector, map→YAML click-to-jump, POI placement via surgical text edits
-- Map detail system — decorative linework (room interiors + hull greebles) authored in Inkscape "Details" sublayers, converted by `svg_to_map.py`; room details tied to room reveal, exterior details always visible
-- Per-deck hull polygons — each deck may declare its own hull outline
-- Circular room conversion — `svg_to_map.py` emits `circle` rooms from SVG circles/ellipses (renderer already supports them)
-- Isometric view — iso projection behind the `gridProjection`/`mapView` seam, live top-down↔iso toggle on player + GM views
-
-**Key constraints:** surgical YAML edits only (no reserialize); schema-sync rule on every format change.
+To be defined with `/gsd-new-milestone`. Carry-forward candidates:
+- v3.0 tech debt (see `milestones/v3.0-MILESTONE-AUDIT.md`): unauthenticated GM encounter endpoints (AR-35-01), open Phase 34/36 review warnings, Nyquist validation for phases 29/31/32/33
+- Backlog 999.1 — apply the Phase 35 live-data follow-up on icarium
+- Deferred feature ideas: dedicated map-editor view with property forms, Monaco caret → map highlight, polygon vertex drag, POI rename/type/icon/delete via UI
 
 ## Requirements
 
@@ -89,11 +90,14 @@ Key systems shipped in v1.0:
 - ✓ Map detail linework — room-interior + hull-exterior decorative linework, interior details reveal-gated via the room's own SVG reveal group — v3.0 (Phase 31)
 - ✓ Isometric view — true 30° iso projection; GM-broadcast top-down/iso toggle + 90° iso rotation mirrored live on player views; authored per-location `default_view` — v3.0 (Phases 33–34)
 - ✓ Stacked deck view — ±2 neighbouring decks as semi-transparent, fog-filtered, non-interactive ghosts in iso; whole-stack 0.7 s GSAP slide on deck switch, top-down fade, reduced-motion cut; non-overlapping hull-derived stack spacing — v3.0 (Phase 35)
+- ✓ Circular room SVG conversion — `svg_to_map.py` emits `circle` rooms from circles/ellipses/Inkscape arcs — v3.0 (Phase 32)
+- ✓ Ladder/elevator shafts — translucent iso prism columns (lit/shaded faces, dashed back edges) linking aligned `shaft:` POIs across stacked decks, occluded by the active deck's floors, riding the deck-switch slide; optional root `shafts:` sizes (≤20 cells); live SHAFT WARNINGS strip in the GM editor; player path sends only revealed shafts (hidden ends as geometry only) — v3.0 (Phase 36)
 
 ### Active
 
-- [ ] Circular room SVG conversion — v3.0
-- [ ] UI audio — click sounds, transition effects, ambient atmosphere (AUDI-01..03, deferred from v1.0; not in v3.0)
+- [ ] UI audio — click sounds, transition effects, ambient atmosphere (AUDI-01..03, deferred since v1.0)
+- [ ] Deckplan editor v2 — dedicated map-editor view with property/widget forms; bidirectional Monaco caret → map highlight
+- [ ] Map geometry editing — room/hull polygon vertex drag; POI rename/type/icon/delete via UI
 
 ### Out of Scope
 
@@ -102,6 +106,9 @@ Key systems shipped in v1.0:
 - Player-controlled token movement — GM-controlled paradigm; Mothership is theater-of-mind
 - Animated token movement — unnecessary visual complexity for CRT aesthetic
 - AI-generated NPC portraits — GM curates portrait assets
+- Token editing in the deckplan editor — tokens are runtime encounter state, not map data
+- Animated projection toggle — top-down↔iso stays a cut (CRT aesthetic); deck-switch slides and rotation fades are the only map tweens
+- Per-map projection lock — projection is a live GM view setting; `deckplan.yaml` only authors a `default_view` applied on location change
 
 ## Context
 
@@ -109,10 +116,11 @@ Key systems shipped in v1.0:
 - Tech stack: Django 5.2.7, React 19, TypeScript, Vite 5.4, React Three Fiber 9.0, Zustand, GSAP, Ant Design 6.1
 - Data stored as YAML + Markdown files in structured directory hierarchy (git-friendly)
 - SQLite stores only broadcast Messages (persistent); all ephemeral GM state in in-memory ActiveView store
-- Campaign data: `data/` directory — `data/galaxy/` for celestial bodies, `data/locations/` for non-celestial, `data/campaign/` for session/crew/NPC files
+- Campaign data: `data/` directory — `data/galaxy/` for celestial bodies, `data/locations/` for non-celestial, `data/ships/` for ships, `data/campaign/` for session/crew/NPC files; every map is a single `deckplan.yaml`
 - Codebase map exists at `.planning/codebase/`
 - UI follows Alien Romulus (2024) aesthetic — muted multi-color palette, monospaced fonts, angular panels
 - Players access from phones/tablets at the gaming table
+- Known tech debt after v3.0: two GM encounter endpoints serve full map geometry without login (accepted risk AR-35-01); open review warnings in phases 34/36; see `milestones/v3.0-MILESTONE-AUDIT.md`
 - SSE broadcaster uses named events: `activeview`, `shipstatus`, `bridge` — each with dedicated `useSSE` listeners
 
 ## Constraints
@@ -145,12 +153,17 @@ Key systems shipped in v1.0:
 | Generic `data-changed` SSE event | One event covers all AI/GM data writes; player terminals re-fetch active view | ✓ Good |
 | Targeted map-element edit endpoint (resolver + verbs) | AI edits one room/door/POI without rewriting deckplan.yaml; 404/409 return suggestions instead of failing | ✓ Good |
 | Phase 26 shipped ad-hoc without plans | Small polish pass; formal planning overhead not justified | ✓ Accepted |
+| `deckplan.yaml` as the sole map format (legacy `map/` loaders removed, Phase 29) | One file per location for the editor, MCP tools and converter; no dual-format loader paths | ✓ Good |
+| Map-driven editor writes are surgical text patches, never a YAML reserialize | Preserves GM comments and formatting; save reuses the existing data PUT | ✓ Good |
 | Per-deck hulls are additive, not override | Roadmap originally said a deck hull "overrides" the shared silhouette; discussion refined this so the shared outline always renders and deck hulls add geometry on top — avoids a deck hull ever hiding the ship's baseline shape | ✓ Good |
 | Projection/rotation is GM-broadcast, players read-only | One shared view at the table; only the GM tactical map carries controls, editor preview uses a private local mode | ✓ Good |
 | Stack step = tallest vertical slice of the union of all decks' projected hulls + 1 cell (G-35-1) | Fixed 3-unit step overlapped ghost slabs; hull-derived step is identical for every active deck and never overlaps | ✓ Good |
 | Player payload carries `deck_hulls` (hull outline only, every deck) — knowing D-17 amendment | Player stack spacing must match the GM's; hull outlines reveal no room geometry | ✓ Accepted |
 | Room ids unique across a location's decks; colliding ids dropped from ghosts (D-19/D-22) | Flat `encounter_room_visibility` map would otherwise apply one room's reveal state to another deck | ✓ Good |
 | GM map binds to its location (slug-bound bundle, frozen during load) | Eliminated top-down flash / mixed-frame flicker on location change and the latent A→B→C stale-map race | ✓ Good |
+| Shafts are a dedicated `ShaftLayer` split below/above the active deck (2026-11-29 UAT) | Columns drawn in one layer floated over the active deck; splitting lets opaque floors hide columns underneath | ✓ Good |
+| Revealed shaft sends hidden ends to players as `{shaft, icon, position}` only (D-13 amendment, AR-36-04) | Column must reach its far stop to read as a shaft; no room id or name leaks | ✓ Accepted |
+| Python `validate_shafts` + TS `validateShafts` held to shared golden vectors | Server and GM editor must agree on every warning byte-for-byte | ✓ Good |
 
 ## Evolution
 
@@ -170,4 +183,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-16 after Phase 35 (stacked deck view + animated deck switches validated)*
+*Last updated: 2026-12-01 after v3.0 milestone*

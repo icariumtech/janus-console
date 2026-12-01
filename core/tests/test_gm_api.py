@@ -460,6 +460,29 @@ class MapEditApiTests(TestCase):
         self.assertEqual(poi[0]['label'], 'Rations')
         self.assertEqual(poi[1]['label'], 'Airlock')
 
+    def test_add_poi_stores_shaft_id(self):
+        r = self._post({'target': 'mess_hall', 'add_poi': {'icon': 'ladder', 'shaft': 'main_ladder'}})
+        self.assertEqual(r.status_code, 200)
+        poi = self._room(self._read(), 'mess_hall')['poi']
+        self.assertEqual(poi[1]['shaft'], 'main_ladder')
+
+    def test_add_poi_stores_the_stripped_shaft_id(self):
+        # Review IN-03: validation strips the id, so the stored id is stripped too and keeps matching its siblings.
+        r = self._post({'target': 'mess_hall', 'add_poi': {'icon': 'ladder', 'shaft': '  main_ladder  '}})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self._room(self._read(), 'mess_hall')['poi'][1]['shaft'], 'main_ladder')
+        r = self._post({'target': 'mess_hall', 'add_poi': {'icon': 'ladder', 'shaft': '   '}})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(len(self._room(self._read(), 'mess_hall')['poi']), 2)
+
+    def test_add_poi_rejects_invalid_shaft_values(self):
+        for bad in ('', 7, ['main_ladder'], {'id': 'x'}):
+            with self.subTest(shaft=bad):
+                r = self._post({'target': 'mess_hall', 'add_poi': {'icon': 'ladder', 'shaft': bad}})
+                self.assertEqual(r.status_code, 400)
+                self.assertIn('shaft', r.json()['error'])
+                self.assertEqual(len(self._room(self._read(), 'mess_hall')['poi']), 1)  # file unchanged
+
     def test_remove_poi_by_label(self):
         r = self._post({'target': 'mess_hall', 'remove_poi': 'Rations'})
         self.assertEqual(r.status_code, 200)

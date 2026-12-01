@@ -3,6 +3,10 @@ status: investigating
 trigger: "Investigate why clicking a token in the GM console map preview shows nothing (no popup), and why in the player terminal it only shows name and type but no status toggles or remove button."
 created: 2026-02-16T00:00:00Z
 updated: 2026-02-16T00:00:00Z
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  status: investigating
 ---
 
 ## Current Focus

@@ -36,6 +36,7 @@ def normalize_deck_poi(deck: dict) -> dict:
               label: "Tender Dock"
               type: item          # optional, default 'item'
               position: {x, y}   # optional, default room center
+              shaft: <id>        # optional, ladder/elevator stops sharing an id form one shaft (Phase 36)
 
     Full top-level format still works unchanged.
     Generated IDs use pattern: {room_id}_poi_{index}
@@ -71,7 +72,7 @@ def normalize_deck_poi(deck: dict) -> dict:
                 continue
             poi_id = entry.get('id') or f"{room['id']}_poi_{idx}"
             pos = entry.get('position') or {'x': cx, 'y': cy}
-            top_poi.append({
+            flat = {
                 'id': poi_id,
                 'type': entry.get('type', 'item'),
                 'room': room['id'],
@@ -80,7 +81,11 @@ def normalize_deck_poi(deck: dict) -> dict:
                 'icon': entry.get('icon', ''),
                 'status': entry.get('status'),
                 'description': entry.get('description'),
-            })
+            }
+            # Phase 36 D-01: carried only when authored, so every other POI keeps its exact shape.
+            if entry.get('shaft') is not None:
+                flat['shaft'] = entry['shaft']
+            top_poi.append(flat)
 
     deck = dict(deck)
     deck['poi'] = top_poi

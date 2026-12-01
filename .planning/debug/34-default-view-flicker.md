@@ -6,6 +6,10 @@ updated: 2026-10-16T13:00:00Z
 goal: find_root_cause_only
 symptoms_prefilled: true
 bug_class: Bohrbug (deterministic; network latency only sets how long the stale frames stay on screen)
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  status: diagnosed
 ---
 
 ## Current Focus

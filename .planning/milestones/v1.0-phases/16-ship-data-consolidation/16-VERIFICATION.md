@@ -11,6 +11,10 @@ human_verification:
   - test: "Edit a ship system status in GM console (e.g., toggle Engines from ONLINE to WARNING)"
     expected: "Change persists after page reload — save_ship_* methods write correctly to the new path"
     why_human: "Requires live server interaction to verify round-trip write/read through the new SHIP_YAML_PATH"
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  status: human_needed
 ---
 
 # Phase 16: Ship Data Consolidation Verification Report

@@ -18,10 +18,14 @@ import type {
   DeckHullEntry,
   DeckStackInput,
   GhostDeck,
+  GhostPoi,
   HullDef,
   MultiDeckMapData,
+  ShaftContinuation,
+  ShaftSize,
 } from '../../../../types/encounterMap';
 import { mergeHulls } from '../hull/hullNormalizer';
+import { normalizeShaftSize } from './shaftRules';
 import { buildProjection, type RotationOffset, type ViewProjection } from './viewOrientation';
 
 /** Decks either side of the active deck that join the stack. */
@@ -368,7 +372,12 @@ export function toDeckHullEntry(source: {
  * undefined unless the map names its active deck and carries a non-empty
  * `adjacent_decks` list (single-deck locations and ship_deck_* maps, D-21).
  * `deck_hulls` (every deck of the location, G-35-1) is copied into `deckHulls`
- * with unusable entries dropped; the payload itself is never mutated.
+ * with unusable entries dropped, and `shaft_continuations` (Phase 36, D-07) into
+ * `shaftContinuations` the same way. `hidden_shaft_stops` (D-13 amendment) becomes
+ * `hiddenActiveStops`, each entry rebuilt to exactly `shaft`, `icon` and `position: {x, y}`
+ * (an entry with a `room` key is a fault and is dropped), and `shaft_sizes` (D-23) becomes
+ * `shaftSizes` through `sanitizeShaftSizes`. The payload itself is never mutated and the
+ * result shares no object with it.
  */
 export function deckStackFromPayload(
   map: MultiDeckMapData | null | undefined,
@@ -393,7 +402,73 @@ export function deckStackFromPayload(
       .map(toDeckHullEntry);
     if (deckHulls.length > 0) input.deckHulls = deckHulls;
   }
+  if (Array.isArray(map.shaft_continuations)) {
+    const shaftContinuations = map.shaft_continuations
+      .filter(
+        (e): e is ShaftContinuation =>
+          !!e && typeof e === 'object' && typeof e.shaft === 'string' && e.shaft !== '' && (e.direction === 'up' || e.direction === 'down'),
+      )
+      .map((e) => ({ shaft: e.shaft, direction: e.direction }));
+    if (shaftContinuations.length > 0) input.shaftContinuations = shaftContinuations;
+  }
+  if (Array.isArray(map.hidden_shaft_stops)) {
+    const hidden = map.hidden_shaft_stops.map(sanitizeHiddenStop).filter((e): e is GhostPoi => e !== null);
+    if (hidden.length > 0) input.hiddenActiveStops = hidden;
+  }
+  const shaftSizes = sanitizeShaftSizes(map.shaft_sizes);
+  if (shaftSizes) input.shaftSizes = shaftSizes;
   return input;
+}
+
+/** A finite, non-boolean number (a boolean or numeric string is never a coordinate). */
+function isCoordinate(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/**
+ * One `hidden_shaft_stops` entry rebuilt key by key (T-36-36): a NEW `{shaft, icon, position: {x, y}}`,
+ * or null when the entry is not an object, carries a `room` key (the server never sends one there, so
+ * a room means a fault) or has an unusable field. Every other key is left behind. Never throws.
+ */
+function sanitizeHiddenStop(raw: unknown): GhostPoi | null {
+  try {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const entry = raw as Record<string, unknown>;
+    if ('room' in entry) return null;
+    const { shaft, icon, position } = entry;
+    if (typeof shaft !== 'string' || shaft === '' || typeof icon !== 'string') return null;
+    if (!position || typeof position !== 'object' || Array.isArray(position)) return null;
+    const { x, y } = position as Record<string, unknown>;
+    if (!isCoordinate(x) || !isCoordinate(y)) return null;
+    return { shaft, icon, position: { x, y } };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The shaft footprints of an untrusted `shaft_sizes` value (Phase 36, D-23, T-36-37): a plain object's
+ * OWN entries, each through `normalizeShaftSize` (a usable entry is stored as the new `{w, h}` it
+ * returns, anything else is dropped), collected on an object with no prototype so ids such as
+ * `__proto__` and `constructor` stay ordinary ids. Undefined when the value is not a plain object or
+ * nothing usable is left. Shared by the player and GM stacks.
+ */
+export function sanitizeShaftSizes(raw: unknown): Record<string, ShaftSize> | undefined {
+  try {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+    const out = Object.create(null) as Record<string, ShaftSize>;
+    let count = 0;
+    for (const id of Object.keys(raw)) {
+      const size = normalizeShaftSize((raw as Record<string, unknown>)[id]);
+      if (size) {
+        out[id] = { w: size.w, h: size.h };
+        count += 1;
+      }
+    }
+    return count > 0 ? out : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Where a layer is drawn: vertical offset in SVG pixels and opacity. */
@@ -472,4 +547,38 @@ export function planStackTween({ prev, next, current, stepY }: PlanStackTweenInp
   }
 
   return { seconds: STACK_SLIDE_SECONDS, ease: STACK_SLIDE_EASE, tweens };
+}
+
+/** A layer's drawn values at one moment of a slide: y, opacity and its enter/leave fade (0..1). */
+export interface FrameLayerValues extends LayerValues {
+  fade: number;
+}
+
+const clamp01 = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
+
+/**
+ * Every layer's values at progress `t` of a planned slide (Phase 36, D-14): the layer wrapper's
+ * y and opacity, plus the layer's enter/leave `fade` that the shaft frame multiplies in.
+ *
+ * `t` is the EASED progress: this is the same linear interpolation the GSAP layer tweens
+ * produce once the ease is applied, so the caller (the motion hook's proxy tween, which carries
+ * the plan's ease) passes its tweened value. It is clamped to 0..1 and a non-finite value
+ * counts as 0. A leaving layer's fade is its opacity over where it started (1 falling to 0);
+ * an entering layer (opacity 0 rising to a positive target) fades by its opacity over its
+ * target (0 rising to 1); every other layer is 1. A layer that re-enters from a live opacity
+ * above 0 (an interrupted slide) keeps fade 1: no fade is reconstructed for it. Pure: no DOM,
+ * no mutation, one entry per tween.
+ */
+export function valuesAt(plan: StackTweenPlan, t: number): Record<string, FrameLayerValues> {
+  const p = clamp01(t);
+  const out: Record<string, FrameLayerValues> = {};
+  for (const { deckId, from, to, leaving } of plan.tweens) {
+    const y = from.y + (to.y - from.y) * p;
+    const opacity = from.opacity + (to.opacity - from.opacity) * p;
+    let fade = 1;
+    if (leaving) fade = from.opacity > 0 ? clamp01(opacity / from.opacity) : 0;
+    else if (from.opacity === 0 && to.opacity > 0) fade = clamp01(opacity / to.opacity);
+    out[deckId] = { y, opacity, fade };
+  }
+  return out;
 }

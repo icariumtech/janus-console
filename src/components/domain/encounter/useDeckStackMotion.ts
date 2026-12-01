@@ -4,8 +4,11 @@
  *
  * GSAP is the sole writer of each layer wrapper's y translation and opacity; React
  * never sets either as a prop or attribute on a wrapper (research P6), so the two
- * can never fight over the same property. There is no per-frame callback and no
- * React state inside a tween.
+ * can never fight over the same property. No React state is set inside a tween. The one
+ * per-frame hook is the shaft overlay's `onFrame` (Phase 36, D-14): the slide timeline's own
+ * proxy tween calls it with the layers' values at the same eased progress as the wrapper
+ * tweens, so the shaft columns ride the stack. It runs only while a slide runs, sets no
+ * React state, and every settle calls it once with the rest values.
  *
  * Two outcomes for every change of the layer set or the displayed orientation:
  *  - slide: an iso deck switch inside one location at normal motion (decided by
@@ -24,7 +27,14 @@
  */
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import gsap from 'gsap';
-import { planStackTween, restValues, type LayerValues, type StackLayer } from './geometry/deckStack';
+import {
+  planStackTween,
+  restValues,
+  valuesAt,
+  type FrameLayerValues,
+  type LayerValues,
+  type StackLayer,
+} from './geometry/deckStack';
 import { planDeckSwitch, type ViewSnapshot } from './viewTransition';
 import { prefersReducedMotion } from './useOrientationTransition';
 import type { GhostDeck } from '../../../types/encounterMap';
@@ -57,6 +67,12 @@ interface UseDeckStackMotionArgs {
   /** Registry of layer wrapper elements by deck id (maintained by the renderer). */
   layerEls: RefObject<Map<string, SVGGElement>>;
   orientation: StackOrientation;
+  /**
+   * Optional per-frame sink for the shaft overlay (Phase 36, D-14): every drawn layer's y,
+   * opacity and enter/leave fade, called at the start of a slide, on every tween update and at
+   * every settle (rest values, fade 1). Read through a ref, so its identity never matters.
+   */
+  onFrame?: (values: Record<string, FrameLayerValues>) => void;
 }
 
 interface RenderedLayer extends StackLayer {
@@ -92,6 +108,7 @@ export function useDeckStackMotion({
   stepY,
   layerEls,
   orientation,
+  onFrame,
 }: UseDeckStackMotionArgs): { exiting: ExitingLayer[] } {
   const layersKey = layers.map((l) => `${l.deckId}:${l.slot}`).join('|');
   const snapshot: ViewSnapshot = {
@@ -123,8 +140,8 @@ export function useDeckStackMotion({
   }
   const exiting = exit.key === layersKey ? exit.items : NO_EXITING;
 
-  const latest = useRef({ layers, enabled, stepY });
-  latest.current = { layers, enabled, stepY };
+  const latest = useRef({ layers, enabled, stepY, onFrame });
+  latest.current = { layers, enabled, stepY, onFrame };
 
   useLayoutEffect(() => {
     const els = layerEls.current;
@@ -138,13 +155,17 @@ export function useDeckStackMotion({
     // Rest values at once (or nothing at all when the stack is not drawn), no exiting layers.
     const settle = () => {
       killTimeline();
-      const { layers: current, enabled: on, stepY: s } = latest.current;
+      const { layers: current, enabled: on, stepY: s, onFrame: frame } = latest.current;
+      const rest: Record<string, FrameLayerValues> = {};
       for (const { deckId, slot } of current) {
+        rest[deckId] = { ...restValues(slot, s), fade: 1 };
         const el = els.get(deckId);
         if (!el) continue;
         if (on) gsap.set(el, restValues(slot, s));
         else gsap.set(el, { clearProps: 'transform,opacity' });
       }
+      // The shafts take the same rest values in the same pass (nothing to draw when the stack is off).
+      if (on) frame?.(rest);
       setExit((state) => (state.items.length > 0 ? { key: state.key, items: NO_EXITING } : state));
     };
 
@@ -192,6 +213,22 @@ export function useDeckStackMotion({
         0,
       );
     }
+    // Shafts (Phase 36, D-14): the first frame in this same layout pass (no flash of the final
+    // geometry), then one proxy tween on the SAME timeline, with the plan's duration and ease, so
+    // `proxy.t` is the eased progress the layer tweens above are at. No second timeline.
+    latest.current.onFrame?.(valuesAt(plan, 0));
+    const proxy = { t: 0 };
+    tl.to(
+      proxy,
+      {
+        t: 1,
+        duration: plan.seconds,
+        ease: plan.ease,
+        lazy: false,
+        onUpdate: () => latest.current.onFrame?.(valuesAt(plan, proxy.t)),
+      },
+      0,
+    );
     timelineRef.current = tl;
     // Everything else is read through refs; the arrays and objects change identity every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps

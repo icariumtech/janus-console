@@ -4,6 +4,10 @@ phase: 14-rework-bridge-status-tab-ship-systems-remove-armor-add-react
 source: 14-01-SUMMARY.md, 14-02-SUMMARY.md, 14-03-SUMMARY.md
 started: 2026-04-07T21:00:00Z
 updated: 2026-04-15T00:35:00Z
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  gap_snapshot: "passed::scenarios=0"
 ---
 
 ## Tests

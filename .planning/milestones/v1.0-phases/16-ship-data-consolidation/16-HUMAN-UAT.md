@@ -4,6 +4,10 @@ phase: 16-ship-data-consolidation
 source: [16-VERIFICATION.md]
 started: 2026-04-18
 updated: 2026-04-18
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  gap_snapshot: "partial::scenarios=2"
 ---
 
 ## Current Test

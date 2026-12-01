@@ -4,6 +4,10 @@ phase: 02-ship-status-dashboard
 source: [02-01-SUMMARY.md, 02-02-SUMMARY.md, 02-03-SUMMARY.md]
 started: 2026-02-13T00:00:00Z
 updated: 2026-02-13T00:02:00Z
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  gap_snapshot: "passed::scenarios=0"
 ---
 
 ## Current Test

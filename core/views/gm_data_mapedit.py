@@ -300,9 +300,14 @@ def api_gm_data_map_edit(request, filepath):
         if poi_type is not None and poi_type not in _POI_TYPE_ENUM:
             return JsonResponse(
                 {'error': f"'add_poi.type' must be one of {sorted(_POI_TYPE_ENUM)}"}, status=400)
+        if 'shaft' in poi and (not isinstance(poi['shaft'], str) or not poi['shaft'].strip()):
+            return JsonResponse(
+                {'error': "'add_poi.shaft' must be a non-empty string"}, status=400)
         existing = obj.setdefault('poi', [])
         if not isinstance(existing, list):
             return JsonResponse({'error': "element 'poi' exists but is not a list"}, status=400)
+        if 'shaft' in poi:
+            poi = {**poi, 'shaft': poi['shaft'].strip()}  # store the stripped id (review IN-03); the body is not mutated
         existing.append(poi)
 
     else:  # remove_poi

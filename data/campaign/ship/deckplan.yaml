@@ -90,6 +90,7 @@ decks:
     - [24, 9.5]
     poi:
     - {id: poi_1782621779411, icon: marker, label: "New POI", type: marker, position: {x: 25, y: 7}}
+    - {icon: elevator, label: "Elevator", shaft: main_elevator, position: {x: 25, y: 8}}
   - id: corridor_1
     name: ''
     polygon:
@@ -148,6 +149,7 @@ decks:
     type: corridor
     poi:
     - {id: poi_1782688361108, icon: marker, label: "New POI", type: marker, position: {x: 25, y: 15}}
+    - {icon: ladder, label: "Ladder", shaft: main_ladder, position: {x: 25.5, y: 17}}
   doors:
   - {id: engineering_door_0, rooms: [engineering, corridor_3], type: standard, status: CLOSED, along: 0.5}
   - {id: engineering_door_1, rooms: [engineering, corridor_1], type: standard, status: CLOSED, along: 0.5}
@@ -226,6 +228,8 @@ decks:
     - [30, 20]
     - [25, 20]
     type: corridor
+    poi:
+    - {icon: ladder, label: "Ladder", shaft: main_ladder, position: {x: 25.5, y: 17}}
   - id: lower_corridor_3
     name: ''
     polygon:
@@ -234,6 +238,8 @@ decks:
     - [28, 9.5]
     - [22, 9.5]
     type: corridor
+    poi:
+    - {icon: elevator, label: "Elevator", shaft: main_elevator, position: {x: 25, y: 8}}
   doors:
   - {id: cryo_door_0, rooms: [cryo_bay, lower_corridor_1], type: standard, status: CLOSED, along: 0.5}
   - {id: med_door_0, rooms: [med_bay, lower_corridor_2], type: standard, status: CLOSED, along: 0.5}

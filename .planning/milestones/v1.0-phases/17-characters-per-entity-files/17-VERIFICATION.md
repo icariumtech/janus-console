@@ -11,6 +11,10 @@ human_verification:
   - test: "Open GM Console in a browser, navigate to BRIDGE view, open the PERSONNEL tab"
     expected: "All 4 crew members and all 4 NPCs are listed with names, roles, and portraits rendered correctly — no blank panels, no console errors"
     why_human: "Visual rendering of the React component requires a live browser session; cannot assert UI correctness from static code analysis"
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  status: human_needed
 ---
 
 # Phase 17: Characters Per-Entity Files Verification Report

@@ -6,6 +6,10 @@ source:
   - 18-02-SUMMARY.md
 started: 2026-04-24T00:00:00Z
 updated: 2026-04-24T00:00:00Z
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  gap_snapshot: "testing::scenarios=0"
 ---
 
 ## Current Test

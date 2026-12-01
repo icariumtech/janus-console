@@ -121,6 +121,9 @@ export interface PoiData {
   icon: string;
   status?: string;
   description?: string;
+  /** Optional shaft id (Phase 36): ladder and elevator POIs on different decks of one
+   *  location that share the id are drawn as one column in the iso stacked view. */
+  shaft?: string;
 }
 
 // Map metadata
@@ -210,6 +213,37 @@ export interface MultiDeckMapData {
    *  beside `adjacent_decks` so the stack step is the same for every active
    *  deck (G-35-1). Never carries rooms. */
   deck_hulls?: DeckHullEntry[];
+  /** Shafts that keep running past the stack window (Phase 36, D-07). Server-built from
+   *  revealed stops only, so it never names a shaft a player has not been shown; sorted by
+   *  shaft id. Absent when no shaft runs past the window. */
+  shaft_continuations?: ShaftContinuation[];
+  /** The ACTIVE deck's hidden-end shaft stops (Phase 36, D-13 amendment): stops of a shaft that is
+   *  revealed elsewhere, in rooms the player has not seen. Server-built (`hidden_active_shaft_stops`),
+   *  sorted by shaft id, geometry only (`shaft`, `icon`, `position`, never a room or label). Present
+   *  only when non-empty. Feeds the shaft model; it is never a POI. */
+  hidden_shaft_stops?: GhostPoi[];
+  /** Footprints of the drawn shafts in grid cells (Phase 36, D-23), `{<shaft id>: {w, h}}`; only
+   *  usable, non-1x1 sizes. Absent when no shaft has one. */
+  shaft_sizes?: Record<string, ShaftSize>;
+}
+
+/** The way a shaft keeps running past the stack window: toward higher levels or lower ones. */
+export type ShaftDirection = 'up' | 'down';
+
+/** One shaft that has a revealed stop beyond the window on the given side (Phase 36, D-07). */
+export interface ShaftContinuation {
+  shaft: string;
+  direction: ShaftDirection;
+}
+
+/**
+ * The footprint of a shaft in grid cells (Phase 36, D-23): `w` runs along grid x and `h` along
+ * grid y of the deck that holds the stop, so deck rotation applies as it does to rooms. A shaft
+ * with no usable size is 1 by 1.
+ */
+export interface ShaftSize {
+  w: number;
+  h: number;
 }
 
 /**
@@ -237,6 +271,19 @@ export interface GhostRoom {
   holes?: [number, number][][];
 }
 
+/**
+ * One shaft stop on a neighbouring deck (Phase 36, D-13): a ladder or elevator POI
+ * reduced to the three keys a player may receive. A neighbour carries only this, never
+ * a label, description or status. `room` exists on the GM listing only and never on the
+ * player wire.
+ */
+export interface GhostPoi {
+  shaft: string;
+  icon: string;
+  position: PoiPosition;
+  room?: string;
+}
+
 /** A neighbouring deck drawn as an inert, faded layer under the iso projection. */
 export interface GhostDeck {
   id: string;
@@ -246,6 +293,8 @@ export interface GhostDeck {
   unit_size?: number;
   hull?: HullDef;
   rooms: GhostRoom[];
+  /** Shaft stops of this deck (Phase 36); absent when it has none. */
+  poi?: GhostPoi[];
 }
 
 /**
@@ -264,6 +313,17 @@ export interface DeckStackInput {
   /** The full-location hull list the step is measured from (G-35-1). When
    *  absent the renderer measures the decks it holds. */
   deckHulls?: DeckHullEntry[];
+  /** Shafts that run past the window (Phase 36, D-07): the same list as
+   *  `MultiDeckMapData.shaft_continuations`, malformed entries already dropped. Read by the
+   *  shaft model to clip a column at the window edge; the GM path supplies it from the bundle. */
+  shaftContinuations?: ShaftContinuation[];
+  /** The active deck's hidden shaft ends (Phase 36, D-13 amendment): `MultiDeckMapData.hidden_shaft_stops`
+   *  rebuilt to `shaft`, `icon` and `position` only. Appended to the active layer's shaft stops;
+   *  never a POI. */
+  hiddenActiveStops?: GhostPoi[];
+  /** Shaft footprints (Phase 36, D-23), `{<shaft id>: {w, h}}`, every entry already normalised and
+   *  the map prototype-free. Handed to `buildShaftModel`. */
+  shaftSizes?: Record<string, ShaftSize>;
 }
 
 // Single-deck map data (legacy format or single deck)

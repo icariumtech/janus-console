@@ -7,6 +7,7 @@ high-frequency mutations (token drag, door changes) don't hit disk on every
 broadcast.
 """
 
+import logging
 import time
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,13 @@ from core.encounter_utils import (
     build_adjacent_decks, build_deck_hulls, normalize_deck_poi, wire_colliding_room_ids,
 )
 from core import encounter_state
+from core.encounter_shafts import (
+    attach_ghost_shaft_pois, hidden_active_shaft_stops, player_shaft_sizes, shaft_continuations,
+    ship_deck_visibility, withhold_hidden_shaft_pois,
+    withhold_ship_deck_shaft_pois,
+)
+
+logger = logging.getLogger(__name__)
 
 _NPC_TTL = 30.0
 _SHIP_DECK_TTL = 30.0
@@ -26,6 +34,8 @@ class PayloadBuilder:
         self._npc_cache_at: float = 0.0
         self._ship_deck_cache: dict | None = None
         self._ship_deck_cache_at: float = 0.0
+        self._ship_slug_cache: str | None = None
+        self._ship_slug_cache_at: float = 0.0
 
     def _get_npcs(self) -> list:
         now = time.monotonic()
@@ -40,6 +50,23 @@ class PayloadBuilder:
             self._ship_deck_cache = self._load_ship_deck()
             self._ship_deck_cache_at = now
         return self._ship_deck_cache
+
+    def _get_ship_slug(self) -> str:
+        """The campaign ship's slug from ship.yaml, '' when unknown (30 second cache, fails closed)."""
+        now = time.monotonic()
+        if self._ship_slug_cache is None or now - self._ship_slug_cache_at > _SHIP_DECK_TTL:
+            self._ship_slug_cache = self._load_ship_slug()
+            self._ship_slug_cache_at = now
+        return self._ship_slug_cache
+
+    def _load_ship_slug(self) -> str:
+        try:
+            status = self._loader.load_ship_status()
+        except Exception as exc:  # a failure to read ship.yaml must never break the payload
+            logger.warning('ship slug unavailable, ship-deck fog fails closed: %s', exc)
+            return ''
+        slug = status.get('slug') if isinstance(status, dict) else None
+        return slug if isinstance(slug, str) and slug else ''
 
     def _load_ship_deck(self) -> dict | None:
         ship_dir = self._loader.data_dir / "campaign" / "ship"
@@ -123,7 +150,16 @@ class PayloadBuilder:
 
         ship_deck = self._get_ship_deck()
         if ship_deck:
-            response.update(ship_deck)
+            # Phase 36 D-13, T-36-20: the ship-deck fields ride in every payload, so a shaft stop in
+            # a hidden room is withheld here too, per request (the cache keeps the unfiltered deck).
+            # The flat visibility map applies only when it belongs to the ship or its owner is
+            # unknown (owner rule, user-approved amendment under D-13): shared room ids such as
+            # `bridge` must not hide the ship's own stops during an encounter elsewhere.
+            visibility = state.get('encounter_room_visibility') or {}
+            ship_slug = self._get_ship_slug() if visibility else ''
+            response.update(
+                withhold_ship_deck_shaft_pois(ship_deck, ship_deck_visibility(state, ship_slug, visibility))
+            )
 
         return response
 
@@ -170,16 +206,23 @@ class PayloadBuilder:
             return
         current_deck = next((d for d in decks if d.get('id') == current_deck_id), None)
         if current_deck:
+            visibility = state.get('encounter_room_visibility') or {}
             map_dict = {
                 'is_multi_deck': True,
                 'manifest': manifest,
-                'current_deck': normalize_deck_poi(current_deck),
+                # Phase 36 D-13, T-36-18: shaft-bearing POIs of hidden rooms never reach a player here
+                # (not relaxed by the 2026-11-24 amendment; their geometry rides in `hidden_shaft_stops`).
+                'current_deck': withhold_hidden_shaft_pois(normalize_deck_poi(current_deck), visibility),
                 'current_deck_id': current_deck_id,
             }
             # Phase 35: neighbouring decks as fog-filtered, allowlisted ghosts.
             # Encounter maps only (D-21): _load_ship_deck is deliberately untouched.
-            visibility = state.get('encounter_room_visibility') or {}
             adjacent = build_adjacent_decks(decks, current_deck_id, visibility)
+            # Phase 36 D-13 (amendment 2026-11-24): allowlisted shaft stops per neighbour (shaft, icon,
+            # position only). A shaft with at least one revealed stop is sent whole, hidden ends
+            # included, and judged over all its stops as the GM sees it; a shaft with none sends
+            # nothing (T-36-19, T-36-25).
+            adjacent = attach_ghost_shaft_pois(adjacent, decks, visibility, current_deck_id)
             if adjacent:
                 map_dict['adjacent_decks'] = adjacent
                 # Every deck's hull outline only, no rooms (G-35-1, user decision: amends
@@ -192,6 +235,21 @@ class PayloadBuilder:
                 colliding = wire_colliding_room_ids(decks, current_deck_id, visibility)
                 if colliding:
                     map_dict['colliding_room_ids'] = colliding
+                # Phase 36 D-07: shafts that run past the window, over the same player view
+                # (T-36-06): `{shaft, direction}` and nothing about where or on which deck.
+                continuations = shaft_continuations(decks, current_deck_id, visibility)
+                if continuations:
+                    map_dict['shaft_continuations'] = continuations
+                # Phase 36 D-13, wire for the active deck (2026-11-28): the hidden-room ends of
+                # drawn shafts as geometry only. `current_deck` above is NOT relaxed.
+                hidden_ends = hidden_active_shaft_stops(decks, current_deck_id, visibility)
+                if hidden_ends:
+                    map_dict['hidden_shaft_stops'] = hidden_ends
+                # Phase 36 D-23: the authored sizes of the shafts shown above that are larger than
+                # 1 by 1, for the sent window only (T-36-34). Only here, never in `ship_deck_*`.
+                shaft_sizes = player_shaft_sizes(decks, current_deck_id, visibility, deckplan.get('shafts'))
+                if shaft_sizes:
+                    map_dict['shaft_sizes'] = shaft_sizes
             response['location_data']['map'] = map_dict
             response['encounter_deck_name'] = current_deck.get('name', '')
 
@@ -199,3 +257,4 @@ class PayloadBuilder:
         """Force re-read of NPCs and ship deckplan on the next broadcast."""
         self._npc_cache = None
         self._ship_deck_cache = None
+        self._ship_slug_cache = None

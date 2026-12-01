@@ -26,6 +26,10 @@ human_verification:
   - test: "Switch encounter to patrol_gunboat — verify deck map loads"
     expected: "Encounter view shows patrol_gunboat main_deck with rooms from deckplan.yaml"
     why_human: "Requires running server; deckplan load path uses load_deckplan() which is wired correctly but full round-trip needs human confirmation"
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  status: human_needed
 ---
 
 # Phase 18: Locations Flat Directory Verification Report

@@ -12,6 +12,7 @@
 import { parseDocument, LineCounter, parse as parseYaml, YAMLMap, YAMLSeq, Scalar } from 'yaml';
 import type { GridEncounterMapData, GridRoom, AuthoredDoor, VentPath, DetailEntry, PoiData, PoiType } from '@/types/encounterMap';
 import { mergeHulls } from '@/components/domain/encounter/hull/hullNormalizer';
+import { validateShafts, type ShaftReport, type ShaftRulesDeck } from '@/components/domain/encounter/geometry/shaftRules';
 
 // ============================================================
 // Plain-JS deckplan shapes (from `yaml.parse()`, not CST)
@@ -28,6 +29,8 @@ export interface RawPoiEntry {
   icon?: string;
   status?: string;
   description?: string;
+  /** Optional shaft id (Phase 36): ladder and elevator stops that share an id form one shaft. */
+  shaft?: string;
 }
 
 /** A room as authored in YAML — GridRoom plus an optional inline poi list. */
@@ -39,6 +42,8 @@ export interface DeckplanRoom extends GridRoom {
 export interface DeckplanDeck {
   id: string;
   name?: string;
+  /** Stack level used to order a location's decks (shaft stops are ordered by it). */
+  level?: number;
   unit_size?: number;
   rotation?: number;
   hull?: GridEncounterMapData['hull'];
@@ -55,6 +60,8 @@ export interface DeckplanDoc {
   unit_size?: number;
   hull?: GridEncounterMapData['hull'];
   decks: DeckplanDeck[];
+  /** Optional authored `shafts:` block (Phase 36, D-23); arbitrary YAML until `validateShafts` judges it. */
+  shafts?: unknown;
 }
 
 // ============================================================
@@ -256,11 +263,43 @@ export function deckToMapData(
 }
 
 /**
+ * The server's `entry.get('position') or centre` emptiness test (Python truthiness):
+ * null, undefined, false, 0, the empty string, an empty array and an object with no
+ * own keys all count as "no position". Anything else is kept as authored, even when it
+ * is unusable (the shaft rules then report it as unresolved).
+ */
+function isEmptyPosition(value: unknown): boolean {
+  if (value === null || value === undefined || value === false || value === 0 || value === '') return true;
+  if (Array.isArray(value)) return value.length === 0;
+  if (typeof value === 'object') return Object.keys(value as object).length === 0;
+  return false;
+}
+
+/** Room centre in the server's order: rects, then circle, then polygon, then zero. */
+function roomCentre(room: DeckplanRoom): { x: number; y: number } {
+  if (Array.isArray(room.rects) && room.rects.length > 0) {
+    return {
+      x: room.rects.reduce((s, r) => s + r.x + r.w / 2, 0) / room.rects.length,
+      y: room.rects.reduce((s, r) => s + r.y + r.h / 2, 0) / room.rects.length,
+    };
+  }
+  if (room.circle) return { x: room.circle.cx, y: room.circle.cy };
+  if (Array.isArray(room.polygon) && room.polygon.length > 0) {
+    return {
+      x: room.polygon.reduce((s, p) => s + p[0], 0) / room.polygon.length,
+      y: room.polygon.reduce((s, p) => s + p[1], 0) / room.polygon.length,
+    };
+  }
+  return { x: 0, y: 0 };
+}
+
+/**
  * Client-side equivalent of the Python normalize_deck_poi: flattens room-level
  * poi entries into a single top-level list, computing room-center positions for
- * any entry that omits an explicit position.
+ * any entry whose position is empty (see `isEmptyPosition`). A room-level `shaft`
+ * is carried only when authored (Phase 36, D-01).
  */
-function normalizeClientPoi(deck: DeckplanDeck): PoiData[] {
+export function normalizeClientPoi(deck: DeckplanDeck): PoiData[] {
   const topPoi: PoiData[] = Array.isArray(deck.poi) ? [...(deck.poi as PoiData[])] : [];
   const existingIds = new Set(topPoi.map((p) => p?.id).filter(Boolean));
 
@@ -268,19 +307,7 @@ function normalizeClientPoi(deck: DeckplanDeck): PoiData[] {
     const roomPoi = room.poi;
     if (!Array.isArray(roomPoi) || roomPoi.length === 0) continue;
 
-    // Compute room center for entries with no explicit position
-    let cx = 0;
-    let cy = 0;
-    if (Array.isArray(room.polygon) && room.polygon.length > 0) {
-      cx = room.polygon.reduce((s, p) => s + p[0], 0) / room.polygon.length;
-      cy = room.polygon.reduce((s, p) => s + p[1], 0) / room.polygon.length;
-    } else if (room.circle) {
-      cx = room.circle.cx;
-      cy = room.circle.cy;
-    } else if (Array.isArray(room.rects) && room.rects.length > 0) {
-      cx = room.rects.reduce((s, r) => s + r.x + r.w / 2, 0) / room.rects.length;
-      cy = room.rects.reduce((s, r) => s + r.y + r.h / 2, 0) / room.rects.length;
-    }
+    const centre = roomCentre(room);
 
     for (let idx = 0; idx < roomPoi.length; idx++) {
       const entry = roomPoi[idx];
@@ -288,8 +315,8 @@ function normalizeClientPoi(deck: DeckplanDeck): PoiData[] {
       if (entry.room && entry.id && existingIds.has(entry.id)) continue;
 
       const poiId = entry.id || `${room.id}_poi_${idx}`;
-      const pos = entry.position ?? { x: cx, y: cy };
-      topPoi.push({
+      const pos = isEmptyPosition(entry.position) ? { ...centre } : (entry.position as PoiData['position']);
+      const flat: PoiData = {
         id: poiId,
         type: (entry.type as PoiType) ?? 'item',
         room: room.id,
@@ -298,7 +325,9 @@ function normalizeClientPoi(deck: DeckplanDeck): PoiData[] {
         icon: entry.icon ?? '',
         status: entry.status,
         description: entry.description,
-      });
+      };
+      if (entry.shaft !== undefined && entry.shaft !== null) flat.shaft = entry.shaft;
+      topPoi.push(flat);
     }
   }
 
@@ -324,4 +353,34 @@ export function parseYamlSafe(yamlText: string): DeckplanDoc | null {
   } catch {
     return null;
   }
+}
+
+// ============================================================
+// shaftReportFromDoc — shaft problems of the whole location (D-15 item 3)
+// ============================================================
+
+/**
+ * Every shaft issue of a parsed deckplan document, location-wide and fog-free.
+ *
+ * Each deck is flattened through `normalizeClientPoi` (so a room-level POI without a position
+ * has taken its room centre, as on the server) and handed to `validateShafts`. A deck that
+ * cannot be flattened is skipped. Returns an empty report for a null or malformed document;
+ * never throws.
+ */
+export function shaftReportFromDoc(doc: DeckplanDoc | null | undefined): ShaftReport {
+  const decks: ShaftRulesDeck[] = [];
+  try {
+    for (const deck of doc && Array.isArray(doc.decks) ? doc.decks : []) {
+      try {
+        if (!deck || typeof deck !== 'object') continue;
+        const level = typeof deck.level === 'number' && Number.isFinite(deck.level) ? deck.level : 0;
+        decks.push({ id: deck.id, level, poi: normalizeClientPoi(deck) });
+      } catch {
+        // Skip a deck that cannot be flattened.
+      }
+    }
+  } catch {
+    // A malformed document gives the decks read so far, normally none.
+  }
+  return validateShafts(decks, doc?.shafts);
 }

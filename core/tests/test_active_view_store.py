@@ -154,6 +154,7 @@ class ViewStateDefaultsTests(IsolatedStateMixin, TestCase):
         self.assertEqual(defaults['encounter_projection'], 'top-down')
         self.assertEqual(defaults['encounter_rotation_offset'], 0)
         self.assertEqual(defaults['encounter_view_location_slug'], '')
+        self.assertEqual(defaults['encounter_visibility_owner_slug'], '')  # Test O11 (T-36-22)
 
     def test_older_state_file_without_the_keys_loads_with_defaults(self):
         active_view_store._STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -165,3 +166,4 @@ class ViewStateDefaultsTests(IsolatedStateMixin, TestCase):
         self.assertEqual(state['encounter_projection'], 'top-down')
         self.assertEqual(state['encounter_rotation_offset'], 0)
         self.assertEqual(state['encounter_view_location_slug'], '')
+        self.assertEqual(state['encounter_visibility_owner_slug'], '')  # Test O11 (T-36-22)

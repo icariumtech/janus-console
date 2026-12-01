@@ -20,6 +20,10 @@ human_verification:
   - test: "Session markdown rendering: open BRIDGE Sessions panel, click a session with markdown body"
     expected: "Headers render as teal styled text, bold renders amber, lists render as bullet/numbered lists — not raw markdown symbols"
     why_human: "Requires visual inspection of rendered markdown components"
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-01
+  status: human_needed
 ---
 
 # Phase 09: Integration + GM Bridge Polish — Verification Report

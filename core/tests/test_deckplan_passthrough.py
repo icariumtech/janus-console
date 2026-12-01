@@ -14,7 +14,10 @@ A failure anywhere in this suite means an authored deck-level `hull:` or
 and the browser, with no error surfaced anywhere — exactly the failure mode
 plans 31-01 and 31-02 assumed could not happen.
 """
+import copy
+import json
 from pathlib import Path
+from unittest import mock
 
 from django.test import TestCase, Client
 from django.urls import reverse
@@ -258,3 +261,229 @@ class ApiEncounterAllDecksPassthroughTests(TestCase):
         self.assertEqual(decks['upper_deck']['rooms'][0]['id'], 'bridge')
         for key in ('manifest', 'room_visibility', 'current_deck_id'):
             self.assertIn(key, data)
+
+
+# ----------------------------------------------------------------------
+# Phase 36 plan 03 (task 3): the GM feed, decks[].poi on the all-decks listing (D-13, D-16)
+# ----------------------------------------------------------------------
+
+def _shaft_room(room_id, shaft='L', x=2, y=2, icon='ladder', **extra):
+    poi = {'icon': icon, 'shaft': shaft, 'position': {'x': x, 'y': y}}
+    poi.update(extra)
+    return {'id': room_id, 'rects': [{'x': 0, 'y': 0, 'w': 4, 'h': 4}], 'poi': [poi]}
+
+
+def _shaft_deckplan(lo_rooms, up_rooms, extra_decks=()):
+    """Two decks `lo` (default, level 1) and `up` (level 2) holding the given rooms, plus optional extra decks."""
+    return {
+        'name': 'Shaft Ship', 'facility_type': 'ship', 'total_decks': 2 + len(extra_decks), 'hull': None,
+        'decks': [
+            {'id': 'lo', 'name': 'Lo', 'level': 1, 'default': True, 'rooms': lo_rooms},
+            {'id': 'up', 'name': 'Up', 'level': 2, 'rooms': up_rooms},
+            *extra_decks,
+        ],
+    }
+
+
+class _ShaftListingCase(TestCase):
+    SLUG = 'shaft-loc'
+    URL_NAME = 'encounter_all_decks'
+
+    def _install(self, deckplan, visibility=None):
+        directory = Path('/nonexistent') / self.SLUG
+        self.loader = FakeLoader(
+            data_dir=Path('/nonexistent'),
+            locations={self.SLUG: {'type': 'ship', 'name': 'Shaft Ship', 'directory': str(directory)}},
+            deckplans={str(directory): deckplan},
+        )
+        set_loader(self.loader)
+        self.addCleanup(set_loader, None)
+        patcher = mock.patch('core.views.encounter.get_state', return_value={
+            'encounter_room_visibility': visibility or {}, 'encounter_deck_id': '',
+        })
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _listing(self, deckplan, visibility=None):
+        data = self._get(deckplan, visibility)
+        return data, {d['id']: d for d in data['decks']}
+
+    def _get(self, deckplan, visibility=None):
+        self._install(deckplan, visibility)
+        response = self.client.get(reverse(self.URL_NAME, args=[self.SLUG]))
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+
+LO_STOP = {'shaft': 'L', 'icon': 'ladder', 'position': {'x': 2, 'y': 2}, 'room': 'lo_room'}
+UP_STOP = {'shaft': 'L', 'icon': 'ladder', 'position': {'x': 2, 'y': 2}, 'room': 'up_room'}
+
+
+class ApiEncounterAllDecksShaftPoiTests(_ShaftListingCase):
+    """api_encounter_all_decks adds `poi` to every deck: the GM sees every drawable stop with its room."""
+
+    def test_each_deck_lists_its_stop_with_the_authored_room(self):
+        # Test G1
+        _, decks = self._listing(_shaft_deckplan([_shaft_room('lo_room')], [_shaft_room('up_room')]))
+        self.assertEqual(decks['lo'].get('poi'), [LO_STOP])
+        self.assertEqual(decks['up'].get('poi'), [UP_STOP])
+
+    def test_the_listing_ignores_visibility(self):
+        # Test G2: the GM sees every stop, hidden rooms included.
+        plan = _shaft_deckplan([_shaft_room('lo_room')], [_shaft_room('up_room')])
+        _, decks = self._listing(plan, {'up_room': False, 'lo_room': False})
+        self.assertEqual(decks['lo'].get('poi'), [LO_STOP])
+        self.assertEqual(decks['up'].get('poi'), [UP_STOP])
+
+    def test_a_stop_in_a_colliding_room_is_dropped_and_a_unique_room_stop_is_kept(self):
+        # Test G3 (D-22)
+        plan = _shaft_deckplan(
+            [_shaft_room('shared', shaft='C'), _shaft_room('lo_room')],
+            [_shaft_room('shared', shaft='C'), _shaft_room('up_room')],
+        )
+        _, decks = self._listing(plan)
+        for deck_id, stop in (('lo', LO_STOP), ('up', UP_STOP)):
+            self.assertEqual(decks[deck_id]['poi'], [stop])
+
+    def test_an_invalid_shaft_appears_on_no_deck(self):
+        # Test G4: misaligned (X) and mixed-kind (Y) shafts are never listed; the valid shaft L is.
+        plan = _shaft_deckplan(
+            [_shaft_room('lo_room'), _shaft_room('x_lo', 'X', 2, 2), _shaft_room('y_lo', 'Y')],
+            [_shaft_room('up_room'), _shaft_room('x_up', 'X', 9, 9), _shaft_room('y_up', 'Y', icon='elevator')],
+        )
+        _, decks = self._listing(plan)
+        for deck in decks.values():
+            self.assertEqual({stop['shaft'] for stop in deck['poi']}, {'L'})
+
+    def test_shape_a_stopless_deck_has_an_empty_list_and_existing_keys_are_unchanged(self):
+        # Test G5
+        extra = {'id': 'top', 'name': 'Top', 'level': 3, 'rooms': [{'id': 'top_room', 'rects': [
+            {'x': 0, 'y': 0, 'w': 2, 'h': 2}]}]}
+        plan = _shaft_deckplan(
+            [_shaft_room('lo_room', label='Secret Label', description='Secret Description')],
+            [_shaft_room('up_room')], [extra])
+        data, decks = self._listing(plan)
+        self.assertEqual(decks['top']['poi'], [])
+        for deck in data['decks']:
+            self.assertEqual(set(deck), {'id', 'name', 'level', 'rooms', 'rotation', 'unit_size', 'hull', 'poi'})
+        self.assertEqual([d['id'] for d in data['decks']], ['lo', 'up', 'top'])
+        for stop in decks['lo']['poi']:
+            self.assertEqual(set(stop), {'shaft', 'icon', 'position', 'room'})
+        self.assertNotIn('Secret', json.dumps([d['poi'] for d in data['decks']]))
+
+    def test_the_player_ghost_stop_for_the_same_data_has_no_room(self):
+        # Test G6
+        plan = _shaft_deckplan([_shaft_room('lo_room')], [_shaft_room('up_room')])
+        _, decks = self._listing(plan)
+        self.assertEqual(decks['up']['poi'][0]['room'], 'up_room')
+        response = PayloadBuilder(self.loader).build({
+            'view_type': 'ENCOUNTER', 'location_slug': self.SLUG, 'encounter_deck_id': 'lo',
+            'encounter_room_visibility': {},
+        })
+        ghost_stops = response['location_data']['map']['adjacent_decks'][0]['poi']
+        self.assertEqual(ghost_stops, [{'shaft': 'L', 'icon': 'ladder', 'position': {'x': 2, 'y': 2}}])
+        self.assertNotIn('room', ghost_stops[0])
+
+
+class ApiEncounterMapDataShaftPinTests(_ShaftListingCase):
+    """
+    Test G7 (T-36-21, accepted exposure under Phase 35 D-17 / AR-35-01): the public GM read path
+    `api_encounter_map_data` is deliberately NOT filtered, so the GM tactical map can dim hidden-room stops.
+    """
+    URL_NAME = 'encounter_map_data'
+
+    def test_a_hidden_room_stop_is_still_returned_to_the_gm_but_withheld_from_the_player_payload(self):
+        plan = _shaft_deckplan([_shaft_room('lo_room')], [_shaft_room('up_room')])
+        visibility = {'lo_room': False}
+        data = self._get(plan, visibility)
+        flat = [p for p in data['current_deck']['poi'] if p.get('shaft') == 'L']
+        self.assertEqual([(p['room'], p['shaft']) for p in flat], [('lo_room', 'L')])
+        room = next(r for r in data['current_deck']['rooms'] if r['id'] == 'lo_room')
+        self.assertEqual([p['shaft'] for p in room['poi']], ['L'])
+        self.assertEqual(data['room_visibility'], visibility)
+        player = PayloadBuilder(self.loader).build({
+            'view_type': 'ENCOUNTER', 'location_slug': self.SLUG, 'encounter_deck_id': 'lo',
+            'encounter_room_visibility': visibility,
+        })
+        self.assertEqual(
+            [p for p in player['location_data']['map']['current_deck']['poi'] if p.get('shaft') == 'L'], [])
+
+
+# ----------------------------------------------------------------------
+# Phase 36 plan 14 (task 2): shaft_sizes on the all-decks listing (D-23)
+# ----------------------------------------------------------------------
+
+class ApiEncounterAllDecksShaftSizeTests(_ShaftListingCase):
+    """The listing carries a top-level `shaft_sizes` for every drawable shaft with a usable non-default size."""
+
+    SIZE = {'size': {'w': 3, 'h': 2}}
+
+    def _sizes(self, shafts, plan=None, visibility=None):
+        plan = plan or _shaft_deckplan([_shaft_room('lo_room')], [_shaft_room('up_room')])
+        if shafts is not None:
+            plan['shafts'] = shafts
+        data = self._get(plan, visibility)
+        self.assertIn('shaft_sizes', data)
+        return data['shaft_sizes']
+
+    def test_a_valid_shaft_lists_its_size_with_exactly_w_and_h(self):
+        # Test G8
+        sizes = self._sizes({'L': {**self.SIZE, 'label': 'secret', 'size': {'w': 3, 'h': 2, 'zzz': 'secret'}}})
+        self.assertEqual(sizes, {'L': {'w': 3, 'h': 2}})
+        self.assertEqual(set(sizes['L']), {'w', 'h'})
+        self.assertNotIn('secret', json.dumps(sizes))
+
+    def test_the_key_is_an_empty_mapping_without_a_block_or_a_usable_non_default_entry(self):
+        # Test G8
+        self.assertEqual(self._sizes(None), {})
+        for label, entry in (
+            ('1 by 1', {'size': {'w': 1, 'h': 1}}), ('zero', {'size': {'w': 0, 'h': 2}}),
+            ('negative', {'size': {'w': 2, 'h': -2}}), ('nan', {'size': {'w': float('nan'), 'h': 2}}),
+            ('boolean', {'size': {'w': True, 'h': 2}}), ('string', {'size': {'w': '3', 'h': 2}}),
+            ('over the cap', {'size': {'w': 21, 'h': 2}}), ('missing h', {'size': {'w': 3}}),
+            ('size is a list', {'size': [3, 2]}), ('entry is a list', [3, 2]), ('entry is null', None),
+        ):
+            with self.subTest(label):
+                self.assertEqual(self._sizes({'L': entry}), {})
+
+    def test_it_lists_a_valid_shaft_whose_stops_are_in_hidden_rooms(self):
+        # Test G8: the listing is fog-free like decks[].poi
+        self.assertEqual(
+            self._sizes({'L': self.SIZE}, visibility={'lo_room': False, 'up_room': False}),
+            {'L': {'w': 3, 'h': 2}})
+
+    def test_it_omits_an_invalid_shaft_and_an_entry_with_no_stops(self):
+        # Test G8
+        plan = _shaft_deckplan(
+            [_shaft_room('lo_room'), _shaft_room('x_lo', 'X', 2, 2)],
+            [_shaft_room('up_room'), _shaft_room('x_up', 'X', 9, 9)],  # X is misaligned
+        )
+        self.assertEqual(
+            self._sizes({'L': self.SIZE, 'X': self.SIZE, 'nowhere': self.SIZE}, plan), {'L': {'w': 3, 'h': 2}})
+
+    def test_a_hostile_block_gives_an_empty_mapping_and_a_200_response(self):
+        # Test G8 (T-36-32)
+        for label, block in (
+            ('list', [{'L': self.SIZE}]), ('string', 'L'), ('number', 3), ('empty id', {'': self.SIZE}),
+            ('non-string keys', {7: self.SIZE, None: self.SIZE}),
+            ('nested lists', {'L': {'size': {'w': [[3]], 'h': [2]}}}),
+            ('huge ints', {'L': {'size': {'w': 10 ** 9999, 'h': 10 ** 9999}}}),
+        ):
+            with self.subTest(label):
+                self.assertEqual(self._sizes(block), {})
+
+    def test_nothing_else_in_the_listing_moves(self):
+        # Test G9
+        extra = {'id': 'top', 'name': 'Top', 'level': 3, 'rooms': [{'id': 'top_room', 'rects': [
+            {'x': 0, 'y': 0, 'w': 2, 'h': 2}]}]}
+        plan = _shaft_deckplan([_shaft_room('lo_room')], [_shaft_room('up_room')], [extra])
+        without = self._get(copy.deepcopy(plan))
+        plan['shafts'] = {'L': self.SIZE}
+        with_sizes = self._get(plan)
+        self.assertEqual(with_sizes.pop('shaft_sizes'), {'L': {'w': 3, 'h': 2}})
+        self.assertEqual(without.pop('shaft_sizes'), {})
+        self.assertEqual(with_sizes, without)
+        self.assertEqual(set(with_sizes), {'is_multi_deck', 'manifest', 'decks', 'room_visibility', 'current_deck_id'})
+        for deck in with_sizes['decks']:
+            self.assertEqual(set(deck), {'id', 'name', 'level', 'rooms', 'rotation', 'unit_size', 'hull', 'poi'})
+        self.assertEqual([d['id'] for d in with_sizes['decks']], ['lo', 'up', 'top'])

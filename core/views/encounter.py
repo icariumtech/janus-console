@@ -8,6 +8,7 @@ from core.data_loader import get_loader
 from core.active_view_store import get_state
 from core.sse_broadcaster import broadcaster
 from core.encounter_utils import normalize_deck_poi
+from core.encounter_shafts import all_deck_shaft_pois, all_deck_shaft_sizes
 import core.encounter_state as enc
 from .helpers import post_json, post_only
 
@@ -448,7 +449,11 @@ def api_encounter_map_data(request, location_slug):
             map_data['current_deck'] = {**deck, 'deck_id': deck['id']}
             map_data['current_deck_id'] = requested_deck_id
 
-    # Normalize room-level POIs into the top-level poi array on the active deck
+    # Normalize room-level POIs into the top-level poi array on the active deck.
+    # Phase 36 T-36-21 (accepted exposure, user-approved 2026-11-23 under Phase 35 D-17 / AR-35-01):
+    # this public GM read path returns hidden-room POIs, shaft keys included, by design. The GM map
+    # needs them to dim hidden stops (D-13). The guarded surface is the player SSE payload
+    # (T-36-18, T-36-20), so this must not be filtered here.
     if map_data.get('is_multi_deck') and map_data.get('current_deck'):
         map_data['current_deck'] = normalize_deck_poi(map_data['current_deck'])
     elif map_data.get('rooms'):
@@ -497,6 +502,11 @@ def api_encounter_all_decks(request, location_slug):
         'hull': deckplan.get('hull'),
     }
     active_view = get_state()
+    # Phase 36 D-16: every drawable shaft stop per deck, with its room (GM only). The listing is
+    # public, so this extends the accepted AR-35-01 exposure (T-36-07); `room` must never be added
+    # to the player wire (`adjacent_decks[].poi`). The top-level `shaft_sizes` (D-23) extends the same
+    # accepted exposure with the sizes of drawable shafts only (T-36-35).
+    stops_by_deck = all_deck_shaft_pois(decks)
     return JsonResponse({
         'is_multi_deck': True,
         'manifest': manifest,
@@ -504,10 +514,12 @@ def api_encounter_all_decks(request, location_slug):
                     'level': d.get('level', 1), 'rooms': d.get('rooms', []),
                     'rotation': d.get('rotation', 0),
                     'unit_size': d.get('unit_size', 40),
-                    'hull': d.get('hull')}
+                    'hull': d.get('hull'),
+                    'poi': stops_by_deck.get(d['id'], [])}
                    for d in sorted(decks, key=lambda d: d.get('level', 0))],
         'room_visibility': active_view.get('encounter_room_visibility') or {},
         'current_deck_id': active_view.get('encounter_deck_id', ''),
+        'shaft_sizes': all_deck_shaft_sizes(decks, deckplan.get('shafts')),
     })
 
 

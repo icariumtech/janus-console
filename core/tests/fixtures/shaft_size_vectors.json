@@ -1,0 +1,2952 @@
+{
+  "version": 1,
+  "max_cells": 20,
+  "cases": [
+    {
+      "name": "size-3x2-ok",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": 3,
+            "h": 2
+          }
+        }
+      },
+      "expect": {
+        "issues": [],
+        "sizes": {
+          "L": {
+            "w": 3,
+            "h": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "no-block-defaults-1x1",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "issues": [],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "no-entry-defaults-1x1",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                },
+                {
+                  "icon": "ladder",
+                  "shaft": "M",
+                  "position": {
+                    "x": 3,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                },
+                {
+                  "icon": "ladder",
+                  "shaft": "M",
+                  "position": {
+                    "x": 3,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "M": {
+          "size": {
+            "w": 2,
+            "h": 2
+          }
+        }
+      },
+      "expect": {
+        "issues": [],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          },
+          "M": {
+            "w": 2,
+            "h": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "fractional-size-ok",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": 1.5,
+            "h": 0.5
+          }
+        }
+      },
+      "expect": {
+        "issues": [],
+        "sizes": {
+          "L": {
+            "w": 1.5,
+            "h": 0.5
+          }
+        }
+      }
+    },
+    {
+      "name": "max-cells-inclusive",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": 20,
+            "h": 20
+          }
+        }
+      },
+      "expect": {
+        "issues": [],
+        "sizes": {
+          "L": {
+            "w": 20,
+            "h": 20
+          }
+        }
+      }
+    },
+    {
+      "name": "over-cap-w",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": 21,
+            "h": 2
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "L",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "over-cap-h",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": 2,
+            "h": 20.5
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "L",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "huge-size-literal",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": 1e400,
+            "h": 2
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "L",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "zero-w",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": 0,
+            "h": 2
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "L",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "negative-h",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": 2,
+            "h": -1
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "L",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "boolean-w",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": true,
+            "h": 2
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "L",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "string-h",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": 2,
+            "h": "2"
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "L",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "null-w",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": null,
+            "h": 2
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "L",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "missing-h",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": 3
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "L",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "missing-size-key",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "label": "cargo lift"
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "L",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "size-not-a-mapping",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": "3x2"
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "L",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "entry-not-a-mapping",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": [
+          3,
+          2
+        ]
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "L",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "entry-is-null",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": null
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "L",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "block-not-a-mapping",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": [
+        {
+          "L": {
+            "size": {
+              "w": 3,
+              "h": 2
+            }
+          }
+        }
+      ],
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": null,
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "block-is-a-number",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": 4,
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": null,
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "block-is-a-string",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": "L",
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": null,
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "block-is-a-boolean",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": false,
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": null,
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "block-is-an-empty-list",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": [],
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": null,
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "block-is-an-empty-string",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": "",
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": null,
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "empty-id-key",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "": {
+          "size": {
+            "w": 2,
+            "h": 2
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": null,
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "entry-without-stops",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "Z": {
+          "size": {
+            "w": 2,
+            "h": 2
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "shaft-entry-without-stops",
+            "shaft": "Z",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "entry-matches-only-an-ignored-icon",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                },
+                {
+                  "icon": "airlock",
+                  "shaft": "Z",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "Z": {
+          "size": {
+            "w": 2,
+            "h": 2
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "icon-not-ladder-or-elevator",
+            "shaft": "Z",
+            "decks": [
+              "a"
+            ],
+            "icon": "airlock"
+          },
+          {
+            "code": "shaft-entry-without-stops",
+            "shaft": "Z",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "invalid-size-and-no-stops",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "Z": {
+          "size": {
+            "w": 0,
+            "h": 2
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "Z",
+            "decks": []
+          },
+          {
+            "code": "shaft-entry-without-stops",
+            "shaft": "Z",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "invalid-size-shaft-still-drawn-1x1",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": []
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "level": 3,
+          "rooms": [
+            {
+              "id": "c_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": 2
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "L",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "entry-for-single-stop-shaft",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": []
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": 3,
+            "h": 2
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "single-stop",
+            "shaft": "L",
+            "decks": [
+              "a"
+            ]
+          }
+        ],
+        "sizes": {}
+      }
+    },
+    {
+      "name": "ids-are-case-sensitive",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "l": {
+          "size": {
+            "w": 2,
+            "h": 2
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "shaft-entry-without-stops",
+            "shaft": "l",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "extra-keys-ignored",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": 3,
+            "h": 2,
+            "d": 5
+          },
+          "note": "x"
+        }
+      },
+      "expect": {
+        "issues": [],
+        "sizes": {
+          "L": {
+            "w": 3,
+            "h": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "two-shafts-independent-sizes",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                },
+                {
+                  "icon": "ladder",
+                  "shaft": "M",
+                  "position": {
+                    "x": 3,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                },
+                {
+                  "icon": "ladder",
+                  "shaft": "M",
+                  "position": {
+                    "x": 3,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "L": {
+          "size": {
+            "w": 3,
+            "h": 2
+          }
+        },
+        "M": {
+          "size": {
+            "w": 0,
+            "h": 1
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "M",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "L": {
+            "w": 3,
+            "h": 2
+          },
+          "M": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "null-and-empty-block-no-issues",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": null,
+      "expect": {
+        "issues": [],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "empty-mapping-block-no-issues",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "L",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {},
+      "expect": {
+        "issues": [],
+        "sizes": {
+          "L": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "prototype-like-ids-are-ordinary",
+      "decks": [
+        {
+          "id": "a",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "a_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "__proto__",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                },
+                {
+                  "icon": "ladder",
+                  "shaft": "constructor",
+                  "position": {
+                    "x": 3,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "b_r",
+              "rects": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "w": 4,
+                  "h": 4
+                }
+              ],
+              "poi": [
+                {
+                  "icon": "ladder",
+                  "shaft": "__proto__",
+                  "position": {
+                    "x": 2,
+                    "y": 2
+                  }
+                },
+                {
+                  "icon": "ladder",
+                  "shaft": "constructor",
+                  "position": {
+                    "x": 3,
+                    "y": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shafts": {
+        "__proto__": {
+          "size": {
+            "w": 2,
+            "h": 2
+          }
+        },
+        "constructor": {
+          "size": {
+            "w": 0,
+            "h": 1
+          }
+        },
+        "toString": {
+          "size": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      },
+      "expect": {
+        "issues": [
+          {
+            "code": "invalid-shaft-size",
+            "shaft": "constructor",
+            "decks": []
+          },
+          {
+            "code": "shaft-entry-without-stops",
+            "shaft": "toString",
+            "decks": []
+          }
+        ],
+        "sizes": {
+          "__proto__": {
+            "w": 2,
+            "h": 2
+          },
+          "constructor": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      }
+    }
+  ]
+}

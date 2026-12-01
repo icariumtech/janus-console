@@ -6,6 +6,7 @@ import type {
   GridEncounterMapData,
   MapDataResponse,
   RoomVisibilityState,
+  ShaftSize,
 } from '@/types/encounterMap';
 
 type DeckMapData = EncounterMapData | GridEncounterMapData;
@@ -20,6 +21,8 @@ export interface LocationMapBundle {
   mapData: DeckMapData;
   manifest: EncounterManifest | null;
   allDecks: DeckWithRooms[];
+  /** The listing's `shaft_sizes` (D-23), committed with the decks so it never mixes locations. */
+  shaftSizes?: Record<string, ShaftSize>;
   roomVisibility: RoomVisibilityState;
 }
 
@@ -129,6 +132,7 @@ export function useLocationMapBundle({
           mapData: pickDeckMap(mapResponse),
           manifest: allDecksData.manifest || null,
           allDecks: allDecksData.decks || [],
+          shaftSizes: allDecksData.shaft_sizes,
           roomVisibility: allDecksData.room_visibility || {},
         };
         setBundle(next);

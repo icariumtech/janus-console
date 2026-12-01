@@ -2,39 +2,36 @@
 gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: Better Deckplans
-current_phase: 36
-current_phase_name: Ladder and Elevator Shafts in Stacked Deck View
-current_plan: Not started
-status: executing
-stopped_at: Phase 35 complete, ready to plan Phase 36
-last_updated: "2026-11-23T17:29:45.673Z"
-last_activity: 2026-11-16
-last_activity_desc: Phase 35 complete, transitioned to Phase 36
-state_head: a08c32d90d2ffdf8bfb2cc8dea51748cc2141996
+status: Awaiting next milestone
+stopped_at: Phase 36 complete — all phases complete
+last_updated: "2026-12-01T15:51:38.155Z"
+last_activity: 2026-12-01
+last_activity_desc: Milestone v3.0 completed and archived
+state_head: f96f7cbb043d1b1ee70fa2454dd3d6e04aedae51
 progress:
   total_phases: 8
   completed_phases: 7
-  total_plans: 46
-  completed_plans: 36
-  percent: 78
+  total_plans: 55
+  completed_plans: 55
+  percent: 88
+current_phase: 36
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-16)
+See: .planning/PROJECT.md (updated 2026-12-01)
 
 **Core value:** Give the GM a single tool that enhances the tabletop experience with atmospheric digital interfaces without interrupting gameplay flow.
-**Current focus:** Phase 36 — Ladder and Elevator Shafts in Stacked Deck View
+**Current focus:** Planning next milestone (v3.0 Better Deckplans shipped 2026-12-01)
 
 ## Current Position
 
-Phase: 36 (Ladder and Elevator Shafts in Stacked Deck View) — READY TO EXECUTE
-Current Plan: Not started
-Total Plans in Phase: 10
-Status: Ready to execute
-Last activity: 2026-11-16 — Phase 35 complete, transitioned to Phase 36
+Phase: Milestone v3.0 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-01 — Milestone v3.0 completed and archived
 
 ## v1.0 Milestone Archive
 
@@ -42,6 +39,7 @@ Last activity: 2026-11-16 — Phase 35 complete, transitioned to Phase 36
 - `.planning/milestones/v1.0-REQUIREMENTS.md` — 51/51 requirements satisfied
 - `.planning/milestones/v1.0-MILESTONE-AUDIT.md` — audit (gaps closed by Phase 20)
 - `.planning/MILESTONES.md` — milestone index
+- v3.0 archive: `.planning/milestones/v3.0-ROADMAP.md`, `v3.0-REQUIREMENTS.md`, `v3.0-MILESTONE-AUDIT.md`, `v3.0-phases/`
 
 ## Accumulated Context
 
@@ -63,12 +61,41 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full v1.0 decision log.
 
 ## Deferred Items
 
+### Phase 36 carry-over (2026-11-30)
+
+- ⚠️ [Phase 36] AR-36-06: WR-02 room-visibility POST with a non-dict body fails open (reachable in production); WR-01 owner-slug race (dev server only) — accepted risk, unfixed
+- [Phase 36] Advisory review findings open: WR-03 (no test that slide frames reach the below shaft part), IN-01..IN-08 (see 36-REVIEW-DISPOSITION.md)
+- [Phase 36] Known limit: a shaft column passing through the active deck without a stop there draws in the above part (over the active floor)
+- [Phase 36] janus-skills has unpushed local commits (36-07/36-18 skill prose)
+
 ### Phase 35 carry-over (2026-11-16)
 
 - ⚠️ [Phase 35] Live data on icarium: D-20 level swap for campaign/ship/deckplan.yaml not applied/checked (root-only file) — ROADMAP backlog 999.1
 - ⚠️ [Phase 35] `api_encounter_map_data` / `api_encounter_all_decks` remain unauthenticated (accepted risk AR-35-01, pre-existing)
 - [Phase 35] IN-01: room-outline fallback stack step depends on active deck/fog; docstring claims otherwise (no current location affected)
 
+
+Items acknowledged and deferred at v3.0 milestone close, most recent first (the 2 Phase 29 deferred_items were resolved, not acknowledged):
+
+| Category | Item | Status | Deferred At | Milestone |
+|----------|------|--------|-------------|-----------|
+| debug_sessions | 34-default-view-flicker | diagnosed | 2026-12-01 | v3.0 |
+| debug_sessions | custom-token-not-placeable | investigating | 2026-12-01 | v3.0 |
+| debug_sessions | token-drag-preview-too-large | diagnosed | 2026-12-01 | v3.0 |
+| debug_sessions | token-labels-gm-console | investigating | 2026-12-01 | v3.0 |
+| debug_sessions | token-popup-missing-controls | investigating | 2026-12-01 | v3.0 |
+| debug_sessions | token-visibility-hidden-rooms | diagnosed | 2026-12-01 | v3.0 |
+| todos | 2026-10-14-janus-skills-default-view-authoring.md | (presence-only) | 2026-12-01 | v3.0 |
+| uat_gaps | 02/02-UAT.md | passed (archived v1.0) | 2026-12-01 | v3.0 |
+| uat_gaps | 03/03-UAT.md | diagnosed (archived v1.0) | 2026-12-01 | v3.0 |
+| uat_gaps | 14/14-UAT.md | passed (archived v1.0) | 2026-12-01 | v3.0 |
+| uat_gaps | 16/16-HUMAN-UAT.md | partial (archived v1.0) | 2026-12-01 | v3.0 |
+| uat_gaps | 17/17-HUMAN-UAT.md | partial (archived v1.0) | 2026-12-01 | v3.0 |
+| uat_gaps | 18/18-UAT.md | testing (archived v1.0) | 2026-12-01 | v3.0 |
+| verification_gaps | 09/09-VERIFICATION.md | human_needed (archived v1.0) | 2026-12-01 | v3.0 |
+| verification_gaps | 16/16-VERIFICATION.md | human_needed (archived v1.0) | 2026-12-01 | v3.0 |
+| verification_gaps | 17/17-VERIFICATION.md | human_needed (archived v1.0) | 2026-12-01 | v3.0 |
+| verification_gaps | 18/18-VERIFICATION.md | human_needed (archived v1.0) | 2026-12-01 | v3.0 |
 
 Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-date v2.0 scope):
 
@@ -94,11 +121,11 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 ## Session Continuity
 
-**Resume file:** .planning/phases/36-ladder-and-elevator-shafts-in-stacked-deck-view/36-UI-SPEC.md
+**Resume file:** None
 
-Last session: 2026-11-21T22:44:01.416Z
-Stopped at: Phase 35 complete, ready to plan Phase 36
-Next step: /gsd-discuss-phase 36 (no CONTEXT.md yet)
+Last session: 2026-11-30T21:00:00.000Z
+Stopped at: Phase 36 complete — all phases complete
+Next step: /gsd-complete-milestone v3.0
 
 ## Performance Metrics
 
@@ -140,10 +167,30 @@ Next step: /gsd-discuss-phase 36 (no CONTEXT.md yet)
 | Phase 35 P13 | 4min | 2 tasks | 9 files |
 | Phase 35 P11 | 40min | 2 tasks | 7 files |
 | Phase 35 P12 | 35min | 2 tasks | 7 files |
+| Phase 36 P02 | 4 min | 2 tasks | 3 files |
+| Phase 36 P03 | 15 min | 3 tasks | 8 files |
+| Phase 36 P05 | 5 min | 3 tasks | 9 files |
+| Phase 36 P04 | 12 min | 2 tasks | 7 files |
+| Phase 36 P06 | 6 min | 3 tasks | 7 files |
+| Phase 36 P07 | 12 min | 3 tasks | 3 files |
+| Phase 36 P10 | 7 min | 2 tasks | 4 files |
+| Phase 36 P08 | 4 min | 2 tasks | 6 files |
+| Phase 36 P09 | 9 min | 2 tasks | 4 files |
+| Phase 36 P11 | 15 min | 3 tasks | 10 files |
+| Phase 36 P13 | 25 min | 3 tasks | 7 files |
+| Phase 36 P12 | 70 min | 3 tasks | 11 files |
+| Phase 36 P14 | 35 min | 2 tasks | 8 files |
+| Phase 36 P15 | 25 min | 2 tasks | 5 files |
+| Phase 36 P19 | 4 min | 2 tasks | 6 files |
+| Phase 36 P16 | 6 min | 2 tasks | 7 files |
+| Phase 36 P17 | 5 min | 2 tasks | 7 files |
+| Phase 36 P18 | 12 min | 3 tasks | 3 files |
 
 ## Operator Next Steps
 
-- Milestone v3.0 (Better Deckplans) is not yet complete — Phase 34 done; Phase 35 (Stacked Deck View with Animated Transitions) remains. Run /gsd-discuss-phase 35 next.
+
+- Start the next milestone with /gsd-new-milestone
+
 
 ## Decisions
 
@@ -183,6 +230,33 @@ Next step: /gsd-discuss-phase 36 (no CONTEXT.md yet)
 - [Phase 35]: 35-11: stack step = exact tallest vertical slice of the full-location union hull plus one cell (hull, then room outlines, then fixed 90); computed from displayed projection/offset so it changes only at the orientation snap
 - [Phase 35]: 35-12: svg box vertical margin from union hull bounds and full-location deck count (never the active deck), capped at 12x band; width and fit scale unchanged (D-05, D-09)
 - [Phase 35]: 35-12: usePanZoom origin is one stable object overwritten in a layout effect; hook not edited
+- [Phase 36]: 36-02: validate_shafts checks are independent; a shaft is drawable only when none of the five shaft-level checks hits (an icon issue concerns an ignored POI, not the shaft)
+- [Phase 36]: 36-02: shaft ids sort by code point and level ties keep input order; the TypeScript mirror (36-05) must match the golden vectors in core/tests/fixtures/shaft_vectors.json
+- [Phase 36]: 36-02: log_shaft_issues dedupes on reprs of (source, version, code, shaft, decks), bounded by _WARNED_MAX, values passed as percent-r logging arguments
+- [Phase 36]: 36-03: revealed-stops gate - ghost stops are sent only for shafts valid among the revealed stops (validate_shafts over revealed_decks), so a hidden stop of any authoring shape changes no byte of the player response
+- [Phase 36]: 36-03: shaft_continuations is a revealed-only sorted [{shaft, direction}] next to adjacent_decks; window membership reuses select_adjacent_decks; one golden file (24 cases, audience both|server) pins it for Python and the TypeScript GM derivation
+- [Phase 36]: 36-03: all-decks listing decks[].poi carries every drawable stop with its room (fog-free, colliding rooms dropped); accepted exposure extends AR-35-01 (T-36-07) and shaft keys on api_encounter_map_data (T-36-21), pinned unfiltered by test G7
+- [Phase 36]: 36-05: validateShafts returns shafts on a null-prototype record and groups with a Map, so shaft ids such as __proto__ are ordinary ids; read it with Object.entries
+- [Phase 36]: 36-04: loader shaft validation runs over the whole location (no fog) and is wrapped so it never blocks a deckplan load; add_poi rejects any present non-string or blank shaft
+- [Phase 36]: 36-06: a shaft stop whose room is present but not a string is dropped (fail closed); a player drops hidden-room stops, the GM keeps them at x0.3 (SHAFT_DIM_FACTOR); colliding-room stops survive only on the current non-exiting active layer
+- [Phase 36]: 36-06: ShaftLayerInput carries slot (required); the active layer is slot 0 and not exiting; buildShaftModel validates in-window stops with validateShafts and returns the empty model on any failure
+- [Phase 36]: 36-07: all three deckplan skills define shaft, default_view and rotation inline (synced schema copy lacks shaft until push); stub skills carry a conditional shaft step (13b / 9b) since a one-deck stub holds no shaft
+- [Phase 36]: 36-10: clip column virtual end copies the real end's cx/cy/halfW/halfH; exiting layers are told apart by exiting, not slot, for the clip window and the full flag
+- [Phase 36]: 36-08: shafts ride the deck-stack timeline through one proxy tween on the existing slide timeline and a single imperative ShaftLayerHandle.apply; the useDeckStackMotion header now states the per-frame onFrame exception (no React state, only during a slide)
+- [Phase 36]: 36-09: gmShaftContinuations mirrors the server continuation rule (level-order index window, plain string sort) and is held to the 16 shared golden both cases
+- [Phase 36]: 36-11: encounter_visibility_owner_slug is the explicit owner of the flat room visibility map; the room-visibility POST clears it (fail closed); threats_open set to 11 pending audit of 30 declared threats
+- [Phase 36]: 36-13: shaft column is a solid iso prism shared by active and ghost ends; activeness drives emphasis only, no vertex shift
+- [Phase 36]: 36-13: shaft footprint size capped at 20 cells per side, unusable sizes fall back to 1 by 1, size never changes validation
+- [Phase 36]: 36-12: a shaft with one revealed stop is sent whole to players, hidden ends as {shaft, icon, position} only (D-13 amendment); current_deck stays strict and the hidden active-deck ends travel in location_data.map.hidden_shaft_stops
+- [Phase 36]: 36-12: every stop sent to a player is assembled by _allowlisted_stop from GHOST_POI_KEYS (review IN-02 fixed on both halves)
+- [Phase 36]: 36-14: shaft size usable only when w and h are finite non-boolean numbers in (0, 20]; unusable sizes draw 1 by 1 and never block loading; loader passes the authored shafts mapping through, consumers normalise
+- [Phase 36]: 36-15: hidden shaft ends feed the shaft model only (never a POI); a hidden_shaft_stops entry with a room key is dropped; shaft_sizes sanitised on a prototype-free object via sanitizeShaftSizes
+- [Phase 36]: 36-19: a shafts block of None is no block (no issue); any other non-mapping is one invalid-shaft-size with shaft null; an empty mapping is silent
+- [Phase 36]: 36-19: invalid-shaft-size and shaft-entry-without-stops are independent checks per id (one id can get both, size first); both carry decks []
+- [Phase 36]: 36-19: shaft_size_vectors.json (36 cases, hand-written expectations, max_cells 20) is the shared golden file for the TS mirror in 36-17; shaft_vectors.json untouched
+- [Phase 36]: 36-16: GM shaft sizes ride the committed location bundle (LocationMapBundle.shaftSizes), sanitised in buildGmDeckStack by the shared sanitizeShaftSizes; nothing fetched separately
+- [Phase 36]: 36-17: Map/class-instance shafts block read via own enumerable entries; only undefined/null mean no block; unreadable block (throwing Proxy) is one invalid-shaft-size with null shaft; entries read per-entry so one throwing getter never hides others
+- [Phase 36]: 36-18: janus-skills deckplan skills define the shafts: block inline (not via the unsynced resources/schema-encounters.md) and copy the root block verbatim on any whole-file write; three local unpushed janus-skills commits
 
 ### Blockers
 
