@@ -3,8 +3,8 @@
  * deckplan_to_json.mjs <ship-slug> [out.json]
  *
  * Reads data/ships/<slug>/deckplan.yaml on the WSL side (Blender's Python has
- * no PyYAML) and writes a flat JSON scene description for deckplan_to_blend.py (one-time conversion
- * of legacy deckplan geometry into data/ships/<slug>/ship.blend).
+ * no PyYAML) and writes a flat JSON scene description for deckplan_to_blend.py, plus the ship's
+ * build settings from data/ships/<slug>/model.yaml (as `overrides`). First step of `ship.sh build`.
  *
  * Doors and hulls go through the app's own normalizers (loaded with Vite's SSR
  * module loader), so door positions/angles/ids match the 2D encounter map
@@ -32,7 +32,7 @@ if (!existsSync(src)) {
   process.exit(1);
 }
 const out = resolve(process.argv[3] ?? resolve(HERE, 'out', `${slug}.json`));
-const overrides = resolve(HERE, 'ships', `${slug}.json`);
+const overrides = resolve(REPO, 'data/ships', slug, 'model.yaml');
 
 const vite = await createServer({
   root: REPO,
@@ -112,7 +112,7 @@ try {
     bounds,
     hull: shared,
     decks,
-    overrides: existsSync(overrides) ? JSON.parse(readFileSync(overrides, 'utf8')) : {},
+    overrides: existsSync(overrides) ? (parse(readFileSync(overrides, 'utf8')) ?? {}) : {},
     warnings,
   };
 

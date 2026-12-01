@@ -1,20 +1,19 @@
-"""deckplan_to_blend.py <ship-slug> - one-time conversion of a legacy deckplan.yaml into a ship .blend.
+"""deckplan_to_blend.py <ship-slug> - build a ship .blend from its deckplan.yaml.
 
-The .blend becomes the master copy of the ship's geometry (see holo_lib.py for the
-conventions); deckplan.yaml keeps only names, descriptions, POIs and other metadata.
-Re-running overwrites data/ships/<slug>/ship.blend, so only do it before anyone has
-edited the .blend by hand.
+deckplan.yaml (plus model.yaml build settings) is the source of truth; the .blend is a
+build product, written to tools/blender/out/<slug>.blend (gitignored) and overwritten on
+every build. Conventions are in holo_lib.py.
 
 Input is tools/blender/out/<slug>.json, written on the WSL side by deckplan_to_json.mjs
 (Blender's Python has no PyYAML). Builds scene `Ship_<slug>`: lofted ghost hull, one floor
 plate per deck, a flat floor slab per room (rects with chamfer, circle, polygon with
-holes), door markers and optional engines from tools/blender/ships/<slug>.json.
+holes), door markers and optional engines from data/ships/<slug>/model.yaml.
 
   headless:     blender --background --factory-startup --python deckplan_to_blend.py -- <slug>
   interactive:  exec(open(r"<repo>\\tools\\blender\\deckplan_to_blend.py").read(),
                      {"SLUG": "<slug>", "REPO": r"<repo>"})
 
-`tools/blender/ship.sh convert <slug>` does the JSON step and the headless run in one go.
+`tools/blender/ship.sh build <slug>` runs the JSON step, this, the hull and the export.
 Writes only the ship scene (and what it uses) to the .blend, so an interactive session's
 other scenes are neither saved into it nor touched.
 """
@@ -338,8 +337,8 @@ for deck in SHIP['decks']:
     report['decks'].append({'id': did, 'level': deck['level'], 'z': z,
                             'rooms': len(deck['rooms']), 'doors': len(deck['doors'])})
 
-# ---------------------------------------------------------------- save the master
-out_path = os.path.join(REPO, 'data', 'ships', SLUG, 'ship.blend')
+# ---------------------------------------------------------------- save the build .blend
+out_path = os.path.join(TOOLS, 'out', f'{SLUG}.blend')
 bpy.data.libraries.write(out_path, {scn}, path_remap='NONE', fake_user=True, compress=True)
 report['blend'] = out_path
 report['objects'] = len(scn.objects)

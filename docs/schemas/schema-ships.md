@@ -10,6 +10,7 @@ All MCP paths are relative to `data/`. Slash convention: forward-slash only, no 
 |---|---|
 | Mobile ship location | `ships/<ship-slug>/location.yaml` |
 | Ship deckplan | `ships/<ship-slug>/deckplan.yaml` |
+| 3D model build settings | `ships/<ship-slug>/model.yaml` (optional, see below) |
 | Deck within ship | `ships/<ship-slug>/<deck-name>/location.yaml` (optional) |
 | Ship map directory | `ships/<ship-slug>/map/` |
 | Player ship location | `campaign/ship/location.yaml` |
@@ -95,11 +96,34 @@ see `get_data_schema()` for the full `ship.yaml` field set).
   (planets only — NOT moons). If the user provides a moon slug, warn them: the injection will
   silently fail. Only top-level bodies (planets, direct system children) are valid `body_slug`
   targets. Example: use `tau-ceti-f` (planet), not `verdant` (moon orbiting tau-ceti-f).
-- **P6 - model is generated, not authored:** `model.glb` is exported from the ship's master
-  geometry `ship.blend` (same directory) by `tools/blender/ship.sh export <slug>` (janus-console
+- **P6 - model is generated, not authored:** `deckplan.yaml` (plus optional `model.yaml`) is the
+  source; `model.glb` is built from them by `tools/blender/ship.sh build <slug>` (janus-console
   repo, needs Blender). Skills must not write or invent `.glb` files; only set `model: model.glb`
   when the file already exists. A missing or non-`.glb` path is ignored with a server warning (no
-  toggle shown). Re-export after editing `ship.blend`, or the hologram shows the old layout.
+  toggle shown). Rebuild after editing deckplan geometry or `model.yaml`, or the hologram shows
+  the old layout. There is no `.blend` in `data/`: it is an intermediate under `tools/blender/out/`.
+
+---
+
+## model.yaml (optional 3D build settings)
+
+Located at `data/ships/<ship-slug>/model.yaml`. Read only by `ship.sh build`, never by the app.
+Everything the deckplan can't express about the 3D model. Grid units (1 cell = 1 m); `y` runs
+bow -> stern in deckplan grid coordinates; `z` is metres above the lowest deck's floor.
+
+| Field | Type | Note |
+|---|---|---|
+| `deck_spacing` | number | Floor-to-floor height (default 3.2) |
+| `room_height` | number | Interior height the default hull wraps (default 2.4) |
+| `accents` | map room_id -> `room \| corridor \| amber \| hazard` | Preview colour override per room |
+| `hull_profile` | mapping | Hard-surface hull from a side profile (replaces the default lofted hull): `stations` `[[y, z_bottom, z_top(, half_width)], ...]`, `chamfer` (0.3), `margin` (1.0), `ignore_rooms` (glob list) |
+| `nacelles` | list | Engine pods with `hull_profile`: `{name, x, y0, y1, z, r, ring?: {y, r, tube}}` |
+| `engines` | list | Cylinder engines for the default hull: `{name, x, y, z, radius, length, nozzle_y}` |
+| `hull_rings` | list | Default-hull cross-section override (rarely needed) |
+
+- **P7 - hull always wraps the floors:** `hull_profile` stations are pushed outward wherever a room
+  floor (plus `margin`) would poke through, so a rough side-profile trace is enough. Rooms matching
+  `ignore_rooms` (e.g. pods reached by a corridor) don't widen the hull.
 
 ---
 

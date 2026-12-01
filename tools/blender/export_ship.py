@@ -1,11 +1,10 @@
 """export_ship.py - validate a ship .blend and export it to model.glb (plus an optional preview render).
 
-  blender --background <data/ships/<slug>/ship.blend> --python export_ship.py -- [--render] [--check]
+  blender --background tools/blender/out/<slug>.blend --python export_ship.py -- [--render] [--check]
 
-or `tools/blender/ship.sh export <slug> [--render]`.
-
-The .blend is the master copy of the ship's geometry (conventions in holo_lib.py). This
-script reads geometry back *from the meshes*, so hand edits in Blender are picked up:
+Normally run as the last step of `tools/blender/ship.sh build <slug> [--render]`. Writes
+data/ships/<slug>/model.glb. Conventions are in holo_lib.py. Geometry extras are read back
+*from the meshes*, so the .glb always describes exactly what was modelled:
 
   room / corridor   `outline`  = {"polygon": [[x, y]...], "holes": [[[x, y]...]...]}  (grid units,
                                  boundary of the slab's top face)
@@ -13,8 +12,8 @@ script reads geometry back *from the meshes*, so hand edits in Blender are picke
   door              `x`, `y`, `angle` (deg, grid convention), `width`
   deck              `floor_z`
 
-These land in the glTF node extras, which the Django loader merges with the sidecar
-deckplan.yaml. The .blend itself is never modified (nothing is saved).
+These land in the glTF node extras (the app styles nodes from them). The .blend itself is
+never modified (nothing is saved).
 
 Validation errors abort the export (exit code 1). --check validates only.
 """
@@ -41,7 +40,7 @@ DOOR_STATUSES = {'OPEN', 'CLOSED', 'LOCKED', 'SEALED', 'DAMAGED'}
 errors, warnings = [], []
 scn = find_ship_scene()
 root = ship_root(scn)
-SLUG = root.get('slug') or os.path.basename(os.path.dirname(bpy.data.filepath))
+SLUG = root['slug']
 gc = root.get('grid_center')
 if gc is None or len(gc) != 2:
     errors.append(f'{root.name}: missing grid_center [cx, cy]')
@@ -244,7 +243,7 @@ def exportable(ob):
 
 
 if not errors and not CHECK_ONLY:
-    path = os.path.join(os.path.dirname(bpy.data.filepath), 'model.glb')
+    path = os.path.join(REPO, 'data', 'ships', SLUG, 'model.glb')
     win, prev = use_scene(scn)
     vl = bpy.context.view_layer
     try:

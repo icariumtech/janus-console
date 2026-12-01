@@ -1,6 +1,6 @@
-"""hull_from_profile.py - (re)build a ship's ghost hull and engines inside its ship.blend.
+"""hull_from_profile.py - (re)build a ship's ghost hull and engines inside its build .blend.
 
-  tools/blender/ship.sh hull <slug>      (then: ship.sh export <slug> --render)
+Run by `tools/blender/ship.sh build <slug>` when model.yaml has a `hull_profile`.
 
 Replaces every janus_type=hull / engine / engine_glow object in the .blend with:
 
@@ -10,18 +10,18 @@ Replaces every janus_type=hull / engine / engine_glow object in the .blend with:
     hull always wraps every floor (plus a margin) along its whole length;
   * optional engine nacelles (chamfered box prisms) with an optional round ring.
 
-Profile and nacelles come from tools/blender/ships/<slug>.json, in deckplan grid units
-(1 unit = 1 m; y runs bow -> stern; z is metres above the lowest deck floor):
+Profile and nacelles come from data/ships/<slug>/model.yaml (via tools/blender/out/<slug>.json,
+since Blender's Python has no PyYAML), in deckplan grid units (1 unit = 1 m; y runs
+bow -> stern; z is metres above the lowest deck floor):
 
-  "hull_profile": {
-    "stations": [[y, z_bottom, z_top], ...],   # side-view silhouette of the main body; a
-                                               # 4th value forces that station's half width
-    "chamfer": 0.3,                            # corner cut, fraction of the smaller half-size
-    "margin": 1.0,                             # clearance around room floors
-    "ignore_rooms": ["engine_pod_*"]           # rooms that should not widen the hull
-  },
-  "nacelles": [{"name": "fore_port", "x": 2, "y0": 44, "y1": 82, "z": -2, "r": 5.5,
-                "ring": {"y": 54, "r": 9, "tube": 0.7}}]
+  hull_profile:
+    stations: [[y, z_bottom, z_top], ...]   # side-view silhouette of the main body; a
+                                            # 4th value forces that station's half width
+    chamfer: 0.3                            # corner cut, fraction of the smaller half-size
+    margin: 1.0                             # clearance around room floors
+    ignore_rooms: ["engine_pod_*"]          # rooms that should not widen the hull
+  nacelles:
+    - {name: fore_port, x: 2, y0: 44, y1: 82, z: -2, r: 5.5, ring: {y: 54, r: 9, tube: 0.7}}
 
 Hull and nacelles also get an edges-only `<name>_Lines` object (janus_type=outline) holding their
 panel seams, exported as glTF lines; the solids themselves get edge_style=none so the app never
@@ -41,8 +41,8 @@ scn = find_ship_scene()
 root = ship_root(scn)
 SLUG = root['slug']
 CX, CY = (float(v) for v in root['grid_center'])
-with open(os.path.join(HERE, 'ships', f'{SLUG}.json'), encoding='utf-8') as f:
-    CFG = json.load(f)
+with open(os.path.join(HERE, 'out', f'{SLUG}.json'), encoding='utf-8') as f:
+    CFG = json.load(f).get('overrides') or {}
 PROF = CFG['hull_profile']
 CHAMFER = float(PROF.get('chamfer', 0.3))
 MARGIN = float(PROF.get('margin', 1.0))

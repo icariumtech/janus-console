@@ -1,7 +1,0 @@
-{
-  "_comment": "Per-ship extras for deckplan_to_blend.py (one-time converter) that the deckplan doesn't describe. Grid coords.",
-  "engines": [
-    {"name": "starboard", "x": 7.6, "y": 9.0, "z": 0.9, "radius": 1.7, "length": 11, "nozzle_y": 3.4},
-    {"name": "port", "x": 22.0, "y": 9.0, "z": 0.9, "radius": 1.7, "length": 11, "nozzle_y": 3.4}
-  ]
-}
