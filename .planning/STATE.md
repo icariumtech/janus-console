@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 37
 current_phase_name: Fixed-Position Doors
 status: executing
-stopped_at: v4.0 roadmap created (Phases 37–47, 43/43 requirements mapped)
-last_updated: "2026-12-02T15:52:36.753Z"
-last_activity: 2026-12-01
-last_activity_desc: v4.0 roadmap created (43/43 requirements mapped to Phases 37–47)
-state_head: f9c29c7b14b33815df95e2d9944c63315ba43676
+stopped_at: Completed 37-01-PLAN.md
+last_updated: "2026-12-02T16:23:10.661Z"
+last_activity: 2026-12-02
+last_activity_desc: Phase 37 execution started
+state_head: 33276fccd34a087437cbb9d2db16d93d1ef22b80
 progress:
   total_phases: 11
   completed_phases: 0
   total_plans: 13
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-01)
 
 **Core value:** Give the GM a single tool that enhances the tabletop experience with atmospheric digital interfaces without interrupting gameplay flow.
-**Current focus:** v4.0 3D Ships & Encounters — Phase 37: Fixed-Position Doors (roadmap defined, phases 37–47)
+**Current focus:** Phase 37 — Fixed-Position Doors
 
 ## Current Position
 
-Phase: 37 (Fixed-Position Doors) — READY TO EXECUTE
-Plan: — (not yet planned)
+Phase: 37 (Fixed-Position Doors) — EXECUTING
+Plan: 2 of 13
 Status: Ready to execute
-Last activity: 2026-12-01 — v4.0 roadmap created (43/43 requirements mapped to Phases 37–47)
+Last activity: 2026-12-02 — Phase 37 execution started
 
 Progress: [░░░░░░░░░░] 0% (0/11 phases)
 
@@ -137,11 +137,11 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 ## Session Continuity
 
-**Resume file:** .planning/phases/37-fixed-position-doors/37-CONTEXT.md
+**Resume file:** None
 
-Last session: 2026-12-01T23:13:55.451Z
-Stopped at: Phase 37 context gathered
-Next step: /gsd-plan-phase 37
+Last session: 2026-12-02T16:23:10.619Z
+Stopped at: Completed 37-01-PLAN.md
+Next step: /gsd-execute-phase 37 (plan 37-02)
 
 ## Performance Metrics
 
@@ -201,6 +201,7 @@ Next step: /gsd-plan-phase 37
 | Phase 36 P16 | 6 min | 2 tasks | 7 files |
 | Phase 36 P17 | 5 min | 2 tasks | 7 files |
 | Phase 36 P18 | 12 min | 3 tasks | 3 files |
+| Phase 37 P01 | 25 min | 2 tasks | 8 files |
 
 ## Operator Next Steps
 
@@ -273,6 +274,8 @@ Next step: /gsd-plan-phase 37
 - [Phase 36]: 36-16: GM shaft sizes ride the committed location bundle (LocationMapBundle.shaftSizes), sanitised in buildGmDeckStack by the shared sanitizeShaftSizes; nothing fetched separately
 - [Phase 36]: 36-17: Map/class-instance shafts block read via own enumerable entries; only undefined/null mean no block; unreadable block (throwing Proxy) is one invalid-shaft-size with null shaft; entries read per-entry so one throwing getter never hides others
 - [Phase 36]: 36-18: janus-skills deckplan skills define the shafts: block inline (not via the unsynced resources/schema-encounters.md) and copy the root block verbatim on any whole-file write; three local unpushed janus-skills commits
+- [Phase 37]: door_structure_fault marker is set before logging in load_deckplan so a log or stat failure cannot leave a faulty deckplan unmarked
+- [Phase 37]: Door position validity is numeric non-bool x, y, angle only (no finiteness check), matching the shared vectors and TS mirror
 
 ### Blockers
 
