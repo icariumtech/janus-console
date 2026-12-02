@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 37
 current_phase_name: Fixed-Position Doors
 status: executing
-stopped_at: Completed 37-08-PLAN.md
-last_updated: "2026-12-02T17:03:27.100Z"
+stopped_at: Completed 37-09-PLAN.md
+last_updated: "2026-12-02T17:09:13.003Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 37 execution started
-state_head: 24a76765ec4ae103d578554a8ca8dad28dc8220f
+state_head: 7954bd5156aed906f36c87104be2282442e974bf
 progress:
   total_phases: 11
   completed_phases: 0
   total_plans: 13
-  completed_plans: 9
+  completed_plans: 10
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 37 (Fixed-Position Doors) — EXECUTING
-Plan: 10 of 13
+Plan: 11 of 13
 Status: Ready to execute
 Last activity: 2026-12-02 — Phase 37 execution started
 
@@ -139,9 +139,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-02T17:03:27.065Z
-Stopped at: Completed 37-08-PLAN.md
-Next step: /gsd-execute-phase 37 (plan 37-09)
+Last session: 2026-12-02T17:09:12.963Z
+Stopped at: Completed 37-09-PLAN.md
+Next step: /gsd-execute-phase 37 (plan 37-11)
 
 ## Performance Metrics
 
@@ -210,6 +210,7 @@ Next step: /gsd-execute-phase 37 (plan 37-09)
 | Phase 37 P06 | 25 min | 3 tasks | 12 files |
 | Phase 37 P07 | 30 min | 3 tasks | 9 files |
 | Phase 37 P08 | 8 min | 2 tasks | 7 files |
+| Phase 37 P09 | 12 min | 2 tasks | 9 files |
 
 ## Operator Next Steps
 
@@ -296,6 +297,8 @@ Next step: /gsd-execute-phase 37 (plan 37-09)
 - [Phase 37]: 37-07: map-edit addresses doors by explicit id only; _derive_door_id removed, id-less doors not addressable (D-03)
 - [Phase 37]: 37-08: findOverlaps returns every overlapping pair; strict normalizeDoors throws the first, normalizeDoorsLenient drops the later door per pair in list order
 - [Phase 37]: 37-08: AuthoredDoor is one interface with required id; AuthoredDoorRel, AuthoredDoorPos and isAuthoredDoorPos removed
+- [Phase 37]: 37-09: a fault on any deck refuses every deck of the deckplan; a marker-only GM sees a fixed pointer to the editor, never door names (D-08, D-09)
+- [Phase 37]: 37-09: dropped geometry/overlap doors reach the GM via a GM-only door-drop-warning line on the live map and a row in the editor strip (D-11)
 
 ### Blockers
 
