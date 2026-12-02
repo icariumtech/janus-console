@@ -78,7 +78,7 @@ See `.planning/milestones/v3.0-ROADMAP.md` for full phase details.
 
 **Sequencing:** Phase 37 (fixed-position doors) comes first because the generator, the Blender write-back and door dragging all need explicit ids and fixed positions. Two tracks follow it. The web track is 38 → 39 → 40 → 41 → 42. The Blender track starts with Phase 43, which needs only Phases 37 and 38 and can run in parallel with 39–42. Phase 44 joins the two tracks, and 45 → 46 finish the Blender track. Phase 47 deletes the 2D renderer last, so every earlier phase reverts independently. Fog stays client-side and uploads keep the trusted-network model (both decided at scoping), so there is no separate decisions phase; the remaining open questions are listed on the phase where they get decided.
 
-- [ ] **Phase 37: Fixed-Position Doors** - Every door gets an explicit id and a fixed position; `along` doors are converted and rejected from then on
+- [x] **Phase 37: Fixed-Position Doors** - Every door gets an explicit id and a fixed position; `along` doors are converted and rejected from then on (completed 2026-12-02)
 - [ ] **Phase 38: Scene Contract and 3D Generation** - Any deckplan without a model renders as a stacked 3D ship (floors, doors, procedural hull) generated in the browser
 - [ ] **Phase 39: 3D Encounter View (Camera, Fog, Doors, POIs)** - Players and GM see the active deck in 3D with camera modes, room reveal, door status, vents and POIs, behind a flag
 - [ ] **Phase 40: 3D Encounter View (Tokens, Decks, Shafts)** - Token placement and movement, deck switching with ghost decks, shaft columns and reconnect restore in 3D
@@ -104,7 +104,7 @@ Phase details below are for the current milestone (v4.0). Earlier milestones are
   3. Running `svg_to_map.py` on an Inkscape SVG produces doors that all have explicit ids and fixed positions
   4. A door status, including BROKEN, is accepted or rejected the same way by the server, the app, the MCP tools and the Blender export, because they share one status list
   5. The schema docs and janus-skills skill instructions describe only fixed-position doors; nothing tells an author to use `along`
-**Plans:** 14/14 plans executed
+**Plans:** 14/14 plans complete
 
 Plans:
 **Wave 1**
@@ -288,7 +288,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 21–28.1 (see v2.0 archive) | v2.0 | 36/36 + ad-hoc 26 | ✓ Complete | 2026-06-12 |
 | 29, 31–36 (see v3.0 archive) | v3.0 | 52/52 | ✓ Complete | 2026-12-01 |
 | 30. AI Map Editing MCP Tools | (ad-interim) | 3/3 | ✓ Complete | 2026-06-06 |
-| 37. Fixed-Position Doors | v4.0 | 14/14 | In Progress | - |
+| 37. Fixed-Position Doors | v4.0 | 14/14 | Complete    | 2026-12-02 |
 | 38. Scene Contract and 3D Generation | v4.0 | 0/TBD | Not started | - |
 | 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 0/TBD | Not started | - |
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 0/TBD | Not started | - |

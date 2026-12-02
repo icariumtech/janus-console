@@ -2,39 +2,39 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: 3D Ships & Encounters
-current_phase: 37
-current_phase_name: Fixed-Position Doors
-status: verifying
-stopped_at: Completed 37-14-PLAN.md
-last_updated: "2026-12-02T21:16:18.606Z"
+current_phase: 38
+current_phase_name: Scene Contract and 3D Generation
+status: planning
+stopped_at: Phase 37 complete, ready to plan Phase 38
+last_updated: "2026-12-02T23:07:29.139Z"
 last_activity: 2026-12-02
-last_activity_desc: Phase 37 execution started
-state_head: 990e7dacea8eb7e0915c402130eeda90f1fe2d12
+last_activity_desc: Phase 37 complete, transitioned to Phase 38
+state_head: 760d1a45eea17bd0521d4439b9c4dfdc0b400959
 progress:
   total_phases: 11
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 14
   completed_plans: 14
-  percent: 0
+  percent: 9
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-01)
+See: .planning/PROJECT.md (updated 2026-12-02)
 
 **Core value:** Give the GM a single tool that enhances the tabletop experience with atmospheric digital interfaces without interrupting gameplay flow.
-**Current focus:** Phase 37 — Fixed-Position Doors
+**Current focus:** Phase 38 — Scene Contract and 3D Generation
 
 ## Current Position
 
-Phase: 37 (Fixed-Position Doors) — EXECUTING
-Plan: 14 of 14
-Status: Phase complete — ready for verification
-Last activity: 2026-12-02 — Phase 37 execution started
+Phase: 38 — Scene Contract and 3D Generation
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-02 — Phase 37 complete, transitioned to Phase 38
 
-Progress: [░░░░░░░░░░] 0% (0/11 phases)
+Progress: [█░░░░░░░░░] 9% (1/11 phases)
 
 
 ## v1.0 Milestone Archive
@@ -76,6 +76,13 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full v1.0 decision log.
 - Decided at scoping (do not reopen): fog stays client-side (AR-35-01 extends to 3D and the public glb); uploads keep the trusted-network model with size caps and file-type checks; blueprint detail stays flat lines in 3D
 
 ## Deferred Items
+
+### Phase 37 carry-over (2026-12-02)
+
+- ⚠️ [Phase 37] icarium live door conversion not run — follow docs/runbooks/convert-doors.md (backup first); UAT test 7 deferred → ROADMAP backlog 999.2
+- ⚠️ [Phase 37] janus-skills commit 8550e29 unpushed and console branch unmerged; schema-encounters.md in janus-skills still shows `along` until sync — UAT test 8 deferred → ROADMAP backlog 999.3
+- [Phase 37] 37-VALIDATION.md still draft (nyquist audit not run) — /gsd-validate-phase 37
+- [Phase 37] demeter `corridor_2_b_door_0` joins a room to itself; accepted as a permanent GM-only dropped-door warning (UAT test 5)
 
 ### Phase 36 carry-over (2026-11-30)
 
@@ -139,9 +146,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-02T21:16:18.470Z
-Stopped at: Completed 37-14-PLAN.md
-Next step: /gsd-verify-work 37 (all 14 plans complete; end-of-phase visual check pending)
+Last session: 2026-12-02
+Stopped at: Phase 37 complete, ready to plan Phase 38
+Next step: /gsd-discuss-phase 38 (Phase 37 UAT complete, security verified, transitioned)
 
 ## Performance Metrics
 

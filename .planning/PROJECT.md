@@ -100,11 +100,11 @@ Key systems shipped in v1.0:
 - ✓ Stacked deck view — ±2 neighbouring decks as semi-transparent, fog-filtered, non-interactive ghosts in iso; whole-stack 0.7 s GSAP slide on deck switch, top-down fade, reduced-motion cut; non-overlapping hull-derived stack spacing — v3.0 (Phase 35)
 - ✓ Circular room SVG conversion — `svg_to_map.py` emits `circle` rooms from circles/ellipses/Inkscape arcs — v3.0 (Phase 32)
 - ✓ Ladder/elevator shafts — translucent iso prism columns (lit/shaded faces, dashed back edges) linking aligned `shaft:` POIs across stacked decks, occluded by the active deck's floors, riding the deck-switch slide; optional root `shafts:` sizes (≤20 cells); live SHAFT WARNINGS strip in the GM editor; player path sends only revealed shafts (hidden ends as geometry only) — v3.0 (Phase 36)
+- ✓ Fixed-position doors — every door has an explicit unique `id` and fixed `position {x, y, angle}`; `along` refused on save and load (server `safe_write_yaml` gate + shared golden vectors with the TS validator); player fault screen leaks no names; repo maps converted by `manage.py convert_doors`; live icarium rollout via runbook (backlog 999.2) — v4.0 (Phase 37)
 
 ### Active
 
 **v4.0 (this milestone)** — see `.planning/REQUIREMENTS.md`
-- [ ] Fixed-position doors only (relative `along` doors removed)
 - [ ] In-browser 3D generation from `deckplan.yaml` (floors, doors, procedural hull)
 - [ ] 3D encounter view replacing the 2D/iso map (modes, tokens, fog, doors, vents, POIs, shafts, deck switching)
 - [ ] All map surfaces (bridge, status, preview, editor) on the 3D view; 2D/iso renderer removed
@@ -187,6 +187,8 @@ Key systems shipped in v1.0:
 | Two map tiers (v4.0): `deckplan.yaml` master for simple maps (3D generated in the browser), `ship.blend` master for detailed ships (exports `model.glb` + writes geometry back to YAML) | Inkscape/YAML stays the low-effort path; Blender gives props, hand-shaped hulls and quick visual iteration | — Pending |
 | 3D view replaces the 2D/iso SVG renderer everywhere (v4.0) | One renderer to maintain; top-down mode covers the flat-map use | — Pending |
 | Blender build runs on the GM's machine via janus-skills, not in the Docker image | Server image stays small; ship-building sessions want Blender on the desk anyway | — Pending |
+| Doors are fixed-position only with explicit ids; `along` refused on save and load, whole deckplan refused on a structural fault (Phase 37, D-08/D-12) | One door form for Inkscape, Blender and the AI; no shared-wall solver; strictness surfaces bad data at edit time | ✓ Good |
+| Live data converted by an operator runbook (backup first), never by the phase itself (Phase 37, D-18) | icarium data is outside git; a one-way rewrite needs a human with a backup | ✓ Accepted |
 
 ## Evolution
 
@@ -206,4 +208,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-01 after starting v4.0 milestone*
+*Last updated: 2026-12-02 after Phase 37*
