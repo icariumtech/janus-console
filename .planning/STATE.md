@@ -6,15 +6,15 @@ current_phase: 37
 current_phase_name: Fixed-Position Doors
 status: executing
 stopped_at: Completed 37-06-PLAN.md
-last_updated: "2026-12-02T16:53:30.067Z"
+last_updated: "2026-12-02T16:58:11.212Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 37 execution started
-state_head: 63767e7133f64b08902123c0e4a61f301a56b9a4
+state_head: e92450e12f54a9ff0932be174526e7f28f176205
 progress:
   total_phases: 11
   completed_phases: 0
   total_plans: 13
-  completed_plans: 7
+  completed_plans: 8
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 37 (Fixed-Position Doors) — EXECUTING
-Plan: 8 of 13
+Plan: 9 of 13
 Status: Ready to execute
 Last activity: 2026-12-02 — Phase 37 execution started
 
@@ -139,9 +139,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-02T16:53:30.027Z
-Stopped at: Completed 37-06-PLAN.md
-Next step: /gsd-execute-phase 37 (plan 37-07)
+Last session: 2026-12-02T16:58:11.167Z
+Stopped at: Completed 37-07-PLAN.md
+Next step: /gsd-execute-phase 37 (plan 37-08)
 
 ## Performance Metrics
 
@@ -208,6 +208,7 @@ Next step: /gsd-execute-phase 37 (plan 37-07)
 | Phase 37 P10 | 20min | 3 tasks | 4 files |
 | Phase 37 P05 | 40 min | 3 tasks | 3 files |
 | Phase 37 P06 | 25 min | 3 tasks | 12 files |
+| Phase 37 P07 | 30 min | 3 tasks | 9 files |
 
 ## Operator Next Steps
 
@@ -290,6 +291,8 @@ Next step: /gsd-execute-phase 37 (plan 37-07)
 - [Phase 37]: convert_doors migrates door state for stages pin and all only; --check fails while files or door state are pending
 - [Phase 37]: convert_doors writes door state before files so a re-run finishes an interrupted conversion
 - [Phase 37]: 37-06: cronus committed as-is, then ids pinned, then along doors converted, as three separate commits with oracle compare (0 mismatches) after each; schema doc edits ride in the pin and convert commits
+- [Phase 37]: 37-07: structural door check lives once in safe_write_yaml (validate_doors keyword, bypassed only by convert_doors pin stage); refusal is HTTP 400 {error, door_errors} on PUT, PATCH, list-append and map-edit; no geometry check in Python (D-12)
+- [Phase 37]: 37-07: map-edit addresses doors by explicit id only; _derive_door_id removed, id-less doors not addressable (D-03)
 
 ### Blockers
 
