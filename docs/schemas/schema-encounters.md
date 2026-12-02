@@ -212,6 +212,20 @@ that overlap).
 The MCP write tools (`write_file`, `patch_yaml`, `append_list_item`, `edit_map_element`) return the
 refusal body that names the door, so a refused save is readable instead of a bare status error.
 
+**Render refusal.** The map renderer does not draw a deckplan that has a structural fault on any of
+its decks, on any deck: it shows a fault screen instead (`DECKPLAN DATA CORRUPT`, `SCHEMATIC UNAVAILABLE`).
+It refuses when the displayed deck's own doors fail the rules above, or when the map carries
+`door_structure_fault: true` (a fault on another deck). Players see only that fixed text: no door id,
+room id, deck name or error message. The GM sees the exact errors of the displayed deck on the console
+map (a fixed line pointing to the deckplan editor when the fault is on another deck), and the deckplan
+editor preview lists every deck's errors as warnings and refuses the whole deckplan the same way.
+Other deckplans and locations are unaffected.
+
+**Lenient geometry.** A door that is off its wall or cannot be placed (unknown room, width that does
+not fit) is dropped from the drawing, and of two overlapping doors the later one in list order is
+dropped. Each dropped door gives the GM a warning: a GM-only line on the live GM encounter map and a
+row in the editor preview, never shown on a player display. The rest of the map renders.
+
 ---
 
 ## POI Fields

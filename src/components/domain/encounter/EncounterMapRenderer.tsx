@@ -50,7 +50,9 @@ import {
   type RotateDelta,
 } from './geometry/viewOrientation';
 import { makeMapView } from './geometry/mapView';
-import { normalizeDoor, normalizeDoors } from './doors/doorNormalizer';
+import { normalizeDoorsLenient, type DroppedDoor } from './doors/doorNormalizer';
+import { validateDeckDoors } from './doors/doorValidator';
+import { DeckplanFaultScreen } from './DeckplanFaultScreen';
 import { hullPathD, mergeHulls } from './hull/hullNormalizer';
 import { partitionDetails } from './details/detailNormalizer';
 import { useRoomRevealAnimations } from './animation/useRoomRevealAnimations';
@@ -244,7 +246,58 @@ function dropCollidingRooms(deck: GhostDeck, colliding: ReadonlySet<string> | un
   return rooms.length === deck.rooms.length ? deck : { ...deck, rooms };
 }
 
-export function EncounterMapRenderer({
+/** The GM-only line on the live map naming every door the renderer left out (D-11). Text children only (T-37-24). */
+function DoorDropNotice({ dropped }: { dropped: readonly DroppedDoor[] }) {
+  if (dropped.length === 0) return null;
+  return (
+    <div
+      data-testid="door-drop-warning"
+      role="status"
+      style={{
+        position: 'absolute',
+        left: 8,
+        right: 8,
+        bottom: 8,
+        zIndex: 5,
+        pointerEvents: 'none',
+        color: '#8b7355',
+        fontFamily: "'Cascadia Code', 'Share Tech Mono', 'Courier New', monospace",
+        fontSize: 11,
+        lineHeight: 1.4,
+        overflowWrap: 'anywhere',
+      }}
+    >
+      {`DOOR WARNING // ${dropped.length} DOOR${dropped.length === 1 ? '' : 'S'} NOT DRAWN`}
+      {dropped.map((d) => ` // ${d.label}: ${d.reason}`)}
+    </div>
+  );
+}
+
+const ANOTHER_DECK_FAULT_LINE =
+  'Another deck of this deckplan has a door error. Open the deckplan editor to see every deck\'s errors.';
+
+/**
+ * Refuses the whole map when a door is structurally wrong (D-08). Two inputs trigger it: the displayed
+ * deck's own doors fail validateDeckDoors, or `door_structure_fault` is set (a fault on another deck
+ * of the same deckplan, set server-side or by the editor preview). Players get fixed text only (D-09);
+ * the GM also gets the displayed deck's exact errors, or a fixed pointer line for the marker (D-10).
+ */
+export function EncounterMapRenderer(props: EncounterMapRendererProps) {
+  const doors = props.mapData?.doors;
+  const activeDeckId = props.deckStack?.activeDeckId;
+  const issues = useMemo(() => validateDeckDoors(doors, activeDeckId), [doors, activeDeckId]);
+  const marked = props.mapData?.door_structure_fault === true;
+
+  if (issues.length === 0 && !marked) return <EncounterMapRendererInner {...props} />;
+
+  let details: string[] | undefined;
+  if (props.isGM) {
+    details = issues.length > 0 ? issues.map((issue) => issue.message) : [ANOTHER_DECK_FAULT_LINE];
+  }
+  return <DeckplanFaultScreen details={details} />;
+}
+
+function EncounterMapRendererInner({
   mapData: mapDataProp,
   roomVisibility,
   currentLevel = 1,
@@ -609,36 +662,23 @@ export function EncounterMapRenderer({
     [renderLayers, stackSpacing.stepY],
   );
 
-  // Canonical Door[] derived from top-level mapData.doors via doorNormalizer.
-  // After plan 21-04 the YAML carries `doors:` at the map root (canonical
-  // AuthoredDoor shape); the legacy nested room.doors[] adapter is gone.
-  const canonicalDoors: Door[] = useMemo(() => {
-    if (!mapData.rooms || mapData.rooms.length === 0) return [];
+  // Canonical Door[] derived from top-level mapData.doors via normalizeDoorsLenient, the one place
+  // that drops a door (D-11): an unplaceable door, and the later of two overlapping doors. Structural
+  // faults never reach here: the wrapper refuses those maps (D-08). `dropped` feeds the GM-only line.
+  const doorResult = useMemo((): { doors: Door[]; dropped: DroppedDoor[] } => {
+    if (!mapData.rooms || mapData.rooms.length === 0) return { doors: [], dropped: [] };
     const authored = mapData.doors ?? [];
-    if (authored.length === 0) return [];
-    try {
-      return normalizeDoors(authored, mapData.rooms);
-    } catch (err) {
-      // Defensive: a single bad authored entry should not blank the map.
-      // Fall back to per-door normalization, dropping bad entries.
-      const out: Door[] = [];
-      for (let i = 0; i < authored.length; i++) {
-        try {
-          // normalizeDoors enforces overlap detection across the whole
-          // set; per-entry path here uses normalizeDoor (no overlap check)
-          // for resilience against single bad entries.
-          out.push(normalizeDoor(authored[i], mapData.rooms, i));
-        } catch {
-          // skip the bad door rather than blank the entire map
-        }
-      }
+    if (authored.length === 0) return { doors: [], dropped: [] };
+    const result = normalizeDoorsLenient(authored, mapData.rooms);
+    if (result.dropped.length > 0) {
       console.error(
-        `[EncounterMapRenderer] ${authored.length - out.length} door(s) dropped due to normalization errors:`,
-        err,
+        `[EncounterMapRenderer] ${result.dropped.length} door(s) dropped:`,
+        result.dropped.map((d) => d.message),
       );
-      return out;
     }
+    return result;
   }, [mapData.rooms, mapData.doors]);
+  const canonicalDoors = doorResult.doors;
 
   // SVG dimensions — always computed from ALL rooms + hull (never filtered by visibility)
   const { originX, originY, svgWidth, svgHeight } = useMemo(() => {
@@ -1477,6 +1517,8 @@ export function EncounterMapRenderer({
         />
       )}
 
+      {/* GM-only report of the doors left out of the drawing (D-11); never rendered for players (D-09) */}
+      {isGM && <DoorDropNotice dropped={doorResult.dropped} />}
     </div>
   );
 }
