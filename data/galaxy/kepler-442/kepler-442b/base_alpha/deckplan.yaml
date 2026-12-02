@@ -70,8 +70,8 @@ decks:
     - mining
     - base
   doors:
-  - {id: command_center_door_0, rooms: [command_center, main_corridor], type: blast_door, status: CLOSED, along: 0.25}
+  - {id: command_center_door_0, rooms: [command_center, main_corridor], type: blast_door, status: CLOSED, position: {x: 6, y: 1.5, angle: 90}}
   - {id: command_center_door_1, rooms: [command_center], type: standard, status: OPEN, position: {x: 2.5, y: 4, angle: 0}}
-  - {id: mining_control_door_0, rooms: [mining_control, main_corridor], type: blast_door, status: CLOSED, along: 0.25}
-  - {id: equipment_bay_door_0, rooms: [equipment_bay, main_corridor], type: standard, status: OPEN, along: 0.25}
+  - {id: mining_control_door_0, rooms: [mining_control, main_corridor], type: blast_door, status: CLOSED, position: {x: 14, y: 1.5, angle: 90}}
+  - {id: equipment_bay_door_0, rooms: [equipment_bay, main_corridor], type: standard, status: OPEN, position: {x: 9.5, y: 7, angle: 0}}
   - {id: med_station_door_0, rooms: [med_station], type: standard, status: CLOSED, position: {x: 14, y: 6.5, angle: 90}}

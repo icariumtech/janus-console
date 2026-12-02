@@ -157,31 +157,16 @@ Exactly one of `rects`, `polygon`, or `circle` must be present (shape field).
 Doors are a **top-level `doors:` array on the deck** (same indent level as `rooms:`).
 Each door names the two rooms it connects.
 
-Two authored forms are supported:
-
-### B-rel (relational form — preferred)
+Every door has a fixed position (no relational placement).
 
 | Field | Type | Required | Note |
 |---|---|---|---|
-| `rooms` | list | yes | Two room ids sharing an edge; one-element list = exterior door |
-| `along` | float | no | Fraction 0..1 along shared edge (default 0.5 = centre) |
+| `rooms` | list | yes | Two room ids, or one for an exterior door |
+| `id` | string | yes | Unique across all decks of the deckplan; follows the first-room convention below; the key for live door status |
+| `position` | mapping | yes | `{x, y, angle}`: door center in grid coords |
 | `width` | float | no | Door width in grid cells (default 1) |
 | `type` | enum | no | `standard \| blast_door \| airlock \| emergency \| open` |
 | `status` | enum | no | `OPEN \| CLOSED \| LOCKED \| SEALED \| DAMAGED` |
-| `id` | string | yes | Unique across all decks of the deckplan; follows the first-room convention below; the key for live door status |
-
-### B-pos (position-override form)
-
-Use when two rooms share multiple disjoint edges, or for polygon/circle rooms where
-the relational form is ambiguous.
-
-| Field | Type | Required | Note |
-|---|---|---|---|
-| `rooms` | list | yes | Two room ids (or one for exterior) |
-| `id` | string | yes | Same as B-rel |
-| `position` | mapping | yes | `{x, y, angle}` — door center in grid coords |
-| `type` | enum | no | Same enum as B-rel |
-| `status` | enum | no | Same enum as B-rel |
 
 **Position fields:**
 
@@ -189,7 +174,7 @@ the relational form is ambiguous.
 |---|---|
 | `x` | Door center X in grid cells |
 | `y` | Door center Y in grid cells |
-| `angle` | `0` = horizontal slot (N/S wall), `90` = vertical slot (E/W wall) |
+| `angle` | `0` = horizontal slot (N/S wall), `90` = vertical slot (E/W wall); any other value is allowed for a diagonal wall |
 
 **Door id format:** every door carries an explicit `id`: the first-listed room id, then `_door_`, then a number
 that counts up from the highest number already used for that room and is never reused (example
@@ -546,8 +531,9 @@ decks:
             description: "Docking clamp, currently sealed"
 
     doors:
-      - rooms: [bridge, airlock]
-        along: 0.5
+      - id: bridge_door_0
+        rooms: [bridge, airlock]
+        position: { x: 6, y: 1.5, angle: 90 }
         type: standard
         status: CLOSED
 ```

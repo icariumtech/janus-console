@@ -107,91 +107,91 @@ decks:
     description: Crew elevator, decks A/B/C/D.
   doors:
   - rooms: [muthur, corridor_a]
-    along: 0.5
+    position: {x: 26, y: 32, angle: 0}
     width: 1.5
     type: standard
     status: LOCKED
     id: muthur_door_0
   - rooms: [main_airlock, corridor_a]
-    along: 0.5
+    position: {x: 21, y: 42, angle: 90}
     width: 1.5
     type: airlock
     status: CLOSED
     id: main_airlock_door_0
   - rooms: [main_airlock, junction_a1]
-    along: 0.5
+    position: {x: 25, y: 42, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: main_airlock_door_1
   - rooms: [junction_a1, corridor_a]
-    along: 0.5
+    position: {x: 29, y: 42, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: junction_a1_door_0
   - rooms: [stairwell_a, corridor_a]
-    along: 0.3
+    position: {x: 23.5, y: 49, angle: 0}
     width: 1.5
     type: open
     status: OPEN
     id: stairwell_a_door_0
   - rooms: [elevator_1_a, corridor_a]
-    along: 0.5
+    position: {x: 7, y: 67, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: elevator_1_a_door_0
   - rooms: [elevator_2_a, corridor_a]
-    along: 0.5
+    position: {x: 41, y: 67, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: elevator_2_a_door_0
   - rooms: [cryo_hall, corridor_a]
-    along: 0.5
+    position: {x: 25, y: 68, angle: 0}
     width: 1.5
     type: open
     status: OPEN
     id: cryo_hall_door_0
   - rooms: [cryo_1, cryo_hall]
-    along: 0.5
+    position: {x: 23, y: 73, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: cryo_1_door_0
   - rooms: [cryo_2, cryo_hall]
-    along: 0.5
+    position: {x: 27, y: 73, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: cryo_2_door_0
   - rooms: [cryo_3, cryo_hall]
-    along: 0.5
+    position: {x: 25, y: 76, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: cryo_3_door_0
   - rooms: [cryo_3, examination]
-    along: 0.5
+    position: {x: 26, y: 83, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: cryo_3_door_1
   - rooms: [examination, showers_1]
-    along: 0.5
+    position: {x: 22, y: 84.5, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: examination_door_0
   - rooms: [examination, showers_2]
-    along: 0.5
+    position: {x: 31, y: 84.5, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: examination_door_1
   - rooms: [examination, junction_a2]
-    along: 0.5
+    position: {x: 26.5, y: 86, angle: 0}
     width: 1.5
     type: open
     status: OPEN
@@ -373,187 +373,187 @@ decks:
     description: Crew elevator, decks A/B/C/D.
   doors:
   - rooms: [bridge, junction_b1]
-    along: 0.5
+    position: {x: 24, y: 33, angle: 0}
     width: 1.5
     type: standard
     status: OPEN
     id: bridge_door_0
   - rooms: [junction_b1, vestibule_1]
-    along: 0.5
+    position: {x: 18, y: 39, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: junction_b1_door_0
   - rooms: [junction_b1, vestibule_2]
-    along: 0.5
+    position: {x: 30, y: 41.5, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: junction_b1_door_1
   - rooms: [junction_b1, corridor_b]
-    along: 0.5
+    position: {x: 24, y: 47, angle: 0}
     width: 1.5
     type: open
     status: OPEN
     id: junction_b1_door_2
   - rooms: [vestibule_1]
-    along: 0.1
+    position: {x: 10, y: 35, angle: 0}
     width: 1.5
     type: airlock
     status: CLOSED
     id: vestibule_1_door_0
   - rooms: [vestibule_2]
-    along: 0.1
+    position: {x: 34.5, y: 36, angle: 0}
     width: 1.5
     type: airlock
     status: CLOSED
     id: vestibule_2_door_0
   - rooms: [vestibule_1, storage_b1]
-    along: 0.5
+    position: {x: 12, y: 43, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: vestibule_1_door_1
   - rooms: [storage_b1, corridor_b]
-    along: 0.5
+    position: {x: 18, y: 49, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: storage_b1_door_0
   - rooms: [storage_b1, corporate_suite]
-    along: 0.5
+    position: {x: 14, y: 51, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: storage_b1_door_1
   - rooms: [corporate_suite, eev]
-    along: 0.5
+    position: {x: 10, y: 56.5, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: corporate_suite_door_0
   - rooms: [corporate_suite, corridor_b]
-    along: 0.5
+    position: {x: 18, y: 56.5, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: corporate_suite_door_1
   - rooms: [crew_quarters, corridor_b]
-    along: 0.5
+    position: {x: 18, y: 63.5, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: crew_quarters_door_0
   - rooms: [crew_quarters, living_area]
-    along: 0.5
+    position: {x: 12.5, y: 65, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: crew_quarters_door_1
   - rooms: [stairwell_b, corridor_b]
-    along: 0.3
+    position: {x: 20, y: 53.5, angle: 90}
     width: 1.5
     type: open
     status: OPEN
     id: stairwell_b_door_0
   - rooms: [wc, corridor_b]
-    along: 0.5
+    position: {x: 35.5, y: 49, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: wc_door_0
   - rooms: [mess_hall, corridor_b]
-    along: 0.5
+    position: {x: 30, y: 58, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: mess_hall_door_0
   - rooms: [mess_hall, living_area]
-    along: 0.5
+    position: {x: 35, y: 65, angle: 0}
     width: 1.5
     type: open
     status: OPEN
     id: mess_hall_door_1
   - rooms: [corridor_b, living_area]
-    along: 0.5
+    position: {x: 19, y: 65, angle: 0}
     width: 1.5
     type: open
     status: OPEN
     id: corridor_b_door_0
   - rooms: [elevator_1_b, living_area]
-    along: 0.5
+    position: {x: 7, y: 67, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: elevator_1_b_door_0
   - rooms: [elevator_2_b, living_area]
-    along: 0.5
+    position: {x: 41, y: 68, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: elevator_2_b_door_0
   - rooms: [living_area, medlab]
-    along: 0.5
+    position: {x: 12.5, y: 75, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: living_area_door_0
   - rooms: [living_area, sci_lab_2]
-    along: 0.5
+    position: {x: 30, y: 75, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: living_area_door_1
   - rooms: [living_area, corridor_b2]
-    along: 0.5
+    position: {x: 18, y: 75, angle: 0}
     width: 1.5
     type: open
     status: OPEN
     id: living_area_door_2
   - rooms: [medlab, corridor_b2]
-    along: 0.5
+    position: {x: 12.5, y: 82, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: medlab_door_0
   - rooms: [medpods, corridor_b2]
-    along: 0.5
+    position: {x: 12.5, y: 85, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: medpods_door_0
   - rooms: [sci_lab_2, corridor_b2]
-    along: 0.5
+    position: {x: 30, y: 82, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: sci_lab_2_door_0
   - rooms: [junction_b2, corridor_b2]
-    along: 0.5
+    position: {x: 23.5, y: 85, angle: 0}
     width: 1.5
     type: open
     status: OPEN
     id: junction_b2_door_0
   - rooms: [storage_b2, corridor_b2]
-    along: 0.5
+    position: {x: 29.5, y: 85, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: storage_b2_door_0
   - rooms: [sci_lab_1, corridor_b2]
-    along: 0.5
+    position: {x: 35.5, y: 85, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: sci_lab_1_door_0
   - rooms: [science_module, corridor_b2]
-    along: 0.5
+    position: {x: 18, y: 92, angle: 0}
     width: 1.5
     type: blast_door
     status: CLOSED
     id: science_module_door_0
   - rooms: [junction_b2, reactor_core_b]
-    along: 0.5
+    position: {x: 24.5, y: 92, angle: 0}
     width: 1.5
     type: blast_door
     status: LOCKED
@@ -717,163 +717,163 @@ decks:
     description: Crew elevator, decks A/B/C/D.
   doors:
   - rooms: [crew_elevator, junction_c1]
-    along: 0.5
+    position: {x: 23.5, y: 37, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: crew_elevator_door_0
   - rooms: [ventral_airlock, junction_c1]
-    along: 0.5
+    position: {x: 27, y: 37, angle: 0}
     width: 1.5
     type: airlock
     status: CLOSED
     id: ventral_airlock_door_0
   - rooms: [ventral_airlock]
-    along: 0.2
+    position: {x: 29.25, y: 33, angle: 0}
     width: 1.5
     type: airlock
     status: CLOSED
     id: ventral_airlock_door_1
   - rooms: [junction_c1, corridor_c]
-    along: 0.5
+    position: {x: 24, y: 45, angle: 0}
     width: 1.5
     type: open
     status: OPEN
     id: junction_c1_door_0
   - rooms: [storage_c1, corridor_c]
-    along: 0.5
+    position: {x: 18, y: 48.5, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: storage_c1_door_0
   - rooms: [storage_c2, corridor_c]
-    along: 0.5
+    position: {x: 30, y: 49.5, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: storage_c2_door_0
   - rooms: [junction_c1, corridor_c_port]
-    along: 0.5
+    position: {x: 20, y: 42, angle: 90}
     width: 1.5
     type: open
     status: OPEN
     id: junction_c1_door_1
   - rooms: [junction_c1, corridor_c_stbd]
-    along: 0.5
+    position: {x: 28, y: 42, angle: 90}
     width: 1.5
     type: open
     status: OPEN
     id: junction_c1_door_2
   - rooms: [storage_c1, corridor_c_port]
-    along: 0.5
+    position: {x: 11, y: 46, angle: 0}
     width: 1.5
     type: open
     status: OPEN
     id: storage_c1_door_1
   - rooms: [storage_c2, corridor_c_stbd]
-    along: 0.5
+    position: {x: 37, y: 47, angle: 0}
     width: 1.5
     type: open
     status: OPEN
     id: storage_c2_door_1
   - rooms: [stairwell_c, corridor_c]
-    along: 0.3
+    position: {x: 20, y: 53.5, angle: 90}
     width: 1.5
     type: open
     status: OPEN
     id: stairwell_c_door_0
   - rooms: [cargo_bay_1, corridor_c]
-    along: 0.5
+    position: {x: 18, y: 58, angle: 90}
     width: 1.5
     type: blast_door
     status: CLOSED
     id: cargo_bay_1_door_0
   - rooms: [cargo_bay_2, corridor_c]
-    along: 0.5
+    position: {x: 30, y: 58.5, angle: 90}
     width: 1.5
     type: blast_door
     status: CLOSED
     id: cargo_bay_2_door_0
   - rooms: [cargo_bay_1, catwalk]
-    along: 0.5
+    position: {x: 12.5, y: 65, angle: 0}
     width: 1.5
     type: blast_door
     status: CLOSED
     id: cargo_bay_1_door_1
   - rooms: [cargo_bay_2, catwalk]
-    along: 0.5
+    position: {x: 35.5, y: 65, angle: 0}
     width: 1.5
     type: blast_door
     status: CLOSED
     id: cargo_bay_2_door_1
   - rooms: [elevator_1_c, catwalk]
-    along: 0.5
+    position: {x: 7, y: 67, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: elevator_1_c_door_0
   - rooms: [elevator_2_c, catwalk]
-    along: 0.5
+    position: {x: 41, y: 68, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: elevator_2_c_door_0
   - rooms: [cargo_office, catwalk]
-    along: 0.5
+    position: {x: 10, y: 75.5, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: cargo_office_door_0
   - rooms: [balcony, catwalk]
-    along: 0.5
+    position: {x: 24, y: 82, angle: 0}
     width: 1.5
     type: open
     status: OPEN
     id: balcony_door_0
   - rooms: [maintenance_1, balcony]
-    along: 0.5
+    position: {x: 19, y: 83, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: maintenance_1_door_0
   - rooms: [maintenance_2, balcony]
-    along: 0.5
+    position: {x: 31, y: 84, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: maintenance_2_door_0
   - rooms: [coolant_tank_1, maintenance_1]
-    along: 0.5
+    position: {x: 12, y: 84, angle: 0}
     width: 1.5
     type: standard
     status: LOCKED
     id: coolant_tank_1_door_0
   - rooms: [coolant_tank_2, maintenance_2]
-    along: 0.5
+    position: {x: 36, y: 85, angle: 0}
     width: 1.5
     type: standard
     status: LOCKED
     id: coolant_tank_2_door_0
   - rooms: [junction_c2, balcony]
-    along: 0.5
+    position: {x: 24, y: 85, angle: 0}
     width: 1.5
     type: open
     status: OPEN
     id: junction_c2_door_0
   - rooms: [junction_c2, corridor_c2]
-    along: 0.5
+    position: {x: 24, y: 93, angle: 0}
     width: 1.5
     type: open
     status: OPEN
     id: junction_c2_door_1
   - rooms: [reactor_core_c, corridor_c2]
-    along: 0.5
+    position: {x: 24, y: 95, angle: 0}
     width: 1.5
     type: blast_door
     status: LOCKED
     id: reactor_core_c_door_0
   - rooms: [reactor_relay, corridor_c2]
-    along: 0.5
+    position: {x: 34.5, y: 95, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
@@ -967,55 +967,55 @@ decks:
     status: SEALED
     id: vehicle_ramp
   - rooms: [vehicle_bay, equipment_repairs]
-    along: 0.5
+    position: {x: 11, y: 93, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: vehicle_bay_door_0
   - rooms: [vehicle_bay, vehicle_parts]
-    along: 0.5
+    position: {x: 24.5, y: 93, angle: 0}
     width: 1.5
     type: open
     status: OPEN
     id: vehicle_bay_door_1
   - rooms: [vehicle_bay, dispatch_office]
-    along: 0.5
+    position: {x: 37.5, y: 93, angle: 0}
     width: 1.5
     type: standard
     status: CLOSED
     id: vehicle_bay_door_2
   - rooms: [vehicle_bay, engine_pod_1]
-    along: 0.5
+    position: {x: 7, y: 58, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: vehicle_bay_door_3
   - rooms: [vehicle_bay, engine_pod_2]
-    along: 0.5
+    position: {x: 41, y: 61, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: vehicle_bay_door_4
   - rooms: [vehicle_bay, engine_pod_3]
-    along: 0.5
+    position: {x: 7, y: 80, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: vehicle_bay_door_5
   - rooms: [vehicle_bay, engine_pod_4]
-    along: 0.5
+    position: {x: 41, y: 83, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: vehicle_bay_door_6
   - rooms: [vehicle_bay, elevator_1_d]
-    along: 0.5
+    position: {x: 7, y: 67, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED
     id: vehicle_bay_door_7
   - rooms: [vehicle_bay, elevator_2_d]
-    along: 0.5
+    position: {x: 41, y: 68, angle: 90}
     width: 1.5
     type: standard
     status: CLOSED

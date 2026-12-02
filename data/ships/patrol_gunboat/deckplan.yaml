@@ -150,9 +150,9 @@ decks:
     poi:
     - {id: reactor_core, icon: reactor core, label: "Reactor Core", type: hazard, position: {x: 25, y: 16}}
   doors:
-  - {id: engineering_door_0, rooms: [engineering, corridor_3], type: standard, status: CLOSED, along: 0.5}
-  - {id: engineering_door_1, rooms: [engineering, corridor_1], type: standard, status: CLOSED, along: 0.5}
-  - {id: engineering_door_2, rooms: [engineering, corridor_2], type: standard, status: CLOSED, along: 0.5}
+  - {id: engineering_door_0, rooms: [engineering, corridor_3], type: standard, status: CLOSED, position: {x: 25.5, y: 20.75, angle: 0}}
+  - {id: engineering_door_1, rooms: [engineering, corridor_1], type: standard, status: CLOSED, position: {x: 20.5, y: 25.25, angle: 90}}
+  - {id: engineering_door_2, rooms: [engineering, corridor_2], type: standard, status: CLOSED, position: {x: 30.5, y: 25.25, angle: 90}}
   - {id: steerage_door_0, rooms: [steerage, corridor_3], type: standard, status: CLOSED, position: {x: 22.5, y: 16.75, angle: 0}}
   - {id: steerage_door_1, rooms: [steerage, corridor_3], type: standard, status: CLOSED, position: {x: 24.5, y: 18.25, angle: 90}}
   - {id: cargo_bay_door_0, rooms: [cargo_bay, corridor_3], type: standard, status: CLOSED, position: {x: 28.5, y: 16.75, angle: 0}}
@@ -161,9 +161,9 @@ decks:
   - {id: lounge_door_1, rooms: [lounge, corridor_3], type: standard, status: CLOSED, position: {x: 22.5, y: 14.75, angle: 0}}
   - {id: computer_door_0, rooms: [computer, corridor_3], type: standard, status: CLOSED, position: {x: 26.5, y: 12.5, angle: 90}}
   - {id: computer_door_1, rooms: [computer, corridor_3], type: standard, status: CLOSED, position: {x: 28.5, y: 14.75, angle: 0}}
-  - {id: bridge_door_0, rooms: [bridge, corridor_3], type: standard, status: CLOSED, along: 0.5}
-  - {id: corridor_1_door_0, rooms: [corridor_1, corridor_3], type: standard, status: CLOSED, along: 0.5}
-  - {id: corridor_2_door_0, rooms: [corridor_2, corridor_3], type: standard, status: CLOSED, along: 0.5}
+  - {id: bridge_door_0, rooms: [bridge, corridor_3], type: standard, status: CLOSED, position: {x: 25.5, y: 10.25, angle: 0}}
+  - {id: corridor_1_door_0, rooms: [corridor_1, corridor_3], type: standard, status: CLOSED, position: {x: 20.5, y: 15.25, angle: 90}}
+  - {id: corridor_2_door_0, rooms: [corridor_2, corridor_3], type: standard, status: CLOSED, position: {x: 30.5, y: 15.25, angle: 90}}
 - id: upper_deck
   name: Upper Deck
   level: 2
