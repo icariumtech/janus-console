@@ -91,6 +91,15 @@ Doors layer (optional — overrides --detect-doors when present):
     Examples: "airlock", "blast locked", "standard sealed"
     If a Doors layer is found, it replaces auto-detection for that deck.
 
+Door output (Phase 37, DOOR-03):
+    Every door is written as a fixed position {x, y, angle} with an explicit
+    id of the form <first room>_door_N (one counter per room across all decks,
+    so ids are unique location-wide; a door that probes no room is
+    unplaced_door_N). Auto-detected doors sit at the midpoint of the shared
+    edge, rounded by the same snap rule as the app (core/door_geometry.py);
+    Doors layer positions are kept as drawn. Relational placement (a door
+    placed by a fraction along an edge) is never produced.
+
 Grid unit:
     Read from inkscape:grid spacingx attribute (px per cell).
     All SVG px coordinates are divided by this unit (then by --grid-scale).

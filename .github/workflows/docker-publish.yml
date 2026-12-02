@@ -55,6 +55,9 @@ jobs:
           SECRET_KEY: ci-test-secret-key
         run: python manage.py test core
 
+      - name: SVG converter tests
+        run: python -m unittest tools.test_svg_to_map
+
   build-and-push:
     runs-on: ubuntu-latest
     needs: [typecheck, backend-test]
