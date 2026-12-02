@@ -107,19 +107,36 @@ Phase details below are for the current milestone (v4.0). Earlier milestones are
 **Plans:** 13 plans
 
 Plans:
+**Wave 1**
 - [ ] 37-01-PLAN.md — Python door contract: one status list, structural validator, shared vectors, load-time door report
 - [ ] 37-02-PLAN.md — TypeScript oracle snapshot of every door and frozen legacy deckplan fixtures
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 37-03-PLAN.md — Python port of the along-door geometry plus the D-16 snap rule, checked against the oracle
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 37-04-PLAN.md — Surgical text-patch engine: pin ids, convert along to position, BROKEN to DAMAGED, verification
+- [ ] 37-10-PLAN.md — svg_to_map emits fixed positions with explicit ids; converter tests in CI
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 37-05-PLAN.md — convert_doors management command with dry-run, check and ActiveView door-state migration
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 37-06-PLAN.md — Run the conversion on repo data: cronus as-is, pin ids, convert, repo-wide gates
+
+**Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 37-07-PLAN.md — Server save-time refusal on every write path, mapedit explicit ids, MCP error bodies
 - [ ] 37-08-PLAN.md — TypeScript validator, fixed-position-only normalizer, one TypeScript status list
+
+**Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 37-09-PLAN.md — Renderer refusal with in-character fault screen and GM door warning strip
-- [ ] 37-10-PLAN.md — svg_to_map emits fixed positions with explicit ids; converter tests in CI
-- [ ] 37-11-PLAN.md — Schema docs, janus-skills instructions and the icarium runbook
-- [ ] 37-12-PLAN.md — Full gate, cronus and demeter glb rebuild, visual check
 - [ ] 37-13-PLAN.md — Blender exporter fail-fast on structural door errors and the cross-language status-list parity test
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 37-11-PLAN.md — Schema docs, janus-skills instructions and the icarium runbook
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 37-12-PLAN.md — Full gate, cronus and demeter glb rebuild, visual check
 
 **Reuses**: `doorNormalizer.ts` (becomes a validator that rejects `along`), the surgical text-patch builders in `deckplanYamlEdits.ts`, the door emission in `svg_to_map.py`, the existing door-status handling in `data_loader`, the MCP tools and the app.
 **Notes**: Pin explicit `id:` on every door as its own step before converting any `along` door. Without it, ids derive from list position (`a__b__index`) and door status is keyed by them, so a conversion would silently move state. Convert with before/after snapshots of `{x, y, width, rooms}` per door and count implicit 0.5 doors too. Relative doors today: cronus 82 of 92, campaign ship 12, somnus 14, patrol_gunboat 6, base_alpha 3. Keep the conversion re-runnable, because the live data directory on icarium is a separate copy (see Backlog 999.1). The door-status list needs one decision: BROKEN valid everywhere (research leans this way) or removed everywhere.
