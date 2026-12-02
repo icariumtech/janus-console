@@ -19,12 +19,13 @@ import yaml
 import logging
 from difflib import get_close_matches
 from pathlib import Path
+from core.door_contract import DOOR_STATUSES
 from core.views.gm_data_files import _deep_merge, _announce_data_changed, safe_write_yaml
 
 logger = logging.getLogger(__name__)
 
 # Enums from docs/schemas/schema-encounters.md — kept in sync with that doc.
-_DOOR_STATUS_ENUM = {'OPEN', 'CLOSED', 'LOCKED', 'SEALED', 'DAMAGED', 'BROKEN'}
+_DOOR_STATUS_ENUM = DOOR_STATUSES  # one list in core/door_contract.py (Phase 37 D-05, D-07)
 _DOOR_TYPE_ENUM = {'standard', 'blast_door', 'airlock', 'emergency', 'open'}
 _POI_TYPE_ENUM = {'item', 'objective', 'hazard', 'npc', 'player'}
 

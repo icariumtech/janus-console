@@ -209,7 +209,7 @@ async def edit_map_element(
     Provide EXACTLY ONE of:
       set:        dict of fields to deep-merge into the element. Works for any field —
                   rooms: description, label_offset ([dx,dy] grid cells), name, type;
-                  doors: status (OPEN|CLOSED|LOCKED|SEALED|DAMAGED|BROKEN), type.
+                  doors: status (OPEN|CLOSED|LOCKED|SEALED|DAMAGED), type.
       add_poi:    a POI to append to a ROOM (not a door): {icon, label?, type?, position?, description?, shaft?}.
                   icon is a lowercase icon name; type is item|objective|hazard|npc|player.
                   shaft is an optional id linking ladder and elevator POIs on different decks; the stops

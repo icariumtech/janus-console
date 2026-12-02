@@ -7,6 +7,7 @@ the get → copy → mutate → sync_state pattern inline.
 """
 
 from core.active_view_store import get_state
+from core.door_contract import DOOR_STATUSES
 from core.encounter_view import PROJECTIONS, ROTATION_DELTAS, ROTATION_OFFSETS
 
 
@@ -53,7 +54,8 @@ def set_room_visibility(visibility: dict) -> dict:
 # Doors
 # ---------------------------------------------------------------------------
 
-VALID_DOOR_STATUSES = {'OPEN', 'CLOSED', 'LOCKED', 'SEALED', 'DAMAGED'}
+# The one status list lives in core/door_contract.py (Phase 37 D-05, D-07); the name stays for importers.
+VALID_DOOR_STATUSES = DOOR_STATUSES
 
 
 def set_door_status(connection_id: str, door_status: str) -> dict:

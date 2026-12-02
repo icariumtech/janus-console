@@ -167,7 +167,7 @@ Two authored forms are supported:
 | `along` | float | no | Fraction 0..1 along shared edge (default 0.5 = centre) |
 | `width` | float | no | Door width in grid cells (default 1) |
 | `type` | enum | no | `standard \| blast_door \| airlock \| emergency \| open` |
-| `status` | enum | no | `OPEN \| CLOSED \| LOCKED \| SEALED \| DAMAGED \| BROKEN` |
+| `status` | enum | no | `OPEN \| CLOSED \| LOCKED \| SEALED \| DAMAGED` |
 | `id` | string | no | Explicit stable id; auto-derived if omitted |
 
 ### B-pos (position-override form)
@@ -193,9 +193,7 @@ the relational form is ambiguous.
 **Door id format:** Auto-derived as `${room.id}_door_${index}` when no explicit `id:` is given.
 Explicit `id:` is recommended for stable runtime door-state references.
 
-**Door status enum:** `OPEN | CLOSED | LOCKED | SEALED | DAMAGED | BROKEN`
-
-> `BROKEN` is a legacy alias for `DAMAGED` preserved from pre-Phase 21 maps. Use `DAMAGED` for new maps.
+**Door status enum:** `OPEN | CLOSED | LOCKED | SEALED | DAMAGED`
 
 ### Structural rules
 
