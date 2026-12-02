@@ -168,7 +168,7 @@ Two authored forms are supported:
 | `width` | float | no | Door width in grid cells (default 1) |
 | `type` | enum | no | `standard \| blast_door \| airlock \| emergency \| open` |
 | `status` | enum | no | `OPEN \| CLOSED \| LOCKED \| SEALED \| DAMAGED` |
-| `id` | string | no | Explicit stable id; auto-derived if omitted |
+| `id` | string | yes | Unique across all decks of the deckplan; follows the first-room convention below; the key for live door status |
 
 ### B-pos (position-override form)
 
@@ -178,6 +178,7 @@ the relational form is ambiguous.
 | Field | Type | Required | Note |
 |---|---|---|---|
 | `rooms` | list | yes | Two room ids (or one for exterior) |
+| `id` | string | yes | Same as B-rel |
 | `position` | mapping | yes | `{x, y, angle}` — door center in grid coords |
 | `type` | enum | no | Same enum as B-rel |
 | `status` | enum | no | Same enum as B-rel |
@@ -190,8 +191,10 @@ the relational form is ambiguous.
 | `y` | Door center Y in grid cells |
 | `angle` | `0` = horizontal slot (N/S wall), `90` = vertical slot (E/W wall) |
 
-**Door id format:** Auto-derived as `${room.id}_door_${index}` when no explicit `id:` is given.
-Explicit `id:` is recommended for stable runtime door-state references.
+**Door id format:** every door carries an explicit `id`: the first-listed room id, then `_door_`, then a number
+that counts up from the highest number already used for that room and is never reused (example
+`engineering_door_0`). An exterior door uses its single room. An id never changes once written, because
+live door status is keyed by it.
 
 **Door status enum:** `OPEN | CLOSED | LOCKED | SEALED | DAMAGED`
 

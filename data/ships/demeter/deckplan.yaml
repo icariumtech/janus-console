@@ -379,17 +379,17 @@ decks:
     - [40, 66]
     type: corridor
   doors:
-  - {rooms: [janus, corridor_1], position: {x: 8, y: 65, angle: 90}, type: blast_door, status: CLOSED}
-  - {rooms: [corridor_1, path136], position: {x: 11, y: 65, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [path136, corridor_2_b], position: {x: 13, y: 65, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [tankage, corridor_2_b], position: {x: 14.5, y: 63, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [corridor_2_b, corridor_2_b], position: {x: 14.5, y: 66, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [vac_suits_b, corridor_2_b], position: {x: 18, y: 64, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [corridor_2_b, vac_suits_2], position: {x: 18, y: 66, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [corridor_2_b, elevator], position: {x: 20, y: 65, angle: 90}, type: standard, status: CLOSED, width: 2}
-  - {rooms: [reactor_b, path137], position: {x: 39, y: 65, angle: 90}, type: blast_door, status: CLOSED}
-  - {rooms: [corridor_3_b, path137], position: {x: 39.5, y: 64, angle: 0}, type: blast_door, status: CLOSED}
-  - {rooms: [path137, corridor_4_b], position: {x: 39.5, y: 66, angle: 0}, type: blast_door, status: CLOSED}
+  - {id: janus_door_0, rooms: [janus, corridor_1], position: {x: 8, y: 65, angle: 90}, type: blast_door, status: CLOSED}
+  - {id: corridor_1_door_0, rooms: [corridor_1, path136], position: {x: 11, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {id: path136_door_0, rooms: [path136, corridor_2_b], position: {x: 13, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {id: tankage_door_0, rooms: [tankage, corridor_2_b], position: {x: 14.5, y: 63, angle: 0}, type: standard, status: CLOSED}
+  - {id: corridor_2_b_door_0, rooms: [corridor_2_b, corridor_2_b], position: {x: 14.5, y: 66, angle: 0}, type: standard, status: CLOSED}
+  - {id: vac_suits_b_door_0, rooms: [vac_suits_b, corridor_2_b], position: {x: 18, y: 64, angle: 0}, type: standard, status: CLOSED}
+  - {id: corridor_2_b_door_1, rooms: [corridor_2_b, vac_suits_2], position: {x: 18, y: 66, angle: 0}, type: standard, status: CLOSED}
+  - {id: corridor_2_b_door_2, rooms: [corridor_2_b, elevator], position: {x: 20, y: 65, angle: 90}, type: standard, status: CLOSED, width: 2}
+  - {id: reactor_b_door_0, rooms: [reactor_b, path137], position: {x: 39, y: 65, angle: 90}, type: blast_door, status: CLOSED}
+  - {id: corridor_3_b_door_0, rooms: [corridor_3_b, path137], position: {x: 39.5, y: 64, angle: 0}, type: blast_door, status: CLOSED}
+  - {id: path137_door_0, rooms: [path137, corridor_4_b], position: {x: 39.5, y: 66, angle: 0}, type: blast_door, status: CLOSED}
   vents:
   - id: vent_1
     points: [[12, 61], [12, 63], [10, 63], [10, 64]]
@@ -1136,65 +1136,65 @@ decks:
     - [198, 64]
     type: corridor
   doors:
-  - {rooms: [executive_office, path146], position: {x: 10.5, y: 62, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [bridge, path146], position: {x: 9, y: 63.5, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [bridge, path146], position: {x: 9, y: 66.5, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [path146, captain_s_quarters], position: {x: 10.5, y: 68, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [mess_hall, path146], position: {x: 15.5, y: 63, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [path146, exam_room], position: {x: 20, y: 67, angle: 0}, type: standard, status: CLOSED, width: 2}
-  - {rooms: [corridor_2, medlab], position: {x: 30.5, y: 67, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [living_quarters, path146], position: {x: 19.5, y: 62, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [cabin_1, living_quarters], position: {x: 21.5, y: 59, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [cabin_3, living_quarters], position: {x: 24.5, y: 59, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [cabin_5, living_quarters], position: {x: 27.5, y: 59, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [cabin_7, living_quarters], position: {x: 30.5, y: 59, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [cabin_9, living_quarters], position: {x: 33.5, y: 59, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [living_quarters, cabin_10], position: {x: 33.5, y: 60, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [living_quarters, cabin_8], position: {x: 30.5, y: 60, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [living_quarters, cabin_6], position: {x: 27.5, y: 60, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [living_quarters, cabin_4], position: {x: 24.5, y: 60, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [living_quarters, cabin_2], position: {x: 21.5, y: 60, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [exam_room, cryo_bay_2], position: {x: 22, y: 70, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [cryo_bay, exam_room], position: {x: 18, y: 70, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [corridor_2, path148], position: {x: 33, y: 65, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [path148, path151], position: {x: 37, y: 65, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [hydroponics, path151], position: {x: 45.5, y: 62, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [path151, hydroponics_2], position: {x: 45.5, y: 68, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [medlab, medpod], position: {x: 36, y: 69.5, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [medlab, medpod_2], position: {x: 36, y: 72.5, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [path151, path152], position: {x: 39, y: 65, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [path147, path146], position: {x: 13, y: 65, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [path151, corridor_3], position: {x: 51, y: 65, angle: 90}, type: standard, status: CLOSED, width: 2}
-  - {rooms: [corridor_3, path246], position: {x: 64, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
-  - {rooms: [corridor_4, separation_lock], position: {x: 111, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
-  - {rooms: [separation_lock, corridor_5], position: {x: 114, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
-  - {rooms: [corridor_5, path248], position: {x: 164, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
-  - {rooms: [corridor_8, corridor_6], position: {x: 170, y: 62, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [corridor_6, corridor_9], position: {x: 170, y: 68, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [corridor_6, corridor_10], position: {x: 173, y: 65, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [corridor_10, engineering], position: {x: 178, y: 65, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [reactor, corridor_11], position: {x: 191.5, y: 63, angle: 0}, type: blast_door, status: CLOSED}
-  - {rooms: [corridor_12, reactor_2], position: {x: 191.5, y: 67, angle: 0}, type: blast_door, status: CLOSED}
-  - {rooms: [corridor_8, corridor_7], position: {x: 202, y: 62, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [corridor_7, corridor_9], position: {x: 202, y: 68, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [corridor_13, corridor_7], position: {x: 201, y: 65, angle: 90}, type: blast_door, status: CLOSED, width: 2}
-  - {rooms: [cargo_bay, corridor_7], position: {x: 208, y: 64, angle: 0}, type: blast_door, status: CLOSED, width: 2}
-  - {rooms: [corridor_7, cargo_bay_2], position: {x: 208, y: 66, angle: 0}, type: blast_door, status: CLOSED, width: 2}
-  - {rooms: [cargo_bay], position: {x: 220, y: 60, angle: 90}, type: blast_door, status: CLOSED, width: 6}
-  - {rooms: [cargo_bay_2], position: {x: 220, y: 70, angle: 90}, type: blast_door, status: CLOSED, width: 6}
-  - {rooms: [living_quarters, path148], position: {x: 35.5, y: 62, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [living_quarters, washroom], position: {x: 36, y: 59.5, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [path146, corridor_2], position: {x: 22, y: 65, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [workshop, corridor_3], position: {x: 55, y: 64, angle: 0}, type: standard, status: CLOSED, width: 2}
-  - {rooms: [corridor_3, storage_unit], position: {x: 55, y: 66, angle: 0}, type: standard, status: CLOSED, width: 2}
-  - {rooms: [vac_suits, corridor_3], position: {x: 61, y: 64, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [corridor_3, armory], position: {x: 61, y: 66, angle: 0}, type: standard, status: CLOSED}
-  - {rooms: [engineering, corridor_11], position: {x: 184, y: 63.5, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [engineering, corridor_12], position: {x: 184, y: 66.5, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [corridor_11, corridor_13], position: {x: 198, y: 63.5, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [corridor_12, corridor_13], position: {x: 198, y: 66.5, angle: 90}, type: standard, status: CLOSED}
-  - {rooms: [path246, corridor_4], position: {x: 66, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
-  - {rooms: [path248, corridor_6], position: {x: 166, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
+  - {id: executive_office_door_0, rooms: [executive_office, path146], position: {x: 10.5, y: 62, angle: 0}, type: standard, status: CLOSED}
+  - {id: bridge_door_0, rooms: [bridge, path146], position: {x: 9, y: 63.5, angle: 90}, type: standard, status: CLOSED}
+  - {id: bridge_door_1, rooms: [bridge, path146], position: {x: 9, y: 66.5, angle: 90}, type: standard, status: CLOSED}
+  - {id: path146_door_0, rooms: [path146, captain_s_quarters], position: {x: 10.5, y: 68, angle: 0}, type: standard, status: CLOSED}
+  - {id: mess_hall_door_0, rooms: [mess_hall, path146], position: {x: 15.5, y: 63, angle: 0}, type: standard, status: CLOSED}
+  - {id: path146_door_1, rooms: [path146, exam_room], position: {x: 20, y: 67, angle: 0}, type: standard, status: CLOSED, width: 2}
+  - {id: corridor_2_door_0, rooms: [corridor_2, medlab], position: {x: 30.5, y: 67, angle: 0}, type: standard, status: CLOSED}
+  - {id: living_quarters_door_0, rooms: [living_quarters, path146], position: {x: 19.5, y: 62, angle: 0}, type: standard, status: CLOSED}
+  - {id: cabin_1_door_0, rooms: [cabin_1, living_quarters], position: {x: 21.5, y: 59, angle: 0}, type: standard, status: CLOSED}
+  - {id: cabin_3_door_0, rooms: [cabin_3, living_quarters], position: {x: 24.5, y: 59, angle: 0}, type: standard, status: CLOSED}
+  - {id: cabin_5_door_0, rooms: [cabin_5, living_quarters], position: {x: 27.5, y: 59, angle: 0}, type: standard, status: CLOSED}
+  - {id: cabin_7_door_0, rooms: [cabin_7, living_quarters], position: {x: 30.5, y: 59, angle: 0}, type: standard, status: CLOSED}
+  - {id: cabin_9_door_0, rooms: [cabin_9, living_quarters], position: {x: 33.5, y: 59, angle: 0}, type: standard, status: CLOSED}
+  - {id: living_quarters_door_1, rooms: [living_quarters, cabin_10], position: {x: 33.5, y: 60, angle: 0}, type: standard, status: CLOSED}
+  - {id: living_quarters_door_2, rooms: [living_quarters, cabin_8], position: {x: 30.5, y: 60, angle: 0}, type: standard, status: CLOSED}
+  - {id: living_quarters_door_3, rooms: [living_quarters, cabin_6], position: {x: 27.5, y: 60, angle: 0}, type: standard, status: CLOSED}
+  - {id: living_quarters_door_4, rooms: [living_quarters, cabin_4], position: {x: 24.5, y: 60, angle: 0}, type: standard, status: CLOSED}
+  - {id: living_quarters_door_5, rooms: [living_quarters, cabin_2], position: {x: 21.5, y: 60, angle: 0}, type: standard, status: CLOSED}
+  - {id: exam_room_door_0, rooms: [exam_room, cryo_bay_2], position: {x: 22, y: 70, angle: 90}, type: standard, status: CLOSED}
+  - {id: cryo_bay_door_0, rooms: [cryo_bay, exam_room], position: {x: 18, y: 70, angle: 90}, type: standard, status: CLOSED}
+  - {id: corridor_2_door_1, rooms: [corridor_2, path148], position: {x: 33, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {id: path148_door_0, rooms: [path148, path151], position: {x: 37, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {id: hydroponics_door_0, rooms: [hydroponics, path151], position: {x: 45.5, y: 62, angle: 0}, type: standard, status: CLOSED}
+  - {id: path151_door_0, rooms: [path151, hydroponics_2], position: {x: 45.5, y: 68, angle: 0}, type: standard, status: CLOSED}
+  - {id: medlab_door_0, rooms: [medlab, medpod], position: {x: 36, y: 69.5, angle: 90}, type: standard, status: CLOSED}
+  - {id: medlab_door_1, rooms: [medlab, medpod_2], position: {x: 36, y: 72.5, angle: 90}, type: standard, status: CLOSED}
+  - {id: path151_door_1, rooms: [path151, path152], position: {x: 39, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {id: path147_door_0, rooms: [path147, path146], position: {x: 13, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {id: path151_door_2, rooms: [path151, corridor_3], position: {x: 51, y: 65, angle: 90}, type: standard, status: CLOSED, width: 2}
+  - {id: corridor_3_door_0, rooms: [corridor_3, path246], position: {x: 64, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
+  - {id: corridor_4_door_0, rooms: [corridor_4, separation_lock], position: {x: 111, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
+  - {id: separation_lock_door_0, rooms: [separation_lock, corridor_5], position: {x: 114, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
+  - {id: corridor_5_door_0, rooms: [corridor_5, path248], position: {x: 164, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
+  - {id: corridor_8_door_0, rooms: [corridor_8, corridor_6], position: {x: 170, y: 62, angle: 0}, type: standard, status: CLOSED}
+  - {id: corridor_6_door_0, rooms: [corridor_6, corridor_9], position: {x: 170, y: 68, angle: 0}, type: standard, status: CLOSED}
+  - {id: corridor_6_door_1, rooms: [corridor_6, corridor_10], position: {x: 173, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {id: corridor_10_door_0, rooms: [corridor_10, engineering], position: {x: 178, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {id: reactor_door_0, rooms: [reactor, corridor_11], position: {x: 191.5, y: 63, angle: 0}, type: blast_door, status: CLOSED}
+  - {id: corridor_12_door_0, rooms: [corridor_12, reactor_2], position: {x: 191.5, y: 67, angle: 0}, type: blast_door, status: CLOSED}
+  - {id: corridor_8_door_1, rooms: [corridor_8, corridor_7], position: {x: 202, y: 62, angle: 0}, type: standard, status: CLOSED}
+  - {id: corridor_7_door_0, rooms: [corridor_7, corridor_9], position: {x: 202, y: 68, angle: 0}, type: standard, status: CLOSED}
+  - {id: corridor_13_door_0, rooms: [corridor_13, corridor_7], position: {x: 201, y: 65, angle: 90}, type: blast_door, status: CLOSED, width: 2}
+  - {id: cargo_bay_door_0, rooms: [cargo_bay, corridor_7], position: {x: 208, y: 64, angle: 0}, type: blast_door, status: CLOSED, width: 2}
+  - {id: corridor_7_door_1, rooms: [corridor_7, cargo_bay_2], position: {x: 208, y: 66, angle: 0}, type: blast_door, status: CLOSED, width: 2}
+  - {id: cargo_bay_door_1, rooms: [cargo_bay], position: {x: 220, y: 60, angle: 90}, type: blast_door, status: CLOSED, width: 6}
+  - {id: cargo_bay_2_door_0, rooms: [cargo_bay_2], position: {x: 220, y: 70, angle: 90}, type: blast_door, status: CLOSED, width: 6}
+  - {id: living_quarters_door_6, rooms: [living_quarters, path148], position: {x: 35.5, y: 62, angle: 0}, type: standard, status: CLOSED}
+  - {id: living_quarters_door_7, rooms: [living_quarters, washroom], position: {x: 36, y: 59.5, angle: 90}, type: standard, status: CLOSED}
+  - {id: path146_door_2, rooms: [path146, corridor_2], position: {x: 22, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {id: workshop_door_0, rooms: [workshop, corridor_3], position: {x: 55, y: 64, angle: 0}, type: standard, status: CLOSED, width: 2}
+  - {id: corridor_3_door_1, rooms: [corridor_3, storage_unit], position: {x: 55, y: 66, angle: 0}, type: standard, status: CLOSED, width: 2}
+  - {id: vac_suits_door_0, rooms: [vac_suits, corridor_3], position: {x: 61, y: 64, angle: 0}, type: standard, status: CLOSED}
+  - {id: corridor_3_door_2, rooms: [corridor_3, armory], position: {x: 61, y: 66, angle: 0}, type: standard, status: CLOSED}
+  - {id: engineering_door_0, rooms: [engineering, corridor_11], position: {x: 184, y: 63.5, angle: 90}, type: standard, status: CLOSED}
+  - {id: engineering_door_1, rooms: [engineering, corridor_12], position: {x: 184, y: 66.5, angle: 90}, type: standard, status: CLOSED}
+  - {id: corridor_11_door_0, rooms: [corridor_11, corridor_13], position: {x: 198, y: 63.5, angle: 90}, type: standard, status: CLOSED}
+  - {id: corridor_12_door_1, rooms: [corridor_12, corridor_13], position: {x: 198, y: 66.5, angle: 90}, type: standard, status: CLOSED}
+  - {id: path246_door_0, rooms: [path246, corridor_4], position: {x: 66, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
+  - {id: path248_door_0, rooms: [path248, corridor_6], position: {x: 166, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
   vents:
   - id: vent_1
     points: [[12.5, 63], [12.5, 62], [12, 62], [12, 60], [13, 60]]
