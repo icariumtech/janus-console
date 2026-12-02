@@ -366,8 +366,9 @@ class MapEditResolverTests(TestCase):
             {'id': 'coolant_tanks_2', 'name': 'Coolant Tanks'},
             {'id': 'main_corridor', 'type': 'corridor'},
         ], 'doors': [
-            {'rooms': ['mess_hall', 'main_corridor'], 'along': 0.5},
-            {'rooms': ['mess_hall']},
+            {'id': 'mess_hall_door_0', 'rooms': ['mess_hall', 'main_corridor'],
+             'position': {'x': 1, 'y': 2, 'angle': 90}},
+            {'id': 'mess_hall_door_1', 'rooms': ['mess_hall'], 'position': {'x': 0, 'y': 2, 'angle': 0}},
         ]}]}
 
     def _ids(self, query):
@@ -388,10 +389,10 @@ class MapEditResolverTests(TestCase):
 
     def test_room_name_does_not_match_its_door(self):
         # "Mess Hall" must resolve to the room, never the exterior door labelled with it.
-        self.assertNotIn('mess_hall__exterior__1', self._ids('Mess Hall'))
+        self.assertNotIn('mess_hall_door_1', self._ids('Mess Hall'))
 
-    def test_door_derived_id(self):
-        self.assertEqual(self._ids('mess_hall__main_corridor__0'), ['mess_hall__main_corridor__0'])
+    def test_door_explicit_id(self):
+        self.assertEqual(self._ids('mess_hall_door_0'), ['mess_hall_door_0'])
 
     def test_unknown_returns_suggestions(self):
         from core.views.gm_data_mapedit import _resolve_map_element
@@ -414,7 +415,7 @@ class MapEditApiTests(TestCase):
         "  - {id: coolant_tanks_2, name: Coolant Tanks}\n"
         "  - {id: main_corridor, type: corridor}\n"
         "  doors:\n"
-        "  - {rooms: [mess_hall, main_corridor], along: 0.5, status: CLOSED}\n"
+        "  - {id: mess_hall_door_0, rooms: [mess_hall, main_corridor], position: {x: 1, y: 2, angle: 90}, status: CLOSED}\n"
     )
 
     def setUp(self):
@@ -502,8 +503,8 @@ class MapEditApiTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertNotIn('poi', self._room(self._read(), 'mess_hall'))
 
-    def test_set_door_status_via_derived_id(self):
-        r = self._post({'target': 'mess_hall__main_corridor__0', 'set': {'status': 'LOCKED'}})
+    def test_set_door_status_via_explicit_id(self):
+        r = self._post({'target': 'mess_hall_door_0', 'set': {'status': 'LOCKED'}})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()['kind'], 'door')
         self.assertEqual(self._read()['decks'][0]['doors'][0]['status'], 'LOCKED')
@@ -522,7 +523,7 @@ class MapEditApiTests(TestCase):
         self.assertIn('suggestions', r.json())
 
     def test_add_poi_to_door_returns_400(self):
-        r = self._post({'target': 'mess_hall__main_corridor__0', 'add_poi': {'icon': 'x'}})
+        r = self._post({'target': 'mess_hall_door_0', 'add_poi': {'icon': 'x'}})
         self.assertEqual(r.status_code, 400)
 
     def test_zero_ops_returns_400(self):
