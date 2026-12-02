@@ -402,11 +402,11 @@ class StateMigrationCommandTests(DataDirTestCase):
 
         self.assertEqual(self.door_status(), {self.CRONUS_NEW_ID: 'LOCKED', 'broken_one': 'DAMAGED'})
         self.assertNotIn(b'along', self.read(CRONUS))
-        self.assertIn(b'along', self.read(DEMETER))
+        self.assertFalse(all('id' in door for door in self.doors_of(self.read(DEMETER))))
 
         output = self.run_command()
 
-        self.assertNotIn(b'along', self.read(DEMETER))
+        self.assertTrue(all('id' in door for door in self.doors_of(self.read(DEMETER))))
         self.assertEqual(self.total_counts(output)['changed'], 1)
         self.assertEqual(self.door_status(), {self.CRONUS_NEW_ID: 'LOCKED', 'broken_one': 'DAMAGED'})
         self.run_command('--check')

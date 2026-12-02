@@ -20,7 +20,9 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from core import active_view_store
 from core.door_convert import STAGES, convert_text
+from core.door_state_migrate import merge_id_maps, migrate_door_status
 from core.views import gm_data_files
 
 DECKPLAN_NAME = 'deckplan.yaml'
@@ -71,13 +73,31 @@ class Command(BaseCommand):
         self._report(plans)
         changed = [plan for plan in plans if plan['result'].changed]
 
-        if check and changed:
-            raise CommandError(f'{len(changed)} file(s) would change.')
+        # The door status keys follow the pinned ids (D-02). Ids exist only after a pin, so the stages
+        # that pin are the ones that migrate the state.
+        migrates_state = stage in ('pin', 'all')
+        id_maps = merge_id_maps(plan['result'].id_map for plan in plans)
+        state_change = self._preview_state(id_maps) if migrates_state else None
+
+        if check and (changed or (state_change and state_change.changed)):
+            raise CommandError(f'{len(changed)} file(s) and/or the door state would change.')
         if dry_run:
             return
 
+        # State first, files second: an interrupted run leaves files that still list their old keys,
+        # so running the command again finishes the job.
+        if state_change and state_change.changed:
+            self._migrate_state(id_maps)
         for plan in changed:
             gm_data_files.safe_write_yaml(plan['path'], plan['result'].text)
+
+        if changed or (state_change and state_change.changed):
+            self.stdout.write(
+                self.style.WARNING(
+                    'Restart the server now: a running server holds the old door state in memory and '
+                    'would write it back over the migrated state on its next change.'
+                )
+            )
 
     # ------------------------------------------------------------------
     # Gathering
@@ -143,3 +163,31 @@ class Command(BaseCommand):
             f"TOTAL: files={len(plans)} changed={totals['changed']} pinned={totals['pinned']} "
             f"converted={totals['converted']} status_rewrites={totals['status_rewrites']}"
         )
+
+    # ------------------------------------------------------------------
+    # Door state (ActiveView.encounter_door_status)
+    # ------------------------------------------------------------------
+
+    def _preview_state(self, id_maps):
+        """What the migration would do to the current state; prints it. Writes nothing."""
+        result = migrate_door_status(active_view_store.get_state().get('encounter_door_status'), id_maps)
+        for old_key, new_id in result.renamed:
+            self.stdout.write(f'State: {old_key} -> {new_id}')
+        for old_key in result.ambiguous:
+            candidates = ', '.join(sorted(id_maps[old_key]))
+            self.stdout.write(
+                self.style.WARNING(f'State: ambiguous key {old_key} maps to {candidates}; left unchanged.')
+            )
+        for key in result.broken_rewritten:
+            self.stdout.write(f'State: {key} BROKEN -> DAMAGED')
+        for key, value in result.unknown_values:
+            self.stdout.write(self.style.WARNING(f'State: {key} has unknown status {value!r}; left unchanged.'))
+        return result
+
+    def _migrate_state(self, id_maps):
+        """Apply the migration as one read-modify-write on the store."""
+        def apply(state):
+            result = migrate_door_status(state.get('encounter_door_status'), id_maps)
+            return {'encounter_door_status': result.new_status}
+
+        active_view_store.update_state_fn(apply)
