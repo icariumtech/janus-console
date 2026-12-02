@@ -6,15 +6,15 @@ current_phase: 37
 current_phase_name: Fixed-Position Doors
 status: executing
 stopped_at: Completed 37-01-PLAN.md
-last_updated: "2026-12-02T16:30:12.483Z"
+last_updated: "2026-12-02T16:39:49.219Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 37 execution started
-state_head: 48473b3c6311aff86704886e169b125b1e85b098
+state_head: b7d001018a95f0ee6f4f07531cdd5bd1834eb975
 progress:
   total_phases: 11
   completed_phases: 0
   total_plans: 13
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 37 (Fixed-Position Doors) — EXECUTING
-Plan: 4 of 13
+Plan: 5 of 13
 Status: Ready to execute
 Last activity: 2026-12-02 — Phase 37 execution started
 
@@ -139,9 +139,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-02T16:30:12.446Z
-Stopped at: Completed 37-03-PLAN.md
-Next step: /gsd-execute-phase 37 (plan 37-04)
+Last session: 2026-12-02T16:39:49.175Z
+Stopped at: Completed 37-04-PLAN.md
+Next step: /gsd-execute-phase 37 (plan 37-05)
 
 ## Performance Metrics
 
@@ -204,6 +204,7 @@ Next step: /gsd-execute-phase 37 (plan 37-04)
 | Phase 37 P01 | 25 min | 2 tasks | 8 files |
 | Phase 37 P02 | 12 min | 2 tasks | 8 files |
 | Phase 37 P03 | 15 min | 3 tasks | 2 files |
+| Phase 37 P04 | 35 min | 3 tasks | 2 files |
 
 ## Operator Next Steps
 
@@ -280,6 +281,8 @@ Next step: /gsd-execute-phase 37 (plan 37-04)
 - [Phase 37]: Door position validity is numeric non-bool x, y, angle only (no finiteness check), matching the shared vectors and TS mirror
 - [Phase 37]: door_snapshot compare checks unpinned ids against legacy derived ids only under --require-new-ids; default needs non-empty id (exit 0 on unchanged data)
 - [Phase 37]: 37-03: SnapResult carries decimals so the converter formats written x and y at the precision whose on-wall guarantee was proven
+- [Phase 37]: 37-04: door_convert writes x/y at SnapResult.decimals and verify_conversion re-measures the written text against the wall (1e-4); pin then convert equals all; convert stage refuses id-less doors
+- [Phase 37]: 37-04: line-level verification is a layout comparison (lines outside door entries byte-identical, comments inside entries unchanged) instead of a difflib diff
 
 ### Blockers
 
