@@ -46,6 +46,13 @@ _DASH_RE = re.compile(r'^( *)-( +)(.*)$')
 _FLOW_ENTRY_RE = re.compile(r'\{.*\}[ \t]*(?:#.*)?')
 _FLOW_ALONG_RE = re.compile(r'(?<![\w.\-])along[ \t]*:[ \t]*(' + _NUM + r')(?=[ \t]*[,}])')
 _FLOW_OPEN_RE = re.compile(r'^( *-[ \t]+\{[ \t]*)')
+_FLOW_STATUS_RE = re.compile(r'(?<![\w.\-])(status[ \t]*:[ \t]*)(["\']?)BROKEN\2(?=[ \t]*[,}])')
+_FLOW_BLANK_ID_RE = re.compile(r'(?<![\w.\-])id[ \t]*:[ \t]*(?:""|\'\'|null|~)?[ \t]*(?=[,}])')
+_BLOCK_ALONG_RE = re.compile(r'^(?P<lead> *(?:-[ \t]+)?)along[ \t]*:[ \t]*' + _NUM + r'(?P<tail>[ \t]*(?:#.*)?)$')
+_BLOCK_STATUS_RE = re.compile(
+    r'^(?P<lead> *(?:-[ \t]+)?)(?P<key>status[ \t]*:[ \t]*)(?P<q>["\']?)BROKEN(?P=q)(?P<tail>[ \t]*(?:#.*)?)$'
+)
+_BLOCK_BLANK_ID_RE = re.compile(r'^(?P<lead> *(?:-[ \t]+)?)id[ \t]*:[ \t]*(?:""|\'\'|null|~)?(?P<tail>[ \t]*(?:#.*)?)$')
 
 
 @dataclass
@@ -338,12 +345,22 @@ def _position_text(position):
 
 def _patch_flow_line(body, plan, errors):
     """The patched text of one flow entry line, or None after recording an error."""
+    if plan.fix_status:
+        body, count = _FLOW_STATUS_RE.subn(lambda m: f'{m.group(1)}{m.group(2)}DAMAGED{m.group(2)}', body)
+        if count != 1:
+            errors.append(f"{plan.name}: could not find a single 'status: BROKEN' to rewrite")
+            return None
     if plan.position:
         body, count = _FLOW_ALONG_RE.subn(lambda _m: _position_text(plan.position), body)
         if count != 1:
             errors.append(f"{plan.name}: could not find a single plain 'along' number to replace")
             return None
-    if plan.new_id:
+    if plan.new_id and 'id' in plan.door:
+        body, count = _FLOW_BLANK_ID_RE.subn(f'id: {plan.new_id}', body)
+        if count != 1:
+            errors.append(f"{plan.name}: could not replace the blank 'id' value; fix it by hand")
+            return None
+    elif plan.new_id:
         body, count = _FLOW_OPEN_RE.subn(lambda m: f'{m.group(1)}id: {plan.new_id}, ', body, count=1)
         if count != 1:
             errors.append(f'{plan.name}: could not place the new id in the flow entry')
@@ -351,11 +368,46 @@ def _patch_flow_line(body, plan, errors):
     return body
 
 
-def _patch_entry(lines, entry, plan, errors):
+def _patch_block_entry(lines, entry, plan, errors, eol):
+    """Replacement lines for a block-style entry: the along line, a BROKEN status line, and the id
+    (replacing a blank `id:` line, or inserted after the entry's last content line at the key indent)."""
+    new_lines = []
+    found = Counter()
+    for line in lines[entry.start:entry.end]:
+        body = _body(line)
+        tail_eol = line[len(body):]
+        along = _BLOCK_ALONG_RE.match(body) if plan.position else None
+        status = _BLOCK_STATUS_RE.match(body) if plan.fix_status else None
+        blank_id = _BLOCK_BLANK_ID_RE.match(body) if plan.new_id and 'id' in plan.door else None
+        if along and len(along.group('lead')) == entry.key_col:
+            found['along'] += 1
+            body = along.group('lead') + _position_text(plan.position) + along.group('tail')
+        elif status and len(status.group('lead')) == entry.key_col:
+            found['status'] += 1
+            q = status.group('q')
+            body = f"{status.group('lead')}{status.group('key')}{q}DAMAGED{q}{status.group('tail')}"
+        elif blank_id and len(blank_id.group('lead')) == entry.key_col:
+            found['id'] += 1
+            body = f"{blank_id.group('lead')}id: {plan.new_id}{blank_id.group('tail')}"
+        new_lines.append(body + tail_eol)
+    for what, wanted in (('along', plan.position), ('status', plan.fix_status), ('id', plan.new_id and 'id' in plan.door)):
+        if wanted and found[what] != 1:
+            errors.append(f"{plan.name}: could not find a single {what} line to rewrite at the entry's key indent")
+            return None
+    if plan.new_id and 'id' not in plan.door:
+        last = new_lines[-1]
+        if last.endswith('\n'):
+            new_lines.append(' ' * entry.key_col + f'id: {plan.new_id}' + eol)
+        else:  # last line of a file without a final newline: keep the file that way
+            new_lines[-1] = last + eol
+            new_lines.append(' ' * entry.key_col + f'id: {plan.new_id}')
+    return new_lines
+
+
+def _patch_entry(lines, entry, plan, errors, eol):
     """The replacement lines for ``lines[entry.start:entry.end]``, or None after recording an error."""
     if not entry.flow:
-        errors.append(f'{plan.name}: block-style door entries are not supported yet')
-        return None
+        return _patch_block_entry(lines, entry, plan, errors, eol)
     line = lines[entry.start]
     body = _body(line)
     patched = _patch_flow_line(body, plan, errors)
@@ -536,10 +588,12 @@ def convert_text(text, stage='all'):
     except _ScanError as exc:
         return _fail(text, result, [f'cannot patch this file safely: {exc}'])
 
+    eol_match = re.search(r'\r?\n', text)
+    eol = eol_match.group(0) if eol_match else '\n'
     replacements = {}
     for plan in plans:
         entry = located[plan.deck_index][plan.index]
-        new_lines = _patch_entry(lines, entry, plan, errors)
+        new_lines = _patch_entry(lines, entry, plan, errors, eol)
         if new_lines is not None:
             replacements[(plan.deck_index, plan.index)] = (entry, new_lines)
     if errors:
