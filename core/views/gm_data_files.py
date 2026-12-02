@@ -308,6 +308,8 @@ def api_gm_data_file(request, filepath):
         try:
             updated = yaml.dump(merged, default_flow_style=False, allow_unicode=True)
             safe_write_yaml(target, updated)
+        except DoorStructureError as e:  # a refusal, not a server fault: 400 naming the door
+            return _door_error_response(e)
         except (yaml.YAMLError, ValueError, OSError):
             logger.exception('Error writing patched file %s', filepath)
             return JsonResponse({'error': 'Could not write file'}, status=500)
@@ -449,6 +451,8 @@ def api_gm_data_list_append(request, filepath):
     try:
         updated = yaml.dump(data, default_flow_style=False, allow_unicode=True)
         safe_write_yaml(target, updated)
+    except DoorStructureError as e:
+        return _door_error_response(e)
     except (yaml.YAMLError, ValueError, OSError):
         logger.exception('Error writing file %s after list-append', filepath)
         return JsonResponse({'error': 'Could not write file'}, status=500)

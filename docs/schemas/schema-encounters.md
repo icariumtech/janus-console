@@ -40,13 +40,14 @@ of rewriting the whole file. They edit server-side, so you never load the entire
 ```text
 edit_map_element(dp, "mess_hall", add_poi={icon: airlock, label: Airlock, position: {x: 1, y: 1}})
 edit_map_element(dp, "coolant_tanks", set={label_offset: [0, 2]})   # 409 w/ candidates if >1 -> ask the GM
-edit_map_element(dp, "mess_hall__main_corridor__0", set={status: LOCKED})   # a door
+edit_map_element(dp, "mess_hall_door_0", set={status: LOCKED})   # a door, by its explicit id
 ```
 
 Element ids: rooms/corridors use their slug id (`mess_hall`, `main_corridor`); colliding names get
-a numeric suffix (`coolant_tanks`, `coolant_tanks_2`). Doors are addressed by the derived id
-`<roomA>__<roomB>__<index>` (or `<room>__exterior__<index>` for an exterior door) — the same id used
-for door-status. POIs are reached through their room (`add_poi`/`remove_poi`), never targeted directly.
+a numeric suffix (`coolant_tanks`, `coolant_tanks_2`). Doors are addressed by their explicit `id`
+(unique across the deckplan, for example `mess_hall_door_0`). A door without an `id` cannot be
+addressed, and the `id` is the same key used for door status. POIs are reached through their room
+(`add_poi`/`remove_poi`), never targeted directly.
 
 **P-edit — Do NOT `read_file` + `write_file` to change one element.** That reloads the whole
 deckplan for a one-field edit. Use `edit_map_element`; if the reference is ambiguous it returns the
@@ -203,10 +204,11 @@ its `rooms` in brackets, else its deck and list position. The file still loads. 
 refuse to draw the map whichever deck it shows. The marker is a flag only and names no door.
 The server never repairs a faulty door on its own (no converting `along` to a position).
 
-A save of a `deckplan.yaml` with any of these faults is refused and writes nothing: the data PUT
-answers HTTP 400 with an `error` text that names each faulty door (its `id`, else its rooms in
-brackets) and a `door_errors` list with one message per fault. The check is structural only. The
-server does not check door geometry (a door off its wall, doors that overlap).
+A save of a `deckplan.yaml` with any of these faults is refused and writes nothing: the data PUT,
+PATCH, list-append and map-edit all answer HTTP 400 with an `error` text that names each faulty
+door (its `id`, else its rooms in brackets) and a `door_errors` list with one message per fault.
+The check is structural only. The server does not check door geometry (a door off its wall, doors
+that overlap).
 
 ---
 

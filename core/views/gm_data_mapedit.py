@@ -20,7 +20,8 @@ import logging
 from difflib import get_close_matches
 from pathlib import Path
 from core.door_contract import DOOR_STATUSES
-from core.views.gm_data_files import _deep_merge, _announce_data_changed, safe_write_yaml
+from core.door_contract import DoorStructureError
+from core.views.gm_data_files import _deep_merge, _announce_data_changed, _door_error_response, safe_write_yaml
 
 logger = logging.getLogger(__name__)
 
@@ -51,22 +52,6 @@ def _slugify_glob(text) -> str:
     return re.sub(r'[^a-z0-9*?\[\]]+', '_', str(text).lower()).strip('_')
 
 
-def _derive_door_id(door: dict, index: int) -> str:
-    """Replicate the frontend doorNormalizer.deriveId so map-edit addresses a
-    door by the SAME id used for rendering and door-status persistence.
-
-    Explicit non-empty `id` wins; otherwise `<roomA>__<roomB|exterior>__<index>`,
-    where `index` is the door's position within its deck's `doors` list.
-    """
-    explicit = door.get('id')
-    if explicit:
-        return str(explicit)
-    rooms = door.get('rooms') or []
-    a = rooms[0] if rooms else 'door'
-    b = rooms[1] if len(rooms) > 1 else 'exterior'
-    return f"{a}__{b}__{index}"
-
-
 def _index_map_elements(data: dict) -> list[dict]:
     """Flatten a deckplan into addressable elements, in document order.
 
@@ -89,8 +74,11 @@ def _index_map_elements(data: dict) -> list[dict]:
                 'deck': deck_id,
                 '_obj': room,
             })
-        for i, door in enumerate(deck.get('doors', []) or []):
-            did = _derive_door_id(door, i)
+        for door in deck.get('doors', []) or []:
+            # Doors are addressed by their explicit id only (D-03); a door without one is not addressable.
+            did = door.get('id')
+            if not isinstance(did, str) or not did.strip():
+                continue
             rooms = door.get('rooms') or []
             elements.append({
                 'id': did,
@@ -118,7 +106,7 @@ def _resolve_map_element(data: dict, query: str) -> dict:
     # Label-based matching applies to rooms/corridors only. A door's label is
     # just its connected room name(s), which would otherwise collide with the
     # room itself ("Mess Hall" must resolve to the room, not its exterior door).
-    # Doors are addressed by their derived id (`<a>__<b>__<i>`).
+    # Doors are addressed by their explicit id (for example `mess_hall_door_0`).
     def label_matches(e, predicate):
         return e['kind'] != 'door' and predicate(_slugify(e['label']))
 
@@ -273,8 +261,8 @@ def api_gm_data_map_edit(request, filepath):
         if 'id' in patch:
             return JsonResponse(
                 {'error': "'set' cannot modify 'id' — this would break door/POI "
-                          "cross-references (doors reference rooms by id, and door ids "
-                          "are derived from room ids). Renaming elements is not supported."},
+                          "cross-references (doors reference rooms by id, and door ids are "
+                          "explicit, stable keys for door state). Renaming elements is not supported."},
                 status=400)
         if kind == 'door':
             if 'status' in patch and patch['status'] not in _DOOR_STATUS_ENUM:
@@ -340,6 +328,8 @@ def api_gm_data_map_edit(request, filepath):
     try:
         updated = yaml.dump(data, default_flow_style=False, allow_unicode=True)
         safe_write_yaml(target_path, updated)
+    except DoorStructureError as e:
+        return _door_error_response(e)
     except (yaml.YAMLError, ValueError, OSError):
         logger.exception('Error writing map-edited file %s', filepath)
         return JsonResponse({'error': 'Could not write file'}, status=500)
