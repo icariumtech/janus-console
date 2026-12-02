@@ -1,0 +1,17 @@
+name: "USCSS Cronus"
+type: "ship"
+description: "Heliades-class scientific exploratory vessel, Weyland Corp. 130 m, four decks."
+status: "OPERATIONAL"
+model: model.glb
+
+parent_type: orbit
+body_slug: tau-ceti-e
+system_slug: tau-ceti
+
+orbital:
+  radius: 34
+  period: 150
+  angle: 30
+  inclination: 8
+  size: 2.0
+  icon_type: ship
