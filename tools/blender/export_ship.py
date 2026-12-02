@@ -35,6 +35,7 @@ CHECK_ONLY = '--check' in argv
 
 FLAT_TOL = 1e-3
 DOOR_TYPES = {'standard', 'airlock', 'blast_door', 'emergency', 'open'}
+# Guarded by core/tests/test_door_contract.py and doorStatusParity.test.ts; must equal the list in core/door_contract.py.
 DOOR_STATUSES = {'OPEN', 'CLOSED', 'LOCKED', 'SEALED', 'DAMAGED'}
 
 errors, warnings = [], []
