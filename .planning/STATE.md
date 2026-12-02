@@ -4,17 +4,17 @@ milestone: v4.0
 milestone_name: 3D Ships & Encounters
 current_phase: 37
 current_phase_name: Fixed-Position Doors
-status: executing
+status: verifying
 stopped_at: Completed 37-09-PLAN.md
-last_updated: "2026-12-02T17:15:20.530Z"
+last_updated: "2026-12-02T17:18:13.279Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 37 execution started
-state_head: b503fa8f883c6e1adf8f17de3133f7ceef277fee
+state_head: bb10182cb7e7f9c1635a5ceb2cc6834e3e942088
 progress:
   total_phases: 11
   completed_phases: 0
   total_plans: 13
-  completed_plans: 12
+  completed_plans: 13
   percent: 0
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 
 Phase: 37 (Fixed-Position Doors) — EXECUTING
 Plan: 13 of 13
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-02 — Phase 37 execution started
 
 Progress: [░░░░░░░░░░] 0% (0/11 phases)
@@ -139,9 +139,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-02T17:15:20.487Z
-Stopped at: Completed 37-11-PLAN.md
-Next step: /gsd-execute-phase 37 (plan 37-12)
+Last session: 2026-12-02T17:18:13.236Z
+Stopped at: Completed 37-12-PLAN.md
+Next step: /gsd-verify-work 37 (all 13 plans complete; end-of-phase visual check pending)
 
 ## Performance Metrics
 
@@ -213,6 +213,7 @@ Next step: /gsd-execute-phase 37 (plan 37-12)
 | Phase 37 P09 | 12 min | 2 tasks | 9 files |
 | Phase 37 P13 | 8 min | 2 tasks | 4 files |
 | Phase 37 P11 | 15 min | 3 tasks | 6 files |
+| Phase 37 P12 | 3 min | 3 tasks | 2 files |
 
 ## Operator Next Steps
 
@@ -303,6 +304,7 @@ Next step: /gsd-execute-phase 37 (plan 37-12)
 - [Phase 37]: 37-09: dropped geometry/overlap doors reach the GM via a GM-only door-drop-warning line on the live map and a row in the editor strip (D-11)
 - [Phase 37]: 37-13: exporter drops the later of two overlapping doors via normalizeDoorsLenient (shared with the 2D renderer); structural door errors exit 1 with no output
 - [Phase 37]: 37-11: door pitfalls P8-P10 live at the end of the schema doc Door Fields section and are pinned by SchemaDocDoorTests; janus-skills SKILL.md edits committed locally (not pushed)
+- [Phase 37]: 37-12: cronus and demeter model.glb rebuilt via tools/blender/ship.sh (no --render) so hologram door status keys match the explicit deckplan ids
 
 ### Blockers
 
