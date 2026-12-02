@@ -14,7 +14,8 @@ from pathlib import Path
 import yaml
 from django.test import SimpleTestCase
 
-from core.door_convert import convert_text
+from core.door_contract import structural_errors
+from core.door_convert import convert_text, verify_conversion
 from core.door_geometry import ON_WALL_TOLERANCE, distance_to_wall, resolve_along
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'doors'
@@ -476,6 +477,262 @@ class StatusRewriteTests(SimpleTestCase):
         result = convert_text(text)
         self.assertEqual(result.text, text)
         self.assertTrue(any('status' in error for error in result.errors))
+
+
+class StageTests(SimpleTestCase):
+
+    def test_pin_then_convert_composes_to_all(self):
+        before = _legacy_text('cronus')
+        pinned = convert_text(before, 'pin')
+        converted = convert_text(pinned.text, 'convert')
+        full = convert_text(before, 'all')
+        self.assertEqual(pinned.errors, [])
+        self.assertEqual(converted.errors, [])
+        self.assertEqual(converted.pinned, [])
+        self.assertEqual(len(converted.converted), 82)
+        self.assertEqual(converted.text, full.text)
+
+    def test_convert_stage_refuses_doors_without_ids(self):
+        before = _legacy_text('cronus')
+        result = convert_text(before, 'convert')
+        self.assertEqual(result.text, before)
+        self.assertTrue(any('id' in error for error in result.errors))
+
+    def test_unknown_stage_raises(self):
+        with self.assertRaises(ValueError):
+            convert_text('decks: []\n', 'bogus')
+
+
+class EmptyDoorsTests(SimpleTestCase):
+
+    def _assert_identity(self, text):
+        result = convert_text(text)
+        self.assertEqual(result.errors, [])
+        self.assertEqual(result.text, text)
+        self.assertFalse(result.changed)
+        self.assertEqual((result.pinned, result.converted, result.status_rewrites), ([], [], 0))
+
+    def test_no_doors_key(self):
+        self._assert_identity('decks:\n- id: d1\n  rooms: []\n')
+
+    def test_doors_null(self):
+        self._assert_identity('decks:\n- id: d1\n  rooms: []\n  doors:\n')
+
+    def test_doors_empty_list(self):
+        self._assert_identity('decks:\n- id: d1\n  rooms: []\n  doors: []\n')
+
+    def test_commented_out_doors(self):
+        self._assert_identity(
+            'decks:\n- id: d1\n  rooms: []\n  # doors:\n  #   - {rooms: [a, b], along: 0.5}\n'
+        )
+
+    def test_empty_document(self):
+        self._assert_identity('')
+
+
+class RefusalTests(SimpleTestCase):
+    """Any error leaves the text equal to the input, with every cause listed."""
+
+    def _assert_refused(self, text, fragment):
+        result = convert_text(text)
+        self.assertEqual(result.text, text)
+        self.assertFalse(result.changed)
+        self.assertEqual((result.pinned, result.converted, result.id_map), ([], [], {}))
+        self.assertTrue(any(fragment in error for error in result.errors), result.errors)
+        return result
+
+    def test_implicit_door_is_reported_by_name(self):
+        text = HEADER + '  - {id: x1, rooms: [a, b], type: standard}\n'
+        self._assert_refused(text, 'x1')
+
+    def test_unresolvable_door_is_reported(self):
+        text = HEADER + '  - {id: x1, rooms: [a, nowhere], type: standard, along: 0.5}\n'
+        self._assert_refused(text, 'nowhere')
+
+    def test_every_cause_is_listed(self):
+        text = HEADER + (
+            '  - {id: x1, rooms: [a, nowhere], type: standard, along: 0.5}\n'
+            '  - {id: x2, rooms: [a, b], type: standard}\n'
+        )
+        result = convert_text(text)
+        self.assertEqual(len(result.errors), 2)
+
+    def test_inline_door_list_is_refused_not_guessed(self):
+        text = HEADER.replace('  doors:\n', '') + '  doors: [{rooms: [a, b], along: 0.5}]\n'
+        self._assert_refused(text, 'door lists')
+
+    def test_duplicate_ids_left_after_conversion_revert_the_text(self):
+        text = HEADER + (
+            '  - {id: x1, rooms: [a, b], type: standard, along: 0.5}\n'
+            '  - {id: x1, rooms: [a, c], type: standard, along: 0.5}\n'
+        )
+        self._assert_refused(text, 'x1')
+
+    def test_along_together_with_position_is_refused(self):
+        text = HEADER + '  - {id: x1, rooms: [a, b], along: 0.5, position: {x: 4, y: 2, angle: 90}}\n'
+        self._assert_refused(text, 'x1')
+
+    def test_invalid_yaml(self):
+        result = convert_text('decks: [\n')
+        self.assertTrue(result.errors)
+        self.assertEqual(result.text, 'decks: [\n')
+
+
+class VerifyConversionTests(SimpleTestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.before = _legacy_text('base_alpha')
+        cls.after = convert_text(cls.before).text
+
+    def test_a_correct_conversion_has_no_errors(self):
+        self.assertEqual(verify_conversion(self.before, self.after, 'all'), [])
+        self.assertEqual(verify_conversion(self.before, self.before, 'pin'), [])
+
+    def test_swapped_door_pair_is_rejected(self):
+        lines = self.after.split('\n')
+        first = next(i for i, line in enumerate(lines) if 'command_center_door_0' in line)
+        second = next(i for i, line in enumerate(lines) if 'mining_control_door_0' in line)
+        lines[first], lines[second] = lines[second], lines[first]
+        self.assertTrue(verify_conversion(self.before, '\n'.join(lines), 'all'))
+
+    def test_changed_comment_line_outside_the_doors_block_is_rejected(self):
+        before = '# fleet registry\n' + self.before
+        after = '# fleet registry\n' + self.after
+        self.assertEqual(verify_conversion(before, after, 'all'), [])
+        mutated = after.replace('# fleet registry', '# fleet registrY', 1)
+        errors = verify_conversion(before, mutated, 'all')
+        self.assertTrue(errors)
+        self.assertTrue(any('outside' in error for error in errors), errors)
+
+    def test_reformatted_line_outside_the_doors_block_is_rejected(self):
+        mutated = self.after.replace('name: Base Alpha', 'name:  Base Alpha', 1)
+        self.assertTrue(verify_conversion(self.before, mutated, 'all'))
+
+    def test_changed_comment_inside_a_door_block_is_rejected(self):
+        before = HEADER + '  - rooms: [a, b]\n    # keep me\n    along: 0.5\n'
+        good = convert_text(before)
+        self.assertEqual(good.errors, [])
+        self.assertIn('    # keep me\n', good.text)
+        self.assertEqual(verify_conversion(before, good.text, 'all'), [])
+        self.assertTrue(verify_conversion(before, good.text.replace('keep me', 'drop me'), 'all'))
+
+    def test_other_key_changes_are_rejected(self):
+        for old, new in (('type: standard', 'type: blast_door'), ('status: OPEN', 'status: CLOSED'),
+                         ('rooms: [equipment_bay, main_corridor]', 'rooms: [equipment_bay, main_corridor, x]')):
+            with self.subTest(old=old):
+                self.assertTrue(verify_conversion(self.before, self.after.replace(old, new, 1), 'all'))
+
+    def test_changed_existing_id_is_rejected(self):
+        self.assertTrue(verify_conversion(self.before, self.after.replace('mining_control_door_0', 'renamed', 1), 'all'))
+
+    def test_removed_door_is_rejected(self):
+        lines = self.after.split('\n')
+        index = next(i for i, line in enumerate(lines) if 'med_station_door_0' in line)
+        del lines[index]
+        self.assertTrue(verify_conversion(self.before, '\n'.join(lines), 'all'))
+
+    def test_stage_limits_what_may_change(self):
+        # an along replaced under stage 'pin', or an id added under stage 'convert', is a violation
+        self.assertTrue(verify_conversion(self.before, self.after, 'pin'))
+        pinned = convert_text(_legacy_text('cronus'), 'pin')
+        self.assertTrue(verify_conversion(_legacy_text('cronus'), pinned.text, 'convert'))
+
+    def test_diagonal_position_cut_to_three_decimals_is_rejected_by_name(self):
+        good = convert_text(DIAGONAL_YAML).text
+        self.assertEqual(verify_conversion(DIAGONAL_YAML, good, 'all'), [])
+        self.assertIn('x: 2.3333,', good)
+        mutated = good.replace('x: 2.3333,', 'x: 2.333,')
+        errors = verify_conversion(DIAGONAL_YAML, mutated, 'all')
+        self.assertTrue(errors)
+        self.assertTrue(any('diag_door' in error for error in errors), errors)
+
+
+class OrderingTests(SimpleTestCase):
+
+    def test_door_order_and_rooms_are_preserved(self):
+        for slug in ('cronus', 'demeter', 'somnus'):
+            with self.subTest(slug=slug):
+                before = yaml.safe_load(_legacy_text(slug))
+                after = yaml.safe_load(convert_text(_legacy_text(slug)).text)
+                self.assertEqual([d['id'] for d in before['decks']], [d['id'] for d in after['decks']])
+                for deck_before, deck_after in zip(before['decks'], after['decks']):
+                    self.assertEqual([d['rooms'] for d in deck_before['doors']], [d['rooms'] for d in deck_after['doors']])
+
+
+class SixFixturesTests(SimpleTestCase):
+    """All six frozen legacy deckplans through the whole engine."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.results = {slug: convert_text(_legacy_text(slug)) for slug in ALL_SLUGS}
+
+    def test_no_errors_and_idempotent_second_pass(self):
+        for slug, result in self.results.items():
+            with self.subTest(slug=slug):
+                self.assertEqual(result.errors, [])
+                again = convert_text(result.text)
+                self.assertEqual(again.errors, [])
+                self.assertFalse(again.changed)
+                self.assertEqual((again.pinned, again.converted, again.status_rewrites, again.id_map), ([], [], 0, {}))
+                self.assertEqual(again.text, result.text)
+
+    def test_totals(self):
+        self.assertEqual(sum(len(r.pinned) for r in self.results.values()), 152)
+        self.assertEqual(sum(len(r.converted) for r in self.results.values()), 117)
+        self.assertEqual(sum(len(r.id_map) for r in self.results.values()), 152)
+
+    def test_id_maps_match_the_snapshot(self):
+        for slug, result in self.results.items():
+            with self.subTest(slug=slug):
+                self.assertEqual(result.id_map, _expected_ids_from_snapshot(slug, result.text))
+
+    def test_every_converted_file_passes_structural_errors(self):
+        for slug, result in self.results.items():
+            with self.subTest(slug=slug):
+                self.assertEqual(structural_errors(yaml.safe_load(result.text)['decks']), [])
+
+    def test_positions_match_the_oracle_and_other_doors_are_identical(self):
+        for slug, result in self.results.items():
+            out = {deck['id']: deck for deck in yaml.safe_load(result.text)['decks']}
+            legacy = {deck['id']: deck for deck in yaml.safe_load(_legacy_text(slug))['decks']}
+            for entry in _snapshots()[slug]['doors']:
+                door = out[entry['deck']]['doors'][entry['index']]
+                old = legacy[entry['deck']]['doors'][entry['index']]
+                resolved = entry['resolved']
+                if resolved is None:
+                    # demeter's one door the renderer already dropped (position off its wall): kept as authored
+                    self.assertEqual(door['position'], old['position'])
+                    continue
+                with self.subTest(slug=slug, door=door['id']):
+                    self.assertLessEqual(abs(door['position']['x'] - resolved['x']), POS_TOL)
+                    self.assertLessEqual(abs(door['position']['y'] - resolved['y']), POS_TOL)
+                    self.assertLessEqual(abs(door['position']['angle'] - resolved['angle']), ANGLE_TOL)
+                    self.assertEqual(door.get('width', 1), resolved['width'])
+                    self.assertEqual(door['type'], resolved['type'])
+                    self.assertEqual(door['status'], resolved['status'])
+                    if entry['form'] != 'along':
+                        self.assertEqual(door['position'], old['position'])
+
+    def test_all_117_written_positions_are_within_1e_4_of_their_walls(self):
+        checked = 0
+        for slug, result in self.results.items():
+            out = {deck['id']: deck for deck in yaml.safe_load(result.text)['decks']}
+            legacy = {deck['id']: deck for deck in yaml.safe_load(_legacy_text(slug))['decks']}
+            for entry in _snapshots()[slug]['doors']:
+                if entry['form'] != 'along':
+                    continue
+                deck = legacy[entry['deck']]
+                old = deck['doors'][entry['index']]
+                rooms_by_id = {room['id']: room for room in deck['rooms']}
+                wall = resolve_along(old, rooms_by_id, 'independent').wall
+                written = out[entry['deck']]['doors'][entry['index']]['position']
+                with self.subTest(slug=slug, index=entry['index']):
+                    self.assertLessEqual(distance_to_wall((written['x'], written['y']), wall), ON_WALL_TOLERANCE)
+                checked += 1
+        self.assertEqual(checked, 117)
 
 
 class NoReDumpTests(SimpleTestCase):
