@@ -19,7 +19,7 @@
 - [x] **DOOR-02**: A deckplan containing an `along` door is rejected with a message naming the door, wherever it is loaded or saved (editor, loader, MCP)
 - [x] **DOOR-03**: The Inkscape converter (`svg_to_map.py`) emits fixed-position doors with explicit ids
 - [ ] **DOOR-04**: Server, app, MCP tools and the Blender export share one door-status list (BROKEN either valid everywhere or nowhere)
-- [ ] **DOOR-05**: Schema docs and janus-skills skill instructions describe only fixed-position doors
+- [x] **DOOR-05**: Schema docs and janus-skills skill instructions describe only fixed-position doors
 
 ### 3D from YAML
 
@@ -111,7 +111,7 @@
 | DOOR-02 | Phase 37 | Complete |
 | DOOR-03 | Phase 37 | Complete |
 | DOOR-04 | Phase 37 | Pending |
-| DOOR-05 | Phase 37 | Pending |
+| DOOR-05 | Phase 37 | Complete |
 | GEN-01 | Phase 38 | Pending |
 | GEN-02 | Phase 38 | Pending |
 | GEN-03 | Phase 38 | Pending |

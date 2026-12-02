@@ -6,15 +6,15 @@ current_phase: 37
 current_phase_name: Fixed-Position Doors
 status: executing
 stopped_at: Completed 37-09-PLAN.md
-last_updated: "2026-12-02T17:12:04.491Z"
+last_updated: "2026-12-02T17:15:20.530Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 37 execution started
-state_head: 8c45170a8ca5e635f9b4fb20bb74076b96654c25
+state_head: b503fa8f883c6e1adf8f17de3133f7ceef277fee
 progress:
   total_phases: 11
   completed_phases: 0
   total_plans: 13
-  completed_plans: 11
+  completed_plans: 12
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 37 (Fixed-Position Doors) — EXECUTING
-Plan: 12 of 13
+Plan: 13 of 13
 Status: Ready to execute
 Last activity: 2026-12-02 — Phase 37 execution started
 
@@ -139,9 +139,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-02T17:12:04.456Z
-Stopped at: Completed 37-09-PLAN.md
-Next step: /gsd-execute-phase 37 (plan 37-11)
+Last session: 2026-12-02T17:15:20.487Z
+Stopped at: Completed 37-11-PLAN.md
+Next step: /gsd-execute-phase 37 (plan 37-12)
 
 ## Performance Metrics
 
@@ -212,6 +212,7 @@ Next step: /gsd-execute-phase 37 (plan 37-11)
 | Phase 37 P08 | 8 min | 2 tasks | 7 files |
 | Phase 37 P09 | 12 min | 2 tasks | 9 files |
 | Phase 37 P13 | 8 min | 2 tasks | 4 files |
+| Phase 37 P11 | 15 min | 3 tasks | 6 files |
 
 ## Operator Next Steps
 
@@ -301,6 +302,7 @@ Next step: /gsd-execute-phase 37 (plan 37-11)
 - [Phase 37]: 37-09: a fault on any deck refuses every deck of the deckplan; a marker-only GM sees a fixed pointer to the editor, never door names (D-08, D-09)
 - [Phase 37]: 37-09: dropped geometry/overlap doors reach the GM via a GM-only door-drop-warning line on the live map and a row in the editor strip (D-11)
 - [Phase 37]: 37-13: exporter drops the later of two overlapping doors via normalizeDoorsLenient (shared with the 2D renderer); structural door errors exit 1 with no output
+- [Phase 37]: 37-11: door pitfalls P8-P10 live at the end of the schema doc Door Fields section and are pinned by SchemaDocDoorTests; janus-skills SKILL.md edits committed locally (not pushed)
 
 ### Blockers
 
