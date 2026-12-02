@@ -1,5 +1,5 @@
 ---
-status: partial
+status: diagnosed
 phase: 37-fixed-position-doors
 source: [37-VERIFICATION.md]
 started: 2026-12-02T00:00:00Z
@@ -68,7 +68,15 @@ blocked: 2
   reason: "User reported: fix (chose to fix stale along teaching in this phase rather than defer)"
   severity: minor
   test: 6
-  root_cause: ""
-  artifacts: []
-  missing: []
+  root_cause: "No Phase 37 plan included DATA_DIRECTORY_GUIDE.md or root CONTEXT.md in its file list (flagged as SC5 warning in 37-VERIFICATION.md), so the pre-phase door teaching survived: the guide presents B-rel `along` as the preferred form, says ids are optional and derived as ${roomA}__${roomB}__index, and its checklist still accepts `along`; CONTEXT.md's glossary says YAML places doors by `along: 0..1`."
+  artifacts:
+    - path: "DATA_DIRECTORY_GUIDE.md"
+      issue: "Door section (~lines 380-412) teaches `along` (B-rel) as preferred, optional derived ids; checklist line 834 accepts `along` (B-rel) or `position` (B-pos)"
+    - path: "CONTEXT.md"
+      issue: "Line 57 domain glossary says door placement is `along: 0..1`, not (x, y, angle) in YAML"
+  missing:
+    - "Rewrite the DATA_DIRECTORY_GUIDE.md doors block to the single fixed-position form: required unique `id`, `rooms`, `position {x, y, angle}`, optional width/type, status from OPEN|CLOSED|LOCKED|SEALED|DAMAGED; state that `along` is refused on save/load and point to docs/runbooks/convert-doors.md for legacy files; align with docs/schemas/schema-encounters.md"
+    - "Fix the DATA_DIRECTORY_GUIDE.md checklist line (~834) to require explicit id and a position on a shared edge, no `along`"
+    - "Rewrite CONTEXT.md line 57 to say YAML stores each door's explicit id and fixed (x, y, angle); `along` is no longer accepted"
+    - "Verification: grep -n along DATA_DIRECTORY_GUIDE.md CONTEXT.md returns only the 'along is refused' / legacy-conversion mention"
   debug_session: ""
