@@ -376,53 +376,83 @@ decks:
 
 ### Door definitions
 
-**Phase 21 canonical schema (current):** doors are a top-level `doors:`
-array on the deck, with each entry naming the two rooms it connects.
-Two authored forms are supported. The frontend's `doorNormalizer`
-validates every entry against the room geometry at load time.
-
-Place this block at the same indent level as `rooms:` on the deck:
+Doors are a top-level `doors:` array on the deck, at the same indent
+level as `rooms:`. Every door is fixed in place by an explicit unique
+`id`, the rooms it connects, and a fixed `position: {x, y, angle}`.
+The file says exactly where each door sits; nothing is worked out from
+the room geometry when the map loads.
 
 ```yaml
 doors:
-  # B-rel — relational form, preferred when one shared edge exists
-  - rooms: [bridge, mess]            # endpoint rooms (single-element list = exterior door)
-    along: 0.5                       # fraction 0..1 along the shared edge (default centre)
+  # Coordinates below are illustrative; use your own deck's grid cells.
+  - id: bridge_door_0
+    rooms: [bridge, mess]
+    position: { x: 3.5, y: 3, angle: 0 }
     width: 1                         # optional, in grid cells (default 1)
     type: standard                   # standard | blast_door | airlock | emergency | open
     status: CLOSED                   # OPEN | CLOSED | LOCKED | SEALED | DAMAGED
 
-  # B-pos — position-override form, used when two rooms share multiple
-  # disjoint edges (e.g. an L-pair touching on two sides) or for any
-  # other case where the relational `along` is ambiguous. The explicit
-  # (x, y, angle) disambiguates which shared edge the door sits on.
-  - rooms: [steerage, corridor_3]
+  - id: steerage_door_0
+    rooms: [steerage, corridor_3]
     position: { x: 24.5, y: 18.25, angle: 90 }
     type: standard
-    status: CLOSED
+    status: LOCKED
 
-  # Optional explicit id — useful for stable references in persisted
-  # door-status state. Omit and the normalizer derives
-  # `${roomA}__${roomB|exterior}__${index}` automatically.
-  - id: emergency_seal
-    rooms: [reactor]                 # single-element = exterior door
-    along: 0.25
+  - id: reactor_door_0
+    rooms: [reactor]                 # a single room means an exterior door
+    position: { x: 30, y: 12.5, angle: 90 }
     type: emergency
     status: SEALED
 ```
 
-Door slot orientation: `angle: 0` = horizontal slot (N/S wall),
-`angle: 90` = vertical slot (E/W wall). Any value between is allowed
-to support diagonal doors. The B-rel form derives the angle from the
-shared edge automatically.
+- `id` (required): the first-listed room id, then `_door_`, then a
+  number that counts up from the highest already used for that room and
+  is never reused (an exterior door uses its single room). It must be
+  unique across ALL decks of the deckplan, not per deck. It is the key
+  of live door status, so renaming or reusing an id loses that door's
+  saved state. A retired door is deleted, and any new door takes the
+  next free number.
+- `rooms` (required): two room ids, or one for an exterior door. Never
+  invent an outside room.
+- `position` (required): all of `x`, `y` and `angle` are required. It
+  is the door centre in grid cells. `angle: 0` is a horizontal slot
+  (N/S wall), `angle: 90` a vertical slot (E/W wall), and any other
+  value suits a diagonal wall. It must lie on an edge the two rooms
+  share, or on the exterior edge of a one-room door.
+- `width`, `type`, `status` (optional): `status` is one of OPEN,
+  CLOSED, LOCKED, SEALED, DAMAGED. Any other value, including BROKEN,
+  is refused.
 
-> **Migration note (Phase 21 plan 21-04):** legacy maps used to nest
-> a `doors:` array under each room (with `wall`+`position` for rect
-> rooms or explicit `x`/`y`/`angle` for polygon rooms). All shipped
-> maps under `data/galaxy/`, `data/ships/`, and `data/campaign/` were
-> migrated to the top-level form by `tools/migrate_doors_to_canonical.py`.
-> Door ids of the form `${room.id}_door_${index}` were preserved so
-> persisted runtime door-status overrides continue to resolve.
+**What happens to a bad door.** A structurally bad door stops the whole
+deckplan, because the server never repairs a door on its own:
+
+- A door with an `along` key is refused on save and on load.
+- A door with no `position` carrying numeric `x`, `y` and `angle` is refused the same way.
+- A door whose `id` is missing, blank or a duplicate is refused the same way.
+- A door whose `status` is outside the five values is refused the same way.
+
+Refused means a save is rejected with HTTP 400 naming the door, and
+the file on disk stays unchanged. On load the map is not drawn:
+players see only the fixed fault text `DECKPLAN DATA CORRUPT //
+SCHEMATIC UNAVAILABLE` with no door, room or deck names, and the GM
+sees the exact errors on the console map and in the deckplan editor
+preview.
+
+A door that is off its wall, or overlaps another door (the later one
+in the list is dropped), is left out of the drawing with a GM-only
+warning, and the rest of the map still draws.
+
+A file that still has older doors is converted with the
+`convert_doors` management command. The order of steps, including the
+backup that must come first, is in `docs/runbooks/convert-doors.md`.
+The full field and rule reference is the Door Fields section of
+`docs/schemas/schema-encounters.md`.
+
+> **Migration note (Phase 37):** the shipped maps were converted by
+> `convert_doors`. Ids were pinned first, then every older door got a
+> fixed position, and live door-status keys were moved to the new ids
+> so saved door state carried over. Room-nested doors had been moved
+> to the top-level form earlier, in Phase 21.
 
 ### Room shape support
 
@@ -831,7 +861,7 @@ Before finishing a new data entry:
 - [ ] Ship `deckplan.yaml` has at least one deck with `id:`, `name:`, and `level:`
 - [ ] Character `id:` field matches filename stem
 - [ ] Room IDs are unique within each deck
-- [ ] Each top-level door's `rooms:` lists exist on the deck; `along` (B-rel) or `position` (B-pos) lies on a shared edge
+- [ ] Each door has an explicit `id` (unique across all decks of the deckplan), `rooms:` that exist on the deck, and a fixed `position` {x, y, angle} on a shared edge of its rooms (or the exterior edge for a one-room door); `status` is one of OPEN, CLOSED, LOCKED, SEALED, DAMAGED
 - [ ] Terminal slugs in map files match `comms/` directory names
 - [ ] Planet entries with `has_orbit_map: true` have a corresponding `orbit_map.yaml`
 
