@@ -209,6 +209,8 @@ PATCH, list-append and map-edit all answer HTTP 400 with an `error` text that na
 door (its `id`, else its rooms in brackets) and a `door_errors` list with one message per fault.
 The check is structural only. The server does not check door geometry (a door off its wall, doors
 that overlap).
+The MCP write tools (`write_file`, `patch_yaml`, `append_list_item`, `edit_map_element`) return the
+refusal body that names the door, so a refused save is readable instead of a bare status error.
 
 ---
 

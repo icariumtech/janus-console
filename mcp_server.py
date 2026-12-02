@@ -33,6 +33,22 @@ mcp = FastMCP("JanusGM")
 _DATA_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 
 
+def _json_or_raise(r: httpx.Response) -> Any:
+    """Parsed JSON body of a 2xx or 4xx response; a 5xx raises httpx.HTTPStatusError.
+
+    A refused write (for example a deckplan door fault) is a 400 whose body names the door; the model
+    needs that text, not a bare "400 Bad Request". Same convention edit_map_element already follows.
+    A 4xx body that is not JSON comes back as {'error': <first 500 chars of the text>}.
+    """
+    if 400 <= r.status_code < 500:
+        try:
+            return r.json()
+        except ValueError:
+            return {"error": r.text[:500]}
+    r.raise_for_status()
+    return r.json()
+
+
 @mcp.tool
 async def get_session_context() -> dict:
     """Return current game state snapshot: active encounter, tokens, room visibility, ship status, NPC list."""
@@ -104,8 +120,7 @@ async def write_file(path: str, content: str) -> dict:
             content=content,
             headers={"Content-Type": "text/plain; charset=utf-8"},
         )
-        r.raise_for_status()
-        return r.json()
+        return _json_or_raise(r)
 
 
 @mcp.tool
@@ -140,8 +155,7 @@ async def append_list_item(path: str, list_key: str, item: dict) -> dict:
             f"{DJANGO_BASE_URL}/api/gm/data-list-append/{path}",
             json={"list_key": list_key, "item": item},
         )
-        r.raise_for_status()
-        return r.json()
+        return _json_or_raise(r)
 
 
 @mcp.tool
@@ -159,8 +173,7 @@ async def patch_yaml(path: str, patch: dict) -> dict:
             json=patch,
             headers={"Content-Type": "application/json"},
         )
-        r.raise_for_status()
-        return r.json()
+        return _json_or_raise(r)
 
 
 @mcp.tool
@@ -176,7 +189,8 @@ async def find_map_element(deckplan: str, query: str) -> dict:
 
     Returns {"matches": [{"id","kind","label","deck"}], "strategy", "suggestions"?}.
     kind is one of room | corridor | door. Rooms/corridors are matched by id or display name;
-    doors are matched by their id of the form '<roomA>__<roomB>__<index>' (or '<room>__exterior__<index>').
+    doors are matched by their explicit id such as 'engineering_door_0'. Door ids are unique across
+    the whole deckplan; a door without an id cannot be found or edited.
     """
     async with httpx.AsyncClient(timeout=_DATA_TIMEOUT) as client:
         r = await client.get(
@@ -209,7 +223,8 @@ async def edit_map_element(
     Provide EXACTLY ONE of:
       set:        dict of fields to deep-merge into the element. Works for any field —
                   rooms: description, label_offset ([dx,dy] grid cells), name, type;
-                  doors: status (OPEN|CLOSED|LOCKED|SEALED|DAMAGED), type.
+                  doors: status (OPEN|CLOSED|LOCKED|SEALED|DAMAGED), type. A save that would leave
+                  any door structurally invalid is refused: you get back the error body naming the door.
       add_poi:    a POI to append to a ROOM (not a door): {icon, label?, type?, position?, description?, shaft?}.
                   icon is a lowercase icon name; type is item|objective|hazard|npc|player.
                   shaft is an optional id linking ladder and elevator POIs on different decks; the stops
