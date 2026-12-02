@@ -10,6 +10,7 @@ safe once-per-file-version log, and the load-time report and deck marker in `loa
 import ast
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from django.test import SimpleTestCase, TestCase
 
 from core import door_contract
 from core.data_loader import DataLoader
+from core import encounter_state
+from core.views import gm_data_mapedit
 from core.door_contract import (
     DOOR_STATUSES,
     ISSUE_CODES,
@@ -402,3 +405,89 @@ class LoaderDoorReportTests(TestCase):
         self.assertEqual(_codes(structural_errors(mixed)), ['along'])
         loaded = self.loader.load_deckplan(self.tmp.name)
         self.assertIs(loaded['decks'][0]['door_structure_fault'], True)
+
+
+# --- Task 2: one status list across every text surface (D-05, D-07) ------------------------------------
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+# Upper-case words of FOUR or more letters: the lower bound is four because OPEN has four letters, and a
+# bound of five would silently drop it and make every comparison fail by construction.
+STATUS_WORD = re.compile(r'\b[A-Z]{4,}\b')
+RETIRED_STATUS = 'BROKEN'
+
+
+def status_words(span: str) -> set:
+    """The set of status words in one anchored text span."""
+    return set(STATUS_WORD.findall(span))
+
+
+def _read(relative: str) -> str:
+    return (REPO_ROOT / relative).read_text(encoding='utf-8')
+
+
+def _line_starting(text: str, prefix: str) -> str:
+    matches = [ln for ln in text.splitlines() if ln.startswith(prefix)]
+    assert matches, f'no line starts with {prefix!r}'
+    return matches[0]
+
+
+def _mcp_status_group() -> str:
+    """The pipe-separated parenthesised group on the doors status line of mcp_server.py."""
+    match = re.search(r'doors: status \(([^)]*)\)', _read('mcp_server.py'))
+    assert match, 'doors status line not found in mcp_server.py'
+    return match.group(1)
+
+
+class DoorStatusParityTests(SimpleTestCase):
+    """Every status list is the contract set: compared as sets, never as orderings."""
+
+    def test_helper_extracts_all_five_words_including_open(self):
+        self.assertEqual(
+            status_words('OPEN | CLOSED | LOCKED | SEALED | DAMAGED'),
+            {'OPEN', 'CLOSED', 'LOCKED', 'SEALED', 'DAMAGED'},
+        )
+
+    def test_helper_sees_a_sixth_word(self):
+        self.assertEqual(len(status_words('OPEN | CLOSED | LOCKED | SEALED | DAMAGED | ' + RETIRED_STATUS)), 6)
+
+    def test_helper_sees_a_dropped_open(self):
+        words = status_words('CLOSED | LOCKED | SEALED | DAMAGED')
+        self.assertEqual(len(words), 4)
+        self.assertNotIn('OPEN', words)
+
+    def test_encounter_state_is_bound_to_the_contract(self):
+        self.assertIs(encounter_state.VALID_DOOR_STATUSES, DOOR_STATUSES)
+
+    def test_mapedit_enum_is_bound_to_the_contract(self):
+        self.assertIs(gm_data_mapedit._DOOR_STATUS_ENUM, DOOR_STATUSES)
+        self.assertEqual(len(gm_data_mapedit._DOOR_STATUS_ENUM), 5)
+
+    def test_set_door_status_rejects_the_retired_word(self):
+        with self.assertRaises(ValueError):
+            encounter_state.set_door_status('x', RETIRED_STATUS)
+
+    def test_export_ship_literal_matches(self):
+        line = _line_starting(_read('tools/blender/export_ship.py'), 'DOOR_STATUSES =')
+        self.assertEqual(status_words(line), set(DOOR_STATUSES))
+
+    def test_mcp_docstring_matches(self):
+        self.assertEqual(status_words(_mcp_status_group()), set(DOOR_STATUSES))
+
+    def test_schema_status_row_matches(self):
+        row = _line_starting(_read('docs/schemas/schema-encounters.md'), '| `status` | enum |')
+        self.assertEqual(status_words(row), set(DOOR_STATUSES))
+
+    def test_schema_enum_line_matches(self):
+        line = _line_starting(_read('docs/schemas/schema-encounters.md'), '**Door status enum:**')
+        self.assertEqual(status_words(line), set(DOOR_STATUSES))
+
+    def test_retired_word_appears_in_no_python_side_surface(self):
+        for relative in (
+            'core/views/gm_data_mapedit.py', 'mcp_server.py', 'docs/schemas/schema-encounters.md',
+            'tools/blender/export_ship.py',
+        ):
+            with self.subTest(relative):
+                self.assertNotIn(RETIRED_STATUS, _read(relative))
+
+    def test_schema_doc_no_longer_carries_the_legacy_alias_note(self):
+        self.assertNotIn('legacy alias', _read('docs/schemas/schema-encounters.md'))
