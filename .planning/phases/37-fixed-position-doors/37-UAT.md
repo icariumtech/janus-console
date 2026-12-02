@@ -1,9 +1,9 @@
 ---
-status: partial
+status: complete
 phase: 37-fixed-position-doors
 source: [37-VERIFICATION.md]
 started: 2026-12-02T00:00:00Z
-updated: 2026-12-02T23:03:52.456Z
+updated: 2026-12-02T23:05:49.313Z
 ---
 
 ## Current Test
@@ -41,15 +41,13 @@ severity: minor
 
 ### 7. icarium rollout by an operator following docs/runbooks/convert-doors.md
 expected: Backup first, deploy, --dry-run, stop app and mcp, real conversion, --check, restart; live door state keys migrate. Not performed in this phase.
-result: blocked
-blocked_by: server
-reason: "blocked"
+result: skipped
+reason: "Deferred follow-up: Lets deffer Test 7 and 8 to a new phase.  These are hard to test until I have the new skills deployed"
 
 ### 8. Publish janus-skills commit 8550e29 and merge the console branch
 expected: The schema sync workflow refreshes janus-skills/resources/schema-encounters.md (currently still shows along: 0.5).
-result: blocked
-blocked_by: other
-reason: "blocked (push of janus-skills 8550e29 and branch merge not yet done)"
+result: skipped
+reason: "Deferred follow-up: Lets deffer Test 7 and 8 to a new phase.  These are hard to test until I have the new skills deployed"
 
 ### 9. Review the flagged prohibition: plans 37-06, 37-11 and 37-12 say this phase must not change live icarium data
 expected: A human confirms that the runbook (text for a person to run later, backup first) meets the prohibition as written, or records an accepted exception.
@@ -61,8 +59,8 @@ total: 9
 passed: 6
 issues: 1
 pending: 0
-skipped: 0
-blocked: 2
+skipped: 2
+blocked: 0
 
 ## Gaps
 
@@ -86,3 +84,12 @@ blocked: 2
     - "Rewrite CONTEXT.md line 57 to say YAML stores each door's explicit id and fixed (x, y, angle); `along` is no longer accepted"
     - "Verification: grep -n along DATA_DIRECTORY_GUIDE.md CONTEXT.md returns only the 'along is refused' / legacy-conversion mention"
   debug_session: ""
+
+## Deferred Follow-Ups
+
+- test: 7
+  idea: "Lets deffer Test 7 and 8 to a new phase.  These are hard to test until I have the new skills deployed"
+  deferred_at: 2026-12-02
+- test: 8
+  idea: "Lets deffer Test 7 and 8 to a new phase.  These are hard to test until I have the new skills deployed"
+  deferred_at: 2026-12-02
