@@ -3,7 +3,7 @@ status: diagnosed
 phase: 37-fixed-position-doors
 source: [37-VERIFICATION.md]
 started: 2026-12-02T00:00:00Z
-updated: 2026-12-02T21:04:12.071Z
+updated: 2026-12-02T22:11:22.084Z
 ---
 
 ## Current Test
@@ -51,12 +51,16 @@ result: blocked
 blocked_by: other
 reason: "blocked (push of janus-skills 8550e29 and branch merge not yet done)"
 
+### 9. Review the flagged prohibition: plans 37-06, 37-11 and 37-12 say this phase must not change live icarium data
+expected: A human confirms that the runbook (text for a person to run later, backup first) meets the prohibition as written, or records an accepted exception.
+result: [pending]
+
 ## Summary
 
-total: 8
+total: 9
 passed: 5
 issues: 1
-pending: 0
+pending: 1
 skipped: 0
 blocked: 2
 
