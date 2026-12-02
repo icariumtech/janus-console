@@ -183,8 +183,45 @@ def rect_room_boundary(rects) -> list:
     return segs
 
 
+def polygon_room_boundary(polygon) -> list:
+    """``polygonRoomBoundary`` — each edge of the vertex loop is a segment."""
+    segs = []
+    n = len(polygon)
+    for i in range(n):
+        x1, y1 = polygon[i]
+        x2, y2 = polygon[(i + 1) % n]
+        segs.append(Seg((x1, y1), (x2, y2)))
+    return segs
+
+
+def circle_room_boundary(circle) -> list:
+    """``circleRoomBoundary`` — a circle is approximated as a 64-gon."""
+    n = 64
+    cx, cy, r = circle['cx'], circle['cy'], circle['r']
+    segs = []
+    for i in range(n):
+        a1 = (i / n) * math.pi * 2
+        a2 = ((i + 1) / n) * math.pi * 2
+        segs.append(Seg(
+            (cx + r * math.cos(a1), cy + r * math.sin(a1)),
+            (cx + r * math.cos(a2), cy + r * math.sin(a2)),
+        ))
+    return segs
+
+
 def room_boundary(room) -> list:
-    """``roomBoundary`` — dispatch by room shape (rects only in this task)."""
+    """``roomBoundary`` — dispatch by room shape in the TypeScript order: polygon
+    (outer edges then hole edges), then circle, then rects. A room that has a
+    polygon never falls through to its rects."""
+    polygon = room.get('polygon')
+    if polygon and len(polygon) > 0:
+        outer = polygon_room_boundary(polygon)
+        holes = []
+        for hole in room.get('holes') or []:
+            holes.extend(polygon_room_boundary(hole))
+        return outer + holes
+    if room.get('circle'):
+        return circle_room_boundary(room['circle'])
     return rect_room_boundary(room.get('rects') or [])
 
 
@@ -265,6 +302,93 @@ def find_shared_edge(room_a, room_b) -> Optional[Seg]:
 
 
 # -----------------------------------------------------------------------------
+# Exterior polyline (doorNormalizer.ts lines 349-436)
+# -----------------------------------------------------------------------------
+
+def _approx_eq(a: float, b: float, eps: float = EPS) -> bool:
+    return abs(a - b) < eps
+
+
+def exterior_polyline(room) -> list:
+    """``exteriorPolyline`` — the room's full exterior boundary as a point list.
+
+    Polygon: the vertices plus the first vertex repeated. Circle: the 64-gon
+    points. Rects: a greedy walk over the exterior unit edges, starting at the
+    first edge and extending the tail by the first unused edge whose start or
+    end equals the tail within EPS.
+    """
+    polygon = room.get('polygon')
+    if polygon and len(polygon) > 0:
+        pts = [(x, y) for x, y in polygon]
+        pts.append(pts[0])
+        return pts
+    if room.get('circle'):
+        segs = circle_room_boundary(room['circle'])
+        pts = [segs[0].a]
+        for s in segs:
+            pts.append(s.b)
+        return pts
+    segs = rect_room_boundary(room.get('rects') or [])
+    if not segs:
+        return []
+    used = [False] * len(segs)
+    pts = [segs[0].a, segs[0].b]
+    used[0] = True
+    progress = True
+    while progress:
+        progress = False
+        tail = pts[-1]
+        for i, s in enumerate(segs):
+            if used[i]:
+                continue
+            if _approx_eq(s.a[0], tail[0]) and _approx_eq(s.a[1], tail[1]):
+                pts.append(s.b)
+                used[i] = True
+                progress = True
+                break
+            if _approx_eq(s.b[0], tail[0]) and _approx_eq(s.b[1], tail[1]):
+                pts.append(s.a)
+                used[i] = True
+                progress = True
+                break
+    return pts
+
+
+def polyline_length(pts) -> float:
+    """``polylineLength`` — total arc length of a polyline."""
+    total = 0.0
+    for i in range(len(pts) - 1):
+        total += _distance(pts[i], pts[i + 1])
+    return total
+
+
+def polyline_point_at(pts, t: float):
+    """``polylinePointAt`` — walk a polyline by fractional arc length ``t`` in
+    [0, 1]; returns ``(point, segment)`` or None when it has no length."""
+    if len(pts) < 2:
+        return None
+    total = 0.0
+    lens = []
+    for i in range(len(pts) - 1):
+        length = _distance(pts[i], pts[i + 1])
+        lens.append(length)
+        total += length
+    if total < EPS:
+        return None
+    target = t * total
+    acc = 0.0
+    for i, length in enumerate(lens):
+        nxt = acc + length
+        if target <= nxt + EPS:
+            local = 0 if length < EPS else (target - acc) / length
+            seg = Seg(pts[i], pts[i + 1])
+            return point_along(seg, local), seg
+        acc = nxt
+    # Numerical drift past 1.0: clamp to the last segment's end point.
+    return pts[-1], Seg(pts[-2], pts[-1])
+
+
+# -----------------------------------------------------------------------------
 # Resolution (doorNormalizer.ts lines 511-556, 647-668)
 # -----------------------------------------------------------------------------
 
@@ -308,7 +432,24 @@ def resolve_along(door, rooms_by_id, label: str) -> ResolvedAlong:
         raise DoorGeometryError(f"{label}: door has no 'along' value")
 
     if len(rooms) == 1:
-        raise DoorGeometryError(f"{label}: exterior along doors are not supported yet")
+        # Exterior: walk the room's full exterior boundary by arc length.
+        polyline = exterior_polyline(rooms[0])
+        edge_len = polyline_length(polyline)
+        if edge_len < EPS:
+            raise DoorGeometryError(
+                f"{label}: room '{room_ids[0]}' has no exterior boundary"
+            )
+        validate_along_fits(label, along, width, edge_len)
+        at = polyline_point_at(polyline, along)
+        if at is None:
+            raise DoorGeometryError(
+                f"{label}: failed to resolve door position on exterior boundary "
+                f"of '{room_ids[0]}'"
+            )
+        (x, y), seg = at
+        wall = tuple(Seg(polyline[i], polyline[i + 1]) for i in range(len(polyline) - 1))
+        return ResolvedAlong(x, y, normal_angle_deg(seg), wall)
+
     shared = find_shared_edge(rooms[0], rooms[1])
     if shared is None:
         raise DoorGeometryError(
