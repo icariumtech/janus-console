@@ -489,6 +489,24 @@ def _compare_door(label, before_door, after_door, stage, rooms_by_id, errors):
         _check_position(label, before_door, after_door, rooms_by_id, errors)
 
 
+def _layout_of(text, root):
+    """Everything the patcher must not touch, as comparable data: the lines outside every door entry
+    (an entry collapses to one marker) and, per entry, its full-line comments in order."""
+    lines = _split_lines(text)
+    located = _locate_entries(lines, _decks_of(root))
+    spans = sorted((entry.start, entry.end) for entries in located.values() for entry in entries)
+    outside = []
+    comments = []
+    cursor = 0
+    for start, end in spans:
+        outside.extend(lines[cursor:start])
+        outside.append(None)
+        comments.append([line for line in lines[start:end] if line.strip().startswith('#')])
+        cursor = end
+    outside.extend(lines[cursor:])
+    return outside, comments
+
+
 def verify_conversion(before_text, after_text, stage='all'):
     """Reasons ``after_text`` is not a safe conversion of ``before_text`` for ``stage``; [] when it is.
 
@@ -539,6 +557,16 @@ def verify_conversion(before_text, after_text, stage='all'):
         for label, new_id in added:
             if counts[new_id] > 1:
                 errors.append(f'{label}: new id {new_id!r} is not unique in the file')
+    try:
+        before_layout = _layout_of(before_text, before)
+        after_layout = _layout_of(after_text, after)
+    except _ScanError as exc:
+        errors.append(f'verification: the door entries cannot be located ({exc})')
+        return errors
+    if before_layout[0] != after_layout[0]:
+        errors.append('verification: a line outside the door entries changed')
+    if before_layout[1] != after_layout[1]:
+        errors.append('verification: a comment line inside a door entry changed')
     return errors
 
 
