@@ -1,9 +1,9 @@
 ---
-status: diagnosed
+status: partial
 phase: 37-fixed-position-doors
 source: [37-VERIFICATION.md]
 started: 2026-12-02T00:00:00Z
-updated: 2026-12-02T22:11:22.084Z
+updated: 2026-12-02T23:03:52.456Z
 ---
 
 ## Current Test
@@ -53,14 +53,14 @@ reason: "blocked (push of janus-skills 8550e29 and branch merge not yet done)"
 
 ### 9. Review the flagged prohibition: plans 37-06, 37-11 and 37-12 say this phase must not change live icarium data
 expected: A human confirms that the runbook (text for a person to run later, backup first) meets the prohibition as written, or records an accepted exception.
-result: [pending]
+result: pass
 
 ## Summary
 
 total: 9
-passed: 5
+passed: 6
 issues: 1
-pending: 1
+pending: 0
 skipped: 0
 blocked: 2
 
@@ -68,7 +68,9 @@ blocked: 2
 
 - gap_id: G-37-6
   truth: "Author-facing docs (DATA_DIRECTORY_GUIDE.md door section ~lines 380-412, root CONTEXT.md line 57) describe only fixed-position doors with explicit ids; nothing teaches `along` or derived ids"
-  status: failed
+  status: resolved
+  resolved_by: 37-14-PLAN.md
+  resolved_at: 2026-12-02
   reason: "User reported: fix (chose to fix stale along teaching in this phase rather than defer)"
   severity: minor
   test: 6
