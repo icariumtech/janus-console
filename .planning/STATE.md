@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 37
 current_phase_name: Fixed-Position Doors
 status: executing
-stopped_at: Completed 37-01-PLAN.md
-last_updated: "2026-12-02T16:49:46.135Z"
+stopped_at: Completed 37-06-PLAN.md
+last_updated: "2026-12-02T16:53:30.067Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 37 execution started
-state_head: 8937a8450018c40bf785db5752c2c675203e1786
+state_head: 63767e7133f64b08902123c0e4a61f301a56b9a4
 progress:
   total_phases: 11
   completed_phases: 0
   total_plans: 13
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 37 (Fixed-Position Doors) — EXECUTING
-Plan: 7 of 13
+Plan: 8 of 13
 Status: Ready to execute
 Last activity: 2026-12-02 — Phase 37 execution started
 
@@ -139,9 +139,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-02T16:49:46.092Z
-Stopped at: Completed 37-04-PLAN.md
-Next step: /gsd-execute-phase 37 (plan 37-05)
+Last session: 2026-12-02T16:53:30.027Z
+Stopped at: Completed 37-06-PLAN.md
+Next step: /gsd-execute-phase 37 (plan 37-07)
 
 ## Performance Metrics
 
@@ -207,6 +207,7 @@ Next step: /gsd-execute-phase 37 (plan 37-05)
 | Phase 37 P04 | 35 min | 3 tasks | 2 files |
 | Phase 37 P10 | 20min | 3 tasks | 4 files |
 | Phase 37 P05 | 40 min | 3 tasks | 3 files |
+| Phase 37 P06 | 25 min | 3 tasks | 12 files |
 
 ## Operator Next Steps
 
@@ -288,6 +289,7 @@ Next step: /gsd-execute-phase 37 (plan 37-05)
 - [Phase 37]: svg_to_map emits only fixed-position doors with ids <first room>_door_N (one counter per room across decks); unplaced_door_N when no room
 - [Phase 37]: convert_doors migrates door state for stages pin and all only; --check fails while files or door state are pending
 - [Phase 37]: convert_doors writes door state before files so a re-run finishes an interrupted conversion
+- [Phase 37]: 37-06: cronus committed as-is, then ids pinned, then along doors converted, as three separate commits with oracle compare (0 mismatches) after each; schema doc edits ride in the pin and convert commits
 
 ### Blockers
 
