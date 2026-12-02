@@ -14,6 +14,7 @@ from pathlib import Path
 from datetime import datetime
 from typing import Callable, Dict, List, Any, Optional
 
+from core.door_contract import log_door_issues, structural_errors
 from core.encounter_shafts import log_shaft_issues, validate_shafts
 from core.encounter_view import DEFAULT_VIEW, normalize_default_view
 
@@ -784,6 +785,20 @@ class DataLoader:
                 log_shaft_issues(str(deckplan_path), deckplan_path.stat().st_mtime_ns, issues)
         except (OSError, KeyError, TypeError, AttributeError, ValueError, ArithmeticError):
             logger.debug("Shaft validation skipped for %s", deckplan_path, exc_info=True)
+
+        # Phase 37 D-04, D-06, D-08: report structural door faults once per file version, naming the
+        # door, and still load the file. One fault anywhere marks EVERY deck dict with a bare boolean
+        # (D-09: it names nothing), because the player and GM map payloads carry one deck's doors and
+        # could not otherwise tell the renderer about a fault on another deck.
+        try:
+            door_issues = structural_errors(decks_sorted)
+            if door_issues:
+                for deck in decks_sorted:
+                    if isinstance(deck, dict):
+                        deck['door_structure_fault'] = True
+                log_door_issues(str(deckplan_path), deckplan_path.stat().st_mtime_ns, door_issues)
+        except (OSError, KeyError, TypeError, AttributeError, ValueError, ArithmeticError):
+            logger.debug("Door validation skipped for %s", deckplan_path, exc_info=True)
 
         return {
             'decks': decks_sorted,

@@ -197,6 +197,26 @@ Explicit `id:` is recommended for stable runtime door-state references.
 
 > `BROKEN` is a legacy alias for `DAMAGED` preserved from pre-Phase 21 maps. Use `DAMAGED` for new maps.
 
+### Structural rules
+
+`core/door_contract.py` is the one Python definition of these rules. The loader (`load_deckplan`)
+reports five structural faults per door:
+
+1. relational placement: the door carries an `along` key
+2. missing position: no `along`, and no `position` mapping with numeric (non-boolean) `x`, `y` and `angle`
+3. missing id: `id` absent, null, blank, or not a string
+4. duplicate id: an `id` already used by an earlier door on **any** deck of the same deckplan
+5. a `status` key whose value is not in the status list above (absent `status` is fine; null is not)
+
+Ids compare exactly and case-sensitively, by code point: two ids that differ only in case are
+distinct and no Unicode normalisation is applied. Status matching is exact and case-sensitive too.
+
+On load each fault is logged once per file version as a WARNING that names the door: its `id`, else
+its `rooms` in brackets, else its deck and list position. The file still loads. The loader also sets
+`door_structure_fault: true` on every deck of a deckplan that has any such fault, so a client can
+refuse to draw the map whichever deck it shows. The marker is a flag only and names no door.
+The server never repairs a faulty door on its own (no converting `along` to a position).
+
 ---
 
 ## POI Fields
