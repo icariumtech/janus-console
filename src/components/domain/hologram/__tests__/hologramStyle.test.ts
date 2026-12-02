@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COLORS } from '../../encounter/renderer/mapColors';
-import { DEFAULT_EDGE_ANGLE, edgeAngle, isRevealed, roomsOf, styleFor } from '../hologramStyle';
+import { DEFAULT_EDGE_ANGLE, DOOR_ALERT_STATUSES, edgeAngle, isRevealed, roomsOf, styleFor } from '../hologramStyle';
 
 describe('styleFor', () => {
   it('colors rooms by accent and leaves unknown nodes undrawn', () => {
@@ -46,5 +46,11 @@ describe('fog of war', () => {
     expect(edgeAngle({ janus_type: 'hull', edge_angle: 1 })).toBe(1);
     expect(edgeAngle({ janus_type: 'hull', edge_angle: -3 })).toBe(DEFAULT_EDGE_ANGLE);
     expect(edgeAngle({ janus_type: 'hull', edge_style: 'none', edge_angle: 1 })).toBeNull();
+  });
+});
+
+describe('DOOR_ALERT_STATUSES', () => {
+  it('holds exactly LOCKED, SEALED and DAMAGED (D-05, D-07)', () => {
+    expect([...DOOR_ALERT_STATUSES].sort()).toEqual(['DAMAGED', 'LOCKED', 'SEALED']);
   });
 });
