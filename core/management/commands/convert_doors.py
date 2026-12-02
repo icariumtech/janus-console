@@ -17,10 +17,12 @@ running the command again. Nothing runs this command automatically.
 """
 from pathlib import Path
 
+import yaml
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from core import active_view_store
+from core.door_contract import DoorStructureError
 from core.door_convert import STAGES, convert_text
 from core.door_state_migrate import merge_id_maps, migrate_door_status
 from core.views import gm_data_files
@@ -79,25 +81,36 @@ class Command(BaseCommand):
         id_maps = merge_id_maps(plan['result'].id_map for plan in plans)
         state_change = self._preview_state(id_maps) if migrates_state else None
 
-        if check and (changed or (state_change and state_change.changed)):
+        state_changed = bool(state_change and state_change.changed)
+        pending = bool(changed) or state_changed
+
+        if check and pending:
+            self.stdout.write('RESULT: changes pending (check mode, nothing written)')
             raise CommandError(f'{len(changed)} file(s) and/or the door state would change.')
         if dry_run:
+            self.stdout.write(
+                f'RESULT: {len(changed)} file(s) would be changed (dry run, nothing written)'
+                if pending
+                else 'RESULT: unchanged'
+            )
             return
 
         # State first, files second: an interrupted run leaves files that still list their old keys,
         # so running the command again finishes the job.
-        if state_change and state_change.changed:
+        if state_changed:
             self._migrate_state(id_maps)
-        for plan in changed:
-            gm_data_files.safe_write_yaml(plan['path'], plan['result'].text)
+        self._write_files(changed)
 
-        if changed or (state_change and state_change.changed):
+        if pending:
             self.stdout.write(
                 self.style.WARNING(
                     'Restart the server now: a running server holds the old door state in memory and '
                     'would write it back over the migrated state on its next change.'
                 )
             )
+            self.stdout.write(f'RESULT: changed ({len(changed)} file(s) written, state migrated={state_changed})')
+        else:
+            self.stdout.write('RESULT: unchanged')
 
     # ------------------------------------------------------------------
     # Gathering
@@ -133,13 +146,32 @@ class Command(BaseCommand):
     def _plan(self, paths, stage):
         plans, errors = [], []
         for path, display in paths:
-            text = path.read_text(encoding='utf-8')
+            try:
+                text = path.read_text(encoding='utf-8')
+            except (OSError, UnicodeDecodeError) as exc:
+                errors.append(f'{display}: cannot read the file as UTF-8 text ({exc})')
+                continue
             result = convert_text(text, stage=stage)
             if result.errors:
                 errors.extend(f'{display}: {message}' for message in result.errors)
                 continue
             plans.append({'path': path, 'display': display, 'result': result})
         return plans, errors
+
+    def _write_files(self, changed):
+        """Write each changed file atomically; stop at the first failure (a rerun finishes the rest)."""
+        written = []
+        for plan in changed:
+            try:
+                gm_data_files.safe_write_yaml(plan['path'], plan['result'].text)
+            except (OSError, ValueError, yaml.YAMLError, DoorStructureError) as exc:
+                done = ', '.join(written) or 'none'
+                raise CommandError(
+                    f"Could not write {plan['display']}: {exc}. Files written before the failure: {done}. "
+                    'The door state was already migrated; fix the cause and run the command again to finish.'
+                ) from exc
+            written.append(plan['display'])
+            self.stdout.write(f"Wrote {plan['display']}")
 
     # ------------------------------------------------------------------
     # Reporting
