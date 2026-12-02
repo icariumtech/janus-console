@@ -203,6 +203,11 @@ its `rooms` in brackets, else its deck and list position. The file still loads. 
 refuse to draw the map whichever deck it shows. The marker is a flag only and names no door.
 The server never repairs a faulty door on its own (no converting `along` to a position).
 
+A save of a `deckplan.yaml` with any of these faults is refused and writes nothing: the data PUT
+answers HTTP 400 with an `error` text that names each faulty door (its `id`, else its rooms in
+brackets) and a `door_errors` list with one message per fault. The check is structural only. The
+server does not check door geometry (a door off its wall, doors that overlap).
+
 ---
 
 ## POI Fields

@@ -99,7 +99,7 @@ class Command(BaseCommand):
         # so running the command again finishes the job.
         if state_changed:
             self._migrate_state(id_maps)
-        self._write_files(changed)
+        self._write_files(changed, stage)
 
         if pending:
             self.stdout.write(
@@ -158,12 +158,14 @@ class Command(BaseCommand):
             plans.append({'path': path, 'display': display, 'result': result})
         return plans, errors
 
-    def _write_files(self, changed):
+    def _write_files(self, changed, stage):
         """Write each changed file atomically; stop at the first failure (a rerun finishes the rest)."""
         written = []
         for plan in changed:
             try:
-                gm_data_files.safe_write_yaml(plan['path'], plan['result'].text)
+                # The pin stage keeps relational doors by design (D-15); every other stage must pass the check.
+                gm_data_files.safe_write_yaml(
+                    plan['path'], plan['result'].text, validate_doors=(stage != 'pin'))
             except (OSError, ValueError, yaml.YAMLError, DoorStructureError) as exc:
                 done = ', '.join(written) or 'none'
                 raise CommandError(

@@ -26,6 +26,7 @@ import logging
 from pathlib import Path
 from core.data_loader import get_loader
 from core.active_view_store import get_state
+from core.door_contract import DoorStructureError, check_deckplan_data
 
 logger = logging.getLogger(__name__)
 
@@ -75,17 +76,30 @@ def _validate_markdown_frontmatter(content: str) -> None:
     yaml.safe_load(frontmatter)
 
 
-def safe_write_yaml(file_path: Path, content: str) -> None:
+_DECKPLAN_FILE_NAME = 'deckplan.yaml'
+
+
+def _door_error_response(exc: DoorStructureError) -> JsonResponse:
+    """HTTP 400 for a refused deckplan: the joined text names every faulty door; `door_errors` lists one message each."""
+    return JsonResponse(
+        {'error': str(exc), 'door_errors': [issue.message for issue in exc.issues]}, status=400)
+
+
+def safe_write_yaml(file_path: Path, content: str, *, validate_doors: bool = True) -> None:
     """Write text content atomically to file_path.
 
     Steps:
     1. Extension whitelist — .yaml/.yml require valid YAML; .md validates frontmatter only.
-    2. Ensure parent directory exists.
-    3. Write to a temp file in the same directory, then os.replace() to target.
+    2. A file named deckplan.yaml must also pass the door structure check (D-12): the check is
+       structural only, never geometry. `validate_doors=False` skips it; only the convert_doors
+       pin stage uses that, because its output still holds relational (`along`) doors by design.
+    3. Ensure parent directory exists.
+    4. Write to a temp file in the same directory, then os.replace() to target.
        os.replace() is POSIX-atomic — readers never see a partial file.
 
     Raises:
         yaml.YAMLError: if content fails the applicable YAML validation.
+        DoorStructureError: (a ValueError) if a deckplan.yaml has a door fault; nothing is written.
         ValueError: if the file extension is not in (.yaml, .yml, .md).
     """
     # Step 1: extension whitelist + content validation
@@ -94,7 +108,11 @@ def safe_write_yaml(file_path: Path, content: str) -> None:
         raise ValueError(f"Only .yaml, .yml, and .md files are allowed; got: {file_path.name!r}")
 
     if suffix in ('.yaml', '.yml'):
-        yaml.safe_load(content)  # raises yaml.YAMLError on invalid content
+        parsed = yaml.safe_load(content)  # raises yaml.YAMLError on invalid content
+        if validate_doors and file_path.name == _DECKPLAN_FILE_NAME:
+            issues = check_deckplan_data(parsed)
+            if issues:
+                raise DoorStructureError(issues)
     else:
         _validate_markdown_frontmatter(content)  # .md: validate frontmatter block only
 
@@ -247,6 +265,8 @@ def api_gm_data_file(request, filepath):
             safe_write_yaml(target, content)
         except yaml.YAMLError as e:
             return JsonResponse({'error': 'Invalid YAML', 'detail': str(e)}, status=400)
+        except DoorStructureError as e:  # before ValueError: it subclasses it
+            return _door_error_response(e)
         except ValueError as e:
             return JsonResponse({'error': str(e)}, status=400)
         except OSError as e:

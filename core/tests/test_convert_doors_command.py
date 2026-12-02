@@ -146,6 +146,26 @@ class StageAndFileOptionTests(DataDirTestCase):
         self.assertEqual(text.count('along:'), legacy.count('along:'))
         self.assertTrue(all('id' in door for door in self.doors_of(text)))
 
+    def test_only_the_pin_stage_skips_the_door_check_on_write(self):
+        # T-37-20: pin output keeps along doors by design, so only that stage bypasses validation.
+        real_write = gm_data_files_writer()
+        for stage, expected in (('pin', False), ('convert', True), ('all', True)):
+            with self.subTest(stage):
+                flags = []
+
+                def spy(path, text, **kwargs):
+                    flags.append(kwargs.get('validate_doors', True))
+                    return real_write(path, text, **kwargs)
+
+                if stage == 'convert':
+                    self.put(BASE_ALPHA, fixture_text('base_alpha'))
+                else:
+                    self.put(CRONUS, fixture_text('cronus'))
+                with mock.patch('core.views.gm_data_files.safe_write_yaml', side_effect=spy):
+                    self.run_command('--stage', stage)
+                self.assertEqual(flags, [expected])
+                (self.data_dir / (BASE_ALPHA if stage == 'convert' else CRONUS)).unlink()
+
     def test_convert_stage_alone_converts_only(self):
         self.put(BASE_ALPHA, fixture_text('base_alpha'))
 
@@ -390,11 +410,11 @@ class StateMigrationCommandTests(DataDirTestCase):
         real_write = gm_data_files_writer()
         calls = []
 
-        def flaky_write(path, text):
+        def flaky_write(path, text, **kwargs):
             calls.append(path)
             if len(calls) == 2:
                 raise OSError('disk full')
-            return real_write(path, text)
+            return real_write(path, text, **kwargs)
 
         with mock.patch('core.views.gm_data_files.safe_write_yaml', side_effect=flaky_write):
             with self.assertRaises(CommandError) as raised:
@@ -534,11 +554,11 @@ class CheckExitAndSummaryTests(DataDirTestCase):
         real_write = gm_data_files_writer()
         calls = []
 
-        def flaky_write(path, text):
+        def flaky_write(path, text, **kwargs):
             calls.append(path)
             if len(calls) == 2:
                 raise OSError('disk full')
-            return real_write(path, text)
+            return real_write(path, text, **kwargs)
 
         with mock.patch('core.views.gm_data_files.safe_write_yaml', side_effect=flaky_write):
             with self.assertRaises(CommandError):
