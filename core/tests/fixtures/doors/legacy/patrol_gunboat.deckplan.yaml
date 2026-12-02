@@ -1,0 +1,214 @@
+name: USCSS Patrol Gunboat
+facility_type: ship
+total_decks: 2
+unit_size: 30
+hull:
+  polygon:
+  - [39.5, 20.75]
+  - [39.5, 26.75]
+  - [32.5, 27.75]
+  - [31.5, 30.75]
+  - [30.5, 31.75]
+  - [29.5, 31.75]
+  - [28.5, 30.75]
+  - [27.5, 31.75]
+  - [23.5, 31.75]
+  - [22.5, 30.75]
+  - [21.5, 31.75]
+  - [20.5, 31.75]
+  - [19.5, 30.75]
+  - [17.5, 27.75]
+  - [11.5, 26.75]
+  - [11.5, 20.75]
+  - [16.5, 16.25]
+  - [19.5, 10.75]
+  - [20.5, 10.75]
+  - [20.5, 9.75]
+  - [22.5, 5.75]
+  - [22.5, 3.75]
+  - [25.5, 0.75]
+  - [28.5, 3.75]
+  - [28.5, 5.75]
+  - [30.5, 9.75]
+  - [30.5, 10.75]
+  - [31.5, 10.75]
+  - [34.5, 16.75]
+decks:
+- id: main_deck
+  name: Main Deck
+  level: 1
+  default: true
+  unit_size: 30
+  rooms:
+  - id: engineering
+    name: ENGINEERING
+    polygon:
+    - [20.5, 20.75]
+    - [30.5, 20.75]
+    - [30.5, 29.75]
+    - [20.5, 29.75]
+    poi:
+  - id: steerage
+    name: STEERAGE
+    polygon:
+    - [20.5, 19.75]
+    - [24.5, 19.75]
+    - [24.5, 16.75]
+    - [20.5, 16.75]
+    poi:
+  - id: cargo_bay
+    name: CARGO BAY
+    polygon:
+    - [26.5, 16.75]
+    - [30.5, 16.75]
+    - [30.5, 19.75]
+    - [26.5, 19.75]
+    poi:
+  - id: lounge
+    name: LOUNGE
+    polygon:
+    - [20.5, 14.75]
+    - [20.5, 10.25]
+    - [24.5, 10.25]
+    - [24.5, 14.75]
+  - id: computer
+    name: COMPUTER
+    polygon:
+    - [26.5, 10.25]
+    - [30.5, 10.25]
+    - [30.5, 14.75]
+    - [26.5, 14.75]
+  - id: bridge
+    name: BRIDGE
+    polygon:
+    - [26.5, 10.25]
+    - [28.25, 9.0]
+    - [28.25, 5.0]
+    - [27.5, 4.0]
+    - [26.5, 3.5]
+    - [24.5, 3.5]
+    - [23.75, 3.75]
+    - [22.5, 5.0]
+    - [22.5, 9.0]
+    - [24.5, 10.25]
+  - id: corridor_1
+    name: ''
+    polygon:
+    - [20.5, 14.75]
+    - [18.5, 14.75]
+    - [18.5, 22.75]
+    - [12.5, 22.75]
+    - [12.5, 20.75]
+    - [11.5, 20.75]
+    - [11.5, 26.75]
+    - [12.5, 26.75]
+    - [12.5, 23.75]
+    - [18.5, 23.75]
+    - [18.5, 25.75]
+    - [20.5, 25.75]
+    - [20.5, 24.75]
+    - [19.5, 24.75]
+    - [19.5, 15.75]
+    - [20.5, 15.75]
+    type: corridor
+  - id: corridor_2
+    name: ''
+    polygon:
+    - [30.5, 14.75]
+    - [32.5, 14.75]
+    - [32.5, 22.75]
+    - [38.5, 22.75]
+    - [38.5, 20.75]
+    - [39.5, 20.75]
+    - [39.5, 26.75]
+    - [38.5, 26.75]
+    - [38.5, 23.75]
+    - [32.5, 23.75]
+    - [32.5, 25.75]
+    - [30.5, 25.75]
+    - [30.5, 24.75]
+    - [31.5, 24.75]
+    - [31.5, 15.75]
+    - [30.5, 15.75]
+    type: corridor
+  - id: corridor_3
+    name: ''
+    polygon:
+    - [20.5, 14.75]
+    - [20.5, 16.75]
+    - [24.5, 16.75]
+    - [24.5, 20.75]
+    - [26.5, 20.75]
+    - [26.5, 16.75]
+    - [30.5, 16.75]
+    - [30.5, 14.75]
+    - [26.5, 14.75]
+    - [26.5, 10.25]
+    - [24.5, 10.25]
+    - [24.5, 14.75]
+    type: corridor
+    poi:
+    - {id: reactor_core, icon: reactor core, label: "Reactor Core", type: hazard, position: {x: 25, y: 16}}
+  doors:
+  - {id: engineering_door_0, rooms: [engineering, corridor_3], type: standard, status: CLOSED, along: 0.5}
+  - {id: engineering_door_1, rooms: [engineering, corridor_1], type: standard, status: CLOSED, along: 0.5}
+  - {id: engineering_door_2, rooms: [engineering, corridor_2], type: standard, status: CLOSED, along: 0.5}
+  - {id: steerage_door_0, rooms: [steerage, corridor_3], type: standard, status: CLOSED, position: {x: 22.5, y: 16.75, angle: 0}}
+  - {id: steerage_door_1, rooms: [steerage, corridor_3], type: standard, status: CLOSED, position: {x: 24.5, y: 18.25, angle: 90}}
+  - {id: cargo_bay_door_0, rooms: [cargo_bay, corridor_3], type: standard, status: CLOSED, position: {x: 28.5, y: 16.75, angle: 0}}
+  - {id: cargo_bay_door_1, rooms: [cargo_bay, corridor_3], type: standard, status: CLOSED, position: {x: 26.5, y: 18.25, angle: 90}}
+  - {id: lounge_door_0, rooms: [lounge, corridor_3], type: standard, status: CLOSED, position: {x: 24.5, y: 12.5, angle: 90}}
+  - {id: lounge_door_1, rooms: [lounge, corridor_3], type: standard, status: CLOSED, position: {x: 22.5, y: 14.75, angle: 0}}
+  - {id: computer_door_0, rooms: [computer, corridor_3], type: standard, status: CLOSED, position: {x: 26.5, y: 12.5, angle: 90}}
+  - {id: computer_door_1, rooms: [computer, corridor_3], type: standard, status: CLOSED, position: {x: 28.5, y: 14.75, angle: 0}}
+  - {id: bridge_door_0, rooms: [bridge, corridor_3], type: standard, status: CLOSED, along: 0.5}
+  - {id: corridor_1_door_0, rooms: [corridor_1, corridor_3], type: standard, status: CLOSED, along: 0.5}
+  - {id: corridor_2_door_0, rooms: [corridor_2, corridor_3], type: standard, status: CLOSED, along: 0.5}
+- id: upper_deck
+  name: Upper Deck
+  level: 2
+  unit_size: 30
+  hull:
+    polygons:
+    - - [19, 8]
+      - [32, 8]
+      - [32, 26]
+      - [19, 26]
+    - - [42, 18]
+      - [48, 18]
+      - [48, 24]
+      - [42, 24]
+    holes:
+    - - [24, 14]
+      - [27, 14]
+      - [27, 18]
+      - [24, 18]
+  rooms:
+  - id: obs_deck
+    name: OBSERVATION
+    polygon:
+    - [20, 9]
+    - [31, 9]
+    - [31, 13]
+    - [20, 13]
+  - id: upper_corridor
+    name: ''
+    type: corridor
+    polygon:
+    - [24, 13]
+    - [27, 13]
+    - [27, 25]
+    - [24, 25]
+  - id: sensor_pod
+    name: SENSOR POD
+    polygon:
+    - [43, 19]
+    - [47, 19]
+    - [47, 23]
+    - [43, 23]
+  details:
+  - {id: obs_console, room: obs_deck, points: [[21, 10], [30, 10], [30, 11]]}
+  - {room: sensor_pod, points: [[44, 20], [46, 20], [46, 22], [44, 22]], closed: true, filled: true}
+  - {id: pod_strut, points: [[32, 21], [42, 21]]}
+  - {circle: {cx: 45, cy: 16, r: 1.5}}
+

@@ -1,0 +1,249 @@
+hull:
+  polygon:
+  - [39, 20]
+  - [39, 26]
+  - [32, 27]
+  - [31, 30]
+  - [30, 31]
+  - [29, 31]
+  - [28, 30]
+  - [27, 31]
+  - [23, 31]
+  - [22, 30]
+  - [21, 31]
+  - [20, 31]
+  - [19, 30]
+  - [17, 27]
+  - [11, 26]
+  - [11, 20]
+  - [16, 15.5]
+  - [19, 10]
+  - [20, 10]
+  - [20, 9]
+  - [22, 5]
+  - [22, 3]
+  - [25, 0]
+  - [28, 3]
+  - [28, 5]
+  - [30, 9]
+  - [30, 10]
+  - [31, 10]
+  - [34, 16]
+decks:
+- id: main_deck
+  name: Main Deck
+  level: 2
+  default: true
+  unit_size: 30
+  rooms:
+  - id: engineering
+    name: ENGINEERING
+    polygon:
+    - [20, 20]
+    - [30, 20]
+    - [30, 29]
+    - [20, 29]
+    poi:
+    - {id: poi_1782688504836, icon: marker, label: "New POI", type: marker, position: {x: 26, y: 22}}
+  - id: steerage
+    name: STEERAGE
+    polygon:
+    - [20, 19]
+    - [24, 19]
+    - [24, 16]
+    - [20, 16]
+    poi:
+    - {id: poi_1782688343209, icon: marker, label: "New POI", type: marker, position: {x: 22, y: 18}}
+  - id: cargo_bay
+    name: CARGO BAY
+    polygon:
+    - [26, 16]
+    - [30, 16]
+    - [30, 19]
+    - [26, 19]
+  - id: lounge
+    name: LOUNGE
+    polygon:
+    - [20, 14]
+    - [20, 9.5]
+    - [24, 9.5]
+    - [24, 14]
+  - id: computer
+    name: COMPUTER
+    polygon:
+    - [26, 9.5]
+    - [30, 9.5]
+    - [30, 14]
+    - [26, 14]
+  - id: bridge
+    name: BRIDGE
+    polygon:
+    - [26, 9.5]
+    - [27.75, 8.25]
+    - [27.75, 4.25]
+    - [27, 3.25]
+    - [26, 2.75]
+    - [24, 2.75]
+    - [23.25, 3]
+    - [22, 4.25]
+    - [22, 8.25]
+    - [24, 9.5]
+    poi:
+    - {id: poi_1782621779411, icon: marker, label: "New POI", type: marker, position: {x: 25, y: 7}}
+    - {icon: elevator, label: "Elevator", shaft: main_elevator, position: {x: 25, y: 8}}
+  - id: corridor_1
+    name: ''
+    polygon:
+    - [20, 14]
+    - [18, 14]
+    - [18, 22]
+    - [12, 22]
+    - [12, 20]
+    - [11, 20]
+    - [11, 26]
+    - [12, 26]
+    - [12, 23]
+    - [18, 23]
+    - [18, 25]
+    - [20, 25]
+    - [20, 24]
+    - [19, 24]
+    - [19, 15]
+    - [20, 15]
+    type: corridor
+  - id: corridor_2
+    name: ''
+    polygon:
+    - [30, 14]
+    - [32, 14]
+    - [32, 22]
+    - [38, 22]
+    - [38, 20]
+    - [39, 20]
+    - [39, 26]
+    - [38, 26]
+    - [38, 23]
+    - [32, 23]
+    - [32, 25]
+    - [30, 25]
+    - [30, 24]
+    - [31, 24]
+    - [31, 15]
+    - [30, 15]
+    type: corridor
+  - id: corridor_3
+    name: ''
+    polygon:
+    - [20, 14]
+    - [20, 16]
+    - [24, 16]
+    - [24, 20]
+    - [26, 20]
+    - [26, 16]
+    - [30, 16]
+    - [30, 14]
+    - [26, 14]
+    - [26, 9.5]
+    - [24, 9.5]
+    - [24, 14]
+    type: corridor
+    poi:
+    - {id: poi_1782688361108, icon: marker, label: "New POI", type: marker, position: {x: 25, y: 15}}
+    - {icon: ladder, label: "Ladder", shaft: main_ladder, position: {x: 25.5, y: 17}}
+  doors:
+  - {id: engineering_door_0, rooms: [engineering, corridor_3], type: standard, status: CLOSED, along: 0.5}
+  - {id: engineering_door_1, rooms: [engineering, corridor_1], type: standard, status: CLOSED, along: 0.5}
+  - {id: engineering_door_2, rooms: [engineering, corridor_2], type: standard, status: CLOSED, along: 0.5}
+  - {id: steerage_door_0, rooms: [steerage, corridor_3], type: standard, status: CLOSED, position: {x: 22, y: 16, angle: 0}}
+  - {id: steerage_door_1, rooms: [steerage, corridor_3], type: standard, status: CLOSED, position: {x: 24, y: 17.5, angle: 90}}
+  - {id: cargo_bay_door_0, rooms: [cargo_bay, corridor_3], type: standard, status: CLOSED, position: {x: 28, y: 16, angle: 0}}
+  - {id: cargo_bay_door_1, rooms: [cargo_bay, corridor_3], type: standard, status: CLOSED, position: {x: 26, y: 17.5, angle: 90}}
+  - {id: lounge_door_0, rooms: [lounge, corridor_3], type: standard, status: CLOSED, position: {x: 24, y: 11.75, angle: 90}}
+  - {id: lounge_door_1, rooms: [lounge, corridor_3], type: standard, status: CLOSED, position: {x: 22, y: 14, angle: 0}}
+  - {id: computer_door_0, rooms: [computer, corridor_3], type: standard, status: CLOSED, position: {x: 26, y: 11.75, angle: 90}}
+  - {id: computer_door_1, rooms: [computer, corridor_3], type: standard, status: CLOSED, position: {x: 28, y: 14, angle: 0}}
+  - {id: bridge_door_0, rooms: [bridge, corridor_3], type: standard, status: CLOSED, along: 0.5}
+  - {id: corridor_1_door_0, rooms: [corridor_1, corridor_3], type: standard, status: CLOSED, along: 0.5}
+  - {id: corridor_2_door_0, rooms: [corridor_2, corridor_3], type: standard, status: CLOSED, along: 0.5}
+- id: lower_deck
+  name: Lower Deck
+  level: 1
+  unit_size: 30
+  rooms:
+  - id: cryo_bay
+    name: CRYO BAY
+    polygon:
+    - [20, 20]
+    - [25, 20]
+    - [25, 29]
+    - [20, 29]
+  - id: med_bay
+    name: MED BAY
+    polygon:
+    - [25, 20]
+    - [30, 20]
+    - [30, 25]
+    - [25, 25]
+  - id: engine_room
+    name: ENGINE ROOM
+    polygon:
+    - [25, 25]
+    - [30, 25]
+    - [30, 29]
+    - [25, 29]
+  - id: armory
+    name: ARMORY
+    polygon:
+    - [20, 9.5]
+    - [25, 9.5]
+    - [25, 15]
+    - [20, 15]
+  - id: storage
+    name: STORAGE
+    polygon:
+    - [25, 9.5]
+    - [30, 9.5]
+    - [30, 15]
+    - [25, 15]
+  - id: airlock
+    name: AIRLOCK
+    polygon:
+    - [23, 3]
+    - [27, 3]
+    - [27, 7]
+    - [23, 7]
+  - id: lower_corridor_1
+    name: ''
+    polygon:
+    - [20, 15]
+    - [20, 20]
+    - [25, 20]
+    - [25, 15]
+    type: corridor
+  - id: lower_corridor_2
+    name: ''
+    polygon:
+    - [25, 15]
+    - [30, 15]
+    - [30, 20]
+    - [25, 20]
+    type: corridor
+    poi:
+    - {icon: ladder, label: "Ladder", shaft: main_ladder, position: {x: 25.5, y: 17}}
+  - id: lower_corridor_3
+    name: ''
+    polygon:
+    - [22, 7]
+    - [28, 7]
+    - [28, 9.5]
+    - [22, 9.5]
+    type: corridor
+    poi:
+    - {icon: elevator, label: "Elevator", shaft: main_elevator, position: {x: 25, y: 8}}
+  doors:
+  - {id: cryo_door_0, rooms: [cryo_bay, lower_corridor_1], type: standard, status: CLOSED, along: 0.5}
+  - {id: med_door_0, rooms: [med_bay, lower_corridor_2], type: standard, status: CLOSED, along: 0.5}
+  - {id: engine_door_0, rooms: [engine_room, med_bay], type: standard, status: CLOSED, along: 0.5}
+  - {id: armory_door_0, rooms: [armory, lower_corridor_1], type: standard, status: CLOSED, along: 0.5}
+  - {id: storage_door_0, rooms: [storage, lower_corridor_2], type: standard, status: CLOSED, along: 0.5}
+  - {id: airlock_door_0, rooms: [airlock, lower_corridor_3], type: standard, status: CLOSED, along: 0.5}

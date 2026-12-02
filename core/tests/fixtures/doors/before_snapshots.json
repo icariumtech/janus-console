@@ -5,6 +5,491 @@
   "normalizer": "pre-phase-37 doorNormalizer.ts (supports along)"
  },
  "slugs": {
+  "campaign_ship": {
+   "source": "data/campaign/ship/deckplan.yaml",
+   "doors": [
+    {
+     "deck": "main_deck",
+     "index": 0,
+     "authored_id": "engineering_door_0",
+     "derived_id": "engineering_door_0",
+     "form": "along",
+     "rooms": [
+      "engineering",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "engineering_door_0",
+      "x": 25,
+      "y": 20,
+      "angle": 0,
+      "width": 1,
+      "roomA": "engineering",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 1,
+     "authored_id": "engineering_door_1",
+     "derived_id": "engineering_door_1",
+     "form": "along",
+     "rooms": [
+      "engineering",
+      "corridor_1"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "engineering_door_1",
+      "x": 20,
+      "y": 24.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "engineering",
+      "roomB": "corridor_1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 2,
+     "authored_id": "engineering_door_2",
+     "derived_id": "engineering_door_2",
+     "form": "along",
+     "rooms": [
+      "engineering",
+      "corridor_2"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "engineering_door_2",
+      "x": 30,
+      "y": 24.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "engineering",
+      "roomB": "corridor_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 3,
+     "authored_id": "steerage_door_0",
+     "derived_id": "steerage_door_0",
+     "form": "position",
+     "rooms": [
+      "steerage",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "steerage_door_0",
+      "x": 22,
+      "y": 16,
+      "angle": 0,
+      "width": 1,
+      "roomA": "steerage",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 4,
+     "authored_id": "steerage_door_1",
+     "derived_id": "steerage_door_1",
+     "form": "position",
+     "rooms": [
+      "steerage",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "steerage_door_1",
+      "x": 24,
+      "y": 17.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "steerage",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 5,
+     "authored_id": "cargo_bay_door_0",
+     "derived_id": "cargo_bay_door_0",
+     "form": "position",
+     "rooms": [
+      "cargo_bay",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cargo_bay_door_0",
+      "x": 28,
+      "y": 16,
+      "angle": 0,
+      "width": 1,
+      "roomA": "cargo_bay",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 6,
+     "authored_id": "cargo_bay_door_1",
+     "derived_id": "cargo_bay_door_1",
+     "form": "position",
+     "rooms": [
+      "cargo_bay",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cargo_bay_door_1",
+      "x": 26,
+      "y": 17.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "cargo_bay",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 7,
+     "authored_id": "lounge_door_0",
+     "derived_id": "lounge_door_0",
+     "form": "position",
+     "rooms": [
+      "lounge",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "lounge_door_0",
+      "x": 24,
+      "y": 11.75,
+      "angle": 90,
+      "width": 1,
+      "roomA": "lounge",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 8,
+     "authored_id": "lounge_door_1",
+     "derived_id": "lounge_door_1",
+     "form": "position",
+     "rooms": [
+      "lounge",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "lounge_door_1",
+      "x": 22,
+      "y": 14,
+      "angle": 0,
+      "width": 1,
+      "roomA": "lounge",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 9,
+     "authored_id": "computer_door_0",
+     "derived_id": "computer_door_0",
+     "form": "position",
+     "rooms": [
+      "computer",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "computer_door_0",
+      "x": 26,
+      "y": 11.75,
+      "angle": 90,
+      "width": 1,
+      "roomA": "computer",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 10,
+     "authored_id": "computer_door_1",
+     "derived_id": "computer_door_1",
+     "form": "position",
+     "rooms": [
+      "computer",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "computer_door_1",
+      "x": 28,
+      "y": 14,
+      "angle": 0,
+      "width": 1,
+      "roomA": "computer",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 11,
+     "authored_id": "bridge_door_0",
+     "derived_id": "bridge_door_0",
+     "form": "along",
+     "rooms": [
+      "bridge",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "bridge_door_0",
+      "x": 25,
+      "y": 9.5,
+      "angle": 0,
+      "width": 1,
+      "roomA": "bridge",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 12,
+     "authored_id": "corridor_1_door_0",
+     "derived_id": "corridor_1_door_0",
+     "form": "along",
+     "rooms": [
+      "corridor_1",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_1_door_0",
+      "x": 20,
+      "y": 14.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "corridor_1",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 13,
+     "authored_id": "corridor_2_door_0",
+     "derived_id": "corridor_2_door_0",
+     "form": "along",
+     "rooms": [
+      "corridor_2",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_2_door_0",
+      "x": 30,
+      "y": 14.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "corridor_2",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "lower_deck",
+     "index": 0,
+     "authored_id": "cryo_door_0",
+     "derived_id": "cryo_door_0",
+     "form": "along",
+     "rooms": [
+      "cryo_bay",
+      "lower_corridor_1"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cryo_door_0",
+      "x": 22.5,
+      "y": 20,
+      "angle": 0,
+      "width": 1,
+      "roomA": "cryo_bay",
+      "roomB": "lower_corridor_1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "lower_deck",
+     "index": 1,
+     "authored_id": "med_door_0",
+     "derived_id": "med_door_0",
+     "form": "along",
+     "rooms": [
+      "med_bay",
+      "lower_corridor_2"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "med_door_0",
+      "x": 27.5,
+      "y": 20,
+      "angle": 0,
+      "width": 1,
+      "roomA": "med_bay",
+      "roomB": "lower_corridor_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "lower_deck",
+     "index": 2,
+     "authored_id": "engine_door_0",
+     "derived_id": "engine_door_0",
+     "form": "along",
+     "rooms": [
+      "engine_room",
+      "med_bay"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "engine_door_0",
+      "x": 27.5,
+      "y": 25,
+      "angle": 0,
+      "width": 1,
+      "roomA": "engine_room",
+      "roomB": "med_bay",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "lower_deck",
+     "index": 3,
+     "authored_id": "armory_door_0",
+     "derived_id": "armory_door_0",
+     "form": "along",
+     "rooms": [
+      "armory",
+      "lower_corridor_1"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "armory_door_0",
+      "x": 22.5,
+      "y": 15,
+      "angle": 0,
+      "width": 1,
+      "roomA": "armory",
+      "roomB": "lower_corridor_1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "lower_deck",
+     "index": 4,
+     "authored_id": "storage_door_0",
+     "derived_id": "storage_door_0",
+     "form": "along",
+     "rooms": [
+      "storage",
+      "lower_corridor_2"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "storage_door_0",
+      "x": 27.5,
+      "y": 15,
+      "angle": 0,
+      "width": 1,
+      "roomA": "storage",
+      "roomB": "lower_corridor_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "lower_deck",
+     "index": 5,
+     "authored_id": "airlock_door_0",
+     "derived_id": "airlock_door_0",
+     "form": "along",
+     "rooms": [
+      "airlock",
+      "lower_corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "airlock_door_0",
+      "x": 25,
+      "y": 7,
+      "angle": 0,
+      "width": 1,
+      "roomA": "airlock",
+      "roomB": "lower_corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    }
+   ]
+  },
   "base_alpha": {
    "source": "data/galaxy/kepler-442/kepler-442b/base_alpha/deckplan.yaml",
    "doors": [
@@ -121,6 +606,4450 @@
       "width": 1,
       "roomA": "med_station",
       "roomB": null,
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    }
+   ]
+  },
+  "cronus": {
+   "source": "data/ships/cronus/deckplan.yaml",
+   "doors": [
+    {
+     "deck": "deck_a",
+     "index": 0,
+     "authored_id": null,
+     "derived_id": "muthur__corridor_a__0",
+     "form": "along",
+     "rooms": [
+      "muthur",
+      "corridor_a"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "muthur__corridor_a__0",
+      "x": 26,
+      "y": 32,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "muthur",
+      "roomB": "corridor_a",
+      "type": "standard",
+      "status": "LOCKED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 1,
+     "authored_id": null,
+     "derived_id": "main_airlock__corridor_a__1",
+     "form": "along",
+     "rooms": [
+      "main_airlock",
+      "corridor_a"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "main_airlock__corridor_a__1",
+      "x": 21,
+      "y": 42,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "main_airlock",
+      "roomB": "corridor_a",
+      "type": "airlock",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 2,
+     "authored_id": null,
+     "derived_id": "main_airlock__junction_a1__2",
+     "form": "along",
+     "rooms": [
+      "main_airlock",
+      "junction_a1"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "main_airlock__junction_a1__2",
+      "x": 25,
+      "y": 42,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "main_airlock",
+      "roomB": "junction_a1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 3,
+     "authored_id": null,
+     "derived_id": "junction_a1__corridor_a__3",
+     "form": "along",
+     "rooms": [
+      "junction_a1",
+      "corridor_a"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "junction_a1__corridor_a__3",
+      "x": 29,
+      "y": 42,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "junction_a1",
+      "roomB": "corridor_a",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 4,
+     "authored_id": null,
+     "derived_id": "stairwell_a__corridor_a__4",
+     "form": "along",
+     "rooms": [
+      "stairwell_a",
+      "corridor_a"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "stairwell_a__corridor_a__4",
+      "x": 23.4,
+      "y": 49,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "stairwell_a",
+      "roomB": "corridor_a",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 5,
+     "authored_id": null,
+     "derived_id": "elevator_1_a__corridor_a__5",
+     "form": "along",
+     "rooms": [
+      "elevator_1_a",
+      "corridor_a"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "elevator_1_a__corridor_a__5",
+      "x": 7,
+      "y": 67,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "elevator_1_a",
+      "roomB": "corridor_a",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 6,
+     "authored_id": null,
+     "derived_id": "elevator_2_a__corridor_a__6",
+     "form": "along",
+     "rooms": [
+      "elevator_2_a",
+      "corridor_a"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "elevator_2_a__corridor_a__6",
+      "x": 41,
+      "y": 67,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "elevator_2_a",
+      "roomB": "corridor_a",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 7,
+     "authored_id": null,
+     "derived_id": "cryo_hall__corridor_a__7",
+     "form": "along",
+     "rooms": [
+      "cryo_hall",
+      "corridor_a"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "cryo_hall__corridor_a__7",
+      "x": 25,
+      "y": 68,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "cryo_hall",
+      "roomB": "corridor_a",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 8,
+     "authored_id": null,
+     "derived_id": "cryo_1__cryo_hall__8",
+     "form": "along",
+     "rooms": [
+      "cryo_1",
+      "cryo_hall"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "cryo_1__cryo_hall__8",
+      "x": 23,
+      "y": 73,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "cryo_1",
+      "roomB": "cryo_hall",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 9,
+     "authored_id": null,
+     "derived_id": "cryo_2__cryo_hall__9",
+     "form": "along",
+     "rooms": [
+      "cryo_2",
+      "cryo_hall"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "cryo_2__cryo_hall__9",
+      "x": 27,
+      "y": 73,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "cryo_2",
+      "roomB": "cryo_hall",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 10,
+     "authored_id": null,
+     "derived_id": "cryo_3__cryo_hall__10",
+     "form": "along",
+     "rooms": [
+      "cryo_3",
+      "cryo_hall"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "cryo_3__cryo_hall__10",
+      "x": 25,
+      "y": 76,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "cryo_3",
+      "roomB": "cryo_hall",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 11,
+     "authored_id": null,
+     "derived_id": "cryo_3__examination__11",
+     "form": "along",
+     "rooms": [
+      "cryo_3",
+      "examination"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "cryo_3__examination__11",
+      "x": 26,
+      "y": 83,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "cryo_3",
+      "roomB": "examination",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 12,
+     "authored_id": null,
+     "derived_id": "examination__showers_1__12",
+     "form": "along",
+     "rooms": [
+      "examination",
+      "showers_1"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "examination__showers_1__12",
+      "x": 22,
+      "y": 84.5,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "examination",
+      "roomB": "showers_1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 13,
+     "authored_id": null,
+     "derived_id": "examination__showers_2__13",
+     "form": "along",
+     "rooms": [
+      "examination",
+      "showers_2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "examination__showers_2__13",
+      "x": 31,
+      "y": 84.5,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "examination",
+      "roomB": "showers_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 14,
+     "authored_id": null,
+     "derived_id": "examination__junction_a2__14",
+     "form": "along",
+     "rooms": [
+      "examination",
+      "junction_a2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "examination__junction_a2__14",
+      "x": 26.5,
+      "y": 86,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "examination",
+      "roomB": "junction_a2",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 0,
+     "authored_id": null,
+     "derived_id": "bridge__junction_b1__0",
+     "form": "along",
+     "rooms": [
+      "bridge",
+      "junction_b1"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "bridge__junction_b1__0",
+      "x": 24,
+      "y": 33,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "bridge",
+      "roomB": "junction_b1",
+      "type": "standard",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 1,
+     "authored_id": null,
+     "derived_id": "junction_b1__vestibule_1__1",
+     "form": "along",
+     "rooms": [
+      "junction_b1",
+      "vestibule_1"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "junction_b1__vestibule_1__1",
+      "x": 18,
+      "y": 39,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "junction_b1",
+      "roomB": "vestibule_1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 2,
+     "authored_id": null,
+     "derived_id": "junction_b1__vestibule_2__2",
+     "form": "along",
+     "rooms": [
+      "junction_b1",
+      "vestibule_2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "junction_b1__vestibule_2__2",
+      "x": 30,
+      "y": 41.5,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "junction_b1",
+      "roomB": "vestibule_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 3,
+     "authored_id": null,
+     "derived_id": "junction_b1__corridor_b__3",
+     "form": "along",
+     "rooms": [
+      "junction_b1",
+      "corridor_b"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "junction_b1__corridor_b__3",
+      "x": 24,
+      "y": 47,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "junction_b1",
+      "roomB": "corridor_b",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 4,
+     "authored_id": null,
+     "derived_id": "vestibule_1__exterior__4",
+     "form": "along",
+     "rooms": [
+      "vestibule_1"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "vestibule_1__exterior__4",
+      "x": 10,
+      "y": 35,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "vestibule_1",
+      "roomB": null,
+      "type": "airlock",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 5,
+     "authored_id": null,
+     "derived_id": "vestibule_2__exterior__5",
+     "form": "along",
+     "rooms": [
+      "vestibule_2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "vestibule_2__exterior__5",
+      "x": 34.4,
+      "y": 36,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "vestibule_2",
+      "roomB": null,
+      "type": "airlock",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 6,
+     "authored_id": null,
+     "derived_id": "vestibule_1__storage_b1__6",
+     "form": "along",
+     "rooms": [
+      "vestibule_1",
+      "storage_b1"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "vestibule_1__storage_b1__6",
+      "x": 12,
+      "y": 43,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "vestibule_1",
+      "roomB": "storage_b1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 7,
+     "authored_id": null,
+     "derived_id": "storage_b1__corridor_b__7",
+     "form": "along",
+     "rooms": [
+      "storage_b1",
+      "corridor_b"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "storage_b1__corridor_b__7",
+      "x": 18,
+      "y": 49,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "storage_b1",
+      "roomB": "corridor_b",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 8,
+     "authored_id": null,
+     "derived_id": "storage_b1__corporate_suite__8",
+     "form": "along",
+     "rooms": [
+      "storage_b1",
+      "corporate_suite"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "storage_b1__corporate_suite__8",
+      "x": 14,
+      "y": 51,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "storage_b1",
+      "roomB": "corporate_suite",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 9,
+     "authored_id": null,
+     "derived_id": "corporate_suite__eev__9",
+     "form": "along",
+     "rooms": [
+      "corporate_suite",
+      "eev"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "corporate_suite__eev__9",
+      "x": 10,
+      "y": 56.5,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "corporate_suite",
+      "roomB": "eev",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 10,
+     "authored_id": null,
+     "derived_id": "corporate_suite__corridor_b__10",
+     "form": "along",
+     "rooms": [
+      "corporate_suite",
+      "corridor_b"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "corporate_suite__corridor_b__10",
+      "x": 18,
+      "y": 56.5,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "corporate_suite",
+      "roomB": "corridor_b",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 11,
+     "authored_id": null,
+     "derived_id": "crew_quarters__corridor_b__11",
+     "form": "along",
+     "rooms": [
+      "crew_quarters",
+      "corridor_b"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "crew_quarters__corridor_b__11",
+      "x": 18,
+      "y": 63.5,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "crew_quarters",
+      "roomB": "corridor_b",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 12,
+     "authored_id": null,
+     "derived_id": "crew_quarters__living_area__12",
+     "form": "along",
+     "rooms": [
+      "crew_quarters",
+      "living_area"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "crew_quarters__living_area__12",
+      "x": 12.5,
+      "y": 65,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "crew_quarters",
+      "roomB": "living_area",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 13,
+     "authored_id": null,
+     "derived_id": "stairwell_b__corridor_b__13",
+     "form": "along",
+     "rooms": [
+      "stairwell_b",
+      "corridor_b"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "stairwell_b__corridor_b__13",
+      "x": 20,
+      "y": 53.4,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "stairwell_b",
+      "roomB": "corridor_b",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 14,
+     "authored_id": null,
+     "derived_id": "wc__corridor_b__14",
+     "form": "along",
+     "rooms": [
+      "wc",
+      "corridor_b"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "wc__corridor_b__14",
+      "x": 35.5,
+      "y": 49,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "wc",
+      "roomB": "corridor_b",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 15,
+     "authored_id": null,
+     "derived_id": "mess_hall__corridor_b__15",
+     "form": "along",
+     "rooms": [
+      "mess_hall",
+      "corridor_b"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "mess_hall__corridor_b__15",
+      "x": 30,
+      "y": 58,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "mess_hall",
+      "roomB": "corridor_b",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 16,
+     "authored_id": null,
+     "derived_id": "mess_hall__living_area__16",
+     "form": "along",
+     "rooms": [
+      "mess_hall",
+      "living_area"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "mess_hall__living_area__16",
+      "x": 35,
+      "y": 65,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "mess_hall",
+      "roomB": "living_area",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 17,
+     "authored_id": null,
+     "derived_id": "corridor_b__living_area__17",
+     "form": "along",
+     "rooms": [
+      "corridor_b",
+      "living_area"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "corridor_b__living_area__17",
+      "x": 19,
+      "y": 65,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "corridor_b",
+      "roomB": "living_area",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 18,
+     "authored_id": null,
+     "derived_id": "elevator_1_b__living_area__18",
+     "form": "along",
+     "rooms": [
+      "elevator_1_b",
+      "living_area"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "elevator_1_b__living_area__18",
+      "x": 7,
+      "y": 67,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "elevator_1_b",
+      "roomB": "living_area",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 19,
+     "authored_id": null,
+     "derived_id": "elevator_2_b__living_area__19",
+     "form": "along",
+     "rooms": [
+      "elevator_2_b",
+      "living_area"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "elevator_2_b__living_area__19",
+      "x": 41,
+      "y": 68,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "elevator_2_b",
+      "roomB": "living_area",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 20,
+     "authored_id": null,
+     "derived_id": "living_area__medlab__20",
+     "form": "along",
+     "rooms": [
+      "living_area",
+      "medlab"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "living_area__medlab__20",
+      "x": 12.5,
+      "y": 75,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "living_area",
+      "roomB": "medlab",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 21,
+     "authored_id": null,
+     "derived_id": "living_area__sci_lab_2__21",
+     "form": "along",
+     "rooms": [
+      "living_area",
+      "sci_lab_2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "living_area__sci_lab_2__21",
+      "x": 30,
+      "y": 75,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "living_area",
+      "roomB": "sci_lab_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 22,
+     "authored_id": null,
+     "derived_id": "living_area__corridor_b2__22",
+     "form": "along",
+     "rooms": [
+      "living_area",
+      "corridor_b2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "living_area__corridor_b2__22",
+      "x": 18,
+      "y": 75,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "living_area",
+      "roomB": "corridor_b2",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 23,
+     "authored_id": null,
+     "derived_id": "medlab__corridor_b2__23",
+     "form": "along",
+     "rooms": [
+      "medlab",
+      "corridor_b2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "medlab__corridor_b2__23",
+      "x": 12.5,
+      "y": 82,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "medlab",
+      "roomB": "corridor_b2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 24,
+     "authored_id": null,
+     "derived_id": "medpods__corridor_b2__24",
+     "form": "along",
+     "rooms": [
+      "medpods",
+      "corridor_b2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "medpods__corridor_b2__24",
+      "x": 12.5,
+      "y": 85,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "medpods",
+      "roomB": "corridor_b2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 25,
+     "authored_id": null,
+     "derived_id": "sci_lab_2__corridor_b2__25",
+     "form": "along",
+     "rooms": [
+      "sci_lab_2",
+      "corridor_b2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "sci_lab_2__corridor_b2__25",
+      "x": 30,
+      "y": 82,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "sci_lab_2",
+      "roomB": "corridor_b2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 26,
+     "authored_id": null,
+     "derived_id": "junction_b2__corridor_b2__26",
+     "form": "along",
+     "rooms": [
+      "junction_b2",
+      "corridor_b2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "junction_b2__corridor_b2__26",
+      "x": 23.5,
+      "y": 85,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "junction_b2",
+      "roomB": "corridor_b2",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 27,
+     "authored_id": null,
+     "derived_id": "storage_b2__corridor_b2__27",
+     "form": "along",
+     "rooms": [
+      "storage_b2",
+      "corridor_b2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "storage_b2__corridor_b2__27",
+      "x": 29.5,
+      "y": 85,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "storage_b2",
+      "roomB": "corridor_b2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 28,
+     "authored_id": null,
+     "derived_id": "sci_lab_1__corridor_b2__28",
+     "form": "along",
+     "rooms": [
+      "sci_lab_1",
+      "corridor_b2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "sci_lab_1__corridor_b2__28",
+      "x": 35.5,
+      "y": 85,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "sci_lab_1",
+      "roomB": "corridor_b2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 29,
+     "authored_id": null,
+     "derived_id": "science_module__corridor_b2__29",
+     "form": "along",
+     "rooms": [
+      "science_module",
+      "corridor_b2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "science_module__corridor_b2__29",
+      "x": 18,
+      "y": 92,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "science_module",
+      "roomB": "corridor_b2",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 30,
+     "authored_id": null,
+     "derived_id": "junction_b2__reactor_core_b__30",
+     "form": "along",
+     "rooms": [
+      "junction_b2",
+      "reactor_core_b"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "junction_b2__reactor_core_b__30",
+      "x": 24.5,
+      "y": 92,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "junction_b2",
+      "roomB": "reactor_core_b",
+      "type": "blast_door",
+      "status": "LOCKED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 0,
+     "authored_id": null,
+     "derived_id": "crew_elevator__junction_c1__0",
+     "form": "along",
+     "rooms": [
+      "crew_elevator",
+      "junction_c1"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "crew_elevator__junction_c1__0",
+      "x": 23.5,
+      "y": 37,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "crew_elevator",
+      "roomB": "junction_c1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 1,
+     "authored_id": null,
+     "derived_id": "ventral_airlock__junction_c1__1",
+     "form": "along",
+     "rooms": [
+      "ventral_airlock",
+      "junction_c1"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "ventral_airlock__junction_c1__1",
+      "x": 27,
+      "y": 37,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "ventral_airlock",
+      "roomB": "junction_c1",
+      "type": "airlock",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 2,
+     "authored_id": null,
+     "derived_id": "ventral_airlock__exterior__2",
+     "form": "along",
+     "rooms": [
+      "ventral_airlock"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "ventral_airlock__exterior__2",
+      "x": 29.2,
+      "y": 33,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "ventral_airlock",
+      "roomB": null,
+      "type": "airlock",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 3,
+     "authored_id": null,
+     "derived_id": "junction_c1__corridor_c__3",
+     "form": "along",
+     "rooms": [
+      "junction_c1",
+      "corridor_c"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "junction_c1__corridor_c__3",
+      "x": 24,
+      "y": 45,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "junction_c1",
+      "roomB": "corridor_c",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 4,
+     "authored_id": null,
+     "derived_id": "storage_c1__corridor_c__4",
+     "form": "along",
+     "rooms": [
+      "storage_c1",
+      "corridor_c"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "storage_c1__corridor_c__4",
+      "x": 18,
+      "y": 48.5,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "storage_c1",
+      "roomB": "corridor_c",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 5,
+     "authored_id": null,
+     "derived_id": "storage_c2__corridor_c__5",
+     "form": "along",
+     "rooms": [
+      "storage_c2",
+      "corridor_c"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "storage_c2__corridor_c__5",
+      "x": 30,
+      "y": 49.5,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "storage_c2",
+      "roomB": "corridor_c",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 6,
+     "authored_id": null,
+     "derived_id": "junction_c1__corridor_c_port__6",
+     "form": "along",
+     "rooms": [
+      "junction_c1",
+      "corridor_c_port"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "junction_c1__corridor_c_port__6",
+      "x": 20,
+      "y": 42,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "junction_c1",
+      "roomB": "corridor_c_port",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 7,
+     "authored_id": null,
+     "derived_id": "junction_c1__corridor_c_stbd__7",
+     "form": "along",
+     "rooms": [
+      "junction_c1",
+      "corridor_c_stbd"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "junction_c1__corridor_c_stbd__7",
+      "x": 28,
+      "y": 42,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "junction_c1",
+      "roomB": "corridor_c_stbd",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 8,
+     "authored_id": null,
+     "derived_id": "storage_c1__corridor_c_port__8",
+     "form": "along",
+     "rooms": [
+      "storage_c1",
+      "corridor_c_port"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "storage_c1__corridor_c_port__8",
+      "x": 11,
+      "y": 46,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "storage_c1",
+      "roomB": "corridor_c_port",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 9,
+     "authored_id": null,
+     "derived_id": "storage_c2__corridor_c_stbd__9",
+     "form": "along",
+     "rooms": [
+      "storage_c2",
+      "corridor_c_stbd"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "storage_c2__corridor_c_stbd__9",
+      "x": 37,
+      "y": 47,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "storage_c2",
+      "roomB": "corridor_c_stbd",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 10,
+     "authored_id": null,
+     "derived_id": "stairwell_c__corridor_c__10",
+     "form": "along",
+     "rooms": [
+      "stairwell_c",
+      "corridor_c"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "stairwell_c__corridor_c__10",
+      "x": 20,
+      "y": 53.4,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "stairwell_c",
+      "roomB": "corridor_c",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 11,
+     "authored_id": null,
+     "derived_id": "cargo_bay_1__corridor_c__11",
+     "form": "along",
+     "rooms": [
+      "cargo_bay_1",
+      "corridor_c"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "cargo_bay_1__corridor_c__11",
+      "x": 18,
+      "y": 58,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "cargo_bay_1",
+      "roomB": "corridor_c",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 12,
+     "authored_id": null,
+     "derived_id": "cargo_bay_2__corridor_c__12",
+     "form": "along",
+     "rooms": [
+      "cargo_bay_2",
+      "corridor_c"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "cargo_bay_2__corridor_c__12",
+      "x": 30,
+      "y": 58.5,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "cargo_bay_2",
+      "roomB": "corridor_c",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 13,
+     "authored_id": null,
+     "derived_id": "cargo_bay_1__catwalk__13",
+     "form": "along",
+     "rooms": [
+      "cargo_bay_1",
+      "catwalk"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "cargo_bay_1__catwalk__13",
+      "x": 12.5,
+      "y": 65,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "cargo_bay_1",
+      "roomB": "catwalk",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 14,
+     "authored_id": null,
+     "derived_id": "cargo_bay_2__catwalk__14",
+     "form": "along",
+     "rooms": [
+      "cargo_bay_2",
+      "catwalk"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "cargo_bay_2__catwalk__14",
+      "x": 35.5,
+      "y": 65,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "cargo_bay_2",
+      "roomB": "catwalk",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 15,
+     "authored_id": null,
+     "derived_id": "elevator_1_c__catwalk__15",
+     "form": "along",
+     "rooms": [
+      "elevator_1_c",
+      "catwalk"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "elevator_1_c__catwalk__15",
+      "x": 7,
+      "y": 67,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "elevator_1_c",
+      "roomB": "catwalk",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 16,
+     "authored_id": null,
+     "derived_id": "elevator_2_c__catwalk__16",
+     "form": "along",
+     "rooms": [
+      "elevator_2_c",
+      "catwalk"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "elevator_2_c__catwalk__16",
+      "x": 41,
+      "y": 68,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "elevator_2_c",
+      "roomB": "catwalk",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 17,
+     "authored_id": null,
+     "derived_id": "cargo_office__catwalk__17",
+     "form": "along",
+     "rooms": [
+      "cargo_office",
+      "catwalk"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "cargo_office__catwalk__17",
+      "x": 10,
+      "y": 75.5,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "cargo_office",
+      "roomB": "catwalk",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 18,
+     "authored_id": null,
+     "derived_id": "balcony__catwalk__18",
+     "form": "along",
+     "rooms": [
+      "balcony",
+      "catwalk"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "balcony__catwalk__18",
+      "x": 24,
+      "y": 82,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "balcony",
+      "roomB": "catwalk",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 19,
+     "authored_id": null,
+     "derived_id": "maintenance_1__balcony__19",
+     "form": "along",
+     "rooms": [
+      "maintenance_1",
+      "balcony"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "maintenance_1__balcony__19",
+      "x": 19,
+      "y": 83,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "maintenance_1",
+      "roomB": "balcony",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 20,
+     "authored_id": null,
+     "derived_id": "maintenance_2__balcony__20",
+     "form": "along",
+     "rooms": [
+      "maintenance_2",
+      "balcony"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "maintenance_2__balcony__20",
+      "x": 31,
+      "y": 84,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "maintenance_2",
+      "roomB": "balcony",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 21,
+     "authored_id": null,
+     "derived_id": "coolant_tank_1__maintenance_1__21",
+     "form": "along",
+     "rooms": [
+      "coolant_tank_1",
+      "maintenance_1"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "coolant_tank_1__maintenance_1__21",
+      "x": 12,
+      "y": 84,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "coolant_tank_1",
+      "roomB": "maintenance_1",
+      "type": "standard",
+      "status": "LOCKED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 22,
+     "authored_id": null,
+     "derived_id": "coolant_tank_2__maintenance_2__22",
+     "form": "along",
+     "rooms": [
+      "coolant_tank_2",
+      "maintenance_2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "coolant_tank_2__maintenance_2__22",
+      "x": 36,
+      "y": 85,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "coolant_tank_2",
+      "roomB": "maintenance_2",
+      "type": "standard",
+      "status": "LOCKED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 23,
+     "authored_id": null,
+     "derived_id": "junction_c2__balcony__23",
+     "form": "along",
+     "rooms": [
+      "junction_c2",
+      "balcony"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "junction_c2__balcony__23",
+      "x": 24,
+      "y": 85,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "junction_c2",
+      "roomB": "balcony",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 24,
+     "authored_id": null,
+     "derived_id": "junction_c2__corridor_c2__24",
+     "form": "along",
+     "rooms": [
+      "junction_c2",
+      "corridor_c2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "junction_c2__corridor_c2__24",
+      "x": 24,
+      "y": 93,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "junction_c2",
+      "roomB": "corridor_c2",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 25,
+     "authored_id": null,
+     "derived_id": "reactor_core_c__corridor_c2__25",
+     "form": "along",
+     "rooms": [
+      "reactor_core_c",
+      "corridor_c2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "reactor_core_c__corridor_c2__25",
+      "x": 24,
+      "y": 95,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "reactor_core_c",
+      "roomB": "corridor_c2",
+      "type": "blast_door",
+      "status": "LOCKED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_c",
+     "index": 26,
+     "authored_id": null,
+     "derived_id": "reactor_relay__corridor_c2__26",
+     "form": "along",
+     "rooms": [
+      "reactor_relay",
+      "corridor_c2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "reactor_relay__corridor_c2__26",
+      "x": 34.5,
+      "y": 95,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "reactor_relay",
+      "roomB": "corridor_c2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_d",
+     "index": 0,
+     "authored_id": "vehicle_ramp",
+     "derived_id": "vehicle_ramp",
+     "form": "position",
+     "rooms": [
+      "vehicle_bay"
+     ],
+     "authored_width": 12,
+     "resolved": {
+      "id": "vehicle_ramp",
+      "x": 24.5,
+      "y": 47,
+      "angle": 0,
+      "width": 12,
+      "roomA": "vehicle_bay",
+      "roomB": null,
+      "type": "blast_door",
+      "status": "SEALED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_d",
+     "index": 1,
+     "authored_id": null,
+     "derived_id": "vehicle_bay__equipment_repairs__1",
+     "form": "along",
+     "rooms": [
+      "vehicle_bay",
+      "equipment_repairs"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "vehicle_bay__equipment_repairs__1",
+      "x": 11,
+      "y": 93,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "vehicle_bay",
+      "roomB": "equipment_repairs",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_d",
+     "index": 2,
+     "authored_id": null,
+     "derived_id": "vehicle_bay__vehicle_parts__2",
+     "form": "along",
+     "rooms": [
+      "vehicle_bay",
+      "vehicle_parts"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "vehicle_bay__vehicle_parts__2",
+      "x": 24.5,
+      "y": 93,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "vehicle_bay",
+      "roomB": "vehicle_parts",
+      "type": "open",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_d",
+     "index": 3,
+     "authored_id": null,
+     "derived_id": "vehicle_bay__dispatch_office__3",
+     "form": "along",
+     "rooms": [
+      "vehicle_bay",
+      "dispatch_office"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "vehicle_bay__dispatch_office__3",
+      "x": 37.5,
+      "y": 93,
+      "angle": 0,
+      "width": 1.5,
+      "roomA": "vehicle_bay",
+      "roomB": "dispatch_office",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_d",
+     "index": 4,
+     "authored_id": null,
+     "derived_id": "vehicle_bay__engine_pod_1__4",
+     "form": "along",
+     "rooms": [
+      "vehicle_bay",
+      "engine_pod_1"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "vehicle_bay__engine_pod_1__4",
+      "x": 7,
+      "y": 58,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "vehicle_bay",
+      "roomB": "engine_pod_1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_d",
+     "index": 5,
+     "authored_id": null,
+     "derived_id": "vehicle_bay__engine_pod_2__5",
+     "form": "along",
+     "rooms": [
+      "vehicle_bay",
+      "engine_pod_2"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "vehicle_bay__engine_pod_2__5",
+      "x": 41,
+      "y": 61,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "vehicle_bay",
+      "roomB": "engine_pod_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_d",
+     "index": 6,
+     "authored_id": null,
+     "derived_id": "vehicle_bay__engine_pod_3__6",
+     "form": "along",
+     "rooms": [
+      "vehicle_bay",
+      "engine_pod_3"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "vehicle_bay__engine_pod_3__6",
+      "x": 7,
+      "y": 80,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "vehicle_bay",
+      "roomB": "engine_pod_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_d",
+     "index": 7,
+     "authored_id": null,
+     "derived_id": "vehicle_bay__engine_pod_4__7",
+     "form": "along",
+     "rooms": [
+      "vehicle_bay",
+      "engine_pod_4"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "vehicle_bay__engine_pod_4__7",
+      "x": 41,
+      "y": 83,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "vehicle_bay",
+      "roomB": "engine_pod_4",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_d",
+     "index": 8,
+     "authored_id": null,
+     "derived_id": "vehicle_bay__elevator_1_d__8",
+     "form": "along",
+     "rooms": [
+      "vehicle_bay",
+      "elevator_1_d"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "vehicle_bay__elevator_1_d__8",
+      "x": 7,
+      "y": 67,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "vehicle_bay",
+      "roomB": "elevator_1_d",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_d",
+     "index": 9,
+     "authored_id": null,
+     "derived_id": "vehicle_bay__elevator_2_d__9",
+     "form": "along",
+     "rooms": [
+      "vehicle_bay",
+      "elevator_2_d"
+     ],
+     "authored_width": 1.5,
+     "resolved": {
+      "id": "vehicle_bay__elevator_2_d__9",
+      "x": 41,
+      "y": 68,
+      "angle": 90,
+      "width": 1.5,
+      "roomA": "vehicle_bay",
+      "roomB": "elevator_2_d",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    }
+   ]
+  },
+  "demeter": {
+   "source": "data/ships/demeter/deckplan.yaml",
+   "doors": [
+    {
+     "deck": "deck_b",
+     "index": 0,
+     "authored_id": null,
+     "derived_id": "janus__corridor_1__0",
+     "form": "position",
+     "rooms": [
+      "janus",
+      "corridor_1"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "janus__corridor_1__0",
+      "x": 8,
+      "y": 65,
+      "angle": 90,
+      "width": 1,
+      "roomA": "janus",
+      "roomB": "corridor_1",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 1,
+     "authored_id": null,
+     "derived_id": "corridor_1__path136__1",
+     "form": "position",
+     "rooms": [
+      "corridor_1",
+      "path136"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_1__path136__1",
+      "x": 11,
+      "y": 65,
+      "angle": 90,
+      "width": 1,
+      "roomA": "corridor_1",
+      "roomB": "path136",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 2,
+     "authored_id": null,
+     "derived_id": "path136__corridor_2_b__2",
+     "form": "position",
+     "rooms": [
+      "path136",
+      "corridor_2_b"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "path136__corridor_2_b__2",
+      "x": 13,
+      "y": 65,
+      "angle": 90,
+      "width": 1,
+      "roomA": "path136",
+      "roomB": "corridor_2_b",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 3,
+     "authored_id": null,
+     "derived_id": "tankage__corridor_2_b__3",
+     "form": "position",
+     "rooms": [
+      "tankage",
+      "corridor_2_b"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "tankage__corridor_2_b__3",
+      "x": 14.5,
+      "y": 63,
+      "angle": 0,
+      "width": 1,
+      "roomA": "tankage",
+      "roomB": "corridor_2_b",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 4,
+     "authored_id": null,
+     "derived_id": "corridor_2_b__corridor_2_b__4",
+     "form": "position",
+     "rooms": [
+      "corridor_2_b",
+      "corridor_2_b"
+     ],
+     "authored_width": null,
+     "resolved": null,
+     "error": "door position (14.5, 66) does not lie on shared edge of 'corridor_2_b' and 'corridor_2_b'"
+    },
+    {
+     "deck": "deck_b",
+     "index": 5,
+     "authored_id": null,
+     "derived_id": "vac_suits_b__corridor_2_b__5",
+     "form": "position",
+     "rooms": [
+      "vac_suits_b",
+      "corridor_2_b"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "vac_suits_b__corridor_2_b__5",
+      "x": 18,
+      "y": 64,
+      "angle": 0,
+      "width": 1,
+      "roomA": "vac_suits_b",
+      "roomB": "corridor_2_b",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 6,
+     "authored_id": null,
+     "derived_id": "corridor_2_b__vac_suits_2__6",
+     "form": "position",
+     "rooms": [
+      "corridor_2_b",
+      "vac_suits_2"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_2_b__vac_suits_2__6",
+      "x": 18,
+      "y": 66,
+      "angle": 0,
+      "width": 1,
+      "roomA": "corridor_2_b",
+      "roomB": "vac_suits_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 7,
+     "authored_id": null,
+     "derived_id": "corridor_2_b__elevator__7",
+     "form": "position",
+     "rooms": [
+      "corridor_2_b",
+      "elevator"
+     ],
+     "authored_width": 2,
+     "resolved": {
+      "id": "corridor_2_b__elevator__7",
+      "x": 20,
+      "y": 65,
+      "angle": 90,
+      "width": 2,
+      "roomA": "corridor_2_b",
+      "roomB": "elevator",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 8,
+     "authored_id": null,
+     "derived_id": "reactor_b__path137__8",
+     "form": "position",
+     "rooms": [
+      "reactor_b",
+      "path137"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "reactor_b__path137__8",
+      "x": 39,
+      "y": 65,
+      "angle": 90,
+      "width": 1,
+      "roomA": "reactor_b",
+      "roomB": "path137",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 9,
+     "authored_id": null,
+     "derived_id": "corridor_3_b__path137__9",
+     "form": "position",
+     "rooms": [
+      "corridor_3_b",
+      "path137"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_3_b__path137__9",
+      "x": 39.5,
+      "y": 64,
+      "angle": 0,
+      "width": 1,
+      "roomA": "corridor_3_b",
+      "roomB": "path137",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_b",
+     "index": 10,
+     "authored_id": null,
+     "derived_id": "path137__corridor_4_b__10",
+     "form": "position",
+     "rooms": [
+      "path137",
+      "corridor_4_b"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "path137__corridor_4_b__10",
+      "x": 39.5,
+      "y": 66,
+      "angle": 0,
+      "width": 1,
+      "roomA": "path137",
+      "roomB": "corridor_4_b",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 0,
+     "authored_id": null,
+     "derived_id": "executive_office__path146__0",
+     "form": "position",
+     "rooms": [
+      "executive_office",
+      "path146"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "executive_office__path146__0",
+      "x": 10.5,
+      "y": 62,
+      "angle": 0,
+      "width": 1,
+      "roomA": "executive_office",
+      "roomB": "path146",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 1,
+     "authored_id": null,
+     "derived_id": "bridge__path146__1",
+     "form": "position",
+     "rooms": [
+      "bridge",
+      "path146"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "bridge__path146__1",
+      "x": 9,
+      "y": 63.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "bridge",
+      "roomB": "path146",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 2,
+     "authored_id": null,
+     "derived_id": "bridge__path146__2",
+     "form": "position",
+     "rooms": [
+      "bridge",
+      "path146"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "bridge__path146__2",
+      "x": 9,
+      "y": 66.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "bridge",
+      "roomB": "path146",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 3,
+     "authored_id": null,
+     "derived_id": "path146__captain_s_quarters__3",
+     "form": "position",
+     "rooms": [
+      "path146",
+      "captain_s_quarters"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "path146__captain_s_quarters__3",
+      "x": 10.5,
+      "y": 68,
+      "angle": 0,
+      "width": 1,
+      "roomA": "path146",
+      "roomB": "captain_s_quarters",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 4,
+     "authored_id": null,
+     "derived_id": "mess_hall__path146__4",
+     "form": "position",
+     "rooms": [
+      "mess_hall",
+      "path146"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "mess_hall__path146__4",
+      "x": 15.5,
+      "y": 63,
+      "angle": 0,
+      "width": 1,
+      "roomA": "mess_hall",
+      "roomB": "path146",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 5,
+     "authored_id": null,
+     "derived_id": "path146__exam_room__5",
+     "form": "position",
+     "rooms": [
+      "path146",
+      "exam_room"
+     ],
+     "authored_width": 2,
+     "resolved": {
+      "id": "path146__exam_room__5",
+      "x": 20,
+      "y": 67,
+      "angle": 0,
+      "width": 2,
+      "roomA": "path146",
+      "roomB": "exam_room",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 6,
+     "authored_id": null,
+     "derived_id": "corridor_2__medlab__6",
+     "form": "position",
+     "rooms": [
+      "corridor_2",
+      "medlab"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_2__medlab__6",
+      "x": 30.5,
+      "y": 67,
+      "angle": 0,
+      "width": 1,
+      "roomA": "corridor_2",
+      "roomB": "medlab",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 7,
+     "authored_id": null,
+     "derived_id": "living_quarters__path146__7",
+     "form": "position",
+     "rooms": [
+      "living_quarters",
+      "path146"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "living_quarters__path146__7",
+      "x": 19.5,
+      "y": 62,
+      "angle": 0,
+      "width": 1,
+      "roomA": "living_quarters",
+      "roomB": "path146",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 8,
+     "authored_id": null,
+     "derived_id": "cabin_1__living_quarters__8",
+     "form": "position",
+     "rooms": [
+      "cabin_1",
+      "living_quarters"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cabin_1__living_quarters__8",
+      "x": 21.5,
+      "y": 59,
+      "angle": 0,
+      "width": 1,
+      "roomA": "cabin_1",
+      "roomB": "living_quarters",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 9,
+     "authored_id": null,
+     "derived_id": "cabin_3__living_quarters__9",
+     "form": "position",
+     "rooms": [
+      "cabin_3",
+      "living_quarters"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cabin_3__living_quarters__9",
+      "x": 24.5,
+      "y": 59,
+      "angle": 0,
+      "width": 1,
+      "roomA": "cabin_3",
+      "roomB": "living_quarters",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 10,
+     "authored_id": null,
+     "derived_id": "cabin_5__living_quarters__10",
+     "form": "position",
+     "rooms": [
+      "cabin_5",
+      "living_quarters"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cabin_5__living_quarters__10",
+      "x": 27.5,
+      "y": 59,
+      "angle": 0,
+      "width": 1,
+      "roomA": "cabin_5",
+      "roomB": "living_quarters",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 11,
+     "authored_id": null,
+     "derived_id": "cabin_7__living_quarters__11",
+     "form": "position",
+     "rooms": [
+      "cabin_7",
+      "living_quarters"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cabin_7__living_quarters__11",
+      "x": 30.5,
+      "y": 59,
+      "angle": 0,
+      "width": 1,
+      "roomA": "cabin_7",
+      "roomB": "living_quarters",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 12,
+     "authored_id": null,
+     "derived_id": "cabin_9__living_quarters__12",
+     "form": "position",
+     "rooms": [
+      "cabin_9",
+      "living_quarters"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cabin_9__living_quarters__12",
+      "x": 33.5,
+      "y": 59,
+      "angle": 0,
+      "width": 1,
+      "roomA": "cabin_9",
+      "roomB": "living_quarters",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 13,
+     "authored_id": null,
+     "derived_id": "living_quarters__cabin_10__13",
+     "form": "position",
+     "rooms": [
+      "living_quarters",
+      "cabin_10"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "living_quarters__cabin_10__13",
+      "x": 33.5,
+      "y": 60,
+      "angle": 0,
+      "width": 1,
+      "roomA": "living_quarters",
+      "roomB": "cabin_10",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 14,
+     "authored_id": null,
+     "derived_id": "living_quarters__cabin_8__14",
+     "form": "position",
+     "rooms": [
+      "living_quarters",
+      "cabin_8"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "living_quarters__cabin_8__14",
+      "x": 30.5,
+      "y": 60,
+      "angle": 0,
+      "width": 1,
+      "roomA": "living_quarters",
+      "roomB": "cabin_8",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 15,
+     "authored_id": null,
+     "derived_id": "living_quarters__cabin_6__15",
+     "form": "position",
+     "rooms": [
+      "living_quarters",
+      "cabin_6"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "living_quarters__cabin_6__15",
+      "x": 27.5,
+      "y": 60,
+      "angle": 0,
+      "width": 1,
+      "roomA": "living_quarters",
+      "roomB": "cabin_6",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 16,
+     "authored_id": null,
+     "derived_id": "living_quarters__cabin_4__16",
+     "form": "position",
+     "rooms": [
+      "living_quarters",
+      "cabin_4"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "living_quarters__cabin_4__16",
+      "x": 24.5,
+      "y": 60,
+      "angle": 0,
+      "width": 1,
+      "roomA": "living_quarters",
+      "roomB": "cabin_4",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 17,
+     "authored_id": null,
+     "derived_id": "living_quarters__cabin_2__17",
+     "form": "position",
+     "rooms": [
+      "living_quarters",
+      "cabin_2"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "living_quarters__cabin_2__17",
+      "x": 21.5,
+      "y": 60,
+      "angle": 0,
+      "width": 1,
+      "roomA": "living_quarters",
+      "roomB": "cabin_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 18,
+     "authored_id": null,
+     "derived_id": "exam_room__cryo_bay_2__18",
+     "form": "position",
+     "rooms": [
+      "exam_room",
+      "cryo_bay_2"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "exam_room__cryo_bay_2__18",
+      "x": 22,
+      "y": 70,
+      "angle": 90,
+      "width": 1,
+      "roomA": "exam_room",
+      "roomB": "cryo_bay_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 19,
+     "authored_id": null,
+     "derived_id": "cryo_bay__exam_room__19",
+     "form": "position",
+     "rooms": [
+      "cryo_bay",
+      "exam_room"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cryo_bay__exam_room__19",
+      "x": 18,
+      "y": 70,
+      "angle": 90,
+      "width": 1,
+      "roomA": "cryo_bay",
+      "roomB": "exam_room",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 20,
+     "authored_id": null,
+     "derived_id": "corridor_2__path148__20",
+     "form": "position",
+     "rooms": [
+      "corridor_2",
+      "path148"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_2__path148__20",
+      "x": 33,
+      "y": 65,
+      "angle": 90,
+      "width": 1,
+      "roomA": "corridor_2",
+      "roomB": "path148",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 21,
+     "authored_id": null,
+     "derived_id": "path148__path151__21",
+     "form": "position",
+     "rooms": [
+      "path148",
+      "path151"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "path148__path151__21",
+      "x": 37,
+      "y": 65,
+      "angle": 90,
+      "width": 1,
+      "roomA": "path148",
+      "roomB": "path151",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 22,
+     "authored_id": null,
+     "derived_id": "hydroponics__path151__22",
+     "form": "position",
+     "rooms": [
+      "hydroponics",
+      "path151"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "hydroponics__path151__22",
+      "x": 45.5,
+      "y": 62,
+      "angle": 0,
+      "width": 1,
+      "roomA": "hydroponics",
+      "roomB": "path151",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 23,
+     "authored_id": null,
+     "derived_id": "path151__hydroponics_2__23",
+     "form": "position",
+     "rooms": [
+      "path151",
+      "hydroponics_2"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "path151__hydroponics_2__23",
+      "x": 45.5,
+      "y": 68,
+      "angle": 0,
+      "width": 1,
+      "roomA": "path151",
+      "roomB": "hydroponics_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 24,
+     "authored_id": null,
+     "derived_id": "medlab__medpod__24",
+     "form": "position",
+     "rooms": [
+      "medlab",
+      "medpod"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "medlab__medpod__24",
+      "x": 36,
+      "y": 69.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "medlab",
+      "roomB": "medpod",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 25,
+     "authored_id": null,
+     "derived_id": "medlab__medpod_2__25",
+     "form": "position",
+     "rooms": [
+      "medlab",
+      "medpod_2"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "medlab__medpod_2__25",
+      "x": 36,
+      "y": 72.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "medlab",
+      "roomB": "medpod_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 26,
+     "authored_id": null,
+     "derived_id": "path151__path152__26",
+     "form": "position",
+     "rooms": [
+      "path151",
+      "path152"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "path151__path152__26",
+      "x": 39,
+      "y": 65,
+      "angle": 90,
+      "width": 1,
+      "roomA": "path151",
+      "roomB": "path152",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 27,
+     "authored_id": null,
+     "derived_id": "path147__path146__27",
+     "form": "position",
+     "rooms": [
+      "path147",
+      "path146"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "path147__path146__27",
+      "x": 13,
+      "y": 65,
+      "angle": 90,
+      "width": 1,
+      "roomA": "path147",
+      "roomB": "path146",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 28,
+     "authored_id": null,
+     "derived_id": "path151__corridor_3__28",
+     "form": "position",
+     "rooms": [
+      "path151",
+      "corridor_3"
+     ],
+     "authored_width": 2,
+     "resolved": {
+      "id": "path151__corridor_3__28",
+      "x": 51,
+      "y": 65,
+      "angle": 90,
+      "width": 2,
+      "roomA": "path151",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 29,
+     "authored_id": null,
+     "derived_id": "corridor_3__path246__29",
+     "form": "position",
+     "rooms": [
+      "corridor_3",
+      "path246"
+     ],
+     "authored_width": 2,
+     "resolved": {
+      "id": "corridor_3__path246__29",
+      "x": 64,
+      "y": 65,
+      "angle": 90,
+      "width": 2,
+      "roomA": "corridor_3",
+      "roomB": "path246",
+      "type": "airlock",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 30,
+     "authored_id": null,
+     "derived_id": "corridor_4__separation_lock__30",
+     "form": "position",
+     "rooms": [
+      "corridor_4",
+      "separation_lock"
+     ],
+     "authored_width": 2,
+     "resolved": {
+      "id": "corridor_4__separation_lock__30",
+      "x": 111,
+      "y": 65,
+      "angle": 90,
+      "width": 2,
+      "roomA": "corridor_4",
+      "roomB": "separation_lock",
+      "type": "airlock",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 31,
+     "authored_id": null,
+     "derived_id": "separation_lock__corridor_5__31",
+     "form": "position",
+     "rooms": [
+      "separation_lock",
+      "corridor_5"
+     ],
+     "authored_width": 2,
+     "resolved": {
+      "id": "separation_lock__corridor_5__31",
+      "x": 114,
+      "y": 65,
+      "angle": 90,
+      "width": 2,
+      "roomA": "separation_lock",
+      "roomB": "corridor_5",
+      "type": "airlock",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 32,
+     "authored_id": null,
+     "derived_id": "corridor_5__path248__32",
+     "form": "position",
+     "rooms": [
+      "corridor_5",
+      "path248"
+     ],
+     "authored_width": 2,
+     "resolved": {
+      "id": "corridor_5__path248__32",
+      "x": 164,
+      "y": 65,
+      "angle": 90,
+      "width": 2,
+      "roomA": "corridor_5",
+      "roomB": "path248",
+      "type": "airlock",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 33,
+     "authored_id": null,
+     "derived_id": "corridor_8__corridor_6__33",
+     "form": "position",
+     "rooms": [
+      "corridor_8",
+      "corridor_6"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_8__corridor_6__33",
+      "x": 170,
+      "y": 62,
+      "angle": 0,
+      "width": 1,
+      "roomA": "corridor_8",
+      "roomB": "corridor_6",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 34,
+     "authored_id": null,
+     "derived_id": "corridor_6__corridor_9__34",
+     "form": "position",
+     "rooms": [
+      "corridor_6",
+      "corridor_9"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_6__corridor_9__34",
+      "x": 170,
+      "y": 68,
+      "angle": 0,
+      "width": 1,
+      "roomA": "corridor_6",
+      "roomB": "corridor_9",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 35,
+     "authored_id": null,
+     "derived_id": "corridor_6__corridor_10__35",
+     "form": "position",
+     "rooms": [
+      "corridor_6",
+      "corridor_10"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_6__corridor_10__35",
+      "x": 173,
+      "y": 65,
+      "angle": 90,
+      "width": 1,
+      "roomA": "corridor_6",
+      "roomB": "corridor_10",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 36,
+     "authored_id": null,
+     "derived_id": "corridor_10__engineering__36",
+     "form": "position",
+     "rooms": [
+      "corridor_10",
+      "engineering"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_10__engineering__36",
+      "x": 178,
+      "y": 65,
+      "angle": 90,
+      "width": 1,
+      "roomA": "corridor_10",
+      "roomB": "engineering",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 37,
+     "authored_id": null,
+     "derived_id": "reactor__corridor_11__37",
+     "form": "position",
+     "rooms": [
+      "reactor",
+      "corridor_11"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "reactor__corridor_11__37",
+      "x": 191.5,
+      "y": 63,
+      "angle": 0,
+      "width": 1,
+      "roomA": "reactor",
+      "roomB": "corridor_11",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 38,
+     "authored_id": null,
+     "derived_id": "corridor_12__reactor_2__38",
+     "form": "position",
+     "rooms": [
+      "corridor_12",
+      "reactor_2"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_12__reactor_2__38",
+      "x": 191.5,
+      "y": 67,
+      "angle": 0,
+      "width": 1,
+      "roomA": "corridor_12",
+      "roomB": "reactor_2",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 39,
+     "authored_id": null,
+     "derived_id": "corridor_8__corridor_7__39",
+     "form": "position",
+     "rooms": [
+      "corridor_8",
+      "corridor_7"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_8__corridor_7__39",
+      "x": 202,
+      "y": 62,
+      "angle": 0,
+      "width": 1,
+      "roomA": "corridor_8",
+      "roomB": "corridor_7",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 40,
+     "authored_id": null,
+     "derived_id": "corridor_7__corridor_9__40",
+     "form": "position",
+     "rooms": [
+      "corridor_7",
+      "corridor_9"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_7__corridor_9__40",
+      "x": 202,
+      "y": 68,
+      "angle": 0,
+      "width": 1,
+      "roomA": "corridor_7",
+      "roomB": "corridor_9",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 41,
+     "authored_id": null,
+     "derived_id": "corridor_13__corridor_7__41",
+     "form": "position",
+     "rooms": [
+      "corridor_13",
+      "corridor_7"
+     ],
+     "authored_width": 2,
+     "resolved": {
+      "id": "corridor_13__corridor_7__41",
+      "x": 201,
+      "y": 65,
+      "angle": 90,
+      "width": 2,
+      "roomA": "corridor_13",
+      "roomB": "corridor_7",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 42,
+     "authored_id": null,
+     "derived_id": "cargo_bay__corridor_7__42",
+     "form": "position",
+     "rooms": [
+      "cargo_bay",
+      "corridor_7"
+     ],
+     "authored_width": 2,
+     "resolved": {
+      "id": "cargo_bay__corridor_7__42",
+      "x": 208,
+      "y": 64,
+      "angle": 0,
+      "width": 2,
+      "roomA": "cargo_bay",
+      "roomB": "corridor_7",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 43,
+     "authored_id": null,
+     "derived_id": "corridor_7__cargo_bay_2__43",
+     "form": "position",
+     "rooms": [
+      "corridor_7",
+      "cargo_bay_2"
+     ],
+     "authored_width": 2,
+     "resolved": {
+      "id": "corridor_7__cargo_bay_2__43",
+      "x": 208,
+      "y": 66,
+      "angle": 0,
+      "width": 2,
+      "roomA": "corridor_7",
+      "roomB": "cargo_bay_2",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 44,
+     "authored_id": null,
+     "derived_id": "cargo_bay__exterior__44",
+     "form": "position",
+     "rooms": [
+      "cargo_bay"
+     ],
+     "authored_width": 6,
+     "resolved": {
+      "id": "cargo_bay__exterior__44",
+      "x": 220,
+      "y": 60,
+      "angle": 90,
+      "width": 6,
+      "roomA": "cargo_bay",
+      "roomB": null,
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 45,
+     "authored_id": null,
+     "derived_id": "cargo_bay_2__exterior__45",
+     "form": "position",
+     "rooms": [
+      "cargo_bay_2"
+     ],
+     "authored_width": 6,
+     "resolved": {
+      "id": "cargo_bay_2__exterior__45",
+      "x": 220,
+      "y": 70,
+      "angle": 90,
+      "width": 6,
+      "roomA": "cargo_bay_2",
+      "roomB": null,
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 46,
+     "authored_id": null,
+     "derived_id": "living_quarters__path148__46",
+     "form": "position",
+     "rooms": [
+      "living_quarters",
+      "path148"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "living_quarters__path148__46",
+      "x": 35.5,
+      "y": 62,
+      "angle": 0,
+      "width": 1,
+      "roomA": "living_quarters",
+      "roomB": "path148",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 47,
+     "authored_id": null,
+     "derived_id": "living_quarters__washroom__47",
+     "form": "position",
+     "rooms": [
+      "living_quarters",
+      "washroom"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "living_quarters__washroom__47",
+      "x": 36,
+      "y": 59.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "living_quarters",
+      "roomB": "washroom",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 48,
+     "authored_id": null,
+     "derived_id": "path146__corridor_2__48",
+     "form": "position",
+     "rooms": [
+      "path146",
+      "corridor_2"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "path146__corridor_2__48",
+      "x": 22,
+      "y": 65,
+      "angle": 90,
+      "width": 1,
+      "roomA": "path146",
+      "roomB": "corridor_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 49,
+     "authored_id": null,
+     "derived_id": "workshop__corridor_3__49",
+     "form": "position",
+     "rooms": [
+      "workshop",
+      "corridor_3"
+     ],
+     "authored_width": 2,
+     "resolved": {
+      "id": "workshop__corridor_3__49",
+      "x": 55,
+      "y": 64,
+      "angle": 0,
+      "width": 2,
+      "roomA": "workshop",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 50,
+     "authored_id": null,
+     "derived_id": "corridor_3__storage_unit__50",
+     "form": "position",
+     "rooms": [
+      "corridor_3",
+      "storage_unit"
+     ],
+     "authored_width": 2,
+     "resolved": {
+      "id": "corridor_3__storage_unit__50",
+      "x": 55,
+      "y": 66,
+      "angle": 0,
+      "width": 2,
+      "roomA": "corridor_3",
+      "roomB": "storage_unit",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 51,
+     "authored_id": null,
+     "derived_id": "vac_suits__corridor_3__51",
+     "form": "position",
+     "rooms": [
+      "vac_suits",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "vac_suits__corridor_3__51",
+      "x": 61,
+      "y": 64,
+      "angle": 0,
+      "width": 1,
+      "roomA": "vac_suits",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 52,
+     "authored_id": null,
+     "derived_id": "corridor_3__armory__52",
+     "form": "position",
+     "rooms": [
+      "corridor_3",
+      "armory"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_3__armory__52",
+      "x": 61,
+      "y": 66,
+      "angle": 0,
+      "width": 1,
+      "roomA": "corridor_3",
+      "roomB": "armory",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 53,
+     "authored_id": null,
+     "derived_id": "engineering__corridor_11__53",
+     "form": "position",
+     "rooms": [
+      "engineering",
+      "corridor_11"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "engineering__corridor_11__53",
+      "x": 184,
+      "y": 63.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "engineering",
+      "roomB": "corridor_11",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 54,
+     "authored_id": null,
+     "derived_id": "engineering__corridor_12__54",
+     "form": "position",
+     "rooms": [
+      "engineering",
+      "corridor_12"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "engineering__corridor_12__54",
+      "x": 184,
+      "y": 66.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "engineering",
+      "roomB": "corridor_12",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 55,
+     "authored_id": null,
+     "derived_id": "corridor_11__corridor_13__55",
+     "form": "position",
+     "rooms": [
+      "corridor_11",
+      "corridor_13"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_11__corridor_13__55",
+      "x": 198,
+      "y": 63.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "corridor_11",
+      "roomB": "corridor_13",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 56,
+     "authored_id": null,
+     "derived_id": "corridor_12__corridor_13__56",
+     "form": "position",
+     "rooms": [
+      "corridor_12",
+      "corridor_13"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_12__corridor_13__56",
+      "x": 198,
+      "y": 66.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "corridor_12",
+      "roomB": "corridor_13",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 57,
+     "authored_id": null,
+     "derived_id": "path246__corridor_4__57",
+     "form": "position",
+     "rooms": [
+      "path246",
+      "corridor_4"
+     ],
+     "authored_width": 2,
+     "resolved": {
+      "id": "path246__corridor_4__57",
+      "x": 66,
+      "y": 65,
+      "angle": 90,
+      "width": 2,
+      "roomA": "path246",
+      "roomB": "corridor_4",
+      "type": "airlock",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "deck_a",
+     "index": 58,
+     "authored_id": null,
+     "derived_id": "path248__corridor_6__58",
+     "form": "position",
+     "rooms": [
+      "path248",
+      "corridor_6"
+     ],
+     "authored_width": 2,
+     "resolved": {
+      "id": "path248__corridor_6__58",
+      "x": 166,
+      "y": 65,
+      "angle": 90,
+      "width": 2,
+      "roomA": "path248",
+      "roomB": "corridor_6",
+      "type": "airlock",
+      "status": "CLOSED"
+     },
+     "error": null
+    }
+   ]
+  },
+  "patrol_gunboat": {
+   "source": "data/ships/patrol_gunboat/deckplan.yaml",
+   "doors": [
+    {
+     "deck": "main_deck",
+     "index": 0,
+     "authored_id": "engineering_door_0",
+     "derived_id": "engineering_door_0",
+     "form": "along",
+     "rooms": [
+      "engineering",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "engineering_door_0",
+      "x": 25.5,
+      "y": 20.75,
+      "angle": 0,
+      "width": 1,
+      "roomA": "engineering",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 1,
+     "authored_id": "engineering_door_1",
+     "derived_id": "engineering_door_1",
+     "form": "along",
+     "rooms": [
+      "engineering",
+      "corridor_1"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "engineering_door_1",
+      "x": 20.5,
+      "y": 25.25,
+      "angle": 90,
+      "width": 1,
+      "roomA": "engineering",
+      "roomB": "corridor_1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 2,
+     "authored_id": "engineering_door_2",
+     "derived_id": "engineering_door_2",
+     "form": "along",
+     "rooms": [
+      "engineering",
+      "corridor_2"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "engineering_door_2",
+      "x": 30.5,
+      "y": 25.25,
+      "angle": 90,
+      "width": 1,
+      "roomA": "engineering",
+      "roomB": "corridor_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 3,
+     "authored_id": "steerage_door_0",
+     "derived_id": "steerage_door_0",
+     "form": "position",
+     "rooms": [
+      "steerage",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "steerage_door_0",
+      "x": 22.5,
+      "y": 16.75,
+      "angle": 0,
+      "width": 1,
+      "roomA": "steerage",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 4,
+     "authored_id": "steerage_door_1",
+     "derived_id": "steerage_door_1",
+     "form": "position",
+     "rooms": [
+      "steerage",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "steerage_door_1",
+      "x": 24.5,
+      "y": 18.25,
+      "angle": 90,
+      "width": 1,
+      "roomA": "steerage",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 5,
+     "authored_id": "cargo_bay_door_0",
+     "derived_id": "cargo_bay_door_0",
+     "form": "position",
+     "rooms": [
+      "cargo_bay",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cargo_bay_door_0",
+      "x": 28.5,
+      "y": 16.75,
+      "angle": 0,
+      "width": 1,
+      "roomA": "cargo_bay",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 6,
+     "authored_id": "cargo_bay_door_1",
+     "derived_id": "cargo_bay_door_1",
+     "form": "position",
+     "rooms": [
+      "cargo_bay",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cargo_bay_door_1",
+      "x": 26.5,
+      "y": 18.25,
+      "angle": 90,
+      "width": 1,
+      "roomA": "cargo_bay",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 7,
+     "authored_id": "lounge_door_0",
+     "derived_id": "lounge_door_0",
+     "form": "position",
+     "rooms": [
+      "lounge",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "lounge_door_0",
+      "x": 24.5,
+      "y": 12.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "lounge",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 8,
+     "authored_id": "lounge_door_1",
+     "derived_id": "lounge_door_1",
+     "form": "position",
+     "rooms": [
+      "lounge",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "lounge_door_1",
+      "x": 22.5,
+      "y": 14.75,
+      "angle": 0,
+      "width": 1,
+      "roomA": "lounge",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 9,
+     "authored_id": "computer_door_0",
+     "derived_id": "computer_door_0",
+     "form": "position",
+     "rooms": [
+      "computer",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "computer_door_0",
+      "x": 26.5,
+      "y": 12.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "computer",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 10,
+     "authored_id": "computer_door_1",
+     "derived_id": "computer_door_1",
+     "form": "position",
+     "rooms": [
+      "computer",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "computer_door_1",
+      "x": 28.5,
+      "y": 14.75,
+      "angle": 0,
+      "width": 1,
+      "roomA": "computer",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 11,
+     "authored_id": "bridge_door_0",
+     "derived_id": "bridge_door_0",
+     "form": "along",
+     "rooms": [
+      "bridge",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "bridge_door_0",
+      "x": 25.5,
+      "y": 10.25,
+      "angle": 0,
+      "width": 1,
+      "roomA": "bridge",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 12,
+     "authored_id": "corridor_1_door_0",
+     "derived_id": "corridor_1_door_0",
+     "form": "along",
+     "rooms": [
+      "corridor_1",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_1_door_0",
+      "x": 20.5,
+      "y": 15.25,
+      "angle": 90,
+      "width": 1,
+      "roomA": "corridor_1",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 13,
+     "authored_id": "corridor_2_door_0",
+     "derived_id": "corridor_2_door_0",
+     "form": "along",
+     "rooms": [
+      "corridor_2",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "corridor_2_door_0",
+      "x": 30.5,
+      "y": 15.25,
+      "angle": 90,
+      "width": 1,
+      "roomA": "corridor_2",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    }
+   ]
+  },
+  "somnus": {
+   "source": "data/ships/somnus/deckplan.yaml",
+   "doors": [
+    {
+     "deck": "main_deck",
+     "index": 0,
+     "authored_id": "engineering_door_0",
+     "derived_id": "engineering_door_0",
+     "form": "position",
+     "rooms": [
+      "engineering",
+      "corridor_1"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "engineering_door_0",
+      "x": 13,
+      "y": 13.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "engineering",
+      "roomB": "corridor_1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 1,
+     "authored_id": "engineering_door_1",
+     "derived_id": "engineering_door_1",
+     "form": "position",
+     "rooms": [
+      "engineering",
+      "corridor_1"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "engineering_door_1",
+      "x": 10.5,
+      "y": 21,
+      "angle": 0,
+      "width": 1,
+      "roomA": "engineering",
+      "roomB": "corridor_1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 2,
+     "authored_id": "operations_door_0",
+     "derived_id": "operations_door_0",
+     "form": "position",
+     "rooms": [
+      "operations",
+      "corridor_1"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "operations_door_0",
+      "x": 16,
+      "y": 13.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "operations",
+      "roomB": "corridor_1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 3,
+     "authored_id": "operations_door_1",
+     "derived_id": "operations_door_1",
+     "form": "position",
+     "rooms": [
+      "operations",
+      "corridor_1"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "operations_door_1",
+      "x": 20.5,
+      "y": 21,
+      "angle": 0,
+      "width": 1,
+      "roomA": "operations",
+      "roomB": "corridor_1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 4,
+     "authored_id": "engine_core_door_0",
+     "derived_id": "engine_core_door_0",
+     "form": "along",
+     "rooms": [
+      "engine_core",
+      "corridor_1"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "engine_core_door_0",
+      "x": 10.5,
+      "y": 27,
+      "angle": 0,
+      "width": 1,
+      "roomA": "engine_core",
+      "roomB": "corridor_1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 5,
+     "authored_id": "engine_core_door_1",
+     "derived_id": "engine_core_door_1",
+     "form": "along",
+     "rooms": [
+      "engine_core",
+      "corridor_5"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "engine_core_door_1",
+      "x": 10.5,
+      "y": 35,
+      "angle": 0,
+      "width": 1,
+      "roomA": "engine_core",
+      "roomB": "corridor_5",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 6,
+     "authored_id": "cargo_door_0",
+     "derived_id": "cargo_door_0",
+     "form": "along",
+     "rooms": [
+      "cargo",
+      "corridor_5"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cargo_door_0",
+      "x": 5.5,
+      "y": 38,
+      "angle": 0,
+      "width": 1,
+      "roomA": "cargo",
+      "roomB": "corridor_5",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 7,
+     "authored_id": "cargo_door_1",
+     "derived_id": "cargo_door_1",
+     "form": "along",
+     "rooms": [
+      "cargo",
+      "computer_core"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cargo_door_1",
+      "x": 10,
+      "y": 45.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "cargo",
+      "roomB": "computer_core",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 8,
+     "authored_id": "cargo_door_2",
+     "derived_id": "cargo_door_2",
+     "form": "along",
+     "rooms": [
+      "cargo",
+      "corridor_2"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cargo_door_2",
+      "x": 7.5,
+      "y": 54,
+      "angle": 0,
+      "width": 1,
+      "roomA": "cargo",
+      "roomB": "corridor_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 9,
+     "authored_id": "computer_core_door_1",
+     "derived_id": "computer_core_door_1",
+     "form": "along",
+     "rooms": [
+      "computer_core",
+      "bridge"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "computer_core_door_1",
+      "x": 18.5,
+      "y": 51,
+      "angle": 0,
+      "width": 1,
+      "roomA": "computer_core",
+      "roomB": "bridge",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 10,
+     "authored_id": "cyropod_chamber_door_0",
+     "derived_id": "cyropod_chamber_door_0",
+     "form": "along",
+     "rooms": [
+      "cyropod_chamber",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cyropod_chamber_door_0",
+      "x": 13.5,
+      "y": 63,
+      "angle": 0,
+      "width": 1,
+      "roomA": "cyropod_chamber",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 11,
+     "authored_id": "cyropod_chamber_door_1",
+     "derived_id": "cyropod_chamber_door_1",
+     "form": "along",
+     "rooms": [
+      "cyropod_chamber",
+      "corridor_4"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "cyropod_chamber_door_1",
+      "x": 15.5,
+      "y": 63,
+      "angle": 0,
+      "width": 1,
+      "roomA": "cyropod_chamber",
+      "roomB": "corridor_4",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 12,
+     "authored_id": "barracks_door_0",
+     "derived_id": "barracks_door_0",
+     "form": "along",
+     "rooms": [
+      "barracks",
+      "corridor_2"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "barracks_door_0",
+      "x": 7.5,
+      "y": 64,
+      "angle": 0,
+      "width": 1,
+      "roomA": "barracks",
+      "roomB": "corridor_2",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 13,
+     "authored_id": "barracks_door_1",
+     "derived_id": "barracks_door_1",
+     "form": "along",
+     "rooms": [
+      "barracks",
+      "corridor_3"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "barracks_door_1",
+      "x": 11,
+      "y": 68.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "barracks",
+      "roomB": "corridor_3",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 14,
+     "authored_id": "barracks_door_2",
+     "derived_id": "barracks_door_2",
+     "form": "along",
+     "rooms": [
+      "barracks",
+      "conference"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "barracks_door_2",
+      "x": 12,
+      "y": 74,
+      "angle": 90,
+      "width": 1,
+      "roomA": "barracks",
+      "roomB": "conference",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 15,
+     "authored_id": "conference_door_0",
+     "derived_id": "conference_door_0",
+     "form": "along",
+     "rooms": [
+      "conference",
+      "corridor_4"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "conference_door_0",
+      "x": 15.5,
+      "y": 70,
+      "angle": 0,
+      "width": 1,
+      "roomA": "conference",
+      "roomB": "corridor_4",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 16,
+     "authored_id": "bridge_door_1",
+     "derived_id": "bridge_door_1",
+     "form": "along",
+     "rooms": [
+      "bridge",
+      "corridor_1"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "bridge_door_1",
+      "x": 21.5,
+      "y": 51,
+      "angle": 0,
+      "width": 1,
+      "roomA": "bridge",
+      "roomB": "corridor_1",
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main_deck",
+     "index": 17,
+     "authored_id": "airlock_door_0",
+     "derived_id": "airlock_door_0",
+     "form": "along",
+     "rooms": [
+      "airlock",
+      "corridor_1"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "airlock_door_0",
+      "x": 14.5,
+      "y": 6,
+      "angle": 0,
+      "width": 1,
+      "roomA": "airlock",
+      "roomB": "corridor_1",
       "type": "standard",
       "status": "CLOSED"
      },
