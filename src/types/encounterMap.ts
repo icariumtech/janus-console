@@ -64,7 +64,9 @@ export interface CorridorData {
 
 // Door/Connection types and status
 export type DoorType = 'standard' | 'airlock' | 'blast_door' | 'emergency' | 'open';
-export type DoorStatus = 'OPEN' | 'CLOSED' | 'LOCKED' | 'SEALED' | 'DAMAGED';
+/** The ONE TypeScript list of door statuses (D-07); core/door_contract.py holds the Python one. */
+export const DOOR_STATUSES = ['OPEN', 'CLOSED', 'LOCKED', 'SEALED', 'DAMAGED'] as const;
+export type DoorStatus = (typeof DOOR_STATUSES)[number];
 
 export interface DoorPosition {
   x: number;
