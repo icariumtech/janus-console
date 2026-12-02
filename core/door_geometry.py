@@ -458,3 +458,56 @@ def resolve_along(door, rooms_by_id, label: str) -> ResolvedAlong:
     validate_along_fits(label, along, width, seg_length(shared))
     x, y = point_along(shared, along)
     return ResolvedAlong(x, y, normal_angle_deg(shared), (shared,))
+
+
+# -----------------------------------------------------------------------------
+# D-16 snap (Phase 37 context, as amended 2026-12-02)
+# -----------------------------------------------------------------------------
+
+# The on-wall tolerance a position door must satisfy: resolveBPos accepts a door
+# whose perpendicular distance to a shared run is at most EPS * 100.
+ON_WALL_TOLERANCE = EPS * 100
+
+
+class SnapResult(NamedTuple):
+    """Result of :func:`snap_to_wall`.
+
+    ``decimals`` is the decimal count the returned coordinates were rounded to
+    (2 for the quarter-cell snap, 3 to 6 for the fallback, 6 for the guard
+    return). A writer formats ``x`` and ``y`` at this precision and the on-wall
+    guarantee still holds, because formatting never changes the values.
+    """
+    x: float
+    y: float
+    snapped: bool
+    decimals: int
+
+
+def distance_to_wall(point, wall) -> float:
+    """Minimum perpendicular distance from ``point`` to any segment of ``wall``,
+    with the projection clamped so a point beyond a segment end measures its
+    distance to the end point."""
+    return min(project_onto_seg(point, s).perp_dist for s in wall)
+
+
+def snap_to_wall(x: float, y: float, wall) -> SnapResult:
+    """Round a door centre to the 0.25 cell when that keeps it on the wall.
+
+    Candidate is ``(round(x * 4) / 4, round(y * 4) / 4)`` (the call
+    ``tools/svg_to_map.py`` uses), accepted with ``snapped=True, decimals=2``
+    when it lies within 1e-4 of the wall. Otherwise keep the fewest decimals
+    from 3 up to 6 that stay within 1e-4 (``snapped=False``). If no count
+    qualifies, which needs an input that was itself off the wall, return the
+    inputs unchanged with ``decimals=6`` so the caller's verification reports
+    the door at its real position.
+    """
+    qx = round(x * 4) / 4
+    qy = round(y * 4) / 4
+    if distance_to_wall((qx, qy), wall) <= ON_WALL_TOLERANCE:
+        return SnapResult(qx, qy, True, 2)
+    for decimals in (3, 4, 5, 6):
+        rx = round(x, decimals)
+        ry = round(y, decimals)
+        if distance_to_wall((rx, ry), wall) <= ON_WALL_TOLERANCE:
+            return SnapResult(rx, ry, False, decimals)
+    return SnapResult(x, y, False, 6)
