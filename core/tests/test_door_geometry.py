@@ -16,7 +16,9 @@ from django.test import SimpleTestCase
 from core.door_geometry import (
     DoorGeometryError,
     Seg,
+    SnapResult,
     circle_room_boundary,
+    distance_to_wall,
     exterior_polyline,
     find_all_shared_edges,
     find_shared_edge,
@@ -27,6 +29,7 @@ from core.door_geometry import (
     resolve_along,
     room_boundary,
     seg_length,
+    snap_to_wall,
 )
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'doors'
@@ -251,3 +254,80 @@ class MergeNegativeZeroTests(SimpleTestCase):
         merged = merge_collinear_adjacent([down, up])
         self.assertEqual(len(merged), 1)
         self.assertAlmostEqual(seg_length(merged[0]), 2.0, places=9)
+
+
+ON_WALL_TOL = 1e-4  # EPS * 100: the tolerance resolveBPos enforces on a position door
+
+
+class SnapToWallTests(SimpleTestCase):
+    HORIZ = (Seg((0, 0), (10, 0)),)
+    DIAG_10_5 = (Seg((0, 0), (10, 5)),)
+    DIAG_7_3 = (Seg((0, 0), (7, 3)),)
+
+    def test_off_quarter_point_snaps_to_the_quarter_cell(self):
+        res = snap_to_wall(3.3, 0, self.HORIZ)
+        self.assertIsInstance(res, SnapResult)
+        self.assertEqual((res.x, res.y, res.snapped, res.decimals), (3.25, 0.0, True, 2))
+
+    def test_point_already_on_a_quarter_is_unchanged(self):
+        res = snap_to_wall(3.25, 0.0, self.HORIZ)
+        self.assertEqual((res.x, res.y, res.snapped, res.decimals), (3.25, 0.0, True, 2))
+
+    def test_rounded_point_on_the_wall_end_point_is_accepted(self):
+        res = snap_to_wall(9.9, 0, self.HORIZ)
+        self.assertEqual((res.x, res.y, res.snapped), (10.0, 0.0, True))
+
+    def test_rounded_point_beyond_the_end_point_is_rejected(self):
+        # 10.1 rounds to 10.0 (on the end point) but 10.2 rounds to 10.25, 0.25 past it.
+        res = snap_to_wall(10.2, 0, self.HORIZ)
+        self.assertFalse(res.snapped)
+        self.assertGreater(distance_to_wall((10.25, 0.0), self.HORIZ), ON_WALL_TOL)
+
+    def test_diagonal_point_whose_quarter_is_off_the_line_keeps_3_decimals(self):
+        res = snap_to_wall(3.7, 1.85, self.DIAG_10_5)
+        self.assertFalse(res.snapped)
+        self.assertEqual((res.x, res.y, res.decimals), (3.7, 1.85, 3))
+        self.assertGreater(distance_to_wall((3.75, 1.75), self.DIAG_10_5), 0.1)
+
+    def test_three_decimals_off_the_band_fall_through_to_four(self):
+        x, y = 7 / 3, 1.0
+        self.assertGreater(distance_to_wall((round(x, 3), round(y, 3)), self.DIAG_7_3), ON_WALL_TOL)
+        expected = next(
+            n for n in (3, 4, 5, 6)
+            if distance_to_wall((round(x, n), round(y, n)), self.DIAG_7_3) <= ON_WALL_TOL
+        )
+        self.assertEqual(expected, 4)
+        res = snap_to_wall(x, y, self.DIAG_7_3)
+        self.assertFalse(res.snapped)
+        self.assertEqual(res.decimals, expected)
+        self.assertEqual((res.x, res.y), (round(x, 4), round(y, 4)))
+
+    def test_input_off_the_wall_is_returned_unrounded_as_the_guard(self):
+        res = snap_to_wall(3.3333333, 0.5, self.HORIZ)
+        self.assertEqual((res.x, res.y, res.snapped, res.decimals), (3.3333333, 0.5, False, 6))
+
+    def test_exterior_wall_of_many_segments_any_one_qualifies(self):
+        wall = (Seg((0, 0), (4, 0)), Seg((4, 0), (4, 4)), Seg((4, 4), (0, 4)))
+        res = snap_to_wall(4.0, 2.1, wall)
+        self.assertEqual((res.x, res.y, res.snapped, res.decimals), (4.0, 2.0, True, 2))
+
+    def test_distance_to_wall_measures_to_the_end_point_beyond_a_segment(self):
+        self.assertAlmostEqual(distance_to_wall((13, 4), self.HORIZ), 5.0, places=9)
+
+    def test_property_every_result_keeps_the_on_wall_guarantee_at_its_decimals(self):
+        for wall in (self.DIAG_7_3, self.DIAG_10_5):
+            end = wall[0].b
+            for i in range(200):
+                t = (i + 0.5) / 200
+                x, y = end[0] * t, end[1] * t
+                self.assertLessEqual(distance_to_wall((x, y), wall), ON_WALL_TOL)
+                res = snap_to_wall(x, y, wall)
+                self.assertLessEqual(distance_to_wall((res.x, res.y), wall), ON_WALL_TOL, (x, y, res))
+                self.assertEqual(round(res.x, res.decimals), res.x, (x, y, res))
+                self.assertEqual(round(res.y, res.decimals), res.y, (x, y, res))
+                rebuilt = (round(res.x, res.decimals), round(res.y, res.decimals))
+                self.assertLessEqual(distance_to_wall(rebuilt, wall), ON_WALL_TOL, (x, y, res))
+                if res.snapped:
+                    self.assertEqual(res.decimals, 2)
+                else:
+                    self.assertIn(res.decimals, (3, 4, 5, 6))
