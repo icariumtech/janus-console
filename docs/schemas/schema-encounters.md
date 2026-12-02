@@ -226,6 +226,17 @@ not fit) is dropped from the drawing, and of two overlapping doors the later one
 dropped. Each dropped door gives the GM a warning: a GM-only line on the live GM encounter map and a
 row in the editor preview, never shown on a player display. The rest of the map renders.
 
+**P10 - an exterior door lists one room.** A door to open space has a one-item `rooms:` list. Do not
+invent a second room id for the outside: an unknown room id drops the door from the drawing with a GM warning.
+
+**P9 - the door `id` is the key of live door status, so renaming a door loses its state.** Door status
+set during play is stored under the `id`. Change the `id` and the door falls back to its authored `status`.
+Never rename or reuse an id; to retire a door, delete it and give any new door the next free number.
+
+**P8 - door ids are unique across ALL decks of the deckplan, not per deck.** Two decks that each write
+`engineering_door_0` collide: the second is a duplicate-id fault and the whole deckplan is refused on save and
+on render. Counting starts from the highest number already used for that room on any deck.
+
 ---
 
 ## POI Fields

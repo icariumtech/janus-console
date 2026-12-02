@@ -491,3 +491,170 @@ class DoorStatusParityTests(SimpleTestCase):
 
     def test_schema_doc_no_longer_carries_the_legacy_alias_note(self):
         self.assertNotIn('legacy alias', _read('docs/schemas/schema-encounters.md'))
+
+
+# --- Plan 37-11 Task 1: the schema doc door section is pinned (DOOR-05) --------------------------------
+
+SCHEMA_DOC = 'docs/schemas/schema-encounters.md'
+EXAMPLE_FENCE = re.compile(r'```yaml\n(.*?)```', re.DOTALL)
+ALONG_COLON = re.compile(r'\balong\s*:')
+AUTO_ID_WORDING = re.compile(r'auto[- ]?(derived|generated)|derived from|list index|array index', re.IGNORECASE)
+DOOR_PITFALL_PHRASES = (
+    'not per deck',  # ids are unique across ALL decks of the deckplan
+    'key of live door status',  # renaming a door loses its state
+    'exterior door lists one room',
+)
+RENDER_REFUSAL_PHRASES = (
+    'DECKPLAN DATA CORRUPT',
+    'Players see only that fixed text',
+    'The GM sees the exact errors',
+    'Lenient geometry',
+    'later one in list order is',
+)
+DOOR_FIELD_ROWS = ('rooms', 'id', 'position', 'width', 'type', 'status')
+
+
+def _door_section(text: str) -> str:
+    match = re.search(r'^## Door Fields\n(.*?)(?=^## )', text, re.DOTALL | re.MULTILINE)
+    return match.group(1) if match else ''
+
+
+def _rect_edges(room: dict) -> list:
+    """Each rect of a grid room as (x0, y0, x1, y1)."""
+    return [(r['x'], r['y'], r['x'] + r['w'], r['y'] + r['h']) for r in room.get('rects') or []]
+
+
+def _on_shared_wall(door: dict, rooms_by_id: dict) -> bool:
+    """True when a two-room door's centre lies on a wall edge shared by a rect of each room."""
+    position = door['position']
+    x, y, angle = position['x'], position['y'], position['angle']
+    first, second = (rooms_by_id.get(room_id) for room_id in door['rooms'][:2])
+    if first is None or second is None:
+        return False
+    for ax0, ay0, ax1, ay1 in _rect_edges(first):
+        for bx0, by0, bx1, by1 in _rect_edges(second):
+            if angle == 90:
+                for edge_a, edge_b in ((ax1, bx0), (ax0, bx1)):
+                    if edge_a == edge_b == x and max(ay0, by0) <= y <= min(ay1, by1):
+                        return True
+            elif angle == 0:
+                for edge_a, edge_b in ((ay1, by0), (ay0, by1)):
+                    if edge_a == edge_b == y and max(ax0, bx0) <= x <= min(ax1, bx1):
+                        return True
+    return False
+
+
+def schema_doc_door_problems(text: str) -> list:
+    """Every way the schema doc text breaks the fixed-position door contract; [] when it holds."""
+    problems = []
+    section = _door_section(text)
+    if not section:
+        return ['no "## Door Fields" section']
+
+    if re.search(r'^\|\s*`along`', text, re.MULTILINE):
+        problems.append('a table row documents the retired `along` field')
+    if ALONG_COLON.search(text):
+        problems.append('an `along:` example or key line is present')
+    if AUTO_ID_WORDING.search(section):
+        problems.append('the door section describes ids as auto-derived or built from a list index')
+
+    for field in DOOR_FIELD_ROWS:
+        if not re.search(rf'^\| `{field}` \|', section, re.MULTILINE):
+            problems.append(f'the door field table has no `{field}` row')
+    id_row = next((ln for ln in section.splitlines() if ln.startswith('| `id` |')), '')
+    if '| yes |' not in id_row or 'Unique across all decks' not in id_row:
+        problems.append('the id row must be required and unique across all decks')
+    position_row = next((ln for ln in section.splitlines() if ln.startswith('| `position` |')), '')
+    if '| yes |' not in position_row or not all(k in position_row for k in ('x', 'y', 'angle')):
+        problems.append('the position row must be required and name x, y and angle')
+    status_line = next((ln for ln in section.splitlines() if ln.startswith('**Door status enum:**')), '')
+    if status_words(status_line) != set(DOOR_STATUSES):
+        problems.append('the door status enum line does not list exactly the five contract statuses')
+    if 'engineering_door_0' not in section:
+        problems.append('the id convention example engineering_door_0 is missing')
+
+    address = [ln for ln in text.splitlines() if 'edit_map_element(' in ln and '_door_' in ln]
+    if not address:
+        problems.append('no edit_map_element example addresses a door by explicit id')
+    if 'Doors are addressed by their explicit `id`' not in text:
+        problems.append('the door-address sentence (explicit id) is missing')
+
+    for phrase in RENDER_REFUSAL_PHRASES:
+        if phrase not in section:
+            problems.append(f'render refusal text is missing: {phrase!r}')
+    for phrase in DOOR_PITFALL_PHRASES:
+        if phrase not in section:
+            problems.append(f'door pitfall is missing: {phrase!r}')
+
+    blocks = EXAMPLE_FENCE.findall(text)
+    if not blocks:
+        problems.append('the doc has no fenced yaml example deckplan')
+    else:
+        try:
+            data = yaml.safe_load(blocks[-1])
+        except yaml.YAMLError as exc:
+            problems.append(f'the example deckplan does not parse: {exc}')
+            data = None
+        if data is not None:
+            issues = check_deckplan_data(data)
+            if issues:
+                problems.append('the example deckplan fails the structural check: ' + ', '.join(_codes(issues)))
+            for deck in (data or {}).get('decks') or []:
+                rooms = {room['id']: room for room in deck.get('rooms') or []}
+                doors = deck.get('doors') or []
+                if not doors:
+                    problems.append('the example deckplan has no door')
+                for door in doors:
+                    if len(door.get('rooms') or []) == 2 and not _on_shared_wall(door, rooms):
+                        problems.append(f"example door {door.get('id')!r} is not on the wall its rooms share")
+    return problems
+
+
+class SchemaDocDoorTests(SimpleTestCase):
+    """The door section of the canonical schema doc says what the system enforces (DOOR-05)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.doc = _read(SCHEMA_DOC)
+
+    def test_real_doc_has_no_problems(self):
+        self.assertEqual(schema_doc_door_problems(self.doc), [])
+
+    def test_mutation_along_line_is_rejected(self):
+        mutated = self.doc.replace('**Door status enum:**', '      along: { room: a, wall: north }\n\n**Door status enum:**', 1)
+        self.assertTrue(any('along' in p for p in schema_doc_door_problems(mutated)))
+
+    def test_mutation_along_table_row_is_rejected(self):
+        mutated = self.doc.replace('| `width` |', '| `along` | mapping | no | relational placement |\n| `width` |', 1)
+        self.assertTrue(any('along' in p for p in schema_doc_door_problems(mutated)))
+
+    def test_mutation_auto_derived_id_wording_is_rejected(self):
+        mutated = self.doc.replace(
+            '**Door status enum:**',
+            'The id is auto-derived from the room and its list index.\n\n**Door status enum:**', 1)
+        self.assertTrue(any('auto-derived' in p for p in schema_doc_door_problems(mutated)))
+
+    def test_mutation_fault_screen_sentence_removed_is_rejected(self):
+        sentence = next(s for s in self.doc.split('. ') if 'Players see only that fixed text' in s)
+        mutated = self.doc.replace(sentence, 'Players see a map')
+        self.assertTrue(any('Players see only that fixed text' in p for p in schema_doc_door_problems(mutated)))
+
+    def test_mutation_pitfalls_removed_is_rejected(self):
+        mutated = re.sub(r'\*\*P(?:8|9|10) .*?(?:\n\n|\Z)', '', self.doc, flags=re.DOTALL)
+        problems = schema_doc_door_problems(mutated)
+        for phrase in DOOR_PITFALL_PHRASES:
+            self.assertTrue(any(phrase in p for p in problems), phrase)
+
+    def test_mutation_example_door_off_its_wall_is_rejected(self):
+        mutated = self.doc.replace('position: { x: 6, y: 1.5, angle: 90 }', 'position: { x: 4, y: 1.5, angle: 90 }')
+        self.assertNotEqual(mutated, self.doc)
+        self.assertTrue(any('share' in p for p in schema_doc_door_problems(mutated)))
+
+    def test_mutation_example_door_without_id_is_rejected(self):
+        mutated = self.doc.replace('      - id: bridge_door_0\n        rooms', '      - rooms')
+        self.assertNotEqual(mutated, self.doc)
+        self.assertTrue(any('structural check' in p for p in schema_doc_door_problems(mutated)))
+
+    def test_empty_text_is_rejected(self):
+        self.assertTrue(schema_doc_door_problems(''))
