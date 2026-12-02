@@ -7,6 +7,7 @@ oracle is core/tests/fixtures/doors/before_snapshots.json, recorded by the real
 TypeScript normalizer (plan 37-02) before it stopped supporting `along`.
 """
 import json
+import math
 from pathlib import Path
 
 import yaml
@@ -15,10 +16,16 @@ from django.test import SimpleTestCase
 from core.door_geometry import (
     DoorGeometryError,
     Seg,
+    circle_room_boundary,
+    exterior_polyline,
     find_all_shared_edges,
     find_shared_edge,
+    merge_collinear_adjacent,
     normal_angle_deg,
+    polyline_length,
+    polyline_point_at,
     resolve_along,
+    room_boundary,
     seg_length,
 )
 
@@ -137,3 +144,110 @@ class ResolveAlongErrorTests(SimpleTestCase):
 
     def test_no_shared_boundary(self):
         self._assert_label({'rooms': ['a', 'far'], 'along': 0.5}, 'door-no-share-label')
+
+
+class AllLegacyAlongDoorsOracleTests(SimpleTestCase):
+    def test_all_117_along_doors_match_snapshot(self):
+        compared = 0
+        slugs_seen = set()
+        for slug in ALL_SLUGS:
+            for _, entry, result in _resolve_snapshot_doors(slug):
+                want = entry['resolved']
+                msg = (f"{slug} deck={entry['deck']} index={entry['index']}: "
+                       f"got ({result.x}, {result.y}) angle {result.angle}, "
+                       f"want ({want['x']}, {want['y']}) angle {want['angle']}")
+                self.assertAlmostEqual(result.x, want['x'], delta=POS_TOL, msg=msg)
+                self.assertAlmostEqual(result.y, want['y'], delta=POS_TOL, msg=msg)
+                self.assertEqual(result.angle, want['angle'], msg)
+                self.assertGreaterEqual(len(result.wall), 1, msg)
+                slugs_seen.add(slug)
+                compared += 1
+        self.assertEqual(compared, 117)
+        self.assertEqual(slugs_seen, {'campaign_ship', 'base_alpha', 'cronus',
+                                      'patrol_gunboat', 'somnus'})
+
+    def test_cronus_exterior_doors_resolve_through_the_polyline_walk(self):
+        wanted = {('deck_b', 'vestibule_1'), ('deck_b', 'vestibule_2'),
+                  ('deck_c', 'ventral_airlock')}
+        found = set()
+        for slug, entry, result in _resolve_snapshot_doors('cronus'):
+            if len(entry['rooms']) == 1:
+                found.add((entry['deck'], entry['rooms'][0]))
+                self.assertGreater(len(result.wall), 1)
+        self.assertTrue(wanted <= found, f'missing exterior doors: {wanted - found}')
+
+
+class ShapeBoundaryTests(SimpleTestCase):
+    def test_circle_boundary_is_a_64_gon(self):
+        segs = circle_room_boundary({'cx': 5, 'cy': 4, 'r': 3})
+        self.assertEqual(len(segs), 64)
+        self.assertEqual(segs[0].a, (5 + 3 * math.cos(0), 4 + 3 * math.sin(0)))
+        a2 = (1 / 64) * math.pi * 2
+        self.assertEqual(segs[0].b, (5 + 3 * math.cos(a2), 4 + 3 * math.sin(a2)))
+        self.assertEqual(room_boundary({'circle': {'cx': 5, 'cy': 4, 'r': 3}}), segs)
+
+    def test_circle_exterior_polyline_closes_the_loop(self):
+        pts = exterior_polyline({'circle': {'cx': 0, 'cy': 0, 'r': 2}})
+        self.assertEqual(len(pts), 65)
+        self.assertAlmostEqual(pts[0][0], pts[-1][0], places=9)
+        self.assertAlmostEqual(pts[0][1], pts[-1][1], places=9)
+
+    def test_polygon_with_hole_shares_an_edge_on_the_hole_boundary(self):
+        outer = {'id': 'outer', 'polygon': [[0, 0], [10, 0], [10, 10], [0, 10]],
+                 'holes': [[[3, 3], [7, 3], [7, 7], [3, 7]]]}
+        inner = _rect_room('inner', (3, 3, 4, 4))
+        runs = find_all_shared_edges(outer, inner)
+        self.assertEqual(len(runs), 4)
+        for run in runs:
+            self.assertAlmostEqual(seg_length(run), 4.0, places=9)
+        door = resolve_along({'rooms': ['outer', 'inner'], 'along': 0.5}, {
+            'outer': outer, 'inner': inner}, 'hole-door')
+        self.assertIn((door.x, door.y), [(5.0, 3.0), (7.0, 5.0), (5.0, 7.0), (3.0, 5.0)])
+
+    def test_polygon_room_never_falls_through_to_rects(self):
+        poly_room = {'id': 'p', 'polygon': [[0, 0], [4, 0], [4, 4], [0, 4]],
+                     'rects': [{'x': 20, 'y': 20, 'w': 2, 'h': 2}]}
+        other = _rect_room('r', (20, 22, 2, 2))
+        self.assertEqual(find_all_shared_edges(poly_room, other), [])
+        self.assertEqual(len(room_boundary(poly_room)), 4)
+
+    def test_rect_exterior_walk_and_arc_length(self):
+        pts = exterior_polyline(_rect_room('r', (0, 0, 2, 2)))
+        self.assertEqual(len(pts), 9)
+        self.assertAlmostEqual(polyline_length(pts), 8.0, places=9)
+        at = polyline_point_at(pts, 0.5)
+        self.assertEqual(at[0], (2, 2))
+        self.assertEqual(normal_angle_deg(at[1]), 90)
+        at = polyline_point_at(pts, 0.125)
+        self.assertEqual(at[0], (1, 0))
+        self.assertEqual(normal_angle_deg(at[1]), 0)
+
+    def test_polyline_point_at_clamps_past_the_end(self):
+        pts = [(0, 0), (1, 0)]
+        at = polyline_point_at(pts, 1.5)
+        self.assertEqual(at[0], (1, 0))
+        self.assertIsNone(polyline_point_at([(0, 0)], 0.5))
+
+    def test_exterior_door_resolves_on_rect_room(self):
+        rooms = {'r': _rect_room('r', (0, 0, 2, 2))}
+        res = resolve_along({'rooms': ['r'], 'along': 0.5}, rooms, 'ext')
+        self.assertEqual((res.x, res.y, res.angle), (2, 2, 90))
+        self.assertEqual(len(res.wall), 8)
+
+    def test_exterior_door_without_boundary_raises_with_label(self):
+        for room in ({'id': 'empty'}, {'id': 'empty', 'rects': []}):
+            with self.assertRaises(DoorGeometryError) as ctx:
+                resolve_along({'rooms': ['empty'], 'along': 0.5}, {'empty': room}, 'no-boundary-label')
+            self.assertIn('no-boundary-label', str(ctx.exception))
+
+
+class MergeNegativeZeroTests(SimpleTestCase):
+    def test_runs_only_merge_when_negative_zero_is_normalised(self):
+        # The second segment points up, so its normalised direction is (-0.0, 1.0).
+        # JavaScript prints -0 as 0.00000000; without the same normalisation the
+        # two collinear runs would fall into separate groups and never join.
+        down = Seg((2.0, 0.0), (2.0, 1.0))
+        up = Seg((2.0, 2.0), (2.0, 1.0))
+        merged = merge_collinear_adjacent([down, up])
+        self.assertEqual(len(merged), 1)
+        self.assertAlmostEqual(seg_length(merged[0]), 2.0, places=9)
