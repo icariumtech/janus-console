@@ -7,7 +7,7 @@
  * janus_type, accent, door_type, rooms, deck_id, room_id, edge_style, edge_angle.
  */
 import { COLORS, CONNECTION_STYLES } from '../encounter/renderer/mapColors';
-import type { DoorStatusState, RoomVisibilityState } from '../../../types/encounterMap';
+import type { DoorStatus, DoorStatusState, RoomVisibilityState } from '../../../types/encounterMap';
 
 export interface HoloExtras {
   janus_type?: string;
@@ -43,7 +43,8 @@ const ACCENT_COLORS: Record<string, string> = {
   room: '#7aa5a5',
 };
 
-const DOOR_ALERT_STATUSES = new Set(['LOCKED', 'SEALED', 'DAMAGED', 'BROKEN']);
+/** Door statuses drawn in the hazard colour: a subset of DOOR_STATUSES (D-05, D-07). */
+export const DOOR_ALERT_STATUSES: ReadonlySet<DoorStatus> = new Set<DoorStatus>(['LOCKED', 'SEALED', 'DAMAGED']);
 
 /** Style for a node, or null when the node is not drawn (unknown type). */
 export function styleFor(extras: HoloExtras, doorStatus: DoorStatusState = {}): HoloStyle | null {
