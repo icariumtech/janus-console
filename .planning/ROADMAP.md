@@ -104,7 +104,7 @@ Phase details below are for the current milestone (v4.0). Earlier milestones are
   3. Running `svg_to_map.py` on an Inkscape SVG produces doors that all have explicit ids and fixed positions
   4. A door status, including BROKEN, is accepted or rejected the same way by the server, the app, the MCP tools and the Blender export, because they share one status list
   5. The schema docs and janus-skills skill instructions describe only fixed-position doors; nothing tells an author to use `along`
-**Plans:** 13/13 plans executed
+**Plans:** 13/14 plans executed
 
 Plans:
 **Wave 1**
@@ -137,6 +137,9 @@ Plans:
 
 **Wave 9** *(blocked on Wave 8 completion)*
 - [x] 37-12-PLAN.md — Full gate, cronus and demeter glb rebuild, visual check
+
+**Gap closure** *(UAT G-37-6; no dependencies on open work)*
+- [ ] 37-14-PLAN.md — Gap closure G-37-6: DATA_DIRECTORY_GUIDE.md door section and checklist, and root CONTEXT.md door glossary, teach only fixed-position doors with explicit ids
 
 **Reuses**: `doorNormalizer.ts` (becomes a validator that rejects `along`), the surgical text-patch builders in `deckplanYamlEdits.ts`, the door emission in `svg_to_map.py`, the existing door-status handling in `data_loader`, the MCP tools and the app.
 **Notes**: Pin explicit `id:` on every door as its own step before converting any `along` door. Without it, ids derive from list position (`a__b__index`) and door status is keyed by them, so a conversion would silently move state. Convert with before/after snapshots of `{x, y, width, rooms}` per door and count implicit 0.5 doors too. Relative doors today: cronus 82 of 92, campaign ship 12, somnus 14, patrol_gunboat 6, base_alpha 3. Keep the conversion re-runnable, because the live data directory on icarium is a separate copy (see Backlog 999.1). The door-status list needs one decision: BROKEN valid everywhere (research leans this way) or removed everywhere.
