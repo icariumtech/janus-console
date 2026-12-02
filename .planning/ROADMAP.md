@@ -309,3 +309,19 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 **Deferred at:** 2026-11-16 during /gsd-verify-work 35 session completion
 **Follow-ups:**
 - [ ] Test 8: later follow-up — apply D-20 level swap (lower_deck level 1, main_deck level 2) to live /opt/stacks/janus/data/campaign/ship/deckplan.yaml on icarium (root-only file); D-19 Demeter rename n/a on live (no ships/ dir) (deferred 2026-11-16)
+
+### Phase 999.2: Follow-up — Phase 37 deferred UAT follow-up: Test 7 (BACKLOG)
+
+**Goal:** Resolve the UAT checkpoint deferred during Phase 37 verification
+**Source phase:** 37
+**Deferred at:** 2026-12-02 during /gsd-verify-work 37 session completion
+**Follow-ups:**
+- [ ] Test 7: icarium rollout by an operator following docs/runbooks/convert-doors.md (backup, deploy, --dry-run, stop app+mcp, convert, --check, restart; door state keys migrate) — Lets deffer Test 7 and 8 to a new phase.  These are hard to test until I have the new skills deployed (deferred 2026-12-02)
+
+### Phase 999.3: Follow-up — Phase 37 deferred UAT follow-up: Test 8 (BACKLOG)
+
+**Goal:** Resolve the UAT checkpoint deferred during Phase 37 verification
+**Source phase:** 37
+**Deferred at:** 2026-12-02 during /gsd-verify-work 37 session completion
+**Follow-ups:**
+- [ ] Test 8: publish janus-skills commit 8550e29 and merge the console branch; schema sync refreshes janus-skills/resources/schema-encounters.md (no along) — Lets deffer Test 7 and 8 to a new phase.  These are hard to test until I have the new skills deployed (deferred 2026-12-02)
