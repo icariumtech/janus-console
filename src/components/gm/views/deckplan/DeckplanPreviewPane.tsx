@@ -21,6 +21,9 @@ import { parseYamlSafe, deckToMapData, shaftReportFromDoc } from './useDeckplanM
 import { DeckSelector, type DeckSelectorDeck } from './DeckSelector';
 import { ShaftWarningStrip } from './ShaftWarningStrip';
 import { shaftWarningRows, type ShaftWarningRow } from './shaftWarnings';
+import { DoorWarningStrip } from './DoorWarningStrip';
+import { doorWarningRows, type DoorWarningRow } from './doorWarnings';
+import { validateDoorStructure } from '@/components/domain/encounter/doors/doorValidator';
 import type { GridEncounterMapData } from '@/types/encounterMap';
 
 const FONT_FAMILY = "'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace";
@@ -74,6 +77,19 @@ function resolveSelectedDeckId(
   return decks[0].id;
 }
 
+/**
+ * The map data of one deck, marked `door_structure_fault` when ANY deck of the document has a
+ * structural door fault, so the preview refuses the whole deckplan like the console does (D-08).
+ * Null stays null; with no fault the map data is returned unchanged (no key at all).
+ */
+function withDoorFault(
+  mapData: GridEncounterMapData | null,
+  parsed: Parameters<typeof deckToMapData>[0],
+): GridEncounterMapData | null {
+  if (!mapData || !parsed) return mapData;
+  return validateDoorStructure(parsed.decks).length > 0 ? { ...mapData, door_structure_fault: true } : mapData;
+}
+
 export function DeckplanPreviewPane({
   yamlText,
   selectedDeckId,
@@ -94,6 +110,8 @@ export function DeckplanPreviewPane({
   const [parseError, setParseError] = useState(false);
   // Shaft problems of the whole location from the last good parse (D-15 item 3)
   const [shaftRows, setShaftRows] = useState<ShaftWarningRow[]>([]);
+  // Door problems of the whole deckplan from the last good parse (D-10, D-11)
+  const [doorRows, setDoorRows] = useState<DoorWarningRow[]>([]);
 
   // Debounce ref for YAML re-parse
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -125,14 +143,14 @@ export function DeckplanPreviewPane({
       if (typeof d.name === 'string' && d.name !== '') deckNames[d.id] = d.name;
     }
     setShaftRows(shaftWarningRows(shaftReportFromDoc(parsed).issues, deckNames));
+    setDoorRows(doorWarningRows(parsed, deckNames));
 
     if (resolvedId) {
       // If the resolved id differs from current, notify parent
       if (resolvedId !== currentDeckId) {
         onDeckSelect(resolvedId);
       }
-      const md = deckToMapData(parsed, resolvedId);
-      setMapData(md);
+      setMapData(withDoorFault(deckToMapData(parsed, resolvedId), parsed));
     } else {
       setMapData(null);
     }
@@ -152,8 +170,8 @@ export function DeckplanPreviewPane({
   // When selectedDeckId changes (user clicked a tab), update map data immediately
   useEffect(() => {
     if (!lastGoodParsedRef.current || !selectedDeckId) return;
-    const md = deckToMapData(lastGoodParsedRef.current, selectedDeckId);
-    setMapData(md);
+    const parsed = lastGoodParsedRef.current;
+    setMapData(withDoorFault(deckToMapData(parsed, selectedDeckId), parsed));
   }, [selectedDeckId]);
 
   // Empty state: show only if we have never successfully parsed this file
@@ -201,6 +219,9 @@ export function DeckplanPreviewPane({
 
       {/* Shaft problems of the whole location; a sibling placed before the map so the map never remounts */}
       <ShaftWarningStrip rows={shaftRows} />
+
+      {/* Door problems of the whole deckplan, after the shaft strip; also a sibling before the map */}
+      <DoorWarningStrip rows={doorRows} />
 
       {/* Map preview or empty state */}
       <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
