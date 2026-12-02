@@ -13,7 +13,7 @@ A bounded floor area defined by one or more rectangles, a circle, or a freeform 
 _Avoid_: area, region, zone
 
 **Door**:
-A passage between two **Rooms**, or between one **Room** and the exterior, carrying position, angle, width, and two room references (second null for exterior).
+A passage between two **Rooms**, or between one **Room** and the exterior, carrying an explicit, ship-unique `id`, a fixed position and angle, width, and two room references (second null for exterior).
 _Avoid_: passage, opening, portal
 
 **Hull**:
@@ -54,7 +54,7 @@ _Avoid_: fade-in, animation (too generic)
 ## Example dialogue
 
 > **Dev**: "Where does a door's `(x, y, angle)` get set?"
-> **Domain**: "Not in YAML directly — YAML says which two **Rooms** it connects and how far along their shared boundary (`along: 0..1`). A loader normalizes to the canonical `{x, y, angle, width, roomA, roomB}` that `roomGeometry` and `mapView` consume."
+> **Domain**: "In the YAML, directly. Each door entry stores an explicit, ship-unique `id`, the two **Rooms** it connects, and a fixed `position: {x, y, angle}`; `along` placement is refused on save and on load. A loader checks that position against the **Rooms**' geometry and normalizes the entry to the canonical `{id, x, y, angle, width, roomA, roomB}` that `roomGeometry` and `mapView` consume."
 
 > **Dev**: "What does the renderer hold?"
 > **Domain**: "One **Map view**, built with a **Projection**. Every door, room, wall, hull, and POI position goes through it — that's why switching to isometric is a one-line projection swap."
