@@ -1,0 +1,132 @@
+{
+ "version": 1,
+ "generated_with": {
+  "tool": "tools/door_snapshot.mjs record",
+  "normalizer": "pre-phase-37 doorNormalizer.ts (supports along)"
+ },
+ "slugs": {
+  "base_alpha": {
+   "source": "data/galaxy/kepler-442/kepler-442b/base_alpha/deckplan.yaml",
+   "doors": [
+    {
+     "deck": "main",
+     "index": 0,
+     "authored_id": "command_center_door_0",
+     "derived_id": "command_center_door_0",
+     "form": "along",
+     "rooms": [
+      "command_center",
+      "main_corridor"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "command_center_door_0",
+      "x": 6,
+      "y": 1.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "command_center",
+      "roomB": "main_corridor",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main",
+     "index": 1,
+     "authored_id": "command_center_door_1",
+     "derived_id": "command_center_door_1",
+     "form": "position",
+     "rooms": [
+      "command_center"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "command_center_door_1",
+      "x": 2.5,
+      "y": 4,
+      "angle": 0,
+      "width": 1,
+      "roomA": "command_center",
+      "roomB": null,
+      "type": "standard",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "main",
+     "index": 2,
+     "authored_id": "mining_control_door_0",
+     "derived_id": "mining_control_door_0",
+     "form": "along",
+     "rooms": [
+      "mining_control",
+      "main_corridor"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "mining_control_door_0",
+      "x": 14,
+      "y": 1.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "mining_control",
+      "roomB": "main_corridor",
+      "type": "blast_door",
+      "status": "CLOSED"
+     },
+     "error": null
+    },
+    {
+     "deck": "main",
+     "index": 3,
+     "authored_id": "equipment_bay_door_0",
+     "derived_id": "equipment_bay_door_0",
+     "form": "along",
+     "rooms": [
+      "equipment_bay",
+      "main_corridor"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "equipment_bay_door_0",
+      "x": 9.5,
+      "y": 7,
+      "angle": 0,
+      "width": 1,
+      "roomA": "equipment_bay",
+      "roomB": "main_corridor",
+      "type": "standard",
+      "status": "OPEN"
+     },
+     "error": null
+    },
+    {
+     "deck": "main",
+     "index": 4,
+     "authored_id": "med_station_door_0",
+     "derived_id": "med_station_door_0",
+     "form": "position",
+     "rooms": [
+      "med_station"
+     ],
+     "authored_width": null,
+     "resolved": {
+      "id": "med_station_door_0",
+      "x": 14,
+      "y": 6.5,
+      "angle": 90,
+      "width": 1,
+      "roomA": "med_station",
+      "roomB": null,
+      "type": "standard",
+      "status": "CLOSED"
+     },
+     "error": null
+    }
+   ]
+  }
+ }
+}
