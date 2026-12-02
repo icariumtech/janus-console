@@ -1,14 +1,19 @@
 #!/usr/bin/env node
 /**
- * deckplan_to_json.mjs <ship-slug> [out.json]
+ * deckplan_to_json.mjs <ship-slug> [--src PATH] [out.json]
  *
- * Reads data/ships/<slug>/deckplan.yaml on the WSL side (Blender's Python has
- * no PyYAML) and writes a flat JSON scene description for deckplan_to_blend.py, plus the ship's
- * build settings from data/ships/<slug>/model.yaml (as `overrides`). First step of `ship.sh build`.
+ * Reads data/ships/<slug>/deckplan.yaml (or the file given with --src) on the WSL side
+ * (Blender's Python has no PyYAML) and writes a flat JSON scene description for
+ * deckplan_to_blend.py, plus the ship's build settings from data/ships/<slug>/model.yaml
+ * (as `overrides`). First step of `ship.sh build`.
  *
- * Doors and hulls go through the app's own normalizers (loaded with Vite's SSR
- * module loader), so door positions/angles/ids match the 2D encounter map
- * exactly, including `along`, exterior doors and B-pos overrides.
+ * Doors are fixed-position doors with explicit ids only. Structural door errors
+ * (see doorValidator.ts) fail the export the same way they fail a save: each one is
+ * printed on stderr as `ERROR door <name> ...`, the script exits 1 and writes no output.
+ * Doors are placed by the same lenient normalizer as the 2D map (normalizeDoorsLenient),
+ * so a door the map would not draw (off its wall, or the later of two overlapping
+ * doors) is a warning and is not built. Hulls go through the app's hull normalizer.
+ * Both are loaded with Vite's SSR module loader.
  *
  * Default output: tools/blender/out/<slug>.json (gitignored).
  */
@@ -21,17 +26,24 @@ import { createServer } from 'vite';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../..');
 
-const slug = process.argv[2];
-if (!slug) {
-  console.error('usage: deckplan_to_json.mjs <ship-slug> [out.json]');
+const args = process.argv.slice(2);
+let srcArg = null;
+const srcAt = args.indexOf('--src');
+if (srcAt !== -1) {
+  srcArg = args[srcAt + 1];
+  args.splice(srcAt, srcArg === undefined ? 1 : 2);
+}
+const slug = args[0];
+if (!slug || (srcAt !== -1 && !srcArg)) {
+  console.error('usage: deckplan_to_json.mjs <ship-slug> [--src PATH] [out.json]');
   process.exit(2);
 }
-const src = resolve(REPO, 'data/ships', slug, 'deckplan.yaml');
+const src = srcArg ? resolve(REPO, srcArg) : resolve(REPO, 'data/ships', slug, 'deckplan.yaml');
 if (!existsSync(src)) {
   console.error(`no deckplan at ${src}`);
   process.exit(1);
 }
-const out = resolve(process.argv[3] ?? resolve(HERE, 'out', `${slug}.json`));
+const out = resolve(args[1] ?? resolve(HERE, 'out', `${slug}.json`));
 const overrides = resolve(REPO, 'data/ships', slug, 'model.yaml');
 
 const vite = await createServer({
@@ -44,11 +56,20 @@ const vite = await createServer({
 });
 
 try {
-  const { normalizeDoor } = await vite.ssrLoadModule('/src/components/domain/encounter/doors/doorNormalizer.ts');
+  const { normalizeDoorsLenient } = await vite.ssrLoadModule('/src/components/domain/encounter/doors/doorNormalizer.ts');
+  const { validateDoorStructure } = await vite.ssrLoadModule('/src/components/domain/encounter/doors/doorValidator.ts');
   const { normalizeHull } = await vite.ssrLoadModule('/src/components/domain/encounter/hull/hullNormalizer.ts');
 
   const plan = parse(readFileSync(src, 'utf8'));
   const warnings = [];
+
+  // Structural door errors refuse the export, exactly as they refuse a save (D-08).
+  const issues = validateDoorStructure(plan.decks);
+  if (issues.length > 0) {
+    issues.forEach((issue) => console.error(`ERROR ${issue.message}`));
+    await vite.close();
+    process.exit(1);
+  }
 
   const decks = [...plan.decks]
     .sort((a, b) => a.level - b.level)
@@ -72,16 +93,14 @@ try {
         return room;
       }).filter(Boolean);
 
-      // Normalize each door on its own so one bad entry doesn't drop the deck.
-      const doors = [];
-      (deck.doors ?? []).forEach((d, i) => {
-        try {
-          const n = normalizeDoor(d, deck.rooms, i);
-          doors.push({ id: n.id, x: n.x, y: n.y, angle: n.angle, width: n.width,
-            rooms: [n.roomA, n.roomB].filter(Boolean), type: n.type, status: n.status });
-        } catch (e) {
-          warnings.push(`${deck.id} door #${i} ${JSON.stringify(d.rooms)}: ${e.message}`);
-        }
+      // The renderer's own lenient rule: a door it would not draw is a warning, not built (D-11).
+      const placed = normalizeDoorsLenient(deck.doors ?? [], deck.rooms);
+      const doors = placed.doors.map((n) => ({
+        id: n.id, x: n.x, y: n.y, angle: n.angle, width: n.width,
+        rooms: [n.roomA, n.roomB].filter(Boolean), type: n.type, status: n.status,
+      }));
+      placed.dropped.forEach((d) => {
+        warnings.push(`${deck.id} door #${d.index} ${JSON.stringify(deck.doors[d.index]?.rooms)}: ${d.message}`);
       });
 
       const hull = deck.hull ? normalizeHull(deck.hull) : null;
@@ -107,7 +126,7 @@ try {
   const scene = {
     slug,
     name: plan.name ?? slug,
-    source: `data/ships/${slug}/deckplan.yaml`,
+    source: srcArg ?? `data/ships/${slug}/deckplan.yaml`,
     default_view: plan.default_view ?? null,
     bounds,
     hull: shared,
