@@ -397,8 +397,9 @@ class StateMigrationCommandTests(DataDirTestCase):
             return real_write(path, text)
 
         with mock.patch('core.views.gm_data_files.safe_write_yaml', side_effect=flaky_write):
-            with self.assertRaises((CommandError, OSError)):
+            with self.assertRaises(CommandError) as raised:
                 self.run_command()
+        self.assertIn('run the command again', str(raised.exception))
 
         self.assertEqual(self.door_status(), {self.CRONUS_NEW_ID: 'LOCKED', 'broken_one': 'DAMAGED'})
         self.assertNotIn(b'along', self.read(CRONUS))
@@ -415,3 +416,136 @@ class StateMigrationCommandTests(DataDirTestCase):
 def gm_data_files_writer():
     from core.views import gm_data_files
     return gm_data_files.safe_write_yaml
+
+
+class FailureOrderingTests(DataDirTestCase):
+    """Task 3: any error aborts before a single file or state key is written."""
+
+    BAD = 'ships/bad/deckplan.yaml'
+
+    def bad_text(self):
+        # A door with both along and position: the engine refuses it rather than guess.
+        return fixture_text('base_alpha').replace(
+            'position: {x: 2.5, y: 4, angle: 0}', 'along: 0.5, position: {x: 2.5, y: 4, angle: 0}'
+        )
+
+    def test_a_second_file_with_errors_writes_no_file_and_changes_no_state_key(self):
+        self.put(CRONUS, fixture_text('cronus'))
+        self.put(self.BAD, self.bad_text())
+        active_view_store.update_state(encounter_door_status={'muthur__corridor_a__0': 'BROKEN'})
+        state_before = active_view_store._STATE_PATH.read_bytes()
+        cronus_before, bad_before = self.read(CRONUS), self.read(self.BAD)
+
+        with self.assertRaises(CommandError) as raised:
+            self.run_command()
+
+        self.assertIn(self.BAD, str(raised.exception))
+        self.assertEqual(self.read(CRONUS), cronus_before)
+        self.assertEqual(self.read(self.BAD), bad_before)
+        self.assertEqual(active_view_store._STATE_PATH.read_bytes(), state_before)
+        self.assertEqual(active_view_store.get_state()['encounter_door_status'], {'muthur__corridor_a__0': 'BROKEN'})
+
+    def test_every_error_of_every_file_is_listed(self):
+        self.put('ships/bad_one/deckplan.yaml', self.bad_text())
+        self.put('ships/bad_two/deckplan.yaml', self.bad_text())
+
+        with self.assertRaises(CommandError) as raised:
+            self.run_command()
+
+        self.assertIn('ships/bad_one/deckplan.yaml', str(raised.exception))
+        self.assertIn('ships/bad_two/deckplan.yaml', str(raised.exception))
+
+    def test_a_non_utf8_file_aborts_before_any_write(self):
+        self.put(CRONUS, fixture_text('cronus'))
+        path = self.data_dir / self.BAD
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b'decks: \xff\xfe\n')
+        cronus_before = self.read(CRONUS)
+
+        with self.assertRaises(CommandError) as raised:
+            self.run_command()
+
+        self.assertIn(self.BAD, str(raised.exception))
+        self.assertEqual(self.read(CRONUS), cronus_before)
+
+    def test_an_unreadable_file_aborts_before_any_write(self):
+        self.put(CRONUS, fixture_text('cronus'))
+        locked = self.put(self.BAD, fixture_text('base_alpha'))
+        cronus_before = self.read(CRONUS)
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o644)
+        if os.access(locked, os.R_OK):
+            self.skipTest('file permissions are not enforced for this user')
+
+        with self.assertRaises(CommandError) as raised:
+            self.run_command()
+
+        self.assertIn(self.BAD, str(raised.exception))
+        self.assertEqual(self.read(CRONUS), cronus_before)
+
+    def test_a_failed_atomic_replace_leaves_the_original_file_and_no_temp_file(self):
+        self.put(CRONUS, fixture_text('cronus'))
+        before = self.read(CRONUS)
+
+        with mock.patch('core.views.gm_data_files.os.replace', side_effect=OSError('boom')):
+            with self.assertRaises(CommandError):
+                self.run_command()
+
+        self.assertEqual(self.read(CRONUS), before)
+        self.assertEqual(sorted(path.name for path in (self.data_dir / 'ships' / 'cronus').iterdir()), ['deckplan.yaml'])
+
+    def test_a_door_structure_refusal_from_the_writer_is_a_command_error(self):
+        from core.door_contract import DoorStructureError
+
+        self.put(CRONUS, fixture_text('cronus'))
+
+        with mock.patch('core.views.gm_data_files.safe_write_yaml', side_effect=DoorStructureError(['refused'])):
+            with self.assertRaises(CommandError) as raised:
+                self.run_command()
+
+        self.assertIn('refused', str(raised.exception))
+
+
+class CheckExitAndSummaryTests(DataDirTestCase):
+    def test_check_fails_before_a_full_conversion_and_passes_after_it(self):
+        self.put(CRONUS, fixture_text('cronus'))
+        self.put(DEMETER, fixture_text('demeter'))
+
+        with self.assertRaises(CommandError):
+            self.run_command('--check')
+
+        self.run_command()
+        output = self.run_command('--check')
+
+        self.assertEqual(self.total_counts(output)['changed'], 0)
+
+    def test_the_last_line_says_changed_then_unchanged(self):
+        self.put(CRONUS, fixture_text('cronus'))
+
+        first = self.run_command().strip().splitlines()[-1]
+        second = self.run_command().strip().splitlines()[-1]
+
+        self.assertTrue(first.startswith('RESULT:') and 'changed' in first and 'unchanged' not in first, first)
+        self.assertTrue(second.startswith('RESULT:') and 'unchanged' in second, second)
+
+    def test_a_rerun_after_an_interruption_reports_the_finished_files_as_unchanged(self):
+        self.put(CRONUS, fixture_text('cronus'))
+        self.put(DEMETER, fixture_text('demeter'))
+        real_write = gm_data_files_writer()
+        calls = []
+
+        def flaky_write(path, text):
+            calls.append(path)
+            if len(calls) == 2:
+                raise OSError('disk full')
+            return real_write(path, text)
+
+        with mock.patch('core.views.gm_data_files.safe_write_yaml', side_effect=flaky_write):
+            with self.assertRaises(CommandError):
+                self.run_command()
+
+        output = self.run_command()
+
+        self.assertRegex(output, rf'{re.escape(CRONUS)}: .*\(unchanged\)')
+        self.assertNotRegex(output, rf'{re.escape(DEMETER)}: .*\(unchanged\)')
+        self.run_command('--check')
