@@ -17,7 +17,7 @@
 
 - [ ] **DOOR-01**: Every door in every shipped deckplan has an explicit `id` and a fixed `position`; no `along` doors remain, and existing door states (LOCKED, DAMAGED, …) still apply to the same doors after conversion
 - [ ] **DOOR-02**: A deckplan containing an `along` door is rejected with a message naming the door, wherever it is loaded or saved (editor, loader, MCP)
-- [ ] **DOOR-03**: The Inkscape converter (`svg_to_map.py`) emits fixed-position doors with explicit ids
+- [x] **DOOR-03**: The Inkscape converter (`svg_to_map.py`) emits fixed-position doors with explicit ids
 - [ ] **DOOR-04**: Server, app, MCP tools and the Blender export share one door-status list (BROKEN either valid everywhere or nowhere)
 - [ ] **DOOR-05**: Schema docs and janus-skills skill instructions describe only fixed-position doors
 
@@ -109,7 +109,7 @@
 |-------------|-------|--------|
 | DOOR-01 | Phase 37 | Pending |
 | DOOR-02 | Phase 37 | Pending |
-| DOOR-03 | Phase 37 | Pending |
+| DOOR-03 | Phase 37 | Complete |
 | DOOR-04 | Phase 37 | Pending |
 | DOOR-05 | Phase 37 | Pending |
 | GEN-01 | Phase 38 | Pending |
