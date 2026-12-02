@@ -13,6 +13,8 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
+import yaml
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import svg_to_map
@@ -424,6 +426,79 @@ class DetailsTests(unittest.TestCase):
 
         circle_entry = next(e for e in entries if "circle:" in e)
         self.assertNotIn("points:", circle_entry)
+
+
+def _convert_text(svg: str, detect_doors: bool = True) -> str:
+    """Run convert() on ``svg`` and return the written deckplan.yaml text."""
+    with tempfile.TemporaryDirectory() as tmp:
+        svg_path = os.path.join(tmp, "fixture.svg")
+        with open(svg_path, "w") as f:
+            f.write(svg)
+        out_dir = os.path.join(tmp, "out")
+        with contextlib.redirect_stdout(io.StringIO()):
+            svg_to_map.convert(
+                svg_path, out_dir, "main_deck", "Fixture", "ship", 30, 1, detect_doors
+            )
+        with open(os.path.join(out_dir, "deckplan.yaml")) as f:
+            return f.read()
+
+
+def _all_doors(text: str) -> list:
+    data = yaml.safe_load(text)
+    return [d for deck in data["decks"] for d in (deck.get("doors") or [])]
+
+
+# Two 4x3-cell rooms (30 px per cell) sharing exactly the vertical edge x=4.
+TWO_ROOMS = _svg(
+    """
+  <g inkscape:label="Rooms">
+    <path inkscape:label="Alpha" d="M 0,0 L 120,0 L 120,90 L 0,90 Z"/>
+    <path inkscape:label="Beta" d="M 120,0 L 240,0 L 240,90 L 120,90 Z"/>
+  </g>
+"""
+)
+
+
+class DoorEmissionTests(unittest.TestCase):
+    def test_single_shared_edge_emits_id_and_fixed_position(self):
+        text = _convert_text(TWO_ROOMS)
+        doors = _all_doors(text)
+        self.assertEqual(len(doors), 1)
+        door = doors[0]
+        self.assertEqual(
+            set(door), {"id", "rooms", "position", "type", "status"}
+        )
+        self.assertEqual(door["id"], "alpha_door_0")
+        self.assertEqual(door["rooms"], ["alpha", "beta"])
+        self.assertEqual(door["position"], {"x": 4, "y": 1.5, "angle": 90})
+        self.assertEqual(door["type"], "standard")
+        self.assertEqual(door["status"], "CLOSED")
+
+    def test_written_text_has_no_along_key(self):
+        self.assertNotIn("along", _convert_text(TWO_ROOMS))
+
+    def test_horizontal_shared_edge_angle_is_zero(self):
+        svg = _svg(
+            """
+  <g inkscape:label="Rooms">
+    <path inkscape:label="Top" d="M 0,0 L 120,0 L 120,90 L 0,90 Z"/>
+    <path inkscape:label="Bottom" d="M 0,90 L 120,90 L 120,180 L 0,180 Z"/>
+  </g>
+"""
+        )
+        door = _all_doors(_convert_text(svg))[0]
+        self.assertEqual(door["position"], {"x": 2, "y": 3, "angle": 0})
+
+    def test_door_geometry_module_is_django_free(self):
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(repo_root, "core", "door_geometry.py")) as f:
+            source = f.read()
+        imports = [
+            ln for ln in source.splitlines()
+            if ln.startswith(("import ", "from "))
+        ]
+        self.assertTrue(imports)
+        self.assertFalse([ln for ln in imports if "django" in ln.lower()])
 
 
 if __name__ == "__main__":
