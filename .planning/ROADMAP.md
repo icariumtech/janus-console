@@ -104,7 +104,7 @@ Phase details below are for the current milestone (v4.0). Earlier milestones are
   3. Running `svg_to_map.py` on an Inkscape SVG produces doors that all have explicit ids and fixed positions
   4. A door status, including BROKEN, is accepted or rejected the same way by the server, the app, the MCP tools and the Blender export, because they share one status list
   5. The schema docs and janus-skills skill instructions describe only fixed-position doors; nothing tells an author to use `along`
-**Plans:** 2/13 plans executed
+**Plans:** 3/13 plans executed
 
 Plans:
 **Wave 1**
@@ -112,7 +112,7 @@ Plans:
 - [x] 37-02-PLAN.md — TypeScript oracle snapshot of every door and frozen legacy deckplan fixtures
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 37-03-PLAN.md — Python port of the along-door geometry plus the D-16 snap rule, checked against the oracle
+- [x] 37-03-PLAN.md — Python port of the along-door geometry plus the D-16 snap rule, checked against the oracle
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 37-04-PLAN.md — Surgical text-patch engine: pin ids, convert along to position, BROKEN to DAMAGED, verification
@@ -285,7 +285,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 21–28.1 (see v2.0 archive) | v2.0 | 36/36 + ad-hoc 26 | ✓ Complete | 2026-06-12 |
 | 29, 31–36 (see v3.0 archive) | v3.0 | 52/52 | ✓ Complete | 2026-12-01 |
 | 30. AI Map Editing MCP Tools | (ad-interim) | 3/3 | ✓ Complete | 2026-06-06 |
-| 37. Fixed-Position Doors | v4.0 | 2/13 | In Progress | - |
+| 37. Fixed-Position Doors | v4.0 | 3/13 | In Progress | - |
 | 38. Scene Contract and 3D Generation | v4.0 | 0/TBD | Not started | - |
 | 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 0/TBD | Not started | - |
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 0/TBD | Not started | - |

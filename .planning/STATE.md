@@ -6,15 +6,15 @@ current_phase: 37
 current_phase_name: Fixed-Position Doors
 status: executing
 stopped_at: Completed 37-01-PLAN.md
-last_updated: "2026-12-02T16:25:21.962Z"
+last_updated: "2026-12-02T16:30:12.483Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 37 execution started
-state_head: ffe4904f851294397c62454ed032ac0489a4f8a6
+state_head: 48473b3c6311aff86704886e169b125b1e85b098
 progress:
   total_phases: 11
   completed_phases: 0
   total_plans: 13
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 37 (Fixed-Position Doors) — EXECUTING
-Plan: 3 of 13
+Plan: 4 of 13
 Status: Ready to execute
 Last activity: 2026-12-02 — Phase 37 execution started
 
@@ -139,9 +139,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-02T16:25:21.926Z
-Stopped at: Completed 37-02-PLAN.md
-Next step: /gsd-execute-phase 37 (plan 37-03)
+Last session: 2026-12-02T16:30:12.446Z
+Stopped at: Completed 37-03-PLAN.md
+Next step: /gsd-execute-phase 37 (plan 37-04)
 
 ## Performance Metrics
 
@@ -203,6 +203,7 @@ Next step: /gsd-execute-phase 37 (plan 37-03)
 | Phase 36 P18 | 12 min | 3 tasks | 3 files |
 | Phase 37 P01 | 25 min | 2 tasks | 8 files |
 | Phase 37 P02 | 12 min | 2 tasks | 8 files |
+| Phase 37 P03 | 15 min | 3 tasks | 2 files |
 
 ## Operator Next Steps
 
@@ -278,6 +279,7 @@ Next step: /gsd-execute-phase 37 (plan 37-03)
 - [Phase 37]: door_structure_fault marker is set before logging in load_deckplan so a log or stat failure cannot leave a faulty deckplan unmarked
 - [Phase 37]: Door position validity is numeric non-bool x, y, angle only (no finiteness check), matching the shared vectors and TS mirror
 - [Phase 37]: door_snapshot compare checks unpinned ids against legacy derived ids only under --require-new-ids; default needs non-empty id (exit 0 on unchanged data)
+- [Phase 37]: 37-03: SnapResult carries decimals so the converter formats written x and y at the precision whose on-wall guarantee was proven
 
 ### Blockers
 
