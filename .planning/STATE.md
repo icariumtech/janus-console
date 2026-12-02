@@ -6,15 +6,15 @@ current_phase: 37
 current_phase_name: Fixed-Position Doors
 status: executing
 stopped_at: Completed 37-01-PLAN.md
-last_updated: "2026-12-02T16:23:10.661Z"
+last_updated: "2026-12-02T16:25:21.962Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 37 execution started
-state_head: 33276fccd34a087437cbb9d2db16d93d1ef22b80
+state_head: ffe4904f851294397c62454ed032ac0489a4f8a6
 progress:
   total_phases: 11
   completed_phases: 0
   total_plans: 13
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 37 (Fixed-Position Doors) — EXECUTING
-Plan: 2 of 13
+Plan: 3 of 13
 Status: Ready to execute
 Last activity: 2026-12-02 — Phase 37 execution started
 
@@ -139,9 +139,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-02T16:23:10.619Z
-Stopped at: Completed 37-01-PLAN.md
-Next step: /gsd-execute-phase 37 (plan 37-02)
+Last session: 2026-12-02T16:25:21.926Z
+Stopped at: Completed 37-02-PLAN.md
+Next step: /gsd-execute-phase 37 (plan 37-03)
 
 ## Performance Metrics
 
@@ -202,6 +202,7 @@ Next step: /gsd-execute-phase 37 (plan 37-02)
 | Phase 36 P17 | 5 min | 2 tasks | 7 files |
 | Phase 36 P18 | 12 min | 3 tasks | 3 files |
 | Phase 37 P01 | 25 min | 2 tasks | 8 files |
+| Phase 37 P02 | 12 min | 2 tasks | 8 files |
 
 ## Operator Next Steps
 
@@ -276,6 +277,7 @@ Next step: /gsd-execute-phase 37 (plan 37-02)
 - [Phase 36]: 36-18: janus-skills deckplan skills define the shafts: block inline (not via the unsynced resources/schema-encounters.md) and copy the root block verbatim on any whole-file write; three local unpushed janus-skills commits
 - [Phase 37]: door_structure_fault marker is set before logging in load_deckplan so a log or stat failure cannot leave a faulty deckplan unmarked
 - [Phase 37]: Door position validity is numeric non-bool x, y, angle only (no finiteness check), matching the shared vectors and TS mirror
+- [Phase 37]: door_snapshot compare checks unpinned ids against legacy derived ids only under --require-new-ids; default needs non-empty id (exit 0 on unchanged data)
 
 ### Blockers
 
