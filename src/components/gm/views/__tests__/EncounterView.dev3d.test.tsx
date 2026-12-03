@@ -14,7 +14,7 @@ const h = vi.hoisted(() => {
   return {
     decks: { current: null as unknown as (slug: string) => Promise<unknown> },
     map: { current: null as unknown as (slug: string) => Promise<unknown> },
-    fns: { togglePortrait: stub(), setHologram: stub(), showAllRooms: stub(), hideAllRooms: stub() } as Record<
+    fns: { togglePortrait: stub(), showAllRooms: stub(), hideAllRooms: stub() } as Record<
       string,
       ReturnType<typeof vi.fn>
     >,

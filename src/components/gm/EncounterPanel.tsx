@@ -356,9 +356,9 @@ export function EncounterPanel({ activeView, onViewUpdate }: EncounterPanelProps
 
   // For planets, moons, and systems - they use 3D visualizations
   if (!hasEncounterMap) {
-    const viewName = locationType === 'system' ? '3D system view' :
-                     locationType === 'planet' ? '3D orbit view' :
-                     locationType === 'moon' ? '3D orbit view' : '3D view';
+    const viewName = locationType === 'system' ? 'System view' :
+                     locationType === 'planet' ? 'Orbit view' :
+                     locationType === 'moon' ? 'Orbit view' : 'Map view';
     return (
       <>
         {contextHolder}
