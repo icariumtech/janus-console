@@ -153,7 +153,27 @@ Plans:
   2. A multi-deck ship shows its decks stacked at their levels with the configured spacing; a ship whose decks set `rotation` appears rotated as one (decks and hull together), and a deckplan whose decks have different rotations is refused (player fault screen, exact message for the GM)
   3. A map with hull polygons gets a default hull of stacked deck shells (shared outline plus each deck's own hull additions, walls with faint caps) that wraps every floor
   4. The GM-facing 3D toggle is gone; 3D is reachable only through a developer-only switch, live play stays on 2D, and maps with a `model.glb` keep showing it
-**Plans**: TBD
+**Plans:** 8 plans
+
+Plans:
+**Wave 1**
+- [ ] 38-01-PLAN.md — Tracer: base_alpha from the server payload (grid_center, dev_3d) through the pure scene contract and model to a generated room slab on the shared HologramCanvas behind the dev switch
+- [ ] 38-04-PLAN.md — Server single-rotation rule: rotation_structure_fault stamped on every deck, shared vectors, schema-encounters doc and pin
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 38-02-PLAN.md — Room shapes (rect, chamfer, polygon with holes, circle at 48), door bars, rotation and Blender-parity goldens
+- [ ] 38-03-PLAN.md — model_settings payload (deck_spacing, grid_center, per-viewer accents), GM listing doors, schema-ships doc and pin
+- [ ] 38-05-PLAN.md — TypeScript rotation check, 2D live-map refusal and the editor rotation warning row
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 38-06-PLAN.md — Stacked deck hull shells, deck plates, full viewer-aware scene model, player and GM adapters, node counts
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 38-07-PLAN.md — GeneratedShip renderer with in-place fog, dim and door status, Ship3DView with rotation gate and GM error hint
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 38-08-PLAN.md — Dev-switch surfaces for GM and player, GM toggle removed, live captions, full-suite gate and codemaps
+
 **Reuses**: Prototype from `feat/somnus-3d-model`: `ShipHologram`/`ShipHologramView` (keeps rendering glb models until Phase 44), `hologramStyle.ts`/`holoMaterial.ts` for styling. Existing `roomGeometry.ts`, `polygon2d.ts`, `hullNormalizer.ts` and Phase 37's `DeckplanFaultScreen` are kept.
 **Notes**: Build the pure layer first and test it without WebGL in Vitest: `scene/contract.ts` (grid-to-world transform `[x - cx, y - cy]`, deck floor `Y = (level - lowest) * deckSpacing`, one ship-root rotation, node vocabulary, door-status enum), `buildSceneModel`, `geometryKey` fingerprint, polygon winding normalisation, circle tessellation constant, and area golden tests per shape kind. Then the generator (floors, rooms, walls, doors), then the default hull. Decided in discussion (38-CONTEXT.md): the browser does not build profile hulls; `hull_profile`/`nacelles` stay Blender inputs and GEN-03 moved to Phase 43.
 
