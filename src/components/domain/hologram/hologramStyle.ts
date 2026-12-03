@@ -43,6 +43,13 @@ const ACCENT_COLORS: Record<string, string> = {
   room: '#7aa5a5',
 };
 
+// RED stubs (replaced in the GREEN commit)
+export const HIDDEN_ROOM_DIM = 0;
+export const OTHER_DECK_DIM = 0;
+export function nodeDim(_: { revealed: boolean; otherDeck: boolean }): number {
+  return 1;
+}
+
 /** Door statuses drawn in the hazard colour: a subset of DOOR_STATUSES (D-05, D-07). */
 export const DOOR_ALERT_STATUSES: ReadonlySet<DoorStatus> = new Set<DoorStatus>(['LOCKED', 'SEALED', 'DAMAGED']);
 

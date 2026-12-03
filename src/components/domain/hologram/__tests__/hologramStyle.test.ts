@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { COLORS } from '../../encounter/renderer/mapColors';
-import { DEFAULT_EDGE_ANGLE, DOOR_ALERT_STATUSES, edgeAngle, isRevealed, roomsOf, styleFor } from '../hologramStyle';
+import {
+  DEFAULT_EDGE_ANGLE,
+  DOOR_ALERT_STATUSES,
+  HIDDEN_ROOM_DIM,
+  OTHER_DECK_DIM,
+  edgeAngle,
+  isRevealed,
+  nodeDim,
+  roomsOf,
+  styleFor,
+} from '../hologramStyle';
 
 describe('styleFor', () => {
   it('colors rooms by accent and leaves unknown nodes undrawn', () => {
@@ -52,5 +62,44 @@ describe('fog of war', () => {
 describe('DOOR_ALERT_STATUSES', () => {
   it('holds exactly LOCKED, SEALED and DAMAGED (D-05, D-07)', () => {
     expect([...DOOR_ALERT_STATUSES].sort()).toEqual(['DAMAGED', 'LOCKED', 'SEALED']);
+  });
+});
+
+describe('nodeDim (shared dim rule, GEN-05)', () => {
+  it('exports the two dim constants', () => {
+    expect(HIDDEN_ROOM_DIM).toBe(0.22);
+    expect(OTHER_DECK_DIM).toBe(0.3);
+  });
+
+  it('is 1 for a revealed node on the current deck', () => {
+    expect(nodeDim({ revealed: true, otherDeck: false })).toBe(1);
+  });
+
+  it('dims a hidden room to 0.22 and another deck to 0.3', () => {
+    expect(nodeDim({ revealed: false, otherDeck: false })).toBe(0.22);
+    expect(nodeDim({ revealed: true, otherDeck: true })).toBe(0.3);
+  });
+
+  it('multiplies the two when a hidden room is on another deck', () => {
+    expect(nodeDim({ revealed: false, otherDeck: true })).toBeCloseTo(0.066, 9);
+  });
+});
+
+describe('hull_cap style (D-06)', () => {
+  it('draws the cap faint: fill 0.02', () => {
+    expect(styleFor({ janus_type: 'hull_cap' })?.fill).toBe(0.02);
+  });
+
+  it('draws the cap in teal with no edge line', () => {
+    expect(styleFor({ janus_type: 'hull_cap' })?.color).toBe(COLORS.teal);
+    expect(styleFor({ janus_type: 'hull_cap' })?.edge).toBe(0);
+  });
+
+  it('leaves the existing results unchanged', () => {
+    expect(styleFor({ janus_type: 'hull' })).toEqual({ color: COLORS.teal, fill: 0.05, edge: 1.4 });
+    expect(styleFor({ janus_type: 'deck_floor' })).toEqual({ color: COLORS.hullFill, fill: 0.35, edge: 0.5 });
+    expect(styleFor({ janus_type: 'room' })).toMatchObject({ fill: 0.06, edge: 1.5 });
+    expect(styleFor({ janus_type: 'corridor' })).toEqual({ color: COLORS.teal, fill: 0.05, edge: 0.9 });
+    expect(styleFor({ janus_type: 'door', door_type: 'standard' })).toMatchObject({ fill: 0.25, edge: 1.8 });
   });
 });
