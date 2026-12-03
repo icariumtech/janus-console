@@ -152,7 +152,7 @@ Plans:
   1. With 3D enabled (developer-only switch), a deckplan that has no `model.glb` shows 3D deck plates, room floors, outlines and door markers for rect, chamfered, polygon-with-holes and circle rooms
   2. A multi-deck ship shows its decks stacked at their levels with the configured spacing; a ship whose decks set `rotation` appears rotated as one (decks and hull together), and a deckplan whose decks have different rotations is refused (player fault screen, exact message for the GM)
   3. A map with hull polygons gets a default hull of stacked deck shells (shared outline plus each deck's own hull additions, walls with faint caps) that wraps every floor
-  4. The GM-facing 3D toggle is gone; 3D is reachable only through a developer-only switch, live play stays on 2D, and maps with a `model.glb` keep showing it
+  4. The GM-facing 3D toggle is gone; 3D is reachable only through a developer-only switch, live play stays on 2D (glb maps included while the switch is off), and with the switch on, maps with a `model.glb` keep showing it (D-15)
 **Plans:** 8 plans
 
 Plans:

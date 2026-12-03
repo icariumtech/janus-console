@@ -612,17 +612,17 @@ Points that matter for the plan:
 
 **This table is not empty.** A1-A4 need golden confirmation (the rotation and door goldens) before tasks depend on them; A5 is confirmed by the node-count test; A6-A9 need user or implementation-time confirmation as noted.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 > **Resolved 2026-12-03 during plan-phase:** C1–C5 and questions 1–6 below are decided in `38-CONTEXT.md` D-09..D-14, and `38-UI-SPEC.md` is amended to match. Question 7 is an executor note.
 
-1. **C1 mesh budget.** Recommend option A (one node per room and door) and amend the mesh-budget line of `38-UI-SPEC.md`. Needs user sign-off, because it changes an approved contract.
-2. **C2 ship centre.** Recommend the server sends `grid_center` for the whole location. Needs a decision on the bounding-number leak versus the viewer-dependent centre.
-3. **Rotation values outside 0, 90, 180, 270.** The schema says the enum, and no validator enforces it. Options: refuse as a structural error (like D-02, with a rotation check added), or accept and render with the 2D cos and sin. Recommend refusing, so 2D and 3D cannot disagree silently. Needs a decision.
-4. **Dev switch enabled value.** The UI contract says any value other than "the enabled value" reads as off, but does not name it. Recommend `'True'` to match the `DEBUG` pattern.
-5. **Accents in the payload (C3).** Choose option (a) with per-viewer filtering, or option (b) with a UI-SPEC edit.
-6. **Shell extraction.** Confirm that extracting `HologramCanvas` from `ShipHologramView` (keeping the glb behaviour unchanged) is acceptable.
-7. **Caption copy.** The UI contract names `EncounterView.tsx` (~L532-533) and `EncounterPanel.tsx` (~L359-361). Those line numbers were taken from the UI contract; re-check them when editing.
+1. **C1 mesh budget.** Recommend option A (one node per room and door) and amend the mesh-budget line of `38-UI-SPEC.md`. Needs user sign-off, because it changes an approved contract. — **RESOLVED: CONTEXT D-09 (option A).**
+2. **C2 ship centre.** Recommend the server sends `grid_center` for the whole location. Needs a decision on the bounding-number leak versus the viewer-dependent centre. — **RESOLVED: CONTEXT D-10 (server grid_center).**
+3. **Rotation values outside 0, 90, 180, 270.** The schema says the enum, and no validator enforces it. Options: refuse as a structural error (like D-02, with a rotation check added), or accept and render with the 2D cos and sin. Recommend refusing, so 2D and 3D cannot disagree silently. Needs a decision. — **RESOLVED: CONTEXT D-12 (refuse as structural error).**
+4. **Dev switch enabled value.** The UI contract says any value other than "the enabled value" reads as off, but does not name it. Recommend `'True'` to match the `DEBUG` pattern. — **RESOLVED: CONTEXT D-14a (`'True'`).**
+5. **Accents in the payload (C3).** Choose option (a) with per-viewer filtering, or option (b) with a UI-SPEC edit. — **RESOLVED: CONTEXT D-11 (option a, filtered per viewer).**
+6. **Shell extraction.** Confirm that extracting `HologramCanvas` from `ShipHologramView` (keeping the glb behaviour unchanged) is acceptable. — **RESOLVED: CONTEXT D-14b (extract HologramCanvas).**
+7. **Caption copy.** The UI contract names `EncounterView.tsx` (~L532-533) and `EncounterPanel.tsx` (~L359-361). Those line numbers were taken from the UI contract; re-check them when editing. — **RESOLVED: no decision needed; executor re-checks line numbers when editing.**
 
 ## Sources
 
