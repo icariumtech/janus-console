@@ -33,11 +33,11 @@ created: "2026-12-02"
 
 ## Component Inventory
 
-Enumerated by `ls src/components/ui/*.tsx src/components/domain/hologram/*.tsx src/components/domain/encounter/DeckplanFaultScreen.tsx | wc -l` — 8 components — janus@1.0.0 — 2026-12-02.
+Enumerated by `ls src/components/domain/hologram/{ShipHologramView.tsx,ShipHologram.tsx,hologramStyle.ts,holoMaterial.ts} src/components/domain/encounter/DeckplanFaultScreen.tsx src/components/domain/encounter/{geometry/roomGeometry.ts,hull/hullNormalizer.ts,doors/doorVisibility.ts,renderer/mapColors.ts} src/utils/polygon2d.ts src/components/domain/maps/r3f/shared/PostProcessing.tsx src/components/ui/{Panel,DashboardPanel,CompactPanel}.tsx | wc -l` — 14 components — janus@1.0.0 — 2026-12-02.
 
-Resolved from `node_modules` (not the package.json ranges): antd@6.1.1, three@0.182.0, @react-three/drei@10.7.7, @react-three/fiber@9.5.0. There is no design-system CLI (no `components.json`), so the filesystem is the only count source and no Mismatch line applies.
+The count covers exactly the files named in the table below (the Panel, DashboardPanel and CompactPanel row is three files; the `.ts` and `.tsx` modules are counted together). Resolved from `node_modules` (not the package.json ranges): antd@6.1.1, three@0.182.0, @react-three/drei@10.7.7, @react-three/fiber@9.5.0. There is no design-system CLI (no `components.json`), so the filesystem is the only count source and no Mismatch line applies.
 
-This table is a non-exhaustive list of known-good modules, not a closed allowlist.
+This table is a non-exhaustive list of known-good modules, not a closed allowlist. Modules outside the counted set are not claimed by the count.
 
 | Component | Import path | Notes |
 |-----------|-------------|-------|
@@ -76,12 +76,9 @@ Declared values (multiples of 4):
 | 2xl | 48px | Not used in Phase 38 |
 | 3xl | 64px | Not used in Phase 38 |
 
-**Exceptions (existing values, kept as they are):**
-- 28px horizontal fault-panel padding in `DeckplanFaultScreen` (not a scale token).
-- 2px vertical padding on each GM detail-list row in `DeckplanFaultScreen` (below the 4px grid, kept for the compact list).
-- 12px chamfer on the fault panel. This is a geometry value from STYLE_GUIDE, not a spacing value.
+**Exceptions:** none. Phase 38 introduces no spacing values, and every spacing value declared in this file is in the scale above.
 
-No new spacing values are introduced in Phase 38. 3D world distances are not screen spacing and are declared under Scene and Geometry below.
+`DeckplanFaultScreen` is reused, not restyled. Its internal padding is pre-existing component internals, is out of scope for this phase, and is not declared here. The panel chamfer is a geometry value from STYLE_GUIDE, not a spacing value, and is not declared here either. 3D world distances are not screen spacing and are declared under Scene and Geometry.
 
 ---
 
@@ -94,7 +91,11 @@ No new spacing values are introduced in Phase 38. 3D world distances are not scr
 | Heading (fault title `DECKPLAN DATA CORRUPT`) | 16px | 600 | 1.2 |
 | Display | not used in Phase 38 | — | — |
 
-Declared: 3 sizes (12, 13, 16) and 2 weights (400, 600). The fault heading currently inherits the default line height. Set `lineHeight: 1.2` explicitly when the component is next touched.
+Declared: 3 sizes (12, 13, 16) and 2 weights (400, 600).
+
+**Why the 12px body and 13px label sizes are kept (a 1px step, not a merge).** Both sizes already exist and this phase does not restyle the components that use them. The 13px label is the Phase 37 `DeckplanFaultScreen` subline. Moving it to 14px would restyle that component. Moving body text or the `ShipHologramView` canvas captions to 13px or 14px would restyle that component too. The roles are therefore told apart by treatment rather than size. Body lines are sentence case (GM detail lines), or the canvas captions at 12px uppercase with 0.12em tracking. The label is 13px uppercase with 3px tracking and appears only on the fault subline.
+
+The fault heading currently inherits the default line height. Set `lineHeight: 1.2` explicitly when the component is next touched.
 
 ---
 
@@ -121,10 +122,10 @@ Nothing else in Phase 38 uses the accent. Not the fault screen, not deck plates,
 |---------|------|
 | Primary CTA | None. Phase 38 adds no button. The GM `3D HOLO` / `2D MAP` toggle is removed. |
 | Empty state heading | Unchanged: `Select a location to view the encounter map` (no location); `Loading map data...` (loading). |
-| Empty state body | A deckplan with zero decks draws nothing in the 3D canvas. The GM sees the existing 2D empty text `{System|Orbit|Map} view for {location name}` (see the caption change below). |
+| Empty state body | For a map with zero decks, the 3D canvas is not mounted, and the existing 2D empty caption `{System|Orbit|Map} view for {location name}` is the body. It is the only content; no separate body line is added. The wording change is under Caption change below. |
 | Error state, player (mixed rotation) | Heading `DECKPLAN DATA CORRUPT`; subline `// SCHEMATIC UNAVAILABLE`. Fixed text, no deck data (`DeckplanFaultScreen`, unchanged). |
 | Error state, GM details (mixed rotation) | Lines, in this order, as the `details` prop of `DeckplanFaultScreen`: (1) `Mixed deck rotation: every deck must share one rotation.` (2) One line per deck in file order: `<deck_id>: rotation <N>`, where N is 0, 90, 180 or 270. A deck with no `rotation` key reads 0. (3) `Set the same rotation on every deck in deckplan.yaml.` |
-| Error state, generation failure | `HOLOGRAM SIGNAL LOST` (existing ShipHologramView error line, centred, `#8b5555`). The GM console also logs `console.error`. |
+| Error state, generation failure | Player: `HOLOGRAM SIGNAL LOST` only (existing ShipHologramView error line, centred, `#8b5555`). GM: the same heading, then one body line below it: `Reload this display. If it happens again, the browser console has the error.` The GM console also logs `console.error`. The GM line is passed to the shared error boundary as a `gmHint` prop and shown only when `isGM` is true, so the glb path gets it too. |
 | Caption change (GM-facing, live path) | Replace `3D system view` / `3D orbit view` / `3D view` with `System view` / `Orbit view` / `Map view`, in `src/components/gm/views/EncounterView.tsx` (~L532–533) and `src/components/gm/EncounterPanel.tsx` (~L359–361). These strings render in live play without the dev switch, so the `3D` prefix would advertise a dev-only feature. Default, reversible. |
 | Dev caption | `3D PREVIEW (DEV)`, amber, 12px, uppercase. Shown only when the dev switch is on. Implemented through the existing ShipHologramView `label` prop, joined to the location name as `<name> · 3D PREVIEW (DEV)`. |
 | Destructive confirmation | None in Phase 38. |
@@ -156,6 +157,12 @@ These numbers are pinned by Vitest golden tests (headless, no WebGL).
 - **Build and update.** Geometry is built once per `geometryKey` (a fingerprint of deck geometry, spacing and rotation) and memoised. Visibility and door status change material uniforms in place, with no geometry rebuild (the existing ShipHologram pattern).
 - **Mesh budget.** One mesh per (deck, style key) plus one LineSegments per (deck, style key). The count is bounded by decks times distinct style keys, not by room count. The Phase 39 phone budget (about 150 draw calls) is not enforced in Phase 38, but the count is asserted in a test so Phase 39 inherits a known number.
 
+### Focal point and visual hierarchy
+
+- **Orbit focal point.** The orbit target is the world-space bounding-box centre of the ship root, as computed by drei Bounds fit. Because the ship is centred on `(cx, cy)`, the target sits at X = 0 and Z = 0, at half the stack height. The camera frames the whole stack, not a single deck.
+- **Visual weight, least to most emphasis.** (1) Hull shells: faint walls and caps. (2) Deck plates. (3) Room slabs and outlines: the primary content. (4) Door markers, where alert statuses (LOCKED, SEALED, DAMAGED) carry the strongest colour in this layer. (5) The dev caption: an HTML overlay above the canvas, the topmost layer.
+- Nothing in this hierarchy is interactive in Phase 38.
+
 ### Camera and rendering (unchanged rig)
 
 - Camera: the ShipHologramView rig. `position [-70, 55, 70]`, `fov 35`, `near 0.1`, `far 5000`. OrbitControls with `enablePan={false}`, `enableDamping`, `maxPolarAngle 0.49π`, `autoRotate` off. Drei `Bounds` with `fit`, `clip`, `observe`, `margin 0.9`.
@@ -184,7 +191,7 @@ These numbers are pinned by Vitest golden tests (headless, no WebGL).
 - No interactive element in Phase 38. Rooms, doors and markers are not clickable. Hover does nothing. POIs and popups are Phase 39.
 - Pointer and touch: OrbitControls only.
 - Loading: generation is synchronous during render, so there is no spinner. The glb path keeps its `RECONSTRUCTING SCHEMATIC n%` line.
-- Error: a thrown generation error shows `HOLOGRAM SIGNAL LOST` inside an error boundary. The boundary resets when `geometryKey` changes, matching ShipHologramView's `resetKey` behaviour.
+- Error: a thrown generation error shows `HOLOGRAM SIGNAL LOST` inside an error boundary, with the GM-only hint from Copywriting. The boundary resets when `geometryKey` changes, matching ShipHologramView's `resetKey` behaviour.
 
 ### Schema and documentation (same commit, per CLAUDE.md Schema Sync)
 
@@ -201,7 +208,7 @@ Camera modes and top-down switching, reveal and hide animation, POIs and popups,
 
 > Populated by the ui-phase UI-consideration probe. Shape-rooted UI state coverage. Empty-state and error-state copy lives in Copywriting Contract above; the rows here reference it rather than restating it.
 
-Applicable state considerations resolved: 10 covered, 1 backstop, 1 unresolved
+Applicable state considerations resolved: 12 covered, 1 backstop, 1 unresolved
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
@@ -253,6 +260,8 @@ Each default below is reversible and recorded so a reviewer can change it in one
 7. **`deck_spacing` fallback.** 3.2, with one warning and no fault.
 8. **Wall height versus Blender.** D-05 locks the browser wall to `deck_spacing`. Blender's `SHELL_H` is 2.4 (`deckplan_to_blend.py` L47). This difference is a parity item for Phase 43, not a Phase 38 change.
 9. **Shadcn.** Not initialized (see Registry Safety).
+10. **Spacing exceptions.** Removed rather than snapped. The reused fault screen's pre-existing internal padding is not restyled in this phase, so its values are not declared here.
+11. **Orbit focal point and visual hierarchy.** Set as declared under Focal point and visual hierarchy. A reversible default, not a new user decision.
 
 ---
 
