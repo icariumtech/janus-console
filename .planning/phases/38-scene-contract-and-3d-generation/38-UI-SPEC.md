@@ -1,7 +1,8 @@
 ---
 phase: "38"
 slug: "scene-contract-and-3d-generation"
-status: draft
+status: approved
+reviewed_at: "2026-12-02"
 shadcn_initialized: false
 preset: none
 created: "2026-12-02"
@@ -184,7 +185,7 @@ These numbers are pinned by Vitest golden tests (headless, no WebGL).
 - **3D surface.** Refuses to mount the canvas and renders `DeckplanFaultScreen`. Players get no `details`. The GM gets the detail lines from Copywriting.
 - **Editor.** The GM sees the same lines as one row in the deckplan editor's warning strip (`DoorWarningStrip` and `ShaftWarningStrip` pattern, `src/components/gm/views/deckplan/`). No 3D preview mounts in the editor in this phase.
 - **Save-time enforcement.** Left to the planner, following the Phase 37 pattern. This contract does not block it.
-- **Defaults needing confirmation.** The refusal also applies to the 2D live map, through the same whole-deckplan refusal wrapper that Phase 37 uses for door faults in `EncounterMapRenderer.tsx`, and to glb-backed maps. See Decisions Taken Without User Confirmation.
+- **Live surfaces (user-confirmed 2026-12-02).** The refusal also applies to the 2D live map, through the same whole-deckplan refusal wrapper that Phase 37 uses for door faults in `EncounterMapRenderer.tsx`, and to glb-backed maps.
 
 ### Interaction states
 
@@ -206,32 +207,42 @@ Camera modes and top-down switching, reveal and hide animation, POIs and popups,
 
 ## UI Considerations
 
-> Populated by the ui-phase UI-consideration probe. Shape-rooted UI state coverage. Empty-state and error-state copy lives in Copywriting Contract above; the rows here reference it rather than restating it.
+> Populated by the ui-phase UI-consideration probe (2026-12-02; elements E1 generated 3D canvas, E2 dev switch, E3 mixed-rotation fault screen GM details, E4 editor warning row, E5 player encounter display). Kinds confirmed by the user: E1 and E5 are display-only surfaces, so their states are the hand-authored rows below. Empty-state and error-state copy lives in the Copywriting Contract; these rows reference it rather than restating it. Re-runs REPLACE this section.
 
-Applicable state considerations resolved: 12 covered, 1 backstop, 1 unresolved
+Applicable state considerations resolved: 21 covered, 1 backstop, 0 unresolved (3 dismissed with reason)
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
-| empty | map with zero decks or zero rooms | ✅ covered | Canvas draws nothing; GM sees the existing 2D empty text (Copywriting: Empty state). |
-| loading | generated ship | ✅ covered | Generation is synchronous; no spinner. The glb path keeps its loading caption. |
-| error | generation throws | ✅ covered | `HOLOGRAM SIGNAL LOST` inside the 3D error boundary; GM console logs the error. |
-| error (structural) | mixed deck rotation, 3D surface | ✅ covered | Fault screen; GM detail lines (Copywriting: Error state). |
-| populated | single-deck and multi-deck maps | ✅ covered | Decks stack at level spacing; default hull when hull polygons exist. |
-| partial | player display with current and adjacent decks only | ✅ covered | Floors and rooms for carried decks only; hull shells for every deck from `deck_hulls`. |
-| hidden content | hidden room, and its doors, on a player display | ✅ covered | No mesh drawn (`isRevealed`). GM sees the same room dimmed at 0.22. |
-| zero/one/many | map with no hull polygons | ✅ covered | No hull; decks and rooms only. |
-| zero/one/many | one deck | ✅ covered | Single-deck wall rises by `deckSpacing`. |
-| overflow | many decks | 🧪 backstop | Bounds fits the stack. A headless test asserts stack height `(maxLevel - lowestLevel + 1) * deckSpacing`; on-device fit is checked by a human. |
-| long-text | deck ids in GM detail lines | ✅ covered | Overflow-wrap anywhere (existing DeckplanFaultScreen rule). |
-| invalid config | `deck_spacing` non-numeric or not greater than 0 | ✅ covered | Falls back to 3.2 with one `console.warn`. |
-| invalid data | malformed hull polygon | ✅ covered | `hullNormalizer` drops it with a warning; siblings still render (existing). |
-| mixed rotation on live surfaces | 2D live map and glb-backed maps | ⚠ unresolved | Planner assumption: refuse on both, as in the Phase 37 whole-deckplan refusal. Needs user confirmation (see Decisions Taken Without User Confirmation). |
+| empty | E1: map with zero decks or zero rooms | ✅ covered | The 3D canvas is not mounted. The GM sees the existing 2D empty caption (Copywriting: Empty state body). |
+| loading | E1: generated ship | ✅ covered | Generation is synchronous during render, so there is no spinner. The glb path keeps `RECONSTRUCTING SCHEMATIC n%`. |
+| error | E1: generation throws | ✅ covered | `HOLOGRAM SIGNAL LOST` inside the 3D error boundary. The GM also gets the `gmHint` line and a `console.error`. The boundary resets when `geometryKey` changes. |
+| populated | E1: single-deck and multi-deck maps | ✅ covered | Decks stack at `(level - lowestLevel) * deckSpacing` under one rotated ship root. The default hull is drawn when hull polygons exist. |
+| zero/one/many | E1: map with no hull polygons | ✅ covered | No hull is drawn; only decks and rooms. |
+| zero/one/many | E1: one deck | ✅ covered | The single-deck hull wall rises by `deckSpacing`. |
+| overflow | E1: many decks | 🧪 backstop | `{ statement: "Bounds fits the whole deck stack on screen; a headless test asserts stack height (maxLevel - lowestLevel + 1) * deckSpacing and a human checks on-device fit", verification: backstop }` |
+| invalid config | E1: `deck_spacing` non-numeric or not greater than 0 | ✅ covered | Falls back to 3.2 with one `console.warn`. No fault screen. |
+| invalid data | E1: malformed hull polygon | ✅ covered | `hullNormalizer` drops it with a warning. Sibling polygons still render. |
+| partial | E5: player display carries current and adjacent decks only | ✅ covered | Floors and rooms are drawn for the carried decks only. A hull shell is drawn for every deck from `deck_hulls`. No new deck data is fetched. |
+| hidden content | E5: hidden room, and its doors, on a player display | ✅ covered | No mesh is drawn for a hidden room. A door is drawn only when `isRevealed` is true. The GM sees the same room dimmed at 0.22. |
+| error | E2: `JANUS_DEV_3D` unset or any value other than the enabled value | ✅ covered | It reads as off: 2D everywhere, no 3D control, no dev caption. |
+| loading | E2: dev switch | ➖ dismissed | An env setting read at server start has no UI control and no load state. |
+| long-text | E2: dev switch | ➖ dismissed | The switch has no user-visible text. Its only copy is the fixed `3D PREVIEW (DEV)` caption. |
+| empty | E3, E4: decks whose rotations all agree | ✅ covered | No fault screen and no editor warning row are rendered. |
+| loading | E3, E4: mixed-rotation check | ➖ dismissed | The check runs synchronously on data already loaded, so it has no loading state. |
+| error | E3: mixed rotation on any map surface | ✅ covered | It refuses on the 3D surface, the 2D live map and glb-backed maps (user-confirmed 2026-12-02). Players see `DECKPLAN DATA CORRUPT` with no details. The GM sees the detail lines (Copywriting: Error state, GM details). |
+| error | E4: mixed rotation in the deckplan editor | ✅ covered | One row in the editor warning strip (DoorWarningStrip pattern) carrying the same GM lines. |
+| populated | E3, E4: two or more decks with different rotations | ✅ covered | One `<deck_id>: rotation <N>` line per deck, in file order. A deck without a rotation key reads 0. |
+| partial | E3, E4: some decks omit `rotation` | ✅ covered | An omitted rotation reads 0 and takes part in the comparison. |
+| zero/one/many | E3, E4: single-deck map | ✅ covered | One deck cannot be mixed, so the check never fires. |
+| overflow | E3, E4: many decks listed | ✅ covered | One line per deck. The list is bounded by the deck count; no truncation. |
+| long-text | E3, E4: long deck ids in GM detail lines | ✅ covered | `overflow-wrap: anywhere` (the existing DeckplanFaultScreen rule). |
+| zero/one/many | E5: player display with no revealed rooms on the current deck | ✅ covered | Only the deck plate and hull shells are drawn. Room geometry is not drawn. |
 
 <!-- Status vocabulary (locked by probe-core projectTruths):
      ✅ covered   → a plain truth string lifted into must_haves.truths
      🧪 backstop  → a flat scalar { statement, verification: backstop }; at verify time, no explicit
                     evidence → insufficient_spec → human_needed (never a silent pass, #1154)
-     ⚠ unresolved → an explicit planner assumption (surfaced, never silently dropped)
+     ➖ dismissed → not applicable, reason recorded; not lifted
      Rows are REPLACED (not appended) on a probe re-run — idempotent. -->
 
 ---
@@ -253,7 +264,7 @@ Each default below is reversible and recorded so a reviewer can change it in one
 
 1. **Dev switch mechanism.** `JANUS_DEV_3D` env setting, surfaced as one payload boolean. Chosen over URL and localStorage flags, which are per device (CONTEXT discretion).
 2. **`encounter_hologram`.** Server field kept; client ignores it in Phase 38; Phase 47 removes it (CONTEXT discretion).
-3. **Mixed rotation on live surfaces.** Refuses the 2D live map and glb-backed maps too, not only the 3D surface. Confirm. CONTEXT D-02 says "structural error, always" but names only the 3D surface.
+3. **Mixed rotation on live surfaces.** CONFIRMED by the user on 2026-12-02: it refuses the 3D surface, the 2D live map and glb-backed maps alike, using the Phase 37 whole-deckplan refusal wrapper.
 4. **Caption copy.** `3D view` changed to `System view` / `Orbit view` / `Map view`, since the 3D prefix would be visible in live play.
 5. **Ship centre.** Bounding-box centre of all room outlines and hull vertices, unrotated. Blender must match in Phase 43.
 6. **Circle tessellation.** 48 segments.
@@ -267,12 +278,12 @@ Each default below is reversible and recorded so a reviewer can change it in one
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: FLAG (non-blocking; 12/13px kept, reason recorded)
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** pending
+**Approval:** approved 2026-12-02 (gsd-ui-checker, after 1 revision)
