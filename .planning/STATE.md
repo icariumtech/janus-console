@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: executing
-stopped_at: Completed 38-06-PLAN.md
-last_updated: "2026-12-03T19:34:37.791Z"
+stopped_at: Completed 38-07-PLAN.md
+last_updated: "2026-12-03T19:41:07.803Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 38 execution started
-state_head: 4016b126f11d8c420568ee9e1b03151451d65022
+state_head: b34cc1404c1123b49b54f9223323a533749d20c7
 progress:
   total_phases: 11
   completed_phases: 1
   total_plans: 27
-  completed_plans: 20
+  completed_plans: 21
   percent: 9
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
-Plan: 7 of 13
+Plan: 8 of 13
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 38 execution started
 
@@ -146,9 +146,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-03T19:34:37.635Z
-Stopped at: Completed 38-06-PLAN.md
-Next step: /gsd-execute-phase 38 (plan 07)
+Last session: 2026-12-03T19:41:07.647Z
+Stopped at: Completed 38-07-PLAN.md
+Next step: /gsd-execute-phase 38 (plan 08)
 
 ## Performance Metrics
 
@@ -228,6 +228,7 @@ Next step: /gsd-execute-phase 38 (plan 07)
 | Phase 38 P04 | 4 min | 3 tasks | 8 files |
 | Phase 38 P05 | 7 min | 2 tasks | 8 files |
 | Phase 38 P06 | 4 min | 3 tasks | 9 files |
+| Phase 38 P07 | 9 min | 3 tasks | 8 files |
 
 ## Operator Next Steps
 
@@ -329,6 +330,7 @@ Next step: /gsd-execute-phase 38 (plan 07)
 - [Phase 38]: HologramCanvas gets an overlay prop so the glb loading line stays inside the error boundary — The plan's prop list had no DOM slot; children mount inside the R3F Canvas
 - [Phase 38]: Generated hologram memoised on content (model key, rotation, shallow visibility and door status) — The model object is rebuilt on every poll and a Canvas children re-render rebuilds the bloom EffectComposer pass
 - [Phase 38]: A throwing scene model build in the player EncounterView falls back to the 2D map — The build runs in render outside the canvas error boundary
+- [Phase 38]: 38-07: shape outlines validate numbers finite and within 10000 cells with non-zero ring area, skipping a bad shape with one warning naming the room; roomOutlines takes {id, geometry}; hull shells rise to the next distinct level and the hull merge is wrapped so it never throws
 
 ### Blockers
 
