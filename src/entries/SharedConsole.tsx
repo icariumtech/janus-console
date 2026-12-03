@@ -58,6 +58,8 @@ interface ActiveView {
   overlay_doc_slug: string;
   janus_dialog_open: boolean;
   janus_active_channel?: string;
+  /** Dev switch (JANUS_DEV_3D on the server): draw maps with no model.glb as a generated 3D ship */
+  dev_3d?: boolean;
   updated_at: string;
   // ENCOUNTER view specific fields
   location_type?: string;
@@ -1066,6 +1068,7 @@ function SharedConsole() {
           ventsVisible={activeView?.encounter_vents_visible}
           viewOrientation={viewOrientation}
           hologram={!!activeView?.encounter_hologram}
+          dev3d={!!activeView?.dev_3d}
           currentDeckId={activeView?.encounter_deck_id}
           tokens={encounterTokens}
           isGM={false}
