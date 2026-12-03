@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: executing
-stopped_at: Completed 38-07-PLAN.md
-last_updated: "2026-12-03T19:41:07.803Z"
+stopped_at: Completed 38-08-PLAN.md
+last_updated: "2026-12-03T19:45:07.897Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 38 execution started
-state_head: b34cc1404c1123b49b54f9223323a533749d20c7
+state_head: b7f8f726e99a285b0fe634841bc9e0d2be471aa6
 progress:
   total_phases: 11
   completed_phases: 1
   total_plans: 27
-  completed_plans: 21
+  completed_plans: 22
   percent: 9
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
-Plan: 8 of 13
+Plan: 9 of 13
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 38 execution started
 
@@ -146,9 +146,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-03T19:41:07.647Z
-Stopped at: Completed 38-07-PLAN.md
-Next step: /gsd-execute-phase 38 (plan 08)
+Last session: 2026-12-03T19:45:07.745Z
+Stopped at: Completed 38-08-PLAN.md
+Next step: /gsd-execute-phase 38 (plan 09)
 
 ## Performance Metrics
 
@@ -229,6 +229,7 @@ Next step: /gsd-execute-phase 38 (plan 08)
 | Phase 38 P05 | 7 min | 2 tasks | 8 files |
 | Phase 38 P06 | 4 min | 3 tasks | 9 files |
 | Phase 38 P07 | 9 min | 3 tasks | 8 files |
+| Phase 38 P08 | 6 min | 2 tasks | 5 files |
 
 ## Operator Next Steps
 
@@ -331,6 +332,7 @@ Next step: /gsd-execute-phase 38 (plan 08)
 - [Phase 38]: Generated hologram memoised on content (model key, rotation, shallow visibility and door status) — The model object is rebuilt on every poll and a Canvas children re-render rebuilds the bloom EffectComposer pass
 - [Phase 38]: A throwing scene model build in the player EncounterView falls back to the 2D map — The build runs in render outside the canvas error boundary
 - [Phase 38]: 38-07: shape outlines validate numbers finite and within 10000 cells with non-zero ring area, skipping a bad shape with one warning naming the room; roomOutlines takes {id, geometry}; hull shells rise to the next distinct level and the hull merge is wrapped so it never throws
+- [Phase 38]: 38-08: doorBarPlacement rotationY is -angle radians and rejects non-finite floorY too; rotation sign proved by 90/270 goldens against topDownProjection with reversed-sign negative control; contract.ts unchanged
 
 ### Blockers
 
