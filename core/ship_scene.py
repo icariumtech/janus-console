@@ -105,3 +105,23 @@ def grid_center_for(deckplan: Any) -> Optional[list]:
     except (KeyError, TypeError, AttributeError, ValueError, OverflowError, ArithmeticError):
         logger.debug('grid_center skipped for a malformed deckplan', exc_info=True)
         return None
+
+
+MAX_MODEL_YAML_BYTES = 262144
+ACCENT_VALUES = ('room', 'corridor', 'amber', 'hazard')
+
+
+def read_model_settings(data_dir: Any, location_dir: Any) -> dict:
+    return {'accents': {}}
+
+
+def filter_accents_for_player(accents: Any, visibility: Any) -> dict:
+    return {}
+
+
+def model_settings_for_player(deckplan: Any, data_dir: Any, location_dir: Any, visibility: Any) -> dict:
+    return {'grid_center': grid_center_for(deckplan), 'accents': {}}
+
+
+def model_settings_for_gm(deckplan: Any, data_dir: Any, location_dir: Any) -> dict:
+    return {'grid_center': grid_center_for(deckplan), 'accents': {}}
