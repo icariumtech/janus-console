@@ -1,52 +1,21 @@
 /**
- * rooms — slab and outline geometry for rect-composed rooms (Phase 38 tracer; plan 07 extends both functions
- * to polygon, hole and circle rooms without changing their signatures).
+ * rooms — slab and outline geometry for every room footprint (Phase 38: rect, chamfered rect, polygon with
+ * holes, circle at CIRCLE_SEGMENTS).
  *
  * Space: world X = x - cx, world Z = y - cy, Y is height (contract.ts). A slab stands on the deck floor
- * (`node.floorY`) and is `ROOM_T` thick, the same as the Blender room slab.
+ * (`node.floorY`) and is `ROOM_T` thick, the same as the Blender room slab. Outlines come from `shapes.ts`.
  */
-import { BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, Shape } from 'three';
-import type { GridRect } from '@/types/encounterMap';
-import { roomChamferedPolygon, roomWallEdges } from '@/components/domain/encounter/geometry/roomGeometry';
+import { BufferGeometry, Float32BufferAttribute } from 'three';
+import { roomWallEdges } from '@/components/domain/encounter/geometry/roomGeometry';
 import { ROOM_T, type Centre } from '../contract';
 import type { SceneRoomNode } from '../buildSceneModel';
+import { extrudeOutlines, ringSegmentPositions, roomOutlines, roomShapeParts } from './shapes';
 
-/** Shoelace area: positive for counter-clockwise points in the plane they are given in. */
-function signedArea(points: { x: number; y: number }[]): number {
-  let sum = 0;
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i];
-    const b = points[(i + 1) % points.length];
-    sum += a.x * b.y - b.x * a.y;
-  }
-  return sum / 2;
-}
-
-/**
- * One extruded shape per rect. Shape local y is the negated world Z, so that rotating the geometry about X by
- * -90 degrees maps grid y to world Z and the extrusion to world Y. Points are wound counter-clockwise so face
- * normals point outward.
- */
-function rectShape(rect: GridRect, centre: Centre): Shape {
-  const points = roomChamferedPolygon(rect).map((p) => ({ x: p.x - centre.cx, y: centre.cy - p.y }));
-  if (signedArea(points) < 0) points.reverse();
-  const shape = new Shape();
-  points.forEach((p, i) => (i === 0 ? shape.moveTo(p.x, p.y) : shape.lineTo(p.x, p.y)));
-  shape.closePath();
-  return shape;
-}
-
-/** The slab of a rect-composed room, in world space. A room with no rects gives an empty geometry. */
+/** The slab of a room, in world space: caps are group 0, walls group 1. A room with no valid shape is empty. */
 export function roomSlabGeometry(node: SceneRoomNode, centre: Centre): BufferGeometry {
-  const rects = node.geometry.rects ?? [];
-  if (rects.length === 0) return new BufferGeometry();
-  const geometry = new ExtrudeGeometry(
-    rects.map((rect) => rectShape(rect, centre)),
-    { depth: ROOM_T, bevelEnabled: false, steps: 1 },
-  );
-  geometry.rotateX(-Math.PI / 2);
-  geometry.translate(0, node.floorY, 0);
-  return geometry;
+  const outlines = roomOutlines(node);
+  if (outlines.length === 0) return new BufferGeometry();
+  return extrudeOutlines(outlines, centre, ROOM_T, node.floorY);
 }
 
 interface GridSegment {
@@ -91,30 +60,27 @@ function mergeCollinear(edges: ReturnType<typeof roomWallEdges>): GridSegment[] 
   return segments;
 }
 
-/** Edges of one chamfered rect's own polygon (a chamfer cut is an outline edge the cell walk cannot see). */
-function chamferedEdges(rect: GridRect): GridSegment[] {
-  const points = roomChamferedPolygon(rect);
-  return points.map((a, i) => {
-    const b = points[(i + 1) % points.length];
-    return { ax: a.x, ay: a.y, bx: b.x, by: b.y };
-  });
-}
-
 /**
- * Explicit line-segment pairs on the slab top (Y = floorY + ROOM_T), for `LineSegments`. Built from the room's
- * exterior wall edges, so an edge shared by two touching rects has no segment. Never an `EdgesGeometry`: its
- * crease threshold drops facet edges of curved rooms (research pitfall 4).
+ * Explicit line-segment pairs on the slab top (Y = floorY + ROOM_T), for `LineSegments`. Rects with no chamfer
+ * use the exterior wall edges, so an edge shared by two touching rects has no segment; any chamfer, polygon,
+ * hole or circle uses the ring edges of its outline, so every facet of a 48-gon keeps its segment. Never the
+ * crease-angle extraction three offers for meshes: its threshold drops the facets of curved rooms (research
+ * pitfall 4, D-14 (d)).
  */
 export function roomOutlineSegments(node: SceneRoomNode, centre: Centre): BufferGeometry {
-  const rects = node.geometry.rects ?? [];
-  const plain = rects.filter((r) => !(r.chamfer && r.chamfer > 0));
-  const cut = rects.filter((r) => r.chamfer && r.chamfer > 0);
-  const segments = [...mergeCollinear(roomWallEdges(plain)), ...cut.flatMap(chamferedEdges)];
+  const parts = roomShapeParts(node);
   const y = node.floorY + ROOM_T;
   const positions: number[] = [];
-  for (const s of segments) {
-    positions.push(s.ax - centre.cx, y, s.ay - centre.cy, s.bx - centre.cx, y, s.by - centre.cy);
+  const anyChamfer = parts.rects.some((r) => r.chamfer !== undefined && r.chamfer > 0);
+  if (anyChamfer) {
+    positions.push(...ringSegmentPositions(parts.rectOutlines.map((o) => o.outer), y, centre));
+  } else {
+    for (const s of mergeCollinear(roomWallEdges(parts.rects))) {
+      positions.push(s.ax - centre.cx, y, s.ay - centre.cy, s.bx - centre.cx, y, s.by - centre.cy);
+    }
   }
+  const rings = parts.otherOutlines.flatMap((o) => [o.outer, ...o.holes]);
+  positions.push(...ringSegmentPositions(rings, y, centre));
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   return geometry;
