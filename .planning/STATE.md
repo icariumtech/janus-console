@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: executing
-stopped_at: Completed 38-04-PLAN.md
-last_updated: "2026-12-03T19:22:34.455Z"
+stopped_at: Completed 38-05-PLAN.md
+last_updated: "2026-12-03T19:27:49.184Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 38 execution started
-state_head: 26a22eb62d9d3fa3c82a5f8da75203e8f3133b93
+state_head: 18c9d4f400631895de6b6a9f2516c1c69c1c1ad5
 progress:
   total_phases: 11
   completed_phases: 1
   total_plans: 27
-  completed_plans: 18
+  completed_plans: 19
   percent: 9
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
-Plan: 5 of 13
+Plan: 6 of 13
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 38 execution started
 
@@ -146,9 +146,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-03T19:22:34.289Z
-Stopped at: Completed 38-04-PLAN.md
-Next step: /gsd-execute-phase 38 (plan 05)
+Last session: 2026-12-03T19:27:49.004Z
+Stopped at: Completed 38-05-PLAN.md
+Next step: /gsd-execute-phase 38 (plan 06)
 
 ## Performance Metrics
 
@@ -226,6 +226,7 @@ Next step: /gsd-execute-phase 38 (plan 05)
 | Phase 38 P02 | 4 min | 3 tasks | 5 files |
 | Phase 38 P03 | 4 min | 2 tasks | 7 files |
 | Phase 38 P04 | 4 min | 3 tasks | 8 files |
+| Phase 38 P05 | 7 min | 2 tasks | 8 files |
 
 ## Operator Next Steps
 
@@ -323,6 +324,7 @@ Next step: /gsd-execute-phase 38 (plan 05)
 - [Phase 38]: 38-02: Deck rotation: all decks share one rotation in {0,90,180,270}; mixed or invalid is a structural error stamped as bare rotation_structure_fault on every deck (separate from door_structure_fault); bool, NaN, strings rejected; no save is refused
 - [Phase 38]: Plan 38-03: fault gate applies to every viewer kind (zero nodes plus fault marker on a stamped flag); fog data rides SceneInput.roomVisibility and Viewer is only {kind}
 - [Phase 38]: 38-04: model.yaml read through contained safe_load (data dir, regular file, 256 KB); player model_settings accents filtered by is_room_hidden; GM listing unfiltered with doors
+- [Phase 38]: Plan 05: the local rotation check reads deckHulls when present else the ghost decks, takes the displayed deck's id and rotation from mapData, and the shared deckplanFaultDetails helper puts door lines before rotation lines for every surface
 
 ### Blockers
 
