@@ -7,9 +7,12 @@ filters `accents` with the hidden-room rule so a hidden room id never reaches a 
 import json
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
 
+from core.payload_builder import PayloadBuilder
+from core.tests.test_payload_builder import FakeLoader
 from core.ship_scene import (
     MAX_MODEL_YAML_BYTES,
     filter_accents_for_player,
@@ -177,3 +180,74 @@ class FilterAccentsTests(SimpleTestCase):
         accents = dict(self.ACCENTS)
         filter_accents_for_player(accents, {'vault': False})
         self.assertEqual(accents, self.ACCENTS)
+
+
+def _plan():
+    return {
+        'name': 'Test Ship',
+        'total_decks': 1,
+        'hull': None,
+        'decks': [{
+            'id': 'main', 'name': 'Main', 'level': 1, 'default': True, 'doors': [],
+            'rooms': [
+                {'id': 'bridge', 'rects': [{'x': 0, 'y': 0, 'w': 4, 'h': 4}]},
+                {'id': 'vault', 'rects': [{'x': 4, 'y': 0, 'w': 4, 'h': 2}]},
+                {'id': 'galley', 'rects': [{'x': 0, 'y': 4, 'w': 4, 'h': 4}]},
+            ],
+        }],
+    }
+
+
+MODEL_YAML = 'deck_spacing: 3.5\naccents:\n  bridge: amber\n  vault: hazard\n  galley: room\n'
+
+
+class PlayerModelSettingsPayloadTests(_TempDataDir, TestCase):
+    def setUp(self):
+        self.make()
+
+    def _build(self, visibility=None, data_dir=None):
+        loader = FakeLoader(
+            data_dir=data_dir or self.data,
+            deckplans={str(self.loc): _plan()},
+            locations={'x': {'type': 'ship', 'name': 'X', 'directory': str(self.loc)}},
+        )
+        state = {'view_type': 'ENCOUNTER', 'location_slug': 'x'}
+        if visibility is not None:
+            state['encounter_room_visibility'] = visibility
+        return PayloadBuilder(loader).build(state)
+
+    def test_player_payload_carries_spacing_centre_and_filtered_accents(self):
+        self.write(MODEL_YAML)
+        settings = self._build({'vault': False})['location_data']['model_settings']
+        self.assertEqual(settings['deck_spacing'], 3.5)
+        self.assertEqual(settings['grid_center'], [4.0, 4.0])
+        self.assertEqual(settings['accents'], {'bridge': 'amber', 'galley': 'room'})
+
+    def test_serialized_block_holds_no_hidden_room_id(self):
+        self.write(MODEL_YAML)
+        settings = self._build({'vault': False, 'galley': False})['location_data']['model_settings']
+        text = json.dumps(settings)
+        self.assertNotIn('vault', text)
+        self.assertNotIn('galley', text)
+        self.assertIn('bridge', text)
+
+    def test_no_model_yaml_gives_centre_and_empty_accents_without_spacing(self):
+        settings = self._build()['location_data']['model_settings']
+        self.assertEqual(settings, {'grid_center': [4.0, 4.0], 'accents': {}})
+
+    def test_non_finite_spacing_never_reaches_the_wire(self):
+        self.write('deck_spacing: .inf\naccents:\n  bridge: amber\n')
+        payload = self._build()
+        self.assertNotIn('deck_spacing', payload['location_data']['model_settings'])
+        json.dumps(payload['location_data']['model_settings'], allow_nan=False)
+
+    def test_nonexistent_data_dir_still_builds(self):
+        settings = self._build(data_dir=Path('/nonexistent'))['location_data']['model_settings']
+        self.assertEqual(settings, {'grid_center': [4.0, 4.0], 'accents': {}})
+
+    def test_unexpected_failure_falls_back_with_one_warning(self):
+        with mock.patch('core.payload_builder.model_settings_for_player', side_effect=RuntimeError('boom')):
+            with self.assertLogs('core.payload_builder', level='WARNING') as logs:
+                settings = self._build()['location_data']['model_settings']
+        self.assertEqual(settings, {'grid_center': [4.0, 4.0], 'accents': {}})
+        self.assertEqual(len(logs.records), 1)
