@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: executing
-stopped_at: Completed 38-10-PLAN.md
-last_updated: "2026-12-03T20:01:10.588Z"
+stopped_at: Completed 38-11-PLAN.md
+last_updated: "2026-12-03T20:10:26.385Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 38 execution started
-state_head: 8021790122ec1a62c08a2c636d8cd7dff9a9c6b2
+state_head: 5f1a37c185f51e8bc32a317b32fd86a0d06b4fef
 progress:
   total_phases: 11
   completed_phases: 1
   total_plans: 27
-  completed_plans: 24
+  completed_plans: 25
   percent: 9
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
-Plan: 11 of 13
+Plan: 12 of 13
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 38 execution started
 
@@ -146,9 +146,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-03T20:01:10.431Z
-Stopped at: Completed 38-10-PLAN.md
-Next step: /gsd-execute-phase 38 (plan 11)
+Last session: 2026-12-03T20:10:26.222Z
+Stopped at: Completed 38-11-PLAN.md
+Next step: /gsd-execute-phase 38 (plan 12)
 
 ## Performance Metrics
 
@@ -232,6 +232,7 @@ Next step: /gsd-execute-phase 38 (plan 11)
 | Phase 38 P08 | 6 min | 2 tasks | 5 files |
 | Phase 38 P09 | 5 min | 2 tasks | 5 files |
 | Phase 38 P10 | 13 min | 3 tasks | 10 files |
+| Phase 38 P11 | 8 min | 3 tasks | 9 files |
 
 ## Operator Next Steps
 
@@ -339,6 +340,7 @@ Next step: /gsd-execute-phase 38 (plan 11)
 - [Phase 38]: Plan 10: SceneInput holds decks, sharedHull and hullDecks; the fault gate reads stamped flags and runs the 2D rotation and door checks over every known deck
 - [Phase 38]: Plan 10: a player's door userData.rooms lists revealed room ids only; plate is revealed rooms only (D-16)
 - [Phase 38]: Plan 10: D-09's ~290 and ~320 are draw calls (2 per room or door node); real GM node counts are 143 (demeter) and 167 (cronus)
+- [Phase 38]: Plan 11: Ship3DView runs the fault gate before the glb branch; a live roomVisibility prop overrides the payload's, and the GM model never rebuilds for visibility or door status while a player model rebuilds only when the revealed room set changes
 
 ### Blockers
 
