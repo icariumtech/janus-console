@@ -26,7 +26,9 @@ import { toViewOrientation } from '@/components/domain/encounter/geometry/viewOr
 import { useLocationMapBundle, type LocationMapBundle } from './useLocationMapBundle';
 import { activeDeckIdOf, buildGmDeckStack } from './gmDeckStack';
 import { MapPreview } from '../MapPreview';
-import { ShipHologramView } from '@/components/domain/hologram/ShipHologramView';
+import { Ship3DView } from '@/components/domain/ship3d/Ship3DView';
+import { gmSceneInput } from '@/components/domain/ship3d/scene/sceneInput';
+import { deckCountOf, show3D } from '@/components/domain/ship3d/surfaceChoice';
 import { ToolRail, type ToolRailButton } from '../layout/ToolRail';
 import { SlideOutPanel } from '../layout/SlideOutPanel';
 import { TokenPalettePanel } from '../panels/TokenPalettePanel';
@@ -62,6 +64,8 @@ interface EncounterViewProps {
   onDialogToggle: () => void;
   shipData?: ShipStatusData | null;
 }
+
+const DEV_CAPTION = '3D PREVIEW (DEV)';
 
 // Stable empty list so memos over allDecks keep their identity while no bundle is loaded.
 const NO_DECKS: DeckWithRooms[] = [];
@@ -235,17 +239,6 @@ export function EncounterView({
     } catch (err) {
       console.error('Error rotating map:', err);
       messageApi.error('Failed to rotate map — try again');
-    }
-  }, [messageApi]);
-
-  // Same contract as handleProjectionChange: the display follows the SSE echo
-  // of encounter_hologram, for the GM and every player at once.
-  const handleHologramToggle = useCallback(async (enabled: boolean) => {
-    try {
-      await encounterApi.setHologram(enabled);
-    } catch (err) {
-      console.error('Error switching hologram:', err);
-      messageApi.error('Failed to switch hologram — try again');
     }
   }, [messageApi]);
 
@@ -484,9 +477,17 @@ export function EncounterView({
     [bundleIsCurrent, handleProjectionChange, handleRotate],
   );
 
-  // The model belongs to the active location, so only offer it while the shown bundle is that location.
+  // The dev 3D surface belongs to the active location, so it is offered only while the shown bundle is that location
+  // (T-38-24). The scene input is the all-decks listing: every deck with its doors and unfiltered accents (D-14).
   const modelUrl = bundleIsCurrent ? activeView?.location_data?.model_url : undefined;
-  const showHologram = !!modelUrl && !!activeView?.encounter_hologram;
+  const gmInput = useMemo(
+    () =>
+      bundleIsCurrent && bundle
+        ? gmSceneInput({ manifest: bundle.manifest ?? undefined, decks: bundle.allDecks, model_settings: bundle.modelSettings })
+        : null,
+    [bundleIsCurrent, bundle],
+  );
+  const showShip3D = show3D({ dev3d: activeView?.dev_3d === true, modelUrl, deckCount: deckCountOf(gmInput) });
 
   return (
     <div className="gm-encounter-view">
@@ -494,14 +495,15 @@ export function EncounterView({
 
       {/* Full-screen map */}
       <div className="gm-encounter-view__map">
-        {showHologram && modelUrl ? (
-          <ShipHologramView
-            url={modelUrl}
+        {showShip3D ? (
+          <Ship3DView
+            input={gmInput}
+            modelUrl={modelUrl}
             roomVisibility={shownMapInputs.roomVisibility}
             doorStatus={shownMapInputs.doorStatus}
             currentDeckId={currentDeckId}
             isGM={true}
-            label={activeView?.location_data?.name}
+            label={`${activeView?.location_data?.name ?? ''} · ${DEV_CAPTION}`}
           />
         ) : currentDeckMapData ? (
           <MapPreview
@@ -529,8 +531,8 @@ export function EncounterView({
           <div className="gm-encounter-view__loading">Loading map data...</div>
         ) : !hasEncounterMap ? (
           <div className="gm-encounter-view__empty">
-            {locationType === 'system' ? '3D system view' :
-             locationType === 'planet' || locationType === 'moon' ? '3D orbit view' : '3D view'}
+            {locationType === 'system' ? 'System view' :
+             locationType === 'planet' || locationType === 'moon' ? 'Orbit view' : 'Map view'}
             {' '}for {activeView?.location_name || locationType}
           </div>
         ) : (
@@ -547,16 +549,6 @@ export function EncounterView({
               <Button size="small" disabled={!bundleIsCurrent} onClick={handleHideAll} style={{ color: '#8b5555', borderColor: '#2a3a3a' }}>
                 HIDE ALL
               </Button>
-              {modelUrl && (
-                <Button
-                  size="small"
-                  onClick={() => handleHologramToggle(!showHologram)}
-                  title={showHologram ? 'Show the 2D tactical map to everyone' : 'Show the 3D ship hologram to everyone'}
-                  style={{ color: '#8b7355', borderColor: showHologram ? '#8b7355' : '#2a3a3a' }}
-                >
-                  {showHologram ? '2D MAP' : '3D HOLO'}
-                </Button>
-              )}
             </div>
             {manifest && manifest.decks.length > 1 && (
               <Select

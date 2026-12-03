@@ -74,8 +74,10 @@ export interface ActiveView {
   encounter_vents_visible: boolean;
   encounter_projection?: string;
   encounter_rotation_offset?: number;
-  /** GM toggle: 3D ship hologram instead of the 2D map. */
+  /** Retired GM toggle. The server still sends it; the client ignores it until Phase 47 removes it. */
   encounter_hologram?: boolean;
+  /** Dev switch (JANUS_DEV_3D on the server): when on, maps with decks or a model.glb are drawn in 3D. */
+  dev_3d?: boolean;
   /** Active location (ENCOUNTER view); only the fields the GM console reads. */
   location_data?: { name?: string; model_url?: string };
   encounter_active_portraits: string[];          // ordered list of NPC IDs
