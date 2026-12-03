@@ -271,12 +271,15 @@ describe('room slab geometry', () => {
     geometry.computeVertexNormals();
     const pos = geometry.getAttribute('position');
     const nrm = geometry.getAttribute('normal');
+    let facingUp = 0;
     for (let i = 0; i < pos.count; i++) {
-      if (Math.abs(pos.getY(i) - ROOM_T) < 1e-9) {
+      if (Math.abs(pos.getY(i) - ROOM_T) < 1e-6) {
         // A vertex on the top plane belongs to the top cap or a side wall: never to a downward face.
-        expect(nrm.getY(i)).toBeGreaterThanOrEqual(-1e-9);
+        expect(nrm.getY(i)).toBeGreaterThanOrEqual(-1e-6);
+        if (nrm.getY(i) > 0.99) facingUp++;
       }
     }
+    expect(facingUp).toBeGreaterThan(0);
   });
 });
 
