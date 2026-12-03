@@ -8,10 +8,18 @@ boolean `rotation_structure_fault` on every deck. The golden vectors in
 """
 import json
 import math
+import os
+import shutil
+import tempfile
 from pathlib import Path
 
-from django.test import SimpleTestCase
+import yaml
+from django.test import Client, SimpleTestCase, TestCase
+from django.urls import reverse
 
+from core.data_loader import DataLoader, set_loader
+from core.payload_builder import PayloadBuilder
+from core.tests.test_payload_builder import GHOST_DECK_KEYS, FakeLoader
 from core.deck_rotation import (
     VALID_ROTATIONS,
     log_rotation_issue,
@@ -197,3 +205,195 @@ class RotationLogTests(SimpleTestCase):
             with self.subTest(repr(summary)):
                 log_rotation_issue('s', 1, 'mixed', summary)
         log_rotation_issue(None, object(), None, [('a', 1)])
+
+
+# --- Task 2: the loader stamps rotation_structure_fault on every deck (D-13) -----------------------------
+
+_OMIT = object()
+
+
+def _write_deckplan(directory, decks):
+    path = Path(directory) / 'deckplan.yaml'
+    path.write_text(yaml.safe_dump({'decks': decks}, sort_keys=False), encoding='utf-8')
+    return path
+
+
+def _rot_deck(deck_id, level, rotation=_OMIT, default=False):
+    deck = {
+        'id': deck_id, 'name': deck_id.title(), 'level': level, 'default': default,
+        'rooms': [{'id': f'{deck_id}_a', 'name': 'A', 'rects': [{'x': 0, 'y': 0, 'w': 4, 'h': 4}]}],
+        'doors': [],
+    }
+    if rotation is not _OMIT:
+        deck['rotation'] = rotation
+    return deck
+
+
+def _along_door_deck(deck_id, level, rotation=_OMIT):
+    deck = _rot_deck(deck_id, level, rotation)
+    deck['doors'] = [{'id': 'd1', 'rooms': [f'{deck_id}_a'], 'along': 0.5}]
+    return deck
+
+
+class LoaderRotationFlagTests(TestCase):
+    """The loader names the fault once per file version, still loads, and marks every deck."""
+
+    def setUp(self):
+        reset_rotation_warnings()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.loader = DataLoader(self.tmp.name)
+
+    def _load(self):
+        return self.loader.load_deckplan(self.tmp.name)
+
+    def test_mixed_rotations_mark_every_deck_and_warn_once_naming_the_decks(self):
+        path = _write_deckplan(self.tmp.name, [_rot_deck('low', 1, 0), _rot_deck('high', 2, 90)])
+        with self.assertLogs('core.deck_rotation', level='WARNING') as first:
+            loaded = self._load()
+        self.assertEqual(len(first.records), 1)
+        message = first.records[0].getMessage()
+        for expected in ('low', 'high', '90', str(path)):
+            self.assertIn(expected, message)
+        self.assertEqual([d['id'] for d in loaded['decks']], ['low', 'high'])
+        for deck in loaded['decks']:
+            self.assertIs(deck.get('rotation_structure_fault'), True)
+
+        with self.assertNoLogs('core.deck_rotation', level='WARNING'):
+            self._load()
+        later = path.stat().st_mtime + 10
+        os.utime(path, (later, later))
+        with self.assertLogs('core.deck_rotation', level='WARNING') as third:
+            self._load()
+        self.assertEqual(len(third.records), 1)
+
+    def test_an_invalid_rotation_on_a_single_deck_is_flagged(self):
+        _write_deckplan(self.tmp.name, [_rot_deck('main', 1, 45)])
+        with self.assertLogs('core.deck_rotation', level='WARNING'):
+            loaded = self._load()
+        self.assertIs(loaded['decks'][0].get('rotation_structure_fault'), True)
+
+    def test_clean_deckplans_carry_no_flag_key_at_all(self):
+        cases = {
+            'all-90': [_rot_deck('a', 1, 90), _rot_deck('b', 2, 90)],
+            'all-omitted': [_rot_deck('a', 1), _rot_deck('b', 2)],
+            'zero-and-omitted': [_rot_deck('a', 1, 0), _rot_deck('b', 2)],
+            'single-valid': [_rot_deck('a', 1, 270)],
+        }
+        for name, decks in cases.items():
+            with self.subTest(name):
+                _write_deckplan(self.tmp.name, decks)
+                with self.assertNoLogs('core.deck_rotation', level='WARNING'):
+                    loaded = self._load()
+                for deck in loaded['decks']:
+                    self.assertNotIn('rotation_structure_fault', deck)
+
+    def test_a_faulty_deckplan_still_loads_with_unchanged_keys_and_authored_rotation(self):
+        _write_deckplan(self.tmp.name, [_rot_deck('low', 1, 0), _rot_deck('high', 2, 45)])
+        with self.assertLogs('core.deck_rotation', level='WARNING'):
+            loaded = self._load()
+        self.assertEqual(sorted(loaded), ['decks', 'default_view', 'hull', 'shafts', 'total_decks'])
+        self.assertEqual(loaded['total_decks'], 2)
+        self.assertEqual([d['rotation'] for d in loaded['decks']], [0, 45])  # never repaired
+
+    def test_the_flag_is_a_bare_boolean_naming_nothing(self):
+        _write_deckplan(self.tmp.name, [_rot_deck('secret_deck', 1, 0), _rot_deck('other', 2, 90)])
+        with self.assertLogs('core.deck_rotation', level='WARNING'):
+            loaded = self._load()
+        deck = loaded['decks'][0]
+        self.assertIs(deck['rotation_structure_fault'], True)
+        rest = {k: v for k, v in deck.items() if k not in ('id', 'name', 'rooms', 'rotation')}
+        self.assertNotIn('secret_deck', json.dumps(rest))
+
+    def test_a_rotation_fault_alone_never_sets_the_door_flag(self):
+        _write_deckplan(self.tmp.name, [_rot_deck('low', 1, 0), _rot_deck('high', 2, 90)])
+        with self.assertLogs('core.deck_rotation', level='WARNING'):
+            loaded = self._load()
+        for deck in loaded['decks']:
+            self.assertNotIn('door_structure_fault', deck)
+
+    def test_a_door_fault_alone_never_sets_the_rotation_flag(self):
+        _write_deckplan(self.tmp.name, [_along_door_deck('low', 1, 90), _along_door_deck('high', 2, 90)])
+        with self.assertLogs('core.door_contract', level='WARNING'), self.assertNoLogs('core.deck_rotation', level='WARNING'):
+            loaded = self._load()
+        for deck in loaded['decks']:
+            self.assertIs(deck.get('door_structure_fault'), True)
+            self.assertNotIn('rotation_structure_fault', deck)
+
+    def test_both_faults_set_both_flags(self):
+        _write_deckplan(self.tmp.name, [_along_door_deck('low', 1, 0), _rot_deck('high', 2, 90)])
+        with self.assertLogs('core.deck_rotation', level='WARNING'), self.assertLogs('core.door_contract', level='WARNING'):
+            loaded = self._load()
+        for deck in loaded['decks']:
+            self.assertIs(deck.get('door_structure_fault'), True)
+            self.assertIs(deck.get('rotation_structure_fault'), True)
+
+
+class _RealLoaderFake(FakeLoader):
+    """A FakeLoader whose `load_deckplan` is the REAL DataLoader reading a temporary directory."""
+
+    def __init__(self, data_dir, real):
+        super().__init__(data_dir=data_dir)
+        self._real = real
+
+    def load_deckplan(self, directory):
+        return self._real.load_deckplan(directory)
+
+
+class RotationFlagPayloadTests(TestCase):
+    """The flag reaches `current_deck` for a one-deck and a many-deck location, and never a ghost."""
+
+    SLUG = 'fixture'
+
+    def setUp(self):
+        reset_rotation_warnings()
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.real = DataLoader(self.tmp)
+        self.loader = _RealLoaderFake(Path(self.tmp), self.real)
+        self.loader._locations[self.SLUG] = {'type': 'ship', 'name': 'fixture', 'directory': self.tmp}
+        self.addCleanup(set_loader, None)
+        set_loader(self.loader)
+
+    def _player_map(self, deck_id):
+        payload = PayloadBuilder(self.loader).build({
+            'view_type': 'ENCOUNTER', 'location_slug': self.SLUG, 'encounter_deck_id': deck_id,
+            'encounter_room_visibility': {},
+        })
+        return payload['location_data']['map']
+
+    def test_a_one_deck_location_carries_the_flag_without_adjacent_decks_or_hulls(self):
+        _write_deckplan(self.tmp, [_rot_deck('only', 1, 45, default=True)])
+        with self.assertLogs('core.deck_rotation', level='WARNING'):
+            map_dict = self._player_map('only')
+        self.assertNotIn('adjacent_decks', map_dict)
+        self.assertNotIn('deck_hulls', map_dict)
+        self.assertIs(map_dict['current_deck']['rotation_structure_fault'], True)
+
+    def test_a_three_deck_location_carries_the_flag_and_ghosts_stay_on_the_allowlist(self):
+        _write_deckplan(self.tmp, [
+            _rot_deck('low', 1, 0, default=True), _rot_deck('mid', 2, 90), _rot_deck('high', 3, 0),
+        ])
+        with self.assertLogs('core.deck_rotation', level='WARNING'):
+            map_dict = self._player_map('mid')
+        self.assertIs(map_dict['current_deck']['rotation_structure_fault'], True)
+        self.assertTrue(map_dict['adjacent_decks'])
+        for ghost in map_dict['adjacent_decks']:
+            self.assertTrue(set(ghost) <= GHOST_DECK_KEYS, set(ghost) - GHOST_DECK_KEYS)
+            self.assertNotIn('rotation_structure_fault', ghost)
+
+    def test_a_clean_location_carries_no_flag(self):
+        _write_deckplan(self.tmp, [_rot_deck('low', 1, 90, default=True), _rot_deck('high', 2, 90)])
+        with self.assertNoLogs('core.deck_rotation', level='WARNING'):
+            map_dict = self._player_map('low')
+        self.assertNotIn('rotation_structure_fault', map_dict['current_deck'])
+
+    def test_the_public_map_data_endpoint_carries_the_flag(self):
+        _write_deckplan(self.tmp, [_rot_deck('low', 1, 0, default=True), _rot_deck('high', 2, 90)])
+        url = reverse('encounter_map_data', args=[self.SLUG])
+        with self.assertLogs('core.deck_rotation', level='WARNING'):
+            response = Client().get(url, {'deck_id': 'high'})
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data['current_deck_id'], 'high')
+        self.assertIs(data['current_deck']['rotation_structure_fault'], True)
