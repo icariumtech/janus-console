@@ -40,21 +40,6 @@ export const JANUS_TYPES = {
   deckFloor: 'deck_floor',
 } as const;
 
-export type JanusType = (typeof JANUS_TYPES)[keyof typeof JANUS_TYPES];
-
-/** The userData keys `styleFor`, `roomsOf` and `isRevealed` read (hologramStyle.ts), shared by both render paths. */
-export const USERDATA_KEYS = [
-  'janus_type',
-  'accent',
-  'room_id',
-  'deck_id',
-  'door_id',
-  'door_type',
-  'rooms',
-  'edge_style',
-  'edge_angle',
-] as const;
-
 /** Grid (x right, y down) to world [X, Z]. */
 export function gridToWorld(x: number, y: number, centre: Centre): [number, number] {
   return [x - centre.cx, y - centre.cy];

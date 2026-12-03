@@ -1,6 +1,6 @@
 # Frontend Architecture
 
-**Last Updated**: 2026-07-08
+**Last Updated**: 2026-12-03
 
 React 19 + TypeScript + Vite, Ant Design 6, React Three Fiber 9, GSAP, Zustand.
 Three Vite entry points: `SharedConsole` (player display), `GMConsole` (GM
@@ -87,6 +87,14 @@ src/
 │       │   │                   #   doorVisibility — unit-tested
 │       │   ├── animation/      # scheduleReveal, useRoomRevealAnimations
 │       │   └── EncounterIcons.ts  # import.meta.glob SVG icon registry
+│       ├── hologram/           # ★ Shared 3D ship canvas (phase 38): HologramCanvas
+│       │                       #   (one Canvas + bloom + error boundary + GM hint, used by
+│       │                       #   both the glb and the generated ship), ShipHologramView
+│       │                       #   (glb loader), hologramStyle (styleFor/isRevealed/nodeDim)
+│       ├── ship3d/             # ★ Generated 3D ship (phase 38) — see "3D Ship Surface"
+│       │   ├── Ship3DView.tsx, GeneratedShip.tsx, surfaceChoice.ts
+│       │   └── scene/          # contract, sceneInput, buildSceneModel, sceneFault,
+│       │                       #   deckRotation, geometryKey, generate/*
 │       ├── maps/               # 3D: GalaxyMap/SystemMap/OrbitMap Canvas wrappers
 │       │   └── r3f/            # ★ Model subtree: galaxy/ system/ orbit/ scenes,
 │       │                       #   shared/ (PostProcessing, TypewriterController,
@@ -164,6 +172,40 @@ read-only (mutating map callbacks withheld, REVEAL ALL / HIDE ALL / deck picker
 disabled, token palette not rendered) because the GM mutation endpoints act on
 the server's active location and take no slug; controls return when the new
 bundle is current.
+
+## 3D Ship Surface (phase 38, dev-gated)
+
+One surface draws a ship in 3D for both displays; the 2D renderer stays the live
+default until Phase 47. Entry point: `ship3d/Ship3DView.tsx`.
+
+- **Dev switch**: server env `JANUS_DEV_3D=True` -> `ActiveView.dev_3d` (exact
+  boolean). `ship3d/surfaceChoice.ts` `show3D({dev3d, modelUrl, deckCount})` is THE
+  rule both displays call: false for anything but `dev3d === true` (a `.glb` map
+  included), else true for a glb url or a deck with a room. There is no GM toggle
+  (removed in plan 12); live captions carry no "3D" wording.
+- **Scene contract** (`ship3d/scene/`): `contract.ts` (`JANUS_TYPES`,
+  `gridToWorld`, `deckFloorY`, `shipRootRotationY`), `sceneInput.ts` (`SceneInput`
+  and the two adapters: `playerSceneInput(locationData)` from the payload alone,
+  `gmSceneInput(allDecksListing)` over every deck with doors and unfiltered
+  accents), `buildSceneModel(input, viewer)` -> `SceneModel` (nodes: rooms, door
+  bars, deck plates, stepped hull shells; a player model never holds a hidden room,
+  the GM keeps it flagged), `geometryKey.ts` (content key so geometry rebuilds only
+  on real change).
+- **Fault gate**: `scene/sceneFault.ts` (`sceneFault`, `sceneFaultDetails`) runs
+  first on every path, glb included, and shows `DeckplanFaultScreen` (DECKPLAN DATA
+  CORRUPT). It combines the loader-stamped flags with the same rotation and door
+  checks as 2D. Shared helpers, one wording for 2D and 3D: `scene/deckRotation.ts`
+  (TS mirror of `core/deck_rotation.py`, pinned by a shared golden file) and
+  `encounter/deckplanFault.ts` (`deckplanFaultDetails`).
+- **Generators** (`scene/generate/`): `shapes` (room outlines), `rooms`, `floors`
+  (deck plates), `hull` (stepped shells), `doors` (door bars), `buildParts`
+  (geometry assembly, styles, disposal). `windingNormalise.ts` fixes outline winding.
+  `GeneratedShip.tsx` draws a `SceneModel` in the shared canvas (additive fresnel
+  surface + outline, one root group turned by the shared deck rotation, drei
+  `Bounds` framing). A map with `model.glb` keeps `ShipHologramView` (D-08).
+- Surfaces: player `encounter/EncounterView.tsx`, GM `gm/views/EncounterView.tsx`
+  (`useLocationMapBundle` carries `modelSettings`).
+- Local testing: `pnpm run build`, restart with `JANUS_DEV_3D=True`, hard refresh.
 
 ## Deckplan Editor (v3.0, phase 29)
 
