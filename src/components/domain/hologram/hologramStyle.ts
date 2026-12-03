@@ -43,11 +43,17 @@ const ACCENT_COLORS: Record<string, string> = {
   room: '#7aa5a5',
 };
 
-// RED stubs (replaced in the GREEN commit)
-export const HIDDEN_ROOM_DIM = 0;
-export const OTHER_DECK_DIM = 0;
-export function nodeDim(_: { revealed: boolean; otherDeck: boolean }): number {
-  return 1;
+/** Dim of a room node the viewer may not see (GM only). */
+export const HIDDEN_ROOM_DIM = 0.22;
+/** Dim of a node that sits on a deck other than the current one. */
+export const OTHER_DECK_DIM = 0.3;
+
+/**
+ * The one dim rule shared by the glb and generated renderers: a hidden room and another deck each dim a node,
+ * and the two multiply.
+ */
+export function nodeDim({ revealed, otherDeck }: { revealed: boolean; otherDeck: boolean }): number {
+  return (revealed ? 1 : HIDDEN_ROOM_DIM) * (otherDeck ? OTHER_DECK_DIM : 1);
 }
 
 /** Door statuses drawn in the hazard colour: a subset of DOOR_STATUSES (D-05, D-07). */
@@ -58,6 +64,8 @@ export function styleFor(extras: HoloExtras, doorStatus: DoorStatusState = {}): 
   switch (extras.janus_type) {
     case 'hull':
       return { color: COLORS.teal, fill: 0.05, edge: 1.4 };
+    case 'hull_cap': // faint top and bottom cap of a generated hull shell (D-06): fill only, no edge line
+      return { color: COLORS.teal, fill: 0.02, edge: 0 };
     case 'deck_floor':
       return { color: COLORS.hullFill, fill: 0.35, edge: 0.5 };
     case 'engine':

@@ -16,10 +16,7 @@ import { Bounds, useGLTF } from '@react-three/drei';
 import { COLORS } from '../encounter/renderer/mapColors';
 import type { DoorStatusState, RoomVisibilityState } from '../../../types/encounterMap';
 import { createEdgeMaterial, createHoloMaterial, type HoloMaterial } from './holoMaterial';
-import { edgeAngle, isRevealed, styleFor, type HoloExtras } from './hologramStyle';
-
-const HIDDEN_ROOM_DIM = 0.22;
-const OTHER_DECK_DIM = 0.3;
+import { edgeAngle, isRevealed, nodeDim, styleFor, type HoloExtras } from './hologramStyle';
 
 export interface ShipHologramProps {
   /** URL of the .glb (location_data.model_url). */
@@ -129,7 +126,7 @@ export function ShipHologram({
       const revealed = isRevealed(p.extras, roomVisibility);
       p.mesh.visible = revealed || isGM;
       const otherDeck = !!currentDeckId && !!p.extras.deck_id && p.extras.deck_id !== currentDeckId;
-      const dim = (revealed ? 1 : HIDDEN_ROOM_DIM) * (otherDeck ? OTHER_DECK_DIM : 1);
+      const dim = nodeDim({ revealed, otherDeck });
       if (p.surface) {
         p.surface.uniforms.uColor.value.set(style.color);
         p.surface.uniforms.uOpacity.value = style.fill * dim;
