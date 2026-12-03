@@ -27,6 +27,7 @@ import {
 } from './contract';
 import { geometryKey } from './geometryKey';
 import type { SceneInput, Viewer } from './sceneInput';
+import type { Outline } from './generate/shapes';
 
 /** Which structural fault stopped the model (flags only, never a room or door name). */
 export interface SceneFault {
@@ -79,7 +80,29 @@ export interface SceneDoorNode {
   status: DoorStatus;
 }
 
-export type SceneNode = SceneRoomNode | SceneDoorNode;
+/** The flat slab under a deck's rooms. A player's outlines come from revealed rooms only (D-16). */
+export interface SceneDeckPlateNode {
+  kind: 'deck_floor';
+  id: string;
+  floorY: number;
+  revealed: boolean;
+  userData: SceneNodeUserData;
+  outlines: Outline[];
+}
+
+/** One deck's default hull shell: the merged hull outlines standing from `y0` to `y1` (D-05). */
+export interface SceneHullNode {
+  kind: 'hull';
+  id: string;
+  floorY: number;
+  revealed: boolean;
+  userData: SceneNodeUserData;
+  outlines: Outline[];
+  y0: number;
+  y1: number;
+}
+
+export type SceneNode = SceneRoomNode | SceneDoorNode | SceneDeckPlateNode | SceneHullNode;
 
 export interface SceneModel {
   /** Ship-root rotation in degrees. Plan 10 replaces this with the shared, validated rotation. */
@@ -88,6 +111,8 @@ export interface SceneModel {
   centre: Centre | null;
   deckSpacing: number;
   lowestLevel: number;
+  /** Height of the whole deck stack: (maxLevel - lowestLevel + 1) * deckSpacing. 0 for a model with no stack. */
+  stackHeight: number;
   nodes: SceneNode[];
   /** Set when a structural fault stopped the model; null otherwise. */
   fault: SceneFault | null;
@@ -106,6 +131,10 @@ function roomGeometry(room: GridRoom): SceneRoomGeometry {
 
 function nodeGeometryKeyPart(node: SceneNode): unknown {
   if (node.kind === 'room') return { kind: node.kind, id: node.id, floorY: node.floorY, geometry: node.geometry };
+  if (node.kind === 'deck_floor') return { kind: node.kind, id: node.id, floorY: node.floorY, outlines: node.outlines };
+  if (node.kind === 'hull') {
+    return { kind: node.kind, id: node.id, y0: node.y0, y1: node.y1, outlines: node.outlines };
+  }
   return {
     kind: node.kind,
     id: node.id,
@@ -133,7 +162,7 @@ export function buildSceneModel(input: SceneInput, viewer: Viewer): SceneModel {
   const deckSpacing = resolveDeckSpacing(settings.deckSpacing);
   const lowestLevel = Math.min(deck.level, ...input.levels);
   const rotationDeg = typeof deck.rotation === 'number' && Number.isFinite(deck.rotation) ? deck.rotation : 0;
-  const empty = { rotationDeg, deckSpacing, lowestLevel, nodes: [] as SceneNode[] };
+  const empty = { rotationDeg, deckSpacing, lowestLevel, stackHeight: 0, nodes: [] as SceneNode[] };
 
   if (faultFlags.rotation || faultFlags.door) {
     return finish({
