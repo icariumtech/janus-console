@@ -66,7 +66,7 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full v1.0 decision log.
 
 ### v4.0 Open Questions (decided in the named phase's discussion)
 
-- Phase 38: does a deck's `rotation` also rotate the hull (Blender ignores `rotation` today); profile-hull validation rules and parity with the Blender result (spike); hull port may split into its own phase
+- Phase 38 (decided 2026-12-02): the ship rotates as one and mixed deck rotations are refused; the browser builds only a default stacked-shell hull; the profile hull moved to Phase 43 (GEN-03); the GM 3D toggle becomes a dev-only switch
 - Phase 39: drei `CameraControls` swap between orthographic top-down and perspective orbit (fallback: key controls on mode); iOS WebGL device test
 - Phase 40: deck-switch style (validated 0.7 s slide vs camera focus plus crossfade; confirm with the GM); token interaction model (drag vs click-to-move)
 - Phase 41: WebGL context architecture (one shared Canvas via drei `View` vs one Canvas per visible surface with `loseContext()`)
