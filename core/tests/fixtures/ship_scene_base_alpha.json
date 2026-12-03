@@ -1,0 +1,179 @@
+{
+  "model_settings": {
+    "grid_center": [
+      9.5,
+      6.0
+    ]
+  },
+  "map": {
+    "current_deck_id": "main",
+    "manifest": {
+      "decks": [
+        {
+          "id": "main",
+          "name": "Main Level",
+          "level": 1,
+          "default": true
+        }
+      ],
+      "hull": null
+    },
+    "current_deck": {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+        {
+          "id": "command_center",
+          "name": "COMMAND CENTER",
+          "rects": [
+            {
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            }
+          ],
+          "description": "Primary operations and communications hub",
+          "type": "bridge"
+        },
+        {
+          "id": "main_corridor",
+          "name": "",
+          "rects": [
+            {
+              "x": 6,
+              "y": 1,
+              "w": 8,
+              "h": 2
+            },
+            {
+              "x": 9,
+              "y": 3,
+              "w": 2,
+              "h": 4
+            }
+          ],
+          "type": "corridor"
+        },
+        {
+          "id": "mining_control",
+          "name": "MINING CONTROL",
+          "rects": [
+            {
+              "x": 14,
+              "y": 0,
+              "w": 5,
+              "h": 4
+            }
+          ],
+          "description": "Drill operation monitoring and control",
+          "type": "bridge"
+        },
+        {
+          "id": "equipment_bay",
+          "name": "EQUIPMENT BAY",
+          "rects": [
+            {
+              "x": 7,
+              "y": 7,
+              "w": 6,
+              "h": 3
+            },
+            {
+              "x": 7,
+              "y": 10,
+              "w": 3,
+              "h": 2
+            }
+          ],
+          "description": "Heavy equipment storage and maintenance",
+          "type": "cargo"
+        },
+        {
+          "id": "med_station",
+          "name": "MED STATION",
+          "rects": [
+            {
+              "x": 14,
+              "y": 5,
+              "w": 4,
+              "h": 3
+            }
+          ],
+          "description": "Emergency medical treatment",
+          "type": "medical"
+        }
+      ],
+      "doors": [
+        {
+          "id": "command_center_door_0",
+          "rooms": [
+            "command_center",
+            "main_corridor"
+          ],
+          "type": "blast_door",
+          "status": "CLOSED",
+          "position": {
+            "x": 6,
+            "y": 1.5,
+            "angle": 90
+          }
+        },
+        {
+          "id": "command_center_door_1",
+          "rooms": [
+            "command_center"
+          ],
+          "type": "standard",
+          "status": "OPEN",
+          "position": {
+            "x": 2.5,
+            "y": 4,
+            "angle": 0
+          }
+        },
+        {
+          "id": "mining_control_door_0",
+          "rooms": [
+            "mining_control",
+            "main_corridor"
+          ],
+          "type": "blast_door",
+          "status": "CLOSED",
+          "position": {
+            "x": 14,
+            "y": 1.5,
+            "angle": 90
+          }
+        },
+        {
+          "id": "equipment_bay_door_0",
+          "rooms": [
+            "equipment_bay",
+            "main_corridor"
+          ],
+          "type": "standard",
+          "status": "OPEN",
+          "position": {
+            "x": 9.5,
+            "y": 7,
+            "angle": 0
+          }
+        },
+        {
+          "id": "med_station_door_0",
+          "rooms": [
+            "med_station"
+          ],
+          "type": "standard",
+          "status": "CLOSED",
+          "position": {
+            "x": 14,
+            "y": 6.5,
+            "angle": 90
+          }
+        }
+      ]
+    }
+  }
+}

@@ -20,6 +20,7 @@ from core.encounter_shafts import (
     ship_deck_visibility, withhold_hidden_shaft_pois,
     withhold_ship_deck_shaft_pois,
 )
+from core.ship_scene import grid_center_for
 
 logger = logging.getLogger(__name__)
 
@@ -187,6 +188,10 @@ class PayloadBuilder:
             return
         decks = deckplan['decks']
         response['encounter_total_decks'] = deckplan['total_decks']
+        # Phase 38 D-10: one ship centre over the whole location for every viewer. Two numbers only
+        # (never a room id); None for an empty or malformed deckplan. The loader deep-copies the
+        # location on every read, so this mutation matches the system_slug handling above.
+        response['location_data']['model_settings'] = {'grid_center': grid_center_for(deckplan)}
         current_deck_id = state.get('encounter_deck_id', '')
         if not current_deck_id:
             default_deck = next((d for d in decks if d.get('default')), decks[0] if decks else None)
