@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: executing
-stopped_at: Completed 38-08-PLAN.md
-last_updated: "2026-12-03T19:45:07.897Z"
+stopped_at: Completed 38-09-PLAN.md
+last_updated: "2026-12-03T19:48:09.429Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 38 execution started
-state_head: b7f8f726e99a285b0fe634841bc9e0d2be471aa6
+state_head: 5ccd40fb537e10d3e53d8d9435d61f7b11494c66
 progress:
   total_phases: 11
   completed_phases: 1
   total_plans: 27
-  completed_plans: 22
+  completed_plans: 23
   percent: 9
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
-Plan: 9 of 13
+Plan: 10 of 13
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 38 execution started
 
@@ -146,9 +146,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-03T19:45:07.745Z
-Stopped at: Completed 38-08-PLAN.md
-Next step: /gsd-execute-phase 38 (plan 09)
+Last session: 2026-12-03T19:48:09.275Z
+Stopped at: Completed 38-09-PLAN.md
+Next step: /gsd-execute-phase 38 (plan 10)
 
 ## Performance Metrics
 
@@ -230,6 +230,7 @@ Next step: /gsd-execute-phase 38 (plan 09)
 | Phase 38 P06 | 4 min | 3 tasks | 9 files |
 | Phase 38 P07 | 9 min | 3 tasks | 8 files |
 | Phase 38 P08 | 6 min | 2 tasks | 5 files |
+| Phase 38 P09 | 5 min | 2 tasks | 5 files |
 
 ## Operator Next Steps
 
@@ -333,6 +334,7 @@ Next step: /gsd-execute-phase 38 (plan 09)
 - [Phase 38]: A throwing scene model build in the player EncounterView falls back to the 2D map — The build runs in render outside the canvas error boundary
 - [Phase 38]: 38-07: shape outlines validate numbers finite and within 10000 cells with non-zero ring area, skipping a bad shape with one warning naming the room; roomOutlines takes {id, geometry}; hull shells rise to the next distinct level and the hull merge is wrapped so it never throws
 - [Phase 38]: 38-08: doorBarPlacement rotationY is -angle radians and rejects non-finite floorY too; rotation sign proved by 90/270 goldens against topDownProjection with reversed-sign negative control; contract.ts unchanged
+- [Phase 38]: 38-09: editor stamps rotation_structure_fault from the whole parsed document through one withFaults composition (door then rotation); strip heading is fixed ROTATION WARNING with no count
 
 ### Blockers
 
