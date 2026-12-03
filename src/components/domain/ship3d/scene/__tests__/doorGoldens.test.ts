@@ -52,9 +52,9 @@ describe('door bar placement', () => {
     g.computeBoundingBox();
     const size = new Vector3();
     g.boundingBox!.getSize(size);
-    expect(size.x).toBeCloseTo(1.5, 9);
-    expect(size.y).toBeCloseTo(0.3, 9);
-    expect(size.z).toBeCloseTo(0.35, 9);
+    expect(size.x).toBeCloseTo(1.5, 6); // Float32 vertex storage
+    expect(size.y).toBeCloseTo(0.3, 6);
+    expect(size.z).toBeCloseTo(0.35, 6);
   });
 
   it.each([0, 45, 90])('points the bar long axis along (cos a, 0, sin a) at %i degrees', (angle) => {
