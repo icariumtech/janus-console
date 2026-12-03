@@ -5,11 +5,11 @@ milestone_name: 3D Ships & Encounters
 current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: planning
-stopped_at: Phase 38 context gathered
-last_updated: "2026-12-03T04:07:56.891Z"
+stopped_at: Phase 38 UI-SPEC approved
+last_updated: "2026-12-03T04:41:59.526Z"
 last_activity: 2026-12-02
 last_activity_desc: Phase 37 complete, transitioned to Phase 38
-state_head: 07b1ea8eb36576c2ac83cc821e30f0d75117e98a
+state_head: fa00a71f420cc39b8e8cf9bac766aa5a81c2909d
 progress:
   total_phases: 11
   completed_phases: 1
@@ -144,10 +144,10 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 ## Session Continuity
 
-**Resume file:** .planning/phases/38-scene-contract-and-3d-generation/38-CONTEXT.md
+**Resume file:** .planning/phases/38-scene-contract-and-3d-generation/38-UI-SPEC.md
 
-Last session: 2026-12-03T04:07:56.800Z
-Stopped at: Phase 38 context gathered
+Last session: 2026-12-03T04:41:59.349Z
+Stopped at: Phase 38 UI-SPEC approved
 Next step: /gsd-plan-phase 38
 
 ## Performance Metrics
