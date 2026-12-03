@@ -4,17 +4,19 @@ and the GM-broadcast `encounter_hologram` flag (HTTP -> state -> disk -> SSE).
 """
 import json
 import os
+import runpy
 import tempfile
 from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from core import active_view_store, encounter_state
 from core.active_view_store import get_state
 from core.data_loader import DataLoader
+from core.payload_builder import PayloadBuilder
 from core.tests.state_test_utils import IsolatedStateMixin
 from core.tests.test_encounter_view_state import _GmClientMixin, _deckplan
 from core.tests.test_payload_builder import FakeLoader
@@ -146,3 +148,60 @@ class HologramResetOnLocationChangeTests(IsolatedStateMixin, TestCase):
         self._switch('BRIDGE')
         self._switch('ENCOUNTER', 'a')
         self.assertTrue(get_state()['encounter_hologram'])
+
+
+VIEW_TYPES = ('STANDBY', 'BRIDGE', 'MESSAGES', 'COMM_TERMINAL', 'ENCOUNTER', 'SHIP_DASHBOARD', 'JANUS_TERMINAL')
+
+
+class DevSwitchPayloadTests(SimpleTestCase):
+    """Phase 38 D-07: one `dev_3d` boolean rides in every payload, beside the unchanged `encounter_hologram`."""
+
+    def setUp(self):
+        self.builder = PayloadBuilder(FakeLoader(data_dir=Path('/nonexistent')))
+
+    def test_dev_3d_true_for_every_view_type(self):
+        with override_settings(JANUS_DEV_3D=True):
+            for view_type in VIEW_TYPES:
+                with self.subTest(view_type=view_type):
+                    self.assertIs(self.builder.build({'view_type': view_type}).get('dev_3d'), True)
+
+    def test_dev_3d_false_when_setting_off(self):
+        with override_settings(JANUS_DEV_3D=False):
+            for view_type in VIEW_TYPES:
+                with self.subTest(view_type=view_type):
+                    self.assertIs(self.builder.build({'view_type': view_type}).get('dev_3d'), False)
+
+    def test_dev_3d_is_always_a_bool(self):
+        with override_settings(JANUS_DEV_3D='yes'):
+            self.assertIs(self.builder.build({}).get('dev_3d'), True)
+
+    def test_encounter_hologram_field_is_unchanged(self):
+        with override_settings(JANUS_DEV_3D=True):
+            self.assertIs(self.builder.build({}).get('encounter_hologram'), False)
+            self.assertIs(self.builder.build({'encounter_hologram': True}).get('encounter_hologram'), True)
+
+
+class DevSwitchParsingTests(SimpleTestCase):
+    """T-38-03: only the exact value 'True' turns the developer switch on."""
+
+    SETTINGS_PATH = Path(__file__).resolve().parents[2] / 'config' / 'settings.py'
+
+    def _parse(self, value):
+        env = {'SECRET_KEY': 'ci-test-secret-key'}
+        if value is not None:
+            env['JANUS_DEV_3D'] = value
+        with mock.patch.dict(os.environ, env, clear=False), mock.patch('dotenv.load_dotenv'):
+            if value is None:
+                os.environ.pop('JANUS_DEV_3D', None)
+            return runpy.run_path(str(self.SETTINGS_PATH)).get('JANUS_DEV_3D')
+
+    def test_exact_true_enables(self):
+        self.assertIs(self._parse('True'), True)
+
+    def test_unset_is_off(self):
+        self.assertIs(self._parse(None), False)
+
+    def test_near_misses_are_off(self):
+        for value in ('true', '1', 'yes', 'TRUE', ' True', 'True ', 'False', ''):
+            with self.subTest(value=value):
+                self.assertIs(self._parse(value), False)
