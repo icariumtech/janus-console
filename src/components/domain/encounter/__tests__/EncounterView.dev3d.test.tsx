@@ -1,29 +1,40 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
-import { act, type ComponentProps, type ReactNode } from 'react';
+import { act, type ComponentProps } from 'react';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { EncounterView } from '../EncounterView';
 
-// Phase 38 plan 06: the dev-gated generated-ship branch of the player EncounterView (D-07, D-08). WebGL does not
-// exist in jsdom, so the shared canvas and the generated ship are mocked; the 2D map and the legacy glb view are
-// replaced by markers so the test sees only which branch rendered.
+// Phase 38 plans 06 and 12: the player EncounterView shows 3D only through the one surface rule (show3D) and
+// Ship3DView (D-07, D-08, D-15). WebGL does not exist in jsdom, so Ship3DView is mocked to a stub that echoes the
+// props the tests assert; the 2D map is replaced by a marker so the test sees only which branch rendered.
 
-vi.mock('../../hologram/HologramCanvas', () => ({
-  HologramCanvas: ({ label, resetKey, children }: { label?: string; resetKey: string; children?: ReactNode }) => (
-    <div data-testid="holo-canvas" data-label={label} data-reset={resetKey}>
-      {children}
-    </div>
+vi.mock('../../ship3d/Ship3DView', () => ({
+  Ship3DView: (props: {
+    input: { decks: { id: string }[]; hullDecks: { id: string }[]; faultFlags: unknown } | null;
+    modelUrl?: string;
+    label?: string;
+    isGM: boolean;
+    currentDeckId?: string;
+    roomVisibility?: unknown;
+    doorStatus?: unknown;
+  }) => (
+    <div
+      data-testid="ship3d"
+      data-url={props.modelUrl}
+      data-label={props.label}
+      data-is-gm={String(props.isGM)}
+      data-deck={props.currentDeckId}
+      data-input-decks={props.input?.decks.map((d) => d.id).join(',')}
+      data-hull-decks={props.input?.hullDecks.map((d) => d.id).join(',')}
+      data-faults={JSON.stringify(props.input?.faultFlags)}
+      data-vis={JSON.stringify(props.roomVisibility ?? null)}
+      data-doors={JSON.stringify(props.doorStatus ?? null)}
+    />
   ),
-}));
-vi.mock('../../ship3d/GeneratedShip', () => ({
-  GeneratedShip: () => <div data-testid="generated-ship" />,
 }));
 vi.mock('../EncounterMapDisplay', () => ({
   EncounterMapDisplay: () => <div data-testid="map-2d" />,
-}));
-vi.mock('../../hologram/ShipHologramView', () => ({
-  ShipHologramView: () => <div data-testid="glb-hologram" />,
 }));
 vi.mock('@components/domain/maps/GalaxyMap', () => ({ GalaxyMap: () => null }));
 vi.mock('@components/domain/maps/SystemMap', () => ({ SystemMap: () => null }));
@@ -43,11 +54,12 @@ function payload(edit: (data: Json) => void = () => {}): View['locationData'] {
   return data as View['locationData'];
 }
 
+const fetchSpy = vi.fn(() => Promise.resolve({ json: () => Promise.resolve(null) }));
 let mounted: { root: Root; container: HTMLDivElement }[] = [];
 
 beforeAll(() => {
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal('fetch', () => Promise.resolve({ json: () => Promise.resolve(null) }));
+  vi.stubGlobal('fetch', fetchSpy);
 });
 
 afterEach(async () => {
@@ -69,26 +81,64 @@ async function mount(props: Partial<View>): Promise<HTMLDivElement> {
   return container;
 }
 
-const canvases = (c: HTMLElement) => c.querySelectorAll('[data-testid="holo-canvas"]');
+const surface = (c: HTMLElement) => c.querySelectorAll('[data-testid="ship3d"]');
 const flat = (c: HTMLElement) => c.querySelector('[data-testid="map-2d"]');
+const GLB = '/models/base_alpha.glb';
+const withGlb = (d: Json) => {
+  d.model_url = GLB;
+};
 
-describe('EncounterView dev3d branch', () => {
-  it('shows the 2D map and mounts no canvas with the dev switch off', async () => {
+describe('player EncounterView 3D surface', () => {
+  it('shows the 2D map and mounts no 3D surface with the dev switch off', async () => {
     const view = await mount({ dev3d: false });
-    expect(canvases(view)).toHaveLength(0);
+    expect(surface(view)).toHaveLength(0);
     expect(flat(view)).not.toBeNull();
   });
 
-  it('mounts the shared canvas once, captioned, and hides the 2D map with the switch on', async () => {
+  it('shows the 2D map for a map with a model_url when the switch is off (D-15)', async () => {
+    const view = await mount({ dev3d: false, locationData: payload(withGlb) });
+    expect(surface(view)).toHaveLength(0);
+    expect(flat(view)).not.toBeNull();
+  });
+
+  it('ignores the old hologram flag: a glb map with the switch off stays 2D', async () => {
+    const view = await mount({ dev3d: false, locationData: payload(withGlb), ...({ hologram: true } as object) });
+    expect(surface(view)).toHaveLength(0);
+    expect(flat(view)).not.toBeNull();
+  });
+
+  it('mounts the 3D surface once, captioned, and hides the 2D map with the switch on', async () => {
     const view = await mount({ dev3d: true });
-    const found = canvases(view);
+    const found = surface(view);
     expect(found).toHaveLength(1);
     expect(found[0].getAttribute('data-label')).toBe(`${NAME} · 3D PREVIEW (DEV)`);
-    expect(view.querySelector('[data-testid="generated-ship"]')).not.toBeNull();
+    expect(found[0].hasAttribute('data-url')).toBe(false);
     expect(flat(view)).toBeNull();
   });
 
-  it('never mounts a canvas for a map with no deck content', async () => {
+  it('passes the glb url through when the map has a model_url', async () => {
+    const view = await mount({ dev3d: true, locationData: payload(withGlb) });
+    const found = surface(view);
+    expect(found).toHaveLength(1);
+    expect(found[0].getAttribute('data-url')).toBe(GLB);
+    expect(found[0].getAttribute('data-label')).toBe(`${NAME} · 3D PREVIEW (DEV)`);
+    expect(flat(view)).toBeNull();
+  });
+
+  it('forwards isGM, the deck, visibility and door status', async () => {
+    const roomVisibility = { 'room-a': true };
+    const doorStatus = { 'door-a': 'locked' } as View['doorStatus'];
+    const player = await mount({ dev3d: true, currentDeckId: 'main', roomVisibility, doorStatus });
+    const found = surface(player)[0];
+    expect(found.getAttribute('data-is-gm')).toBe('false');
+    expect(found.getAttribute('data-deck')).toBe('main');
+    expect(found.getAttribute('data-vis')).toBe(JSON.stringify(roomVisibility));
+    expect(found.getAttribute('data-doors')).toBe(JSON.stringify(doorStatus));
+    const gm = await mount({ dev3d: true, isGM: true });
+    expect(surface(gm)[0].getAttribute('data-is-gm')).toBe('true');
+  });
+
+  it('keeps the 2D map when the switch is on and the map has zero decks and no glb', async () => {
     const view = await mount({
       dev3d: true,
       locationData: payload((d) => {
@@ -96,40 +146,43 @@ describe('EncounterView dev3d branch', () => {
         d.map.current_deck.doors = [];
       }),
     });
-    expect(canvases(view)).toHaveLength(0);
+    expect(surface(view)).toHaveLength(0);
     expect(flat(view)).not.toBeNull();
   });
 
-  it('never mounts a canvas without a ship centre', async () => {
+  it('builds the ship from the payload only: current deck plus revealed adjacent decks, shells from deck_hulls', async () => {
     const view = await mount({
       dev3d: true,
       locationData: payload((d) => {
-        d.model_settings.grid_center = null;
+        d.map.adjacent_decks = [
+          { id: 'upper', level: 2, rotation: 0, rooms: [{ id: 'u1', rects: [{ x: 0, y: 0, w: 2, h: 2 }] }] },
+        ];
+        d.map.deck_hulls = [
+          { id: 'main', level: 1, rotation: 0 },
+          { id: 'upper', level: 2, rotation: 0 },
+          { id: 'sealed', level: 3, rotation: 0 },
+        ];
       }),
     });
-    expect(canvases(view)).toHaveLength(0);
-    expect(flat(view)).not.toBeNull();
+    const found = surface(view)[0];
+    expect(found.getAttribute('data-input-decks')).toBe('main,upper');
+    expect(found.getAttribute('data-hull-decks')).toBe('main,upper,sealed');
+    expect(fetchSpy.mock.calls.map((call) => String((call as unknown[])[0]))).toEqual(['/api/star-map/']);
   });
 
-  it.each(['rotation_structure_fault', 'door_structure_fault'])('never mounts a canvas when %s is stamped', async (flag) => {
-    const view = await mount({
-      dev3d: true,
-      locationData: payload((d) => {
-        d.map.current_deck[flag] = true;
-      }),
-    });
-    expect(canvases(view)).toHaveLength(0);
-    expect(flat(view)).not.toBeNull();
-  });
-
-  it('leaves a map with a model_url to the legacy glb branch', async () => {
-    const view = await mount({
-      dev3d: true,
-      locationData: payload((d) => {
-        d.model_url = '/models/base_alpha.glb';
-      }),
-    });
-    expect(canvases(view)).toHaveLength(0);
-    expect(flat(view)).not.toBeNull();
-  });
+  it.each(['rotation_structure_fault', 'door_structure_fault'])(
+    'hands a stamped %s to the 3D surface, which refuses it (D-12, D-17)',
+    async (flag) => {
+      const view = await mount({
+        dev3d: true,
+        locationData: payload((d) => {
+          d.map.current_deck[flag] = true;
+        }),
+      });
+      const found = surface(view);
+      expect(found).toHaveLength(1);
+      const faults = JSON.parse(found[0].getAttribute('data-faults') ?? '{}');
+      expect(flag === 'rotation_structure_fault' ? faults.rotation : faults.door).toBe(true);
+    },
+  );
 });
