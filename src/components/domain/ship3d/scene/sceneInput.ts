@@ -32,12 +32,25 @@ export interface SceneDeckInput {
   doors: AuthoredDoor[];
 }
 
+/** A deck that gets a hull shell. `rotation` rides along so the fault gate sees every deck of the location. */
+export interface SceneHullDeckInput {
+  id: string;
+  level: number;
+  /** Raw payload value, as on `SceneDeckInput`. */
+  rotation: unknown;
+  /** This deck's own additions to the shared hull; raw authored form, validated where it is used. */
+  hull: HullDef | null | undefined;
+}
+
 export interface SceneInput {
-  deck: SceneDeckInput;
+  /** The decks the viewer holds with rooms: the current deck, then any adjacent decks (ghosts carry no doors). */
+  decks: SceneDeckInput[];
   /** Every deck level of the location (manifest), so the lowest floor is the same on every deck. */
   levels: number[];
-  /** The shared (manifest) hull; plan 07 draws it. Raw authored form, validated where it is used. */
-  hull: HullDef | null;
+  /** The shared (manifest) hull. Raw authored form, validated where it is used. */
+  sharedHull: HullDef | null;
+  /** Every deck that gets a shell (the whole location for a multi-deck payload and for the GM). */
+  hullDecks: SceneHullDeckInput[];
   settings: SceneSettings;
   faultFlags: SceneFaultFlags;
   roomVisibility: RoomVisibilityState;
@@ -93,15 +106,18 @@ export function playerSceneInput(locationData: unknown): SceneInput {
     : [];
 
   return {
-    deck: {
-      id: typeof deck.id === 'string' ? deck.id : '',
-      level: deckLevel,
-      rotation: deck.rotation,
-      rooms: Array.isArray(deck.rooms) ? (deck.rooms as GridRoom[]) : [],
-      doors: Array.isArray(deck.doors) ? (deck.doors as AuthoredDoor[]) : [],
-    },
+    decks: [
+      {
+        id: typeof deck.id === 'string' ? deck.id : '',
+        level: deckLevel,
+        rotation: deck.rotation,
+        rooms: Array.isArray(deck.rooms) ? (deck.rooms as GridRoom[]) : [],
+        doors: Array.isArray(deck.doors) ? (deck.doors as AuthoredDoor[]) : [],
+      },
+    ],
     levels: manifestLevels.length > 0 ? manifestLevels : [deckLevel],
-    hull: isObj(manifest.hull) ? (manifest.hull as HullDef) : null,
+    sharedHull: isObj(manifest.hull) ? (manifest.hull as HullDef) : null,
+    hullDecks: [],
     settings: {
       gridCenter: readGridCenter(settings),
       deckSpacing: settings.deck_spacing,

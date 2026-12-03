@@ -128,7 +128,8 @@ function finish(model: Omit<SceneModel, 'key'>): SceneModel {
 }
 
 export function buildSceneModel(input: SceneInput, viewer: Viewer): SceneModel {
-  const { deck, settings, faultFlags, roomVisibility } = input;
+  const { settings, faultFlags, roomVisibility } = input;
+  const deck = input.decks[0] ?? { id: '', level: 0, rotation: undefined, rooms: [], doors: [] };
   const deckSpacing = resolveDeckSpacing(settings.deckSpacing);
   const lowestLevel = Math.min(deck.level, ...input.levels);
   const rotationDeg = typeof deck.rotation === 'number' && Number.isFinite(deck.rotation) ? deck.rotation : 0;
