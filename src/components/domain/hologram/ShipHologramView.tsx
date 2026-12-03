@@ -4,7 +4,7 @@
  */
 import { memo, Suspense } from 'react';
 import { useProgress } from '@react-three/drei';
-import { HologramCanvas } from './HologramCanvas';
+import { GM_HOLOGRAM_HINT, HologramCanvas } from './HologramCanvas';
 import { ShipHologram, type ShipHologramProps } from './ShipHologram';
 import './ShipHologramView.css';
 
@@ -30,7 +30,15 @@ function LoadingLine() {
  */
 export const ShipHologramView = memo(function ShipHologramView({ bloom = true, autoRotate = false, label, ...hologram }: ShipHologramViewProps) {
   return (
-    <HologramCanvas resetKey={hologram.url} bloom={bloom} autoRotate={autoRotate} label={label} overlay={<LoadingLine />}>
+    <HologramCanvas
+      resetKey={hologram.url}
+      bloom={bloom}
+      autoRotate={autoRotate}
+      label={label}
+      overlay={<LoadingLine />}
+      isGM={hologram.isGM}
+      gmHint={GM_HOLOGRAM_HINT}
+    >
       <Suspense fallback={null}>
         <ShipHologram {...hologram} />
       </Suspense>

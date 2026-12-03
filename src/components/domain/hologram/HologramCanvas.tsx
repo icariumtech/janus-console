@@ -53,7 +53,15 @@ export class HologramErrorBoundary extends Component<
   }
 
   render() {
-    if (this.state.failed) return <div className="ship-hologram-view__status ship-hologram-view__status--error">HOLOGRAM SIGNAL LOST</div>;
+    if (this.state.failed) {
+      const { isGM, gmHint } = this.props;
+      return (
+        <>
+          <div className="ship-hologram-view__status ship-hologram-view__status--error">HOLOGRAM SIGNAL LOST</div>
+          {isGM && gmHint && <div className="ship-hologram-view__hint">{gmHint}</div>}
+        </>
+      );
+    }
     return this.props.children;
   }
 }
@@ -66,10 +74,10 @@ const BLOOM = { intensity: 0.9, luminanceThreshold: 0.35, luminanceSmoothing: 0.
  * seconds (polling), and any re-render of the Canvas children makes EffectComposer remove and re-add its
  * EffectPass, recompiling the bloom shader. That showed up as a visible hitch in the rotation.
  */
-export function HologramCanvas({ resetKey, children, bloom = true, autoRotate = false, label, overlay }: HologramCanvasProps) {
+export function HologramCanvas({ resetKey, children, bloom = true, autoRotate = false, label, overlay, isGM = false, gmHint }: HologramCanvasProps) {
   return (
     <div className="ship-hologram-view">
-      <HologramErrorBoundary resetKey={resetKey}>
+      <HologramErrorBoundary resetKey={resetKey} isGM={isGM} gmHint={gmHint}>
         <Canvas
           dpr={[1, 2]}
           camera={{ position: [-70, 55, 70], fov: 35, near: 0.1, far: 5000 }}

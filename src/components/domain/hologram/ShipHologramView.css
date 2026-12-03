@@ -6,6 +6,7 @@
 }
 
 .ship-hologram-view__status,
+.ship-hologram-view__hint,
 .ship-hologram-view__label {
   position: absolute;
   font-family: 'Cascadia Code', monospace;
@@ -28,6 +29,17 @@
   transform: translate(-50%, -50%);
   color: #8b5555;
   font-size: 14px;
+}
+
+/* GM-only line under HOLOGRAM SIGNAL LOST (UI-SPEC Copywriting: Error state). */
+.ship-hologram-view__hint {
+  top: calc(50% + 24px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(90%, 480px);
+  text-align: center;
+  color: #4a6b6b;
+  font-size: 12px;
 }
 
 .ship-hologram-view__label {
