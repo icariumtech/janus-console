@@ -149,7 +149,7 @@ These numbers are pinned by Vitest golden tests (headless, no WebGL).
 - **Deck floor height.** `Y_floor = (level - lowestLevel) * deckSpacing`. `lowestLevel` and every deck level come from the location-wide deck list, never from the viewer's window. Player and GM stacks therefore align.
 - **deckSpacing.** The `deck_spacing` value from `model.yaml` when it is a finite number greater than 0. Otherwise 3.2 (the value `deckplan_to_blend.py` uses). An invalid value falls back to 3.2 with one `console.warn` and no fault screen, because `model.yaml` holds build settings, not gameplay data.
 - **Rotation (D-01).** One ship-root group, rotated about the vertical axis through `(cx, cy)` by the shared deck rotation (0, 90, 180 or 270). Decks and the hull both sit under the root. The rotated result must match the 2D top-down map. A golden test compares a sample room's corners in 2D and 3D at 90, 180 and 270. This fixes the rotation sign without a convention argument.
-- **Deck plate.** From `Y_floor - 0.08` to `Y_floor` (Blender `FLOOR_T` = 0.08). Footprint = union of the deck's room outlines.
+- **Deck plate.** From `Y_floor - 0.08` to `Y_floor` (Blender `FLOOR_T` = 0.08). Footprint = union of the deck's room outlines. For a player the footprint is the union of the deck's revealed rooms only (revealed rooms only), and no plate is drawn when nothing on that deck is revealed, so the plate never outlines a hidden room (D-16). The GM plate uses all rooms.
 - **Room slab.** From `Y_floor` to `Y_floor + 0.12` (Blender `ROOM_T` = 0.12). Footprint = the room outline: rect, chamfered (`roomChamferedPolygon`), polygon with holes, or circle.
 - **Circle rooms.** Tessellated at `CIRCLE_SEGMENTS = 48`. No tessellation constant exists in TypeScript on this branch, so it is new there. It mirrors Blender's `CIRCLE_SEGS = 48` (`tools/blender/holo_lib.py:26`), and a parity test asserts this (CONTEXT D-14f). Area golden: within 0.5% of `pi * r^2` (a 48-gon is 0.28% under).
 - **Room outlines.** A line set on the slab's top edge. Rect rooms use `roomWallEdges`; other shapes use their polygon edges, built as explicit segments (not `EdgesGeometry`, which drops 48-gon facets, CONTEXT D-14d). Style key = the room's style key.
@@ -240,7 +240,7 @@ Applicable state considerations resolved: 21 covered, 1 backstop, 0 unresolved (
 | zero/one/many | E3, E4: single-deck map | ✅ covered | One deck cannot be mixed, so the check never fires. |
 | overflow | E3, E4: many decks listed | ✅ covered | One line per deck. The list is bounded by the deck count; no truncation. |
 | long-text | E3, E4: long deck ids in GM detail lines | ✅ covered | `overflow-wrap: anywhere` (the existing DeckplanFaultScreen rule). |
-| zero/one/many | E5: player display with no revealed rooms on the current deck | ✅ covered | Only the deck plate and hull shells are drawn. Room geometry is not drawn. |
+| zero/one/many | E5: player display with no revealed rooms on the current deck | ✅ covered | Only the hull shells are drawn (no deck plate, since it would outline hidden rooms, D-16). Room geometry is not drawn. |
 
 <!-- Status vocabulary (locked by probe-core projectTruths):
      ✅ covered   → a plain truth string lifted into must_haves.truths

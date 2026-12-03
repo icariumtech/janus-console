@@ -1,16 +1,20 @@
 /**
  * buildSceneModel — the pure, viewer-aware scene model (Phase 38, D-09).
  *
- * Input: a `SceneInput` and who is looking. Output: plain data, no three.js and no DOM, so every rule here is
- * testable headless. The renderer (plan 11) turns each node into a mesh; the generators (`generate/`) turn a
+ * Input: a `SceneInput` and who is looking. Output: plain data (outline rings, numbers, strings), no meshes and
+ * no DOM, so every rule here is testable headless. The renderer (plan 11) turns each node into a mesh; the generators (`generate/`) turn a
  * node's geometry fields into vertices.
  *
  * - The ship centre is always the server's `grid_center` (D-10). Without one there is nothing to centre on, so
  *   the model has zero nodes.
- * - A structural-fault flag on the deck the viewer holds gives zero nodes and a fault marker: a single-deck
- *   player display of a faulty deckplan can never be drawn in 3D (D-02, D-13, D-17).
- * - A player never receives a hidden room, or a door whose rooms are all hidden. The GM keeps them, flagged
- *   `revealed: false` (D-09).
+ * - The fault gate (`sceneFault`) runs first: a stamped flag on a held deck, or the same rotation and door checks
+ *   as 2D over every deck held, gives zero nodes and a fault marker for every viewer (D-02, D-12, D-13, D-17).
+ * - A player never receives a hidden room, or a door whose rooms are all hidden, and a door never names a hidden
+ *   neighbour. The GM keeps them, flagged `revealed: false` (D-09).
+ * - One deck plate per deck with at least one outline: a player's outlines come from revealed rooms only, so the
+ *   plate never outlines a hidden room (D-16). One hull shell per hull deck, merged shared plus deck hull (D-05).
+ * - Decks stack at (level - lowestLevel) * deckSpacing; the levels come from the location-wide list, never from
+ *   the viewer's window, so player and GM stacks align.
  * - Room nodes carry geometry fields only, never a name or description, and the accent of that room only.
  *   The raw accents mapping is never stored.
  * - Rotation is never baked into vertices: `rotationDeg` is applied once at the ship root (D-01).
@@ -18,6 +22,10 @@
 import { isRevealed } from '@/components/domain/hologram/hologramStyle';
 import { normalizeDoorsLenient } from '@/components/domain/encounter/doors/doorNormalizer';
 import type { GridRoom } from '@/types/encounterMap';
+import { normalizedRotation } from './deckRotation';
+import { hullShellOutlines, hullShellRange } from './generate/hull';
+import { roomOutlines, type Outline } from './generate/shapes';
+import { sceneFault, type SceneFault } from './sceneFault';
 import {
   JANUS_TYPES,
   deckFloorY,
@@ -27,13 +35,8 @@ import {
 } from './contract';
 import { geometryKey } from './geometryKey';
 import type { SceneInput, Viewer } from './sceneInput';
-import type { Outline } from './generate/shapes';
 
-/** Which structural fault stopped the model (flags only, never a room or door name). */
-export interface SceneFault {
-  rotation: boolean;
-  door: boolean;
-}
+export type { SceneFault };
 
 /** The userData keys `styleFor`, `roomsOf` and `isRevealed` read, so glb and generated nodes share one style table. */
 export interface SceneNodeUserData {
@@ -105,7 +108,7 @@ export interface SceneHullNode {
 export type SceneNode = SceneRoomNode | SceneDoorNode | SceneDeckPlateNode | SceneHullNode;
 
 export interface SceneModel {
-  /** Ship-root rotation in degrees. Plan 10 replaces this with the shared, validated rotation. */
+  /** Ship-root rotation in degrees: the shared validated rotation of the decks, 0 when none is set. */
   rotationDeg: number;
   /** Null exactly when the server sent no usable centre (the model then has zero nodes). */
   centre: Centre | null;
@@ -151,69 +154,143 @@ function finish(model: Omit<SceneModel, 'key'>): SceneModel {
   const key = geometryKey({
     centre: model.centre,
     deckSpacing: model.deckSpacing,
+    rotationDeg: model.rotationDeg,
+    stackHeight: model.stackHeight,
     nodes: model.nodes.map(nodeGeometryKeyPart),
   });
   return { ...model, key };
 }
 
-export function buildSceneModel(input: SceneInput, viewer: Viewer): SceneModel {
-  const { settings, faultFlags, roomVisibility } = input;
-  const deck = input.decks[0] ?? { id: '', level: 0, rotation: undefined, rooms: [], doors: [] };
-  const deckSpacing = resolveDeckSpacing(settings.deckSpacing);
-  const lowestLevel = Math.min(deck.level, ...input.levels);
-  const rotationDeg = typeof deck.rotation === 'number' && Number.isFinite(deck.rotation) ? deck.rotation : 0;
-  const empty = { rotationDeg, deckSpacing, lowestLevel, stackHeight: 0, nodes: [] as SceneNode[] };
+function isObj(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
-  if (faultFlags.rotation || faultFlags.door) {
-    return finish({
-      ...empty,
-      centre: settings.gridCenter ? { cx: settings.gridCenter[0], cy: settings.gridCenter[1] } : null,
-      fault: { rotation: faultFlags.rotation, door: faultFlags.door },
-    });
+function finite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** The ship-root rotation: the first valid deck rotation (every deck shares one when there is no fault), else 0. */
+function sharedRotation(decks: { rotation: unknown }[], hullDecks: { rotation: unknown }[]): number {
+  for (const deck of [...decks, ...hullDecks]) {
+    const rotation = normalizedRotation(deck.rotation);
+    if (rotation !== null) return rotation;
   }
-  if (!settings.gridCenter) return finish({ ...empty, centre: null, fault: null });
+  return 0;
+}
 
-  const centre: Centre = { cx: settings.gridCenter[0], cy: settings.gridCenter[1] };
-  const floorY = deckFloorY(deck.level, lowestLevel, deckSpacing);
+/** Sorted distinct levels of the location: the manifest list, else the levels of the decks the input holds. */
+function distinctLevels(input: SceneInput, decks: { level: unknown }[], hullDecks: { level: unknown }[]): number[] {
+  const listed = Array.isArray(input.levels) ? input.levels.filter(finite) : [];
+  const levels = listed.length > 0 ? listed : [...decks, ...hullDecks].map((d) => d.level).filter(finite);
+  return [...new Set(levels)].sort((a, b) => a - b);
+}
+
+/**
+ * Build the model for one viewer. Order of the checks: the structural-fault gate first (it needs no centre),
+ * then a missing centre or no deck at all (zero nodes, no fault), then the nodes.
+ */
+export function buildSceneModel(input: SceneInput, viewer: Viewer): SceneModel {
+  const { settings, roomVisibility } = input;
+  const decks = (Array.isArray(input.decks) ? input.decks : []).filter(isObj) as unknown as SceneInput['decks'];
+  const hullDecks = (Array.isArray(input.hullDecks) ? input.hullDecks : []).filter(isObj) as unknown as SceneInput['hullDecks'];
+  const deckSpacing = resolveDeckSpacing(settings.deckSpacing);
+  const levels = distinctLevels(input, decks, hullDecks);
+  const lowestLevel = levels.length > 0 ? levels[0] : 0;
+  const maxLevel = levels.length > 0 ? levels[levels.length - 1] : 0;
+  const rotationDeg = sharedRotation(decks, hullDecks);
+  const centre: Centre | null = settings.gridCenter ? { cx: settings.gridCenter[0], cy: settings.gridCenter[1] } : null;
+  const empty = { rotationDeg, centre, deckSpacing, lowestLevel, stackHeight: 0, nodes: [] as SceneNode[], fault: null };
+
+  const fault = sceneFault(input);
+  if (fault) return finish({ ...empty, fault });
+  if (!centre || (decks.length === 0 && hullDecks.length === 0)) return finish(empty);
+
   const player = viewer.kind === 'player';
   const nodes: SceneNode[] = [];
 
-  for (const room of deck.rooms) {
-    const userData: SceneNodeUserData = {
-      janus_type: room.type === 'corridor' ? JANUS_TYPES.corridor : JANUS_TYPES.room,
-      room_id: room.id,
-      deck_id: deck.id,
-    };
-    const accent = settings.accents[room.id];
-    if (accent !== undefined) userData.accent = accent;
-    const revealed = isRevealed(userData, roomVisibility);
-    if (player && !revealed) continue;
-    nodes.push({ kind: 'room', id: room.id, floorY, revealed, userData, geometry: roomGeometry(room) });
+  for (const deck of decks) {
+    if (!finite(deck.level)) continue;
+    const floorY = deckFloorY(deck.level, lowestLevel, deckSpacing);
+    const plateOutlines: Outline[] = [];
+
+    for (const room of Array.isArray(deck.rooms) ? deck.rooms : []) {
+      if (!isObj(room) || typeof room.id !== 'string') continue;
+      const userData: SceneNodeUserData = {
+        janus_type: room.type === 'corridor' ? JANUS_TYPES.corridor : JANUS_TYPES.room,
+        room_id: room.id,
+        deck_id: deck.id,
+      };
+      const accent = settings.accents[room.id];
+      if (accent !== undefined) userData.accent = accent;
+      const revealed = isRevealed(userData, roomVisibility);
+      if (player && !revealed) continue;
+      const geometry = roomGeometry(room);
+      nodes.push({ kind: 'room', id: room.id, floorY, revealed, userData, geometry });
+      // D-16: a player's plate is the footprint of revealed rooms only; the GM plate uses every room.
+      plateOutlines.push(...roomOutlines({ id: room.id, geometry }));
+    }
+
+    const { doors, dropped } = normalizeDoorsLenient(Array.isArray(deck.doors) ? deck.doors : [], deck.rooms ?? []);
+    if (dropped.length > 0) {
+      console.warn(`ship3d: dropped ${dropped.length} door(s) on deck ${deck.id}: ${dropped.map((d) => d.label).join(', ')}`);
+    }
+    for (const door of doors) {
+      const roomIds = [door.roomA, door.roomB].filter((id): id is string => id !== null);
+      const userData: SceneNodeUserData = {
+        janus_type: JANUS_TYPES.door,
+        door_id: door.id,
+        rooms: roomIds.join(','),
+        door_type: door.type,
+        deck_id: deck.id,
+      };
+      const revealed = isRevealed(userData, roomVisibility);
+      if (player && !revealed) continue;
+      // A player's door never names a hidden neighbour: only revealed room ids stay in `rooms`.
+      if (player) userData.rooms = roomIds.filter((id) => roomVisibility[id] !== false).join(',');
+      nodes.push({
+        kind: 'door',
+        id: door.id,
+        floorY,
+        revealed,
+        userData,
+        x: door.x,
+        y: door.y,
+        angle: door.angle,
+        width: door.width,
+        status: door.status,
+      });
+    }
+
+    if (plateOutlines.length > 0) {
+      nodes.push({
+        kind: 'deck_floor',
+        id: `deck_floor:${deck.id}`,
+        floorY,
+        revealed: true,
+        userData: { janus_type: JANUS_TYPES.deckFloor, deck_id: deck.id },
+        outlines: plateOutlines,
+      });
+    }
   }
 
-  for (const door of normalizeDoorsLenient(deck.doors, deck.rooms).doors) {
-    const userData: SceneNodeUserData = {
-      janus_type: JANUS_TYPES.door,
-      door_id: door.id,
-      rooms: [door.roomA, door.roomB].filter((id): id is string => id !== null).join(','),
-      door_type: door.type,
-      deck_id: deck.id,
-    };
-    const revealed = isRevealed(userData, roomVisibility);
-    if (player && !revealed) continue;
+  // Hull shells never carry fog: one per deck of the location, from the shared hull plus that deck's own (D-05).
+  for (const hullDeck of hullDecks) {
+    if (!finite(hullDeck.level)) continue;
+    const outlines = hullShellOutlines(input.sharedHull, hullDeck.hull);
+    if (outlines.length === 0) continue;
+    const { y0, y1 } = hullShellRange(hullDeck.level, levels, lowestLevel, deckSpacing);
     nodes.push({
-      kind: 'door',
-      id: door.id,
-      floorY,
-      revealed,
-      userData,
-      x: door.x,
-      y: door.y,
-      angle: door.angle,
-      width: door.width,
-      status: door.status,
+      kind: 'hull',
+      id: `hull:${hullDeck.id}`,
+      floorY: y0,
+      revealed: true,
+      userData: { janus_type: JANUS_TYPES.hull, deck_id: hullDeck.id },
+      outlines,
+      y0,
+      y1,
     });
   }
 
-  return finish({ ...empty, centre, nodes, fault: null });
+  const stackHeight = levels.length > 0 ? (maxLevel - lowestLevel + 1) * deckSpacing : 0;
+  return finish({ ...empty, stackHeight, nodes });
 }

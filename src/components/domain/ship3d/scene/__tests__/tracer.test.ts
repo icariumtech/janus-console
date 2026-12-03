@@ -112,7 +112,8 @@ describe('player scene model from the base_alpha payload', () => {
     const payload = loadFixture();
     payload.map.room_visibility = { command_center: false };
     const model = buildSceneModel(playerSceneInput(payload), GM);
-    expect(model.nodes).toHaveLength(10);
+    // 5 rooms, 5 doors and the deck plate (plan 10); base_alpha has no hull polygons, so no shell.
+    expect(model.nodes).toHaveLength(11);
     const hidden = model.nodes.filter((n) => !n.revealed).map((n) => n.id).sort();
     expect(hidden).toEqual(['command_center', 'command_center_door_1']);
   });
@@ -174,7 +175,7 @@ describe('fail-closed fault flags and missing centre', () => {
     const payload = loadFixture();
     payload.map.current_deck = { ...payload.map.current_deck, rotation_structure_fault: false, door_structure_fault: false };
     const model = buildSceneModel(playerSceneInput(payload), PLAYER);
-    expect(model.nodes).toHaveLength(10);
+    expect(model.nodes).toHaveLength(11);
     expect(model.fault).toBeNull();
   });
 
