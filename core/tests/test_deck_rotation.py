@@ -9,6 +9,7 @@ boolean `rotation_structure_fault` on every deck. The golden vectors in
 import json
 import math
 import os
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -397,3 +398,101 @@ class RotationFlagPayloadTests(TestCase):
         data = response.json()
         self.assertEqual(data['current_deck_id'], 'high')
         self.assertIs(data['current_deck']['rotation_structure_fault'], True)
+
+
+# --- Task 3: the schema doc states the rotation rule and a pin guards it (D-01..D-03, D-12, D-13, D-19) ---
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SCHEMA_DOC = REPO_ROOT / 'docs' / 'schemas' / 'schema-encounters.md'
+
+NO_SAVE_SENTENCE = (
+    'No save is refused because of rotation: re-orienting a ship takes several writes and every step in '
+    'between is mixed.'
+)
+OFFSET_SENTENCE = (
+    'The 3D view ignores `default_view.rotation_offset` until Phase 47, so a ship with a non-zero offset '
+    'looks different in 2D and 3D until then.'
+)
+DECKS_MAY_DIFFER = re.compile(r'decks?\s+(?:may|can)\s+(?:differ|have\s+different)|each\s+deck\s+has\s+its\s+own\s+rotation', re.I)
+RULE_HEADING = '### Deck rotation rule'
+
+
+def _rotation_section(text: str) -> str:
+    match = re.search(r'^### Deck rotation rule\n(.*?)(?=^#{1,3} |^---$|\Z)', text, re.DOTALL | re.MULTILINE)
+    return match.group(1) if match else ''
+
+
+def schema_doc_rotation_problems(text: str) -> list:
+    """Every way the schema doc text drifts from the single-rotation rule; [] when it holds."""
+    problems = []
+    row = next((ln for ln in text.splitlines() if ln.startswith('| `rotation` |') and 'Absolute authored' in ln), '')
+    if not row:
+        problems.append('the deck field table has no `rotation` row')
+    else:
+        if 'same value' not in row:
+            problems.append('the rotation row does not say every deck carries the same value')
+        if not all(value in row for value in ('0', '90', '180', '270')):
+            problems.append('the rotation row does not list 0, 90, 180 and 270')
+        if 'Deck rotation rule' not in row:
+            problems.append('the rotation row does not point to the Deck rotation rule')
+    if 'rotates as one' not in text:
+        problems.append('pitfall P3 does not say the ship rotates as one')
+    if DECKS_MAY_DIFFER.search(text):
+        problems.append('a sentence says decks may differ in rotation')
+
+    section = _rotation_section(text)
+    if not section:
+        return problems + [f'no "{RULE_HEADING}" subsection']
+    for phrase, why in (
+        ('share one `rotation`', 'all decks share one rotation'),
+        ('rotation_structure_fault', 'the rotation_structure_fault flag'),
+        ('DECKPLAN DATA CORRUPT', 'the fixed player fault screen'),
+        ('names nothing', 'that the flag names nothing'),
+        (NO_SAVE_SENTENCE, 'that no save is refused'),
+        (OFFSET_SENTENCE, 'that 3D ignores default_view.rotation_offset until Phase 47'),
+        ('Phase 43', 'that the Blender scripts adopt the rule in Phase 43'),
+        ('centre of the whole location', 'the centre the ship rotates about'),
+    ):
+        if phrase not in section:
+            problems.append(f'the Deck rotation rule subsection is missing: {why}')
+    return problems
+
+
+class SchemaDocRotationTests(SimpleTestCase):
+    """The schema doc says what the system enforces about deck rotation (GEN-02)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.doc = SCHEMA_DOC.read_text(encoding='utf-8')
+
+    def _has_problem(self, mutated, needle):
+        self.assertNotEqual(mutated, self.doc, 'the mutation must change the doc')
+        self.assertTrue(any(needle in p for p in schema_doc_rotation_problems(mutated)), needle)
+
+    def test_real_doc_has_no_problems(self):
+        self.assertEqual(schema_doc_rotation_problems(self.doc), [])
+
+    def test_mutation_row_without_same_value_wording_is_rejected(self):
+        self._has_problem(self.doc.replace('must carry the same value', 'may carry any value'), 'same value')
+
+    def test_mutation_heading_removed_is_rejected(self):
+        self._has_problem(self.doc.replace(RULE_HEADING, '### Something else'), 'Deck rotation rule')
+
+    def test_mutation_flag_name_removed_is_rejected(self):
+        self._has_problem(self.doc.replace('rotation_structure_fault', 'rotation_flag'), 'rotation_structure_fault')
+
+    def test_mutation_no_save_refusal_sentence_removed_is_rejected(self):
+        self._has_problem(self.doc.replace(NO_SAVE_SENTENCE, ''), 'no save is refused')
+
+    def test_mutation_rotation_offset_sentence_removed_is_rejected(self):
+        self._has_problem(self.doc.replace(OFFSET_SENTENCE, ''), 'default_view.rotation_offset')
+
+    def test_mutation_a_sentence_saying_decks_may_differ_is_rejected(self):
+        self._has_problem(self.doc + '\nDecks may differ in rotation.\n', 'decks may differ')
+
+    def test_mutation_pitfall_p3_loses_the_one_rotation_wording_is_rejected(self):
+        self._has_problem(self.doc.replace('rotates as one', 'rotates deck by deck'), 'rotates as one')
+
+    def test_empty_text_is_rejected(self):
+        self.assertTrue(schema_doc_rotation_problems(''))
