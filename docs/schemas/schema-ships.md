@@ -52,7 +52,7 @@ Located at `data/ships/<ship-slug>/location.yaml`.
 | `body_slug` | string | yes (orbit) | Lowercase-hyphenated, exact match to planet directory |
 | `system_slug` | string | yes (orbit) | Exact match to system directory name |
 | `orbital` | mapping | no | Orbit map visualization block (see below) |
-| `model` | string | no | 3D hologram model, path relative to this directory (normally `model.glb`). Enables the GM's **3D HOLO** toggle in the ENCOUNTER view. Must be an existing `.glb` inside `data/` - see P6 |
+| `model` | string | no | 3D ship model, path relative to this directory (normally `model.glb`). A map with a `model.glb` shows the Blender model in 3D; a map without one gets the browser-built ship. 3D is behind the server environment setting `JANUS_DEV_3D` (exactly `True`, default off, `.glb` maps included, so with it off every map is 2D); there is no GM button. Must be an existing `.glb` inside `data/` - see P6 |
 
 Without an `orbital:` block the ship is loaded into the tree but does NOT appear as an
 orbiting object on the orbit map.
@@ -80,7 +80,7 @@ Minimal required fields for the campaign player ship:
 | `type` | string | `"ship"` |
 | `slug` | string | Unique identifier slug |
 | `status` | string | Operational status |
-| `model` | string | Optional 3D hologram model, same as the mobile-ship field |
+| `model` | string | Optional 3D ship model, same as the mobile-ship field |
 
 The player ship identity and systems live in `campaign/ship/ship.yaml` (not documented here —
 see `get_data_schema()` for the full `ship.yaml` field set).
@@ -99,31 +99,51 @@ see `get_data_schema()` for the full `ship.yaml` field set).
 - **P6 - model is generated, not authored:** `deckplan.yaml` (plus optional `model.yaml`) is the
   source; `model.glb` is built from them by `tools/blender/ship.sh build <slug>` (janus-console
   repo, needs Blender). Skills must not write or invent `.glb` files; only set `model: model.glb`
-  when the file already exists. A missing or non-`.glb` path is ignored with a server warning (no
-  toggle shown). Rebuild after editing deckplan geometry or `model.yaml`, or the hologram shows
-  the old layout. There is no `.blend` in `data/`: it is an intermediate under `tools/blender/out/`.
+  when the file already exists. A missing or non-`.glb` path is ignored with a server warning (the map
+  then gets the browser-built ship instead). Rebuild after editing deckplan geometry or `model.yaml`, or the
+  Blender model shows the old layout. There is no `.blend` in `data/`: it is an intermediate under `tools/blender/out/`.
 
 ---
 
 ## model.yaml (optional 3D build settings)
 
-Located at `data/ships/<ship-slug>/model.yaml`. Read only by `ship.sh build`, never by the app.
+Located at `data/ships/<ship-slug>/model.yaml`. Read by `ship.sh build` (everything below) and by the
+app (only `deck_spacing` and `accents`, see the `model_settings` payload). The app reads it with
+`yaml.safe_load`, only from a regular file inside the data directory, at most 256 KB; a missing,
+unreadable or invalid file gives defaults with one server warning and never blocks the location.
 Everything the deckplan can't express about the 3D model. Grid units (1 cell = 1 m); `y` runs
 bow -> stern in deckplan grid coordinates; `z` is metres above the lowest deck's floor.
 
-| Field | Type | Note |
-|---|---|---|
-| `deck_spacing` | number | Floor-to-floor height (default 3.2) |
-| `room_height` | number | Interior height the default hull wraps (default 2.4) |
-| `accents` | map room_id -> `room \| corridor \| amber \| hazard` | Preview colour override per room |
-| `hull_profile` | mapping | Hard-surface hull from a side profile (replaces the default lofted hull): `stations` `[[y, z_bottom, z_top(, half_width)], ...]`, `chamfer` (0.3), `margin` (1.0), `ignore_rooms` (glob list) |
-| `nacelles` | list | Engine pods with `hull_profile`: `{name, x, y0, y1, z, r, ring?: {y, r, tube}}` |
-| `engines` | list | Cylinder engines for the default hull: `{name, x, y, z, radius, length, nozzle_y}` |
-| `hull_rings` | list | Default-hull cross-section override (rarely needed) |
+| Field | Type | Read by | Note |
+|---|---|---|---|
+| `deck_spacing` | number | Read by the app and Blender | Floor-to-floor height (default 3.2) |
+| `room_height` | number | Blender only | Interior height the default hull wraps (default 2.4) |
+| `accents` | map room_id -> `room \| corridor \| amber \| hazard` | Read by the app and Blender | Colour override per room. Players receive the accents of rooms they can see only |
+| `hull_profile` | mapping | Blender only | Hard-surface hull from a side profile (replaces the default lofted hull): `stations` `[[y, z_bottom, z_top(, half_width)], ...]`, `chamfer` (0.3), `margin` (1.0), `ignore_rooms` (glob list). The browser builds no profile hulls |
+| `nacelles` | list | Blender only | Engine pods with `hull_profile`: `{name, x, y0, y1, z, r, ring?: {y, r, tube}}` |
+| `engines` | list | Blender only | Cylinder engines for the default hull: `{name, x, y, z, radius, length, nozzle_y}` |
+| `hull_rings` | list | Blender only | Default-hull cross-section override (rarely needed) |
+
+`hull_profile`, `nacelles`, `engines`, `hull_rings` and `room_height` are Blender only: the app never
+forwards them to the browser, which builds only a default stacked-shell hull.
+
+### `model_settings` payload
+
+The encounter payload carries `location_data.model_settings` (the GM all-decks listing carries the same
+block with every accent, plus `doors` per deck):
+
+| Key | Note |
+|---|---|
+| `deck_spacing` | From `model.yaml`; absent when unset or unusable (NaN, infinity, list, mapping, over 64 characters of text) |
+| `grid_center` | `[x, y]`, computed by the server over every room outline and hull vertex of the whole location, so every viewer centres the ship on the same point |
+| `accents` | `room_id -> room \| corridor \| amber \| hazard`; `{}` when there is no `model.yaml` |
 
 - **P7 - hull always wraps the floors:** `hull_profile` stations are pushed outward wherever a room
   floor (plus `margin`) would poke through, so a rough side-profile trace is enough. Rooms matching
   `ignore_rooms` (e.g. pods reached by a corridor) don't widen the hull.
+
+- **P8 - invalid deck_spacing:** the browser validates `deck_spacing` itself; a missing, non-numeric or
+  non-positive value falls back to 3.2.
 
 ---
 

@@ -9,6 +9,7 @@ from core.active_view_store import get_state
 from core.sse_broadcaster import broadcaster
 from core.encounter_utils import normalize_deck_poi
 from core.encounter_shafts import all_deck_shaft_pois, all_deck_shaft_sizes
+from core.ship_scene import model_settings_for_gm
 import core.encounter_state as enc
 from .helpers import post_json, post_only
 
@@ -524,6 +525,9 @@ def api_encounter_all_decks(request, location_slug):
     # to the player wire (`adjacent_decks[].poi`). The top-level `shaft_sizes` (D-23) extends the same
     # accepted exposure with the sizes of drawable shafts only (T-36-35).
     stops_by_deck = all_deck_shaft_pois(decks)
+    # Phase 38 D-11, D-17: `doors` and the unfiltered `model_settings.accents` extend the accepted AR-35-01
+    # exposure that `rooms` already has (T-38-11). No fault flag: each deck carries its `rotation` and
+    # `doors`, which is all the GM 3D surface needs to run the rotation and door checks itself.
     return JsonResponse({
         'is_multi_deck': True,
         'manifest': manifest,
@@ -532,11 +536,13 @@ def api_encounter_all_decks(request, location_slug):
                     'rotation': d.get('rotation', 0),
                     'unit_size': d.get('unit_size', 40),
                     'hull': d.get('hull'),
-                    'poi': stops_by_deck.get(d['id'], [])}
+                    'poi': stops_by_deck.get(d['id'], []),
+                    'doors': d.get('doors', [])}
                    for d in sorted(decks, key=lambda d: d.get('level', 0))],
         'room_visibility': active_view.get('encounter_room_visibility') or {},
         'current_deck_id': active_view.get('encounter_deck_id', ''),
         'shaft_sizes': all_deck_shaft_sizes(decks, deckplan.get('shafts')),
+        'model_settings': model_settings_for_gm(deckplan, loader.data_dir, location_dir),
     })
 
 

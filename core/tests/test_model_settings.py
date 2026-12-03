@@ -291,7 +291,10 @@ def schema_doc_model_settings_problems(text):
     for name in ('JANUS_DEV_3D', 'model_settings', 'grid_center', 'P8'):
         if name not in text:
             problems.append(f'the doc does not mention {name}')
-    rows = {line.split('`')[1]: line for line in text.splitlines() if line.startswith('| `') and line.count('`') >= 2}
+    rows: dict = {}
+    for line in text.splitlines():
+        if line.startswith('| `') and line.count('`') >= 2:
+            rows.setdefault(line.split('`')[1], line)  # the model.yaml field table comes first
     for field in ('hull_profile', 'nacelles', 'engines', 'hull_rings', 'room_height'):
         if 'Blender only' not in rows.get(field, ''):
             problems.append(f'the {field} row does not say Blender only')
