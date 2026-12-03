@@ -153,7 +153,7 @@ Plans:
   2. A multi-deck ship shows its decks stacked at their levels with the configured spacing; a ship whose decks set `rotation` appears rotated as one (decks and hull together), and a deckplan whose decks have different rotations is refused (player fault screen, exact message for the GM)
   3. A map with hull polygons gets a default hull of stacked deck shells (shared outline plus each deck's own hull additions, walls with faint caps) that wraps every floor
   4. The GM-facing 3D toggle is gone; 3D is reachable only through a developer-only switch, live play stays on 2D (glb maps included while the switch is off), and with the switch on, maps with a `model.glb` keep showing it (D-15)
-**Plans:** 2/13 plans executed
+**Plans:** 3/13 plans executed
 
 Plans:
 **Wave 1**
@@ -161,7 +161,7 @@ Plans:
 - [x] 38-02-PLAN.md — Server single-rotation rule: rotation_structure_fault stamped on every deck, shared vectors, schema-encounters doc and pin
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 38-03-PLAN.md — Client tracer: pure scene contract, viewer-aware model with fail-closed fault flags, room slab and outline geometry, geometryKey
+- [x] 38-03-PLAN.md — Client tracer: pure scene contract, viewer-aware model with fail-closed fault flags, room slab and outline geometry, geometryKey
 - [ ] 38-04-PLAN.md — model_settings payload (deck_spacing, grid_center, per-viewer accents), GM listing doors, schema-ships doc and pin
 - [ ] 38-05-PLAN.md — TypeScript rotation check driven by shared vectors, shared fault copy, and the 2D live-map refusal
 
@@ -318,7 +318,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 29, 31–36 (see v3.0 archive) | v3.0 | 52/52 | ✓ Complete | 2026-12-01 |
 | 30. AI Map Editing MCP Tools | (ad-interim) | 3/3 | ✓ Complete | 2026-06-06 |
 | 37. Fixed-Position Doors | v4.0 | 14/14 | Complete    | 2026-12-02 |
-| 38. Scene Contract and 3D Generation | v4.0 | 2/13 | In Progress | - |
+| 38. Scene Contract and 3D Generation | v4.0 | 3/13 | In Progress | - |
 | 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 0/TBD | Not started | - |
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 0/TBD | Not started | - |
 | 41. Map Surfaces on 3D | v4.0 | 0/TBD | Not started | - |
