@@ -14,6 +14,7 @@ from pathlib import Path
 from datetime import datetime
 from typing import Callable, Dict, List, Any, Optional
 
+from core.deck_rotation import log_rotation_issue, rotation_fault_kind, rotation_summary
 from core.door_contract import log_door_issues, structural_errors
 from core.encounter_shafts import log_shaft_issues, validate_shafts
 from core.encounter_view import DEFAULT_VIEW, normalize_default_view
@@ -799,6 +800,23 @@ class DataLoader:
                 log_door_issues(str(deckplan_path), deckplan_path.stat().st_mtime_ns, door_issues)
         except (OSError, KeyError, TypeError, AttributeError, ValueError, ArithmeticError):
             logger.debug("Door validation skipped for %s", deckplan_path, exc_info=True)
+
+        # Phase 38 D-01, D-02, D-12, D-13: the whole ship rotates as one, so every deck must share one
+        # rotation and it must be 0, 90, 180 or 270. Independent of the door block above: its own bare
+        # boolean on EVERY deck dict (it names no deck and no value), so `current_deck` carries it to a
+        # viewer that holds one deck and no `deck_hulls`. Logged once per file version; the file still
+        # loads and the authored rotation is never repaired.
+        try:
+            rotation_kind = rotation_fault_kind(decks_sorted)
+            if rotation_kind:
+                for deck in decks_sorted:
+                    if isinstance(deck, dict):
+                        deck['rotation_structure_fault'] = True
+                log_rotation_issue(
+                    str(deckplan_path), deckplan_path.stat().st_mtime_ns, rotation_kind, rotation_summary(decks_sorted),
+                )
+        except (OSError, KeyError, TypeError, AttributeError, ValueError, ArithmeticError):
+            logger.debug("Rotation validation skipped for %s", deckplan_path, exc_info=True)
 
         return {
             'decks': decks_sorted,
