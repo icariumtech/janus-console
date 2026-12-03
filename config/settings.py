@@ -33,6 +33,11 @@ if not SECRET_KEY:
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'False') == 'True'
 
+# Phase 38 D-07, D-14 (a): developer switch for the generated 3D ship view. Off unless the environment
+# variable is exactly the string 'True' ('true', '1', 'yes' and an unset variable all read as off), so a
+# live server never exposes 3D without an operator deliberately setting it. There is no GM-facing control.
+JANUS_DEV_3D = os.environ.get('JANUS_DEV_3D', 'False') == 'True'
+
 ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')  # Override via ALLOWED_HOSTS env var for any non-loopback deployment
 
 # Django 4.0+ requires full origins (scheme+host+port) for CSRF validation.

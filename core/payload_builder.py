@@ -11,6 +11,7 @@ import logging
 import time
 from pathlib import Path
 from typing import Any
+from django.conf import settings
 from core.encounter_utils import (
     build_adjacent_decks, build_deck_hulls, normalize_deck_poi, wire_colliding_room_ids,
 )
@@ -129,6 +130,8 @@ class PayloadBuilder:
             'encounter_projection': state.get('encounter_projection', 'top-down'),
             'encounter_rotation_offset': state.get('encounter_rotation_offset', 0),
             'encounter_hologram': state.get('encounter_hologram', False),
+            # Phase 38 D-07: read at call time so tests can override it; the legacy field above stays until Phase 47.
+            'dev_3d': bool(settings.JANUS_DEV_3D),
             'encounter_tokens': encounter_state.get_tokens_for_location(
                 state.get('location_slug', ''), state.get('encounter_deck_id', '')
             ),
