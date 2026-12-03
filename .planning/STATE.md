@@ -4,17 +4,17 @@ milestone: v4.0
 milestone_name: 3D Ships & Encounters
 current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
-status: executing
-stopped_at: Completed 38-12-PLAN.md
-last_updated: "2026-12-03T20:19:09.195Z"
+status: verifying
+stopped_at: Completed 38-13-PLAN.md
+last_updated: "2026-12-03T20:24:42.942Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 38 execution started
-state_head: ea472715e723bac5f9f45a06cd1a5fbb57c48389
+state_head: 33a92a50522fc665f04627a4c0ca2a2388b56626
 progress:
   total_phases: 11
   completed_phases: 1
   total_plans: 27
-  completed_plans: 26
+  completed_plans: 27
   percent: 9
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 
 Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
 Plan: 13 of 13
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-03 — Phase 38 execution started
 
 Progress: [█░░░░░░░░░] 9% (1/11 phases)
@@ -146,9 +146,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-03T20:19:09.083Z
-Stopped at: Completed 38-12-PLAN.md
-Next step: /gsd-execute-phase 38 (plan 13)
+Last session: 2026-12-03T20:24:42.820Z
+Stopped at: Completed 38-13-PLAN.md
+Next step: /gsd-verify-work 38 (phase 38 verifier; WebGL human checks listed in 38-13-SUMMARY.md)
 
 ## Performance Metrics
 
@@ -234,6 +234,7 @@ Next step: /gsd-execute-phase 38 (plan 13)
 | Phase 38 P10 | 13 min | 3 tasks | 10 files |
 | Phase 38 P11 | 8 min | 3 tasks | 9 files |
 | Phase 38 P12 | 8 min | 2 tasks | 9 files |
+| Phase 38 P13 | 9 min | 2 tasks | 6 files |
 
 ## Operator Next Steps
 
@@ -344,6 +345,8 @@ Next step: /gsd-execute-phase 38 (plan 13)
 - [Phase 38]: Plan 11: Ship3DView runs the fault gate before the glb branch; a live roomVisibility prop overrides the payload's, and the GM model never rebuilds for visibility or door status while a player model rebuilds only when the revealed room set changes
 - [Phase 38]: Plan 12: show3D is true only for the exact boolean dev flag plus a glb url or a deck with a room; both displays call it, the GM 3D HOLO toggle is removed and encounter_hologram is ignored by the client until Phase 47
 - [Phase 38]: Plan 12: the GM scene input is null until the shown bundle is current, so one location's ship is never drawn for another; the player path uses playerSceneInput only
+- [Phase 38]: 38-13: removed unused JanusType and USERDATA_KEYS from ship3d/scene/contract.ts rather than wiring them; nothing reads them
+- [Phase 38]: 38-13: blank 3D display for a deckplan with decks but no usable grid_center (dev switch on) left as an open item for the verifier; plan forbade new behaviour
 
 ### Blockers
 

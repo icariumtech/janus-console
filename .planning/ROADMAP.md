@@ -153,7 +153,7 @@ Plans:
   2. A multi-deck ship shows its decks stacked at their levels with the configured spacing; a ship whose decks set `rotation` appears rotated as one (decks and hull together), and a deckplan whose decks have different rotations is refused (player fault screen, exact message for the GM)
   3. A map with hull polygons gets a default hull of stacked deck shells (shared outline plus each deck's own hull additions, walls with faint caps) that wraps every floor
   4. The GM-facing 3D toggle is gone; 3D is reachable only through a developer-only switch, live play stays on 2D (glb maps included while the switch is off), and with the switch on, maps with a `model.glb` keep showing it (D-15)
-**Plans:** 12/13 plans executed
+**Plans:** 13/13 plans executed
 
 Plans:
 **Wave 1**
@@ -181,7 +181,7 @@ Plans:
 - [x] 38-12-PLAN.md — Dev-switch surfaces for GM and player (glb maps 2D when the switch is off), GM toggle removed
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 38-13-PLAN.md — Live captions, dead client call removal, codemaps and the phase gate
+- [x] 38-13-PLAN.md — Live captions, dead client call removal, codemaps and the phase gate
 
 **Reuses**: Prototype from `feat/somnus-3d-model`: `ShipHologram`/`ShipHologramView` (keeps rendering glb models until Phase 44), `hologramStyle.ts`/`holoMaterial.ts` for styling. Existing `roomGeometry.ts`, `polygon2d.ts`, `hullNormalizer.ts` and Phase 37's `DeckplanFaultScreen` are kept.
 **Notes**: Build the pure layer first and test it without WebGL in Vitest: `scene/contract.ts` (grid-to-world transform `[x - cx, y - cy]`, deck floor `Y = (level - lowest) * deckSpacing`, one ship-root rotation, node vocabulary, door-status enum), `buildSceneModel`, `geometryKey` fingerprint, polygon winding normalisation, circle tessellation constant, and area golden tests per shape kind. Then the generator (floors, rooms, walls, doors), then the default hull. Decided in discussion (38-CONTEXT.md): the browser does not build profile hulls; `hull_profile`/`nacelles` stay Blender inputs and GEN-03 moved to Phase 43.
@@ -318,7 +318,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 29, 31–36 (see v3.0 archive) | v3.0 | 52/52 | ✓ Complete | 2026-12-01 |
 | 30. AI Map Editing MCP Tools | (ad-interim) | 3/3 | ✓ Complete | 2026-06-06 |
 | 37. Fixed-Position Doors | v4.0 | 14/14 | Complete    | 2026-12-02 |
-| 38. Scene Contract and 3D Generation | v4.0 | 12/13 | In Progress | - |
+| 38. Scene Contract and 3D Generation | v4.0 | 13/13 | In Progress | - |
 | 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 0/TBD | Not started | - |
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 0/TBD | Not started | - |
 | 41. Map Surfaces on 3D | v4.0 | 0/TBD | Not started | - |
