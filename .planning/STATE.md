@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: executing
-stopped_at: Phase 38 UI-SPEC approved
-last_updated: "2026-12-03T17:21:08.409Z"
-last_activity: 2026-12-02
-last_activity_desc: Phase 37 complete, transitioned to Phase 38
-state_head: d9502f228e132a2ecef2c7a6f598ce41de355219
+stopped_at: Completed 38-01-PLAN.md
+last_updated: "2026-12-03T17:28:46.599Z"
+last_activity: 2026-12-03
+last_activity_desc: Phase 38 execution started
+state_head: a1a8c0a8fb954f531bbfa811cb4f4b5d74179b8d
 progress:
   total_phases: 11
   completed_phases: 1
   total_plans: 27
-  completed_plans: 14
+  completed_plans: 15
   percent: 9
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 
 ## Current Position
 
-Phase: 38 (Scene Contract and 3D Generation) — READY TO EXECUTE
-Plan: Not started
+Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
+Plan: 2 of 13
 Status: Ready to execute
-Last activity: 2026-12-02 — Phase 37 complete, transitioned to Phase 38
+Last activity: 2026-12-03 — Phase 38 execution started
 
 Progress: [█░░░░░░░░░] 9% (1/11 phases)
 
@@ -144,11 +144,11 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 ## Session Continuity
 
-**Resume file:** .planning/phases/38-scene-contract-and-3d-generation/38-UI-SPEC.md
+**Resume file:** None
 
-Last session: 2026-12-03T04:41:59.349Z
-Stopped at: Phase 38 UI-SPEC approved
-Next step: /gsd-plan-phase 38
+Last session: 2026-12-03T17:28:46.545Z
+Stopped at: Completed 38-01-PLAN.md
+Next step: /gsd-execute-phase 38 (plan 02)
 
 ## Performance Metrics
 
@@ -222,6 +222,7 @@ Next step: /gsd-plan-phase 38
 | Phase 37 P11 | 15 min | 3 tasks | 6 files |
 | Phase 37 P12 | 3 min | 3 tasks | 2 files |
 | Phase 37 P14 | 8min | 2 tasks | 2 files |
+| Phase 38 P01 | 15min | 2 tasks | 6 files |
 
 ## Operator Next Steps
 
@@ -314,6 +315,8 @@ Next step: /gsd-plan-phase 38
 - [Phase 37]: 37-11: door pitfalls P8-P10 live at the end of the schema doc Door Fields section and are pinned by SchemaDocDoorTests; janus-skills SKILL.md edits committed locally (not pushed)
 - [Phase 37]: 37-12: cronus and demeter model.glb rebuilt via tools/blender/ship.sh (no --render) so hologram door status keys match the explicit deckplan ids
 - [Phase 37]: 37-14: Author docs teach only fixed-position doors with explicit ship-unique ids; relational key mentioned only as refused
+- [Phase 38]: 38-01: grid_center is two finite floats computed server-side over every room and hull vertex (hull holes excluded), None on malformed deckplan
+- [Phase 38]: 38-01: dev_3d payload field reads settings.JANUS_DEV_3D at call time; JANUS_DEV_3D is on only for the exact env value 'True'; encounter_hologram untouched until Phase 47
 
 ### Blockers
 

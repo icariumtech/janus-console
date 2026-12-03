@@ -1,7 +1,7 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v4.0",
+  "milestone": "v4.0 — 3D Ships & Encounters",
   "phases": [
     {
       "number": "1",
@@ -22,12 +22,67 @@
       "number": "30",
       "name": "AI Map Editing MCP Tools",
       "status": "pending"
+    },
+    {
+      "number": "37",
+      "name": "Fixed-Position Doors",
+      "status": "complete"
+    },
+    {
+      "number": "38",
+      "name": "Scene Contract and 3D Generation",
+      "status": "in_progress"
+    },
+    {
+      "number": "39",
+      "name": "3D Encounter View (Camera, Fog, Doors, POIs)",
+      "status": "pending"
+    },
+    {
+      "number": "40",
+      "name": "3D Encounter View (Tokens, Decks, Shafts)",
+      "status": "pending"
+    },
+    {
+      "number": "41",
+      "name": "Map Surfaces on 3D",
+      "status": "pending"
+    },
+    {
+      "number": "42",
+      "name": "Editor Preview on 3D",
+      "status": "pending"
+    },
+    {
+      "number": "43",
+      "name": "Blender Authoring Pipeline",
+      "status": "pending"
+    },
+    {
+      "number": "44",
+      "name": "Ship Models in the 3D View",
+      "status": "pending"
+    },
+    {
+      "number": "45",
+      "name": "Scatter Props",
+      "status": "pending"
+    },
+    {
+      "number": "46",
+      "name": "Build Outside the Repo",
+      "status": "pending"
+    },
+    {
+      "number": "47",
+      "name": "Retire the 2D Renderer",
+      "status": "pending"
     }
   ],
   "next": {
-    "command": "/gsd-discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Project initialized — plan your first phase"
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step",
+    "reason": "Phase 2 of 11 · 9% · executing"
   },
-  "updated_at": "2026-12-01T17:39:54.869Z"
+  "updated_at": "2026-12-03T17:28:45.846Z"
 }
