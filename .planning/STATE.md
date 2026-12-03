@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: executing
-stopped_at: Completed 38-09-PLAN.md
-last_updated: "2026-12-03T19:48:09.429Z"
+stopped_at: Completed 38-10-PLAN.md
+last_updated: "2026-12-03T20:01:10.588Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 38 execution started
-state_head: 5ccd40fb537e10d3e53d8d9435d61f7b11494c66
+state_head: 8021790122ec1a62c08a2c636d8cd7dff9a9c6b2
 progress:
   total_phases: 11
   completed_phases: 1
   total_plans: 27
-  completed_plans: 23
+  completed_plans: 24
   percent: 9
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
-Plan: 10 of 13
+Plan: 11 of 13
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 38 execution started
 
@@ -146,9 +146,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-03T19:48:09.275Z
-Stopped at: Completed 38-09-PLAN.md
-Next step: /gsd-execute-phase 38 (plan 10)
+Last session: 2026-12-03T20:01:10.431Z
+Stopped at: Completed 38-10-PLAN.md
+Next step: /gsd-execute-phase 38 (plan 11)
 
 ## Performance Metrics
 
@@ -231,6 +231,7 @@ Next step: /gsd-execute-phase 38 (plan 10)
 | Phase 38 P07 | 9 min | 3 tasks | 8 files |
 | Phase 38 P08 | 6 min | 2 tasks | 5 files |
 | Phase 38 P09 | 5 min | 2 tasks | 5 files |
+| Phase 38 P10 | 13 min | 3 tasks | 10 files |
 
 ## Operator Next Steps
 
@@ -335,6 +336,9 @@ Next step: /gsd-execute-phase 38 (plan 10)
 - [Phase 38]: 38-07: shape outlines validate numbers finite and within 10000 cells with non-zero ring area, skipping a bad shape with one warning naming the room; roomOutlines takes {id, geometry}; hull shells rise to the next distinct level and the hull merge is wrapped so it never throws
 - [Phase 38]: 38-08: doorBarPlacement rotationY is -angle radians and rejects non-finite floorY too; rotation sign proved by 90/270 goldens against topDownProjection with reversed-sign negative control; contract.ts unchanged
 - [Phase 38]: 38-09: editor stamps rotation_structure_fault from the whole parsed document through one withFaults composition (door then rotation); strip heading is fixed ROTATION WARNING with no count
+- [Phase 38]: Plan 10: SceneInput holds decks, sharedHull and hullDecks; the fault gate reads stamped flags and runs the 2D rotation and door checks over every known deck
+- [Phase 38]: Plan 10: a player's door userData.rooms lists revealed room ids only; plate is revealed rooms only (D-16)
+- [Phase 38]: Plan 10: D-09's ~290 and ~320 are draw calls (2 per room or door node); real GM node counts are 143 (demeter) and 167 (cronus)
 
 ### Blockers
 
