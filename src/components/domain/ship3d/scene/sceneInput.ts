@@ -7,6 +7,7 @@
  * keeps a one-deck payload (no `deck_hulls`) from failing open (D-02, D-13, D-17).
  */
 import type { AuthoredDoor, GridRoom, HullDef, RoomVisibilityState } from '@/types/encounterMap';
+import type { AllDecksResponse } from '@/services/encounterApi';
 
 /** Server-delivered settings. `gridCenter` is the server's whole-location ship centre (D-10). */
 export interface SceneSettings {
@@ -128,5 +129,21 @@ export function playerSceneInput(locationData: unknown): SceneInput {
       door: deck.door_structure_fault === true,
     },
     roomVisibility: isObj(map.room_visibility) ? (map.room_visibility as RoomVisibilityState) : {},
+  };
+}
+
+/** What the GM surface passes in: the pieces of the all-decks listing the scene needs. */
+export type GmListing = Pick<AllDecksResponse, 'manifest' | 'decks' | 'model_settings'> &
+  Partial<Pick<AllDecksResponse, 'room_visibility'>>;
+
+export function gmSceneInput(_listing: GmListing): SceneInput {
+  return {
+    decks: [],
+    levels: [],
+    sharedHull: null,
+    hullDecks: [],
+    settings: { gridCenter: null, deckSpacing: undefined, accents: {} },
+    faultFlags: { rotation: false, door: false },
+    roomVisibility: {},
   };
 }

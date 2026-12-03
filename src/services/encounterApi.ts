@@ -13,6 +13,7 @@ import {
   HullDef,
   GhostPoi,
   ShaftSize,
+  AuthoredDoor,
 } from '@/types/encounterMap';
 
 interface SwitchLevelResponse {
@@ -34,6 +35,21 @@ interface DeckWithRooms {
   /** Shaft stops of this deck (Phase 36 D-16): the GM listing, every drawable stop with its `room`,
    *  collision-filtered by the server. Always sent; `[]` for a stopless deck. */
   poi?: GhostPoi[];
+  /** Authored doors of this deck (Phase 38 plan 04, D-11, D-17): the GM listing, so the 3D surface can draw
+   *  doors and run the door check over every deck. Raw authored form; the browser validates each entry. */
+  doors?: AuthoredDoor[];
+}
+
+/**
+ * The server's `model_settings` block (Phase 38 plan 04, D-10, D-11): the ship centre every viewer shares,
+ * the raw `deck_spacing` and the room accents. Untrusted: the browser validates `deck_spacing` itself
+ * (`resolveDeckSpacing`) and reads each field defensively. The GM listing carries every room's accent; the
+ * player payload carries only the accents of rooms that viewer can see.
+ */
+interface ModelSettingsPayload {
+  grid_center?: [number, number] | null;
+  deck_spacing?: unknown;
+  accents?: Record<string, string>;
 }
 
 interface AllDecksResponse {
@@ -46,6 +62,8 @@ interface AllDecksResponse {
    *  The GM listing, fog-free; the server always sends it (`{}` when none). Untrusted, so the stack
    *  builder sanitises it. */
   shaft_sizes?: Record<string, ShaftSize>;
+  /** Phase 38 plan 04, D-10, D-11: ship centre, deck spacing and the unfiltered accents (GM only). */
+  model_settings?: ModelSettingsPayload;
 }
 
 interface ToggleRoomResponse {
@@ -314,7 +332,7 @@ export const encounterApi = {
   togglePortrait,
 };
 
-export type { DeckWithRooms, AllDecksResponse };
+export type { DeckWithRooms, AllDecksResponse, ModelSettingsPayload };
 
 // getRoomVisibility is retained (not exported) per D-03 — the endpoint exists
 // but is no longer part of the public encounterApi surface. Void reference
