@@ -63,6 +63,7 @@ beforeAll(() => {
 });
 
 afterEach(async () => {
+  fetchSpy.mockClear();
   for (const { root, container } of mounted) {
     await act(async () => root.unmount());
     container.remove();
@@ -127,7 +128,7 @@ describe('player EncounterView 3D surface', () => {
 
   it('forwards isGM, the deck, visibility and door status', async () => {
     const roomVisibility = { 'room-a': true };
-    const doorStatus = { 'door-a': 'locked' } as View['doorStatus'];
+    const doorStatus = { 'door-a': 'LOCKED' } as View['doorStatus'];
     const player = await mount({ dev3d: true, currentDeckId: 'main', roomVisibility, doorStatus });
     const found = surface(player)[0];
     expect(found.getAttribute('data-is-gm')).toBe('false');

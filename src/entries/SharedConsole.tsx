@@ -58,7 +58,7 @@ interface ActiveView {
   overlay_doc_slug: string;
   janus_dialog_open: boolean;
   janus_active_channel?: string;
-  /** Dev switch (JANUS_DEV_3D on the server): draw maps with no model.glb as a generated 3D ship */
+  /** Dev switch (JANUS_DEV_3D on the server): when on, maps with decks or a model.glb are drawn in 3D; off = 2D everywhere */
   dev_3d?: boolean;
   updated_at: string;
   // ENCOUNTER view specific fields
@@ -89,7 +89,7 @@ interface ActiveView {
   // GM-controlled map view (Phase 34)
   encounter_projection?: string;
   encounter_rotation_offset?: number;
-  /** GM toggle: show the 3D ship hologram instead of the 2D map. */
+  /** Retired GM toggle. The server still sends it; the client ignores it until Phase 47 removes it. */
   encounter_hologram?: boolean;
   // Multi-deck manifest info (added by API)
   encounter_total_decks?: number;
@@ -1067,7 +1067,6 @@ function SharedConsole() {
           doorStatus={activeView?.encounter_door_status}
           ventsVisible={activeView?.encounter_vents_visible}
           viewOrientation={viewOrientation}
-          hologram={!!activeView?.encounter_hologram}
           dev3d={!!activeView?.dev_3d}
           currentDeckId={activeView?.encounter_deck_id}
           tokens={encounterTokens}

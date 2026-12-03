@@ -11,16 +11,14 @@
  * No info panels, no navigation - just clean view with camera controls.
  */
 
-import { memo, useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { GalaxyMap } from '@components/domain/maps/GalaxyMap';
 import { SystemMap } from '@components/domain/maps/SystemMap';
 import { OrbitMap } from '@components/domain/maps/OrbitMap';
 import { EncounterMapDisplay } from './EncounterMapDisplay';
-import { ShipHologramView } from '../hologram/ShipHologramView';
-import { HologramCanvas } from '../hologram/HologramCanvas';
-import { GeneratedShip } from '../ship3d/GeneratedShip';
-import { buildSceneModel, type SceneModel } from '../ship3d/scene/buildSceneModel';
+import { Ship3DView } from '../ship3d/Ship3DView';
 import { playerSceneInput } from '../ship3d/scene/sceneInput';
+import { deckCountOf, show3D } from '../ship3d/surfaceChoice';
 import type { ViewOrientation } from './geometry/viewOrientation';
 import type { StarMapData } from '../../../types/starMap';
 import type { RoomVisibilityState, DoorStatusState, TokenState, TokenStatus } from '../../../types/encounterMap';
@@ -80,11 +78,12 @@ interface EncounterViewProps {
   ventsVisible?: boolean;
   /** GM-broadcast projection + rotation, rendered read-only (no controls) */
   viewOrientation?: ViewOrientation;
-  /** GM toggle: show the 3D hologram instead of the 2D map (needs locationData.model_url) */
-  hologram?: boolean;
-  /** Dev switch (JANUS_DEV_3D): draw a map with no model.glb as a generated 3D ship */
+  /**
+   * Dev switch (JANUS_DEV_3D, `activeView.dev_3d`): when on, a map with decks or a model.glb is drawn in 3D; when
+   * off every map is the 2D map, glb maps included (D-15). The only control for 3D; no UI toggles it.
+   */
   dev3d?: boolean;
-  /** Active deck id, emphasised in the hologram */
+  /** Active deck id, emphasised in the 3D view */
   currentDeckId?: string;
   /** Token state */
   tokens?: TokenState;
@@ -97,50 +96,6 @@ interface EncounterViewProps {
 }
 
 const DEV_CAPTION = '3D PREVIEW (DEV)';
-
-function sameRecord<T>(a: Record<string, T> | undefined, b: Record<string, T> | undefined): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
-}
-
-interface GeneratedHologramProps {
-  model: SceneModel;
-  label: string;
-  roomVisibility?: RoomVisibilityState;
-  doorStatus?: DoorStatusState;
-  currentDeckId?: string;
-  isGM: boolean;
-}
-
-/**
- * Memoized on content: the console re-renders every few seconds (polling) with a fresh model object, and any
- * re-render of the Canvas children makes EffectComposer rebuild its bloom pass (see HologramCanvas).
- */
-const GeneratedHologram = memo(
-  function GeneratedHologram({ model, label, roomVisibility, doorStatus, currentDeckId, isGM }: GeneratedHologramProps) {
-    return (
-      <HologramCanvas resetKey={model.key} label={label}>
-        <GeneratedShip
-          model={model}
-          roomVisibility={roomVisibility}
-          doorStatus={doorStatus}
-          currentDeckId={currentDeckId}
-          isGM={isGM}
-        />
-      </HologramCanvas>
-    );
-  },
-  (prev, next) =>
-    prev.model.key === next.model.key &&
-    prev.model.rotationDeg === next.model.rotationDeg &&
-    prev.label === next.label &&
-    prev.currentDeckId === next.currentDeckId &&
-    prev.isGM === next.isGM &&
-    sameRecord(prev.roomVisibility, next.roomVisibility) &&
-    sameRecord(prev.doorStatus, next.doorStatus),
-);
 
 // Determine view mode based on location type
 type ViewMode = 'galaxy' | 'system' | 'orbit' | 'map';
@@ -178,7 +133,6 @@ export function EncounterView({
   doorStatus,
   ventsVisible,
   viewOrientation,
-  hologram = false,
   dev3d = false,
   currentDeckId,
   tokens,
@@ -243,22 +197,15 @@ export function EncounterView({
     return null;
   }, [viewMode, locationSlug]);
 
-  // Dev-gated generated ship (D-07, D-08): only for a map with no model.glb. A map with no nodes, no centre or a
-  // stamped structural fault gives no model, so the canvas never mounts and the 2D map stays the only content.
-  const generated = useMemo((): { model: SceneModel; roomVisibility: RoomVisibilityState } | null => {
-    if (!dev3d || viewMode !== 'map' || locationData?.model_url) return null;
-    try {
-      const input = playerSceneInput(locationData);
-      // Same effective visibility as the 2D map: the live GM state, else the payload's.
-      const visibility = roomVisibility || input.roomVisibility;
-      const model = buildSceneModel({ ...input, roomVisibility: visibility }, { kind: isGM ? 'gm' : 'player' });
-      return model.nodes.length > 0 ? { model, roomVisibility: visibility } : null;
-    } catch (error) {
-      console.error('Generated ship model failed:', error);
-      return null;
-    }
-  }, [dev3d, viewMode, locationData, roomVisibility, isGM]);
-
+  // One rule for both displays (D-07, D-08, D-15). The scene input comes from the payload alone: the current deck,
+  // the adjacent decks it already carries and deck_hulls for shells. Nothing is fetched and the GM adapter is
+  // never used here (T-38-23).
+  const sceneInput = useMemo(
+    () => (viewMode === 'map' && dev3d ? playerSceneInput(locationData) : null),
+    [viewMode, dev3d, locationData],
+  );
+  const modelUrl = locationData?.model_url;
+  const showShip3D = viewMode === 'map' && show3D({ dev3d, modelUrl, deckCount: deckCountOf(sceneInput) });
 
   return (
     <div className="encounter-view">
@@ -292,33 +239,22 @@ export function EncounterView({
         />
       )}
 
-      {/* 3D ship hologram - GM toggle, only for locations with a model */}
-      {viewMode === 'map' && hologram && locationData?.model_url && (
-        <ShipHologramView
-          url={locationData.model_url}
+      {/* 3D ship - dev switch only: the Blender model for a map with a model.glb, else the generated ship */}
+      {showShip3D && (
+        <Ship3DView
+          input={sceneInput}
+          modelUrl={modelUrl}
           roomVisibility={roomVisibility}
           doorStatus={doorStatus}
           currentDeckId={currentDeckId}
           isGM={isGM}
-          label="HOLOGRAPHIC SCHEMATIC"
-        />
-      )}
-
-      {/* Generated 3D ship - dev switch only, for a map with no model.glb */}
-      {viewMode === 'map' && generated && (
-        <GeneratedHologram
-          model={generated.model}
           label={`${locationData?.name ?? ''} · ${DEV_CAPTION}`}
-          roomVisibility={generated.roomVisibility}
-          doorStatus={doorStatus}
-          currentDeckId={currentDeckId}
-          isGM={isGM}
         />
       )}
 
       {/* 2D Map display - shown for facilities (stations, ships, decks, rooms) */}
       {/* Level indicator is now rendered inside EncounterMapRenderer via CSS Grid */}
-      {viewMode === 'map' && !generated && !(hologram && locationData?.model_url) && (
+      {viewMode === 'map' && !showShip3D && (
         <div ref={mapWrapperRef} className="encounter-map-wrapper encounter-deck-glitch">
           <EncounterMapDisplay
             locationData={locationData}
