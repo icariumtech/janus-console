@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: executing
-stopped_at: Completed 38-01-PLAN.md
-last_updated: "2026-12-03T17:28:46.599Z"
+stopped_at: Completed 38-02-PLAN.md
+last_updated: "2026-12-03T17:34:41.827Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 38 execution started
-state_head: a1a8c0a8fb954f531bbfa811cb4f4b5d74179b8d
+state_head: cf33e1020646177bf9c7db1c6f682da6496ece36
 progress:
   total_phases: 11
   completed_phases: 1
   total_plans: 27
-  completed_plans: 15
+  completed_plans: 16
   percent: 9
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
-Plan: 2 of 13
+Plan: 3 of 13
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 38 execution started
 
@@ -146,9 +146,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-03T17:28:46.545Z
-Stopped at: Completed 38-01-PLAN.md
-Next step: /gsd-execute-phase 38 (plan 02)
+Last session: 2026-12-03T17:34:41.670Z
+Stopped at: Completed 38-02-PLAN.md
+Next step: /gsd-execute-phase 38 (plan 03)
 
 ## Performance Metrics
 
@@ -223,6 +223,7 @@ Next step: /gsd-execute-phase 38 (plan 02)
 | Phase 37 P12 | 3 min | 3 tasks | 2 files |
 | Phase 37 P14 | 8min | 2 tasks | 2 files |
 | Phase 38 P01 | 15min | 2 tasks | 6 files |
+| Phase 38 P02 | 4 min | 3 tasks | 5 files |
 
 ## Operator Next Steps
 
@@ -317,6 +318,7 @@ Next step: /gsd-execute-phase 38 (plan 02)
 - [Phase 37]: 37-14: Author docs teach only fixed-position doors with explicit ship-unique ids; relational key mentioned only as refused
 - [Phase 38]: 38-01: grid_center is two finite floats computed server-side over every room and hull vertex (hull holes excluded), None on malformed deckplan
 - [Phase 38]: 38-01: dev_3d payload field reads settings.JANUS_DEV_3D at call time; JANUS_DEV_3D is on only for the exact env value 'True'; encounter_hologram untouched until Phase 47
+- [Phase 38]: 38-02: Deck rotation: all decks share one rotation in {0,90,180,270}; mixed or invalid is a structural error stamped as bare rotation_structure_fault on every deck (separate from door_structure_fault); bool, NaN, strings rejected; no save is refused
 
 ### Blockers
 
