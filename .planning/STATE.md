@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: executing
-stopped_at: Completed 38-11-PLAN.md
-last_updated: "2026-12-03T20:10:26.385Z"
+stopped_at: Completed 38-12-PLAN.md
+last_updated: "2026-12-03T20:19:09.195Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 38 execution started
-state_head: 5f1a37c185f51e8bc32a317b32fd86a0d06b4fef
+state_head: ea472715e723bac5f9f45a06cd1a5fbb57c48389
 progress:
   total_phases: 11
   completed_phases: 1
   total_plans: 27
-  completed_plans: 25
+  completed_plans: 26
   percent: 9
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
-Plan: 12 of 13
+Plan: 13 of 13
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 38 execution started
 
@@ -146,9 +146,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-03T20:10:26.222Z
-Stopped at: Completed 38-11-PLAN.md
-Next step: /gsd-execute-phase 38 (plan 12)
+Last session: 2026-12-03T20:19:09.083Z
+Stopped at: Completed 38-12-PLAN.md
+Next step: /gsd-execute-phase 38 (plan 13)
 
 ## Performance Metrics
 
@@ -233,6 +233,7 @@ Next step: /gsd-execute-phase 38 (plan 12)
 | Phase 38 P09 | 5 min | 2 tasks | 5 files |
 | Phase 38 P10 | 13 min | 3 tasks | 10 files |
 | Phase 38 P11 | 8 min | 3 tasks | 9 files |
+| Phase 38 P12 | 8 min | 2 tasks | 9 files |
 
 ## Operator Next Steps
 
@@ -341,6 +342,8 @@ Next step: /gsd-execute-phase 38 (plan 12)
 - [Phase 38]: Plan 10: a player's door userData.rooms lists revealed room ids only; plate is revealed rooms only (D-16)
 - [Phase 38]: Plan 10: D-09's ~290 and ~320 are draw calls (2 per room or door node); real GM node counts are 143 (demeter) and 167 (cronus)
 - [Phase 38]: Plan 11: Ship3DView runs the fault gate before the glb branch; a live roomVisibility prop overrides the payload's, and the GM model never rebuilds for visibility or door status while a player model rebuilds only when the revealed room set changes
+- [Phase 38]: Plan 12: show3D is true only for the exact boolean dev flag plus a glb url or a deck with a room; both displays call it, the GM 3D HOLO toggle is removed and encounter_hologram is ignored by the client until Phase 47
+- [Phase 38]: Plan 12: the GM scene input is null until the shown bundle is current, so one location's ship is never drawn for another; the player path uses playerSceneInput only
 
 ### Blockers
 

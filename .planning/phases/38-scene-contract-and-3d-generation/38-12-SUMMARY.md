@@ -125,7 +125,7 @@ No REFACTOR commits were needed.
 - `src/components/gm/views/EncounterView.tsx` - toggle removed, dev-driven 3D, new captions
 - `src/components/gm/views/useLocationMapBundle.ts` - bundle carries `modelSettings`
 - `src/types/gmConsole.ts` - `dev_3d`
-- Tests: `surfaceChoice.test.ts` (10 cases), player `EncounterView.dev3d.test.tsx` (12), GM `EncounterView.dev3d.test.tsx` (10)
+- Tests: `surfaceChoice.test.ts` (10 cases), player `EncounterView.dev3d.test.tsx` (10), GM `EncounterView.dev3d.test.tsx` (10)
 
 ## Decisions Made
 
