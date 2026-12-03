@@ -12,6 +12,9 @@ import { OrbitControls } from '@react-three/drei';
 import { PostProcessing } from '../maps/r3f/shared/PostProcessing';
 import './ShipHologramView.css';
 
+/** The GM-only line under HOLOGRAM SIGNAL LOST (UI-SPEC, Copywriting: Error state). */
+export const GM_HOLOGRAM_HINT = 'Reload this display. If it happens again, the browser console has the error.';
+
 export interface HologramCanvasProps {
   /** Clears a caught render error when it changes (the glb url, or the generated model key). */
   resetKey: string;
@@ -25,9 +28,16 @@ export interface HologramCanvasProps {
   label?: string;
   /** DOM content layered over the canvas inside the error boundary (e.g. a loading line). */
   overlay?: ReactNode;
+  /** True on the GM console: a failed hologram also shows `gmHint`. */
+  isGM?: boolean;
+  /** Extra line under the failure heading, shown only when `isGM` is true. */
+  gmHint?: string;
 }
 
-export class HologramErrorBoundary extends Component<{ resetKey: string; children: ReactNode }, { failed: boolean }> {
+export class HologramErrorBoundary extends Component<
+  { resetKey: string; children: ReactNode; isGM?: boolean; gmHint?: string },
+  { failed: boolean }
+> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
