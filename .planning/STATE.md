@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: executing
-stopped_at: Completed 38-05-PLAN.md
-last_updated: "2026-12-03T19:27:49.184Z"
+stopped_at: Completed 38-06-PLAN.md
+last_updated: "2026-12-03T19:34:37.791Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 38 execution started
-state_head: 18c9d4f400631895de6b6a9f2516c1c69c1c1ad5
+state_head: 4016b126f11d8c420568ee9e1b03151451d65022
 progress:
   total_phases: 11
   completed_phases: 1
   total_plans: 27
-  completed_plans: 19
+  completed_plans: 20
   percent: 9
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
-Plan: 6 of 13
+Plan: 7 of 13
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 38 execution started
 
@@ -146,9 +146,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-03T19:27:49.004Z
-Stopped at: Completed 38-05-PLAN.md
-Next step: /gsd-execute-phase 38 (plan 06)
+Last session: 2026-12-03T19:34:37.635Z
+Stopped at: Completed 38-06-PLAN.md
+Next step: /gsd-execute-phase 38 (plan 07)
 
 ## Performance Metrics
 
@@ -227,6 +227,7 @@ Next step: /gsd-execute-phase 38 (plan 06)
 | Phase 38 P03 | 4 min | 2 tasks | 7 files |
 | Phase 38 P04 | 4 min | 3 tasks | 8 files |
 | Phase 38 P05 | 7 min | 2 tasks | 8 files |
+| Phase 38 P06 | 4 min | 3 tasks | 9 files |
 
 ## Operator Next Steps
 
@@ -325,6 +326,9 @@ Next step: /gsd-execute-phase 38 (plan 06)
 - [Phase 38]: Plan 38-03: fault gate applies to every viewer kind (zero nodes plus fault marker on a stamped flag); fog data rides SceneInput.roomVisibility and Viewer is only {kind}
 - [Phase 38]: 38-04: model.yaml read through contained safe_load (data dir, regular file, 256 KB); player model_settings accents filtered by is_room_hidden; GM listing unfiltered with doors
 - [Phase 38]: Plan 05: the local rotation check reads deckHulls when present else the ghost decks, takes the displayed deck's id and rotation from mapData, and the shared deckplanFaultDetails helper puts door lines before rotation lines for every surface
+- [Phase 38]: HologramCanvas gets an overlay prop so the glb loading line stays inside the error boundary — The plan's prop list had no DOM slot; children mount inside the R3F Canvas
+- [Phase 38]: Generated hologram memoised on content (model key, rotation, shallow visibility and door status) — The model object is rebuilt on every poll and a Canvas children re-render rebuilds the bloom EffectComposer pass
+- [Phase 38]: A throwing scene model build in the player EncounterView falls back to the 2D map — The build runs in render outside the canvas error boundary
 
 ### Blockers
 
