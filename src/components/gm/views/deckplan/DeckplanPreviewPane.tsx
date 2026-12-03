@@ -23,6 +23,9 @@ import { ShaftWarningStrip } from './ShaftWarningStrip';
 import { shaftWarningRows, type ShaftWarningRow } from './shaftWarnings';
 import { DoorWarningStrip } from './DoorWarningStrip';
 import { doorWarningRows, type DoorWarningRow } from './doorWarnings';
+import { RotationWarningStrip } from './RotationWarningStrip';
+import { rotationWarningRows, type RotationWarningRow } from './rotationWarnings';
+import { rotationFaultKind } from '@/components/domain/ship3d/scene/deckRotation';
 import { validateDoorStructure } from '@/components/domain/encounter/doors/doorValidator';
 import type { GridEncounterMapData } from '@/types/encounterMap';
 
@@ -90,6 +93,27 @@ function withDoorFault(
   return validateDoorStructure(parsed.decks).length > 0 ? { ...mapData, door_structure_fault: true } : mapData;
 }
 
+/**
+ * The map data of one deck, marked `rotation_structure_fault` when the decks of the document are mixed or
+ * invalid in rotation, so the preview refuses the whole deckplan like the console does (D-02, D-12).
+ * Null stays null; with no fault the map data is returned unchanged (no key at all).
+ */
+function withRotationFault(
+  mapData: GridEncounterMapData | null,
+  parsed: Parameters<typeof deckToMapData>[0],
+): GridEncounterMapData | null {
+  if (!mapData || !parsed) return mapData;
+  return rotationFaultKind(parsed.decks) !== null ? { ...mapData, rotation_structure_fault: true } : mapData;
+}
+
+/** Both refusal markers, door first. */
+function withFaults(
+  mapData: GridEncounterMapData | null,
+  parsed: Parameters<typeof deckToMapData>[0],
+): GridEncounterMapData | null {
+  return withRotationFault(withDoorFault(mapData, parsed), parsed);
+}
+
 export function DeckplanPreviewPane({
   yamlText,
   selectedDeckId,
@@ -112,6 +136,8 @@ export function DeckplanPreviewPane({
   const [shaftRows, setShaftRows] = useState<ShaftWarningRow[]>([]);
   // Door problems of the whole deckplan from the last good parse (D-10, D-11)
   const [doorRows, setDoorRows] = useState<DoorWarningRow[]>([]);
+  // Rotation fault of the whole deckplan from the last good parse (D-02, D-18)
+  const [rotationRows, setRotationRows] = useState<RotationWarningRow[]>([]);
 
   // Debounce ref for YAML re-parse
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -144,13 +170,14 @@ export function DeckplanPreviewPane({
     }
     setShaftRows(shaftWarningRows(shaftReportFromDoc(parsed).issues, deckNames));
     setDoorRows(doorWarningRows(parsed, deckNames));
+    setRotationRows(rotationWarningRows(parsed));
 
     if (resolvedId) {
       // If the resolved id differs from current, notify parent
       if (resolvedId !== currentDeckId) {
         onDeckSelect(resolvedId);
       }
-      setMapData(withDoorFault(deckToMapData(parsed, resolvedId), parsed));
+      setMapData(withFaults(deckToMapData(parsed, resolvedId), parsed));
     } else {
       setMapData(null);
     }
@@ -171,7 +198,7 @@ export function DeckplanPreviewPane({
   useEffect(() => {
     if (!lastGoodParsedRef.current || !selectedDeckId) return;
     const parsed = lastGoodParsedRef.current;
-    setMapData(withDoorFault(deckToMapData(parsed, selectedDeckId), parsed));
+    setMapData(withFaults(deckToMapData(parsed, selectedDeckId), parsed));
   }, [selectedDeckId]);
 
   // Empty state: show only if we have never successfully parsed this file
@@ -222,6 +249,9 @@ export function DeckplanPreviewPane({
 
       {/* Door problems of the whole deckplan, after the shaft strip; also a sibling before the map */}
       <DoorWarningStrip rows={doorRows} />
+
+      {/* Rotation fault of the whole deckplan, after the door strip; also a sibling before the map */}
+      <RotationWarningStrip rows={rotationRows} />
 
       {/* Map preview or empty state */}
       <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
