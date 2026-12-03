@@ -1,0 +1,85 @@
+/**
+ * HologramCanvas — the shared full-bleed Canvas shell of every 3D ship hologram: orbit camera (optional slow
+ * auto-rotate, local to each screen like the other 3D maps), optional bloom, the error fallback so a bad model
+ * never takes the console down, and the top-left caption. The glb view (ShipHologramView) and the generated
+ * ship (ship3d/GeneratedShip) both render their R3F content as `children`.
+ *
+ * Nothing in the shell is interactive beyond OrbitControls.
+ */
+import { Component, type ReactNode } from 'react';
+import { Canvas } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
+import { PostProcessing } from '../maps/r3f/shared/PostProcessing';
+import './ShipHologramView.css';
+
+export interface HologramCanvasProps {
+  /** Clears a caught render error when it changes (the glb url, or the generated model key). */
+  resetKey: string;
+  /** R3F scene content, mounted inside the Canvas. */
+  children: ReactNode;
+  /** Bloom post-processing. Default true. */
+  bloom?: boolean;
+  /** Slow turntable rotation. Default false. */
+  autoRotate?: boolean;
+  /** Caption shown top-left, e.g. the ship name. */
+  label?: string;
+  /** DOM content layered over the canvas inside the error boundary (e.g. a loading line). */
+  overlay?: ReactNode;
+}
+
+export class HologramErrorBoundary extends Component<{ resetKey: string; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error('Ship hologram failed to load:', error);
+  }
+
+  componentDidUpdate(prev: { resetKey: string }) {
+    if (prev.resetKey !== this.props.resetKey && this.state.failed) this.setState({ failed: false });
+  }
+
+  render() {
+    if (this.state.failed) return <div className="ship-hologram-view__status ship-hologram-view__status--error">HOLOGRAM SIGNAL LOST</div>;
+    return this.props.children;
+  }
+}
+
+// Stable identity: a new bloom config object would make EffectComposer rebuild its pass.
+const BLOOM = { intensity: 0.9, luminanceThreshold: 0.35, luminanceSmoothing: 0.2 };
+
+/**
+ * Callers should memoize the element that renders this (see ShipHologramView): the consoles re-render every few
+ * seconds (polling), and any re-render of the Canvas children makes EffectComposer remove and re-add its
+ * EffectPass, recompiling the bloom shader. That showed up as a visible hitch in the rotation.
+ */
+export function HologramCanvas({ resetKey, children, bloom = true, autoRotate = false, label, overlay }: HologramCanvasProps) {
+  return (
+    <div className="ship-hologram-view">
+      <HologramErrorBoundary resetKey={resetKey}>
+        <Canvas
+          dpr={[1, 2]}
+          camera={{ position: [-70, 55, 70], fov: 35, near: 0.1, far: 5000 }}
+          gl={{ antialias: true, alpha: false }}
+        >
+          <color attach="background" args={['#000000']} />
+          {children}
+          <OrbitControls
+            makeDefault
+            autoRotate={autoRotate}
+            autoRotateSpeed={0.35}
+            enablePan={false}
+            enableDamping
+            maxPolarAngle={Math.PI * 0.49}
+          />
+          <PostProcessing enabled={bloom} bloom={BLOOM} />
+        </Canvas>
+        {overlay}
+      </HologramErrorBoundary>
+      {label && <div className="ship-hologram-view__label">{label}</div>}
+    </div>
+  );
+}
