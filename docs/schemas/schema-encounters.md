@@ -107,13 +107,42 @@ decks:
 | `name` | string | yes | Display name |
 | `level` | integer | yes | Sort key — 1 = lowest deck. Must be unique within the location. In the stacked isometric view a higher level is drawn higher on screen, so the deck above has the larger number |
 | `default` | boolean | no | First deck shown on load |
-| `rotation` | integer | no | Absolute authored orientation of this deck in degrees: 0 (default), 90, 180 or 270. Top-down: the drawing is rotated on screen. Isometric: folded into the grid angle so floors keep true 30-degree axes. Different from `default_view.rotation_offset` - see P3 |
+| `rotation` | integer | no | Absolute authored orientation of the ship in degrees: 0 (default), 90, 180 or 270. Every deck of a location must carry the same value (an omitted rotation reads 0), and any other value or a mix is refused - see Deck rotation rule. Top-down: the drawing is rotated on screen. Isometric: folded into the grid angle so floors keep true 30-degree axes. Different from `default_view.rotation_offset` - see P3 |
 | `unit_size` | integer | no | Pixels per grid cell. Renderer falls back to 40 when omitted; tools (svg_to_map.py, upload_svg_map, janus-skills) write 30 explicitly - keep writing it explicitly |
 | `hull` | mapping | no | Deck-level hull (same shape as top-level, see **Hull fields**) — renders **in addition to** the top-level hull. The top-level hull is the shared silhouette drawn on every deck; a deck hull only adds geometry (pods, nacelles), it never replaces or shrinks the shared outline. |
 | `rooms` | list | yes | List of room entries (see GridRoom fields) |
 | `doors` | list | no | Top-level door definitions (see Door fields) |
 | `vents` | list | no | Ventilation path definitions (see Vent fields) |
 | `details` | list | no | Decorative detail linework (see Detail Fields) |
+
+### Deck rotation rule
+
+The ship rotates as one, so all decks share one `rotation`. `core/deck_rotation.py` is the one Python
+definition of the rule. An omitted (or null) `rotation` reads 0 and takes part in the comparison, so a
+deck with `rotation: 0` and a deck with none agree. A value of 90.0 equals 90; anything that is not
+exactly 0, 90, 180 or 270 (45, -90, 360, 90.5, a string, a list, true) is invalid.
+
+- A deckplan whose decks do not all have the same rotation is a structural error (mixed).
+- A deck whose rotation is not exactly 0, 90, 180 or 270 is a structural error (invalid), even on a
+  single-deck location. Invalid wins when both apply.
+
+On load the fault is logged once per file version as a WARNING that names the deck ids and their
+rotations. The file still loads and the authored rotation is never repaired. The loader also sets
+`rotation_structure_fault: true` on every deck of a faulty deckplan, so a client can refuse to draw the
+map whichever deck it holds, even when the payload carries one deck and no `deck_hulls`. The flag is its
+own field, separate from `door_structure_fault`, and it names nothing: no deck id, no value, no room.
+
+**Render refusal.** The 2D live map, the 3D map and glb-backed maps do not draw a deckplan that carries
+`rotation_structure_fault`: they show the fault screen instead (`DECKPLAN DATA CORRUPT`,
+`SCHEMATIC UNAVAILABLE`). Players see only that fixed text. The GM sees the deck ids and their rotations,
+and the deckplan editor preview shows one warning row. Other deckplans and locations are unaffected.
+
+No save is refused because of rotation: re-orienting a ship takes several writes and every step in between is mixed.
+
+The 3D ship rotates about the centre of the whole location's bounds (`model_settings.grid_center`), so
+every deck and the hull turn together. The 3D view ignores `default_view.rotation_offset` until Phase 47, so a ship with a non-zero offset looks different in 2D and 3D until then.
+
+The Blender scripts (`tools/blender/`) ignore `rotation` today and adopt this rule in Phase 43.
 
 ---
 
@@ -295,7 +324,8 @@ of one location aligned in the drawing and keep `rotation` and `unit_size` consi
 **P3 - deck rotation and default_view.rotation_offset are different things.** A deck's `rotation`
 is the absolute authored orientation of that deck (for example 90 for a ship drawn sideways).
 `default_view.rotation_offset` is a relative turn for the initial GM view. To re-orient a deck, edit
-its `rotation`, not the offset. Both are clockwise-positive degrees.
+its `rotation`, not the offset. Both are clockwise-positive degrees. The ship rotates as one: to
+re-orient a ship, set the same `rotation` on every deck (see Deck rotation rule).
 
 **P2 — Do not create `map/manifest.yaml` or per-deck `map/*.yaml` files.** The legacy
 `map/` directory format was removed in Phase 29. The loaders `load_map`,
