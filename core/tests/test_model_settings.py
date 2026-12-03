@@ -10,7 +10,9 @@ from pathlib import Path
 from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
 
+from core.data_loader import set_loader
 from core.payload_builder import PayloadBuilder
 from core.tests.test_payload_builder import FakeLoader
 from core.ship_scene import (
@@ -251,3 +253,89 @@ class PlayerModelSettingsPayloadTests(_TempDataDir, TestCase):
                 settings = self._build()['location_data']['model_settings']
         self.assertEqual(settings, {'grid_center': [4.0, 4.0], 'accents': {}})
         self.assertEqual(len(logs.records), 1)
+
+
+class GmAllDecksListingTests(_TempDataDir, TestCase):
+    """The GM all-decks listing carries every accent unfiltered, whatever the room visibility says."""
+
+    def test_listing_accents_are_unfiltered_and_hidden_ids_stay(self):
+        self.make()
+        self.write(MODEL_YAML)
+        loader = FakeLoader(
+            data_dir=self.data,
+            deckplans={str(self.loc): _plan()},
+            locations={'x': {'type': 'ship', 'name': 'X', 'directory': str(self.loc)}},
+        )
+        set_loader(loader)
+        self.addCleanup(set_loader, None)
+        state = {'encounter_room_visibility': {'vault': False}, 'encounter_deck_id': ''}
+        with mock.patch('core.views.encounter.get_state', return_value=state):
+            response = self.client.get(reverse('encounter_all_decks', args=['x']))
+        self.assertEqual(response.status_code, 200)
+        settings = response.json()['model_settings']
+        self.assertEqual(settings['deck_spacing'], 3.5)
+        self.assertEqual(settings['accents'], {'bridge': 'amber', 'vault': 'hazard', 'galley': 'room'})
+
+
+SCHEMA_SHIPS = Path(__file__).resolve().parents[2] / 'docs' / 'schemas' / 'schema-ships.md'
+
+
+def schema_doc_model_settings_problems(text):
+    """What is wrong with the model.yaml / model_settings part of the ships schema doc (D-04, D-07, D-11)."""
+    problems = []
+    for phrase in ('never by the app', 'never read by the app', 'not read by the app'):
+        if phrase in text:
+            problems.append(f'the doc still says model.yaml is not read by the app: {phrase!r}')
+    if '3D HOLO' in text:
+        problems.append('the doc still names the removed GM 3D HOLO toggle')
+    for name in ('JANUS_DEV_3D', 'model_settings', 'grid_center', 'P8'):
+        if name not in text:
+            problems.append(f'the doc does not mention {name}')
+    rows = {line.split('`')[1]: line for line in text.splitlines() if line.startswith('| `') and line.count('`') >= 2}
+    for field in ('hull_profile', 'nacelles', 'engines', 'hull_rings', 'room_height'):
+        if 'Blender only' not in rows.get(field, ''):
+            problems.append(f'the {field} row does not say Blender only')
+    for field in ('deck_spacing', 'accents'):
+        if 'Read by the app' not in rows.get(field, ''):
+            problems.append(f'the {field} row does not say Read by the app')
+    return problems
+
+
+class SchemaDocModelSettingsTests(SimpleTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.doc = SCHEMA_SHIPS.read_text(encoding='utf-8')
+
+    def _mutated(self, old, new):
+        mutated = self.doc.replace(old, new)
+        self.assertNotEqual(mutated, self.doc, f'mutation target {old!r} is not in the doc')
+        return schema_doc_model_settings_problems(mutated)
+
+    def test_real_doc_has_no_problems(self):
+        self.assertEqual(schema_doc_model_settings_problems(self.doc), [])
+
+    def test_mutation_never_read_by_app_returns(self):
+        problems = schema_doc_model_settings_problems(self.doc + '\nRead only by `ship.sh build`, never by the app.\n')
+        self.assertTrue(any('not read by the app' in p for p in problems))
+
+    def test_mutation_dev_switch_name_removed(self):
+        self.assertTrue(any('JANUS_DEV_3D' in p for p in self._mutated('JANUS_DEV_3D', 'JANUS_DEV')))
+
+    def test_mutation_model_settings_name_removed(self):
+        self.assertTrue(any('model_settings' in p for p in self._mutated('model_settings', 'model_setting')))
+
+    def test_mutation_gm_toggle_wording_returns(self):
+        problems = schema_doc_model_settings_problems(self.doc + "\nEnables the GM's **3D HOLO** toggle.\n")
+        self.assertTrue(any('3D HOLO' in p for p in problems))
+
+    def test_mutation_blender_only_statement_removed(self):
+        problems = self._mutated('Blender only', 'Blender')
+        for field in ('hull_profile', 'nacelles'):
+            self.assertTrue(any(field in p for p in problems), field)
+
+    def test_mutation_app_read_statement_removed(self):
+        self.assertTrue(any('deck_spacing' in p for p in self._mutated('Read by the app', 'Read by Blender')))
+
+    def test_empty_text_is_rejected(self):
+        self.assertTrue(schema_doc_model_settings_problems(''))

@@ -262,6 +262,27 @@ class ApiEncounterAllDecksPassthroughTests(TestCase):
         for key in ('manifest', 'room_visibility', 'current_deck_id'):
             self.assertIn(key, data)
 
+    def test_doors_pass_through_and_default_to_an_empty_list(self):
+        # Phase 38 D-17: the GM 3D surface runs the door checks over every deck itself.
+        door = {'id': 'd1', 'rooms': ['engineering'], 'position': {'x': 4, 'y': 1.5, 'angle': 90}}
+        deckplan = _multi_deck_deckplan()
+        deckplan['decks'][0]['doors'] = [door]
+        del deckplan['decks'][1]['doors']
+        directory = Path('/nonexistent/test-loc')
+        set_loader(FakeLoader(
+            data_dir=Path('/nonexistent'),
+            locations={'test-loc': {'type': 'ship', 'name': 'Test Ship', 'directory': str(directory)}},
+            deckplans={str(directory): deckplan},
+        ))
+        _, decks = self._decks_by_id()
+        self.assertEqual(decks['main_deck']['doors'], [door])
+        self.assertEqual(decks['upper_deck']['doors'], [])
+
+    def test_model_settings_block_is_present_and_unfiltered(self):
+        data, _ = self._decks_by_id()
+        self.assertEqual(data['model_settings'], {'grid_center': data['model_settings']['grid_center'], 'accents': {}})
+        self.assertIsNotNone(data['model_settings']['grid_center'])
+
 
 # ----------------------------------------------------------------------
 # Phase 36 plan 03 (task 3): the GM feed, decks[].poi on the all-decks listing (D-13, D-16)
@@ -365,7 +386,7 @@ class ApiEncounterAllDecksShaftPoiTests(_ShaftListingCase):
         data, decks = self._listing(plan)
         self.assertEqual(decks['top']['poi'], [])
         for deck in data['decks']:
-            self.assertEqual(set(deck), {'id', 'name', 'level', 'rooms', 'rotation', 'unit_size', 'hull', 'poi'})
+            self.assertEqual(set(deck), {'id', 'name', 'level', 'rooms', 'rotation', 'unit_size', 'hull', 'poi', 'doors'})
         self.assertEqual([d['id'] for d in data['decks']], ['lo', 'up', 'top'])
         for stop in decks['lo']['poi']:
             self.assertEqual(set(stop), {'shaft', 'icon', 'position', 'room'})
@@ -483,7 +504,7 @@ class ApiEncounterAllDecksShaftSizeTests(_ShaftListingCase):
         self.assertEqual(with_sizes.pop('shaft_sizes'), {'L': {'w': 3, 'h': 2}})
         self.assertEqual(without.pop('shaft_sizes'), {})
         self.assertEqual(with_sizes, without)
-        self.assertEqual(set(with_sizes), {'is_multi_deck', 'manifest', 'decks', 'room_visibility', 'current_deck_id'})
+        self.assertEqual(set(with_sizes), {'is_multi_deck', 'manifest', 'decks', 'room_visibility', 'current_deck_id', 'model_settings'})
         for deck in with_sizes['decks']:
-            self.assertEqual(set(deck), {'id', 'name', 'level', 'rooms', 'rotation', 'unit_size', 'hull', 'poi'})
+            self.assertEqual(set(deck), {'id', 'name', 'level', 'rooms', 'rotation', 'unit_size', 'hull', 'poi', 'doors'})
         self.assertEqual([d['id'] for d in with_sizes['decks']], ['lo', 'up', 'top'])
