@@ -3,7 +3,8 @@
     "grid_center": [
       9.5,
       6.0
-    ]
+    ],
+    "accents": {}
   },
   "map": {
     "current_deck_id": "main",

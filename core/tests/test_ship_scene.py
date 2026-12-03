@@ -130,7 +130,7 @@ def _projection(payload):
 class BaseAlphaTracerTests(TestCase):
     def test_base_alpha_payload_carries_grid_center(self):
         payload = _base_alpha_payload()
-        self.assertEqual(payload['location_data']['model_settings'], {'grid_center': [9.5, 6]})
+        self.assertEqual(payload['location_data']['model_settings'], {'grid_center': [9.5, 6], 'accents': {}})
 
     def test_base_alpha_payload_matches_committed_fixture(self):
         projection = _projection(_base_alpha_payload())
