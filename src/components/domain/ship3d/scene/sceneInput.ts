@@ -90,9 +90,35 @@ function readAccents(settings: Obj): Record<string, string> {
   return accents;
 }
 
+/** A ghost room as the model reads it: geometry only, and an empty name (a ghost room name is never rendered). */
+function ghostRoom(room: unknown): GridRoom | null {
+  if (!isObj(room) || typeof room.id !== 'string') return null;
+  const out: GridRoom = { id: room.id, name: '' };
+  if (Array.isArray(room.rects)) out.rects = room.rects as GridRoom['rects'];
+  if (isObj(room.circle)) out.circle = room.circle as GridRoom['circle'];
+  if (Array.isArray(room.polygon)) out.polygon = room.polygon as GridRoom['polygon'];
+  if (Array.isArray(room.holes)) out.holes = room.holes as GridRoom['holes'];
+  return out;
+}
+
+function hullOf(value: unknown): HullDef | undefined {
+  return isObj(value) ? (value as HullDef) : undefined;
+}
+
+function levelOf(value: unknown): number {
+  return finiteNumber(value) ? value : 0;
+}
+
+function idOf(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
 /**
- * Player adapter: `location_data` (the encounter payload) to a `SceneInput`. Tolerates absent keys: a missing
- * `model_settings` gives a null centre, which the model turns into zero nodes.
+ * Player adapter: `location_data` (the encounter payload) to a `SceneInput`. The viewer holds the current deck
+ * (rooms and doors) plus the adjacent decks the payload already carries (rooms only); shells come from
+ * `deck_hulls` for every deck of the location, or from `current_deck.hull` on a single-deck map (D-14 (e)).
+ * Nothing is fetched. Tolerates absent keys: a missing `model_settings` gives a null centre, which the model
+ * turns into zero nodes.
  */
 export function playerSceneInput(locationData: unknown): SceneInput {
   const location = isObj(locationData) ? locationData : {};
@@ -101,24 +127,47 @@ export function playerSceneInput(locationData: unknown): SceneInput {
   const settings = isObj(location.model_settings) ? location.model_settings : {};
   const manifest = isObj(map.manifest) ? map.manifest : {};
 
-  const deckLevel = finiteNumber(deck.level) ? deck.level : 0;
+  const deckId = idOf(deck.id);
+  const deckLevel = levelOf(deck.level);
   const manifestLevels = Array.isArray(manifest.decks)
     ? manifest.decks.filter(isObj).map((d) => d.level).filter(finiteNumber)
     : [];
 
+  const decks: SceneDeckInput[] = [
+    {
+      id: deckId,
+      level: deckLevel,
+      rotation: deck.rotation,
+      rooms: Array.isArray(deck.rooms) ? (deck.rooms as GridRoom[]) : [],
+      doors: Array.isArray(deck.doors) ? (deck.doors as AuthoredDoor[]) : [],
+    },
+  ];
+  const adjacent = Array.isArray(map.adjacent_decks) ? map.adjacent_decks.filter(isObj) : [];
+  for (const ghost of adjacent) {
+    if (idOf(ghost.id) === deckId || !finiteNumber(ghost.level)) continue;
+    decks.push({
+      id: idOf(ghost.id),
+      level: ghost.level,
+      rotation: ghost.rotation,
+      rooms: (Array.isArray(ghost.rooms) ? ghost.rooms : []).map(ghostRoom).filter((r): r is GridRoom => r !== null),
+      doors: [],
+    });
+  }
+
+  const listed = Array.isArray(map.deck_hulls) ? map.deck_hulls.filter(isObj) : [];
+  const hullSource: Obj[] = listed.length > 0 ? listed : [deck, ...adjacent.filter((g) => idOf(g.id) !== deckId)];
+  const hullDecks: SceneHullDeckInput[] = hullSource.map((entry) => ({
+    id: idOf(entry.id) || deckId,
+    level: levelOf(entry.level),
+    rotation: entry.rotation,
+    hull: hullOf(entry.hull),
+  }));
+
   return {
-    decks: [
-      {
-        id: typeof deck.id === 'string' ? deck.id : '',
-        level: deckLevel,
-        rotation: deck.rotation,
-        rooms: Array.isArray(deck.rooms) ? (deck.rooms as GridRoom[]) : [],
-        doors: Array.isArray(deck.doors) ? (deck.doors as AuthoredDoor[]) : [],
-      },
-    ],
+    decks,
     levels: manifestLevels.length > 0 ? manifestLevels : [deckLevel],
-    sharedHull: isObj(manifest.hull) ? (manifest.hull as HullDef) : null,
-    hullDecks: [],
+    sharedHull: hullOf(manifest.hull) ?? null,
+    hullDecks,
     settings: {
       gridCenter: readGridCenter(settings),
       deckSpacing: settings.deck_spacing,
@@ -136,14 +185,39 @@ export function playerSceneInput(locationData: unknown): SceneInput {
 export type GmListing = Pick<AllDecksResponse, 'manifest' | 'decks' | 'model_settings'> &
   Partial<Pick<AllDecksResponse, 'room_visibility'>>;
 
-export function gmSceneInput(_listing: GmListing): SceneInput {
+/**
+ * GM adapter: the all-decks listing to a `SceneInput`. Every deck is held with its rooms and doors and every
+ * deck gets a shell. No fault flag comes with the listing, so the fault gate checks the decks themselves
+ * (rotation and doors, D-12, D-17). Pure; tolerates absent keys.
+ */
+export function gmSceneInput(listing: GmListing): SceneInput {
+  const source = isObj(listing) ? listing : ({} as Partial<GmListing>);
+  const listed = Array.isArray(source.decks) ? (source.decks as unknown[]).filter(isObj) : [];
+  const settings: Obj = isObj(source.model_settings) ? (source.model_settings as Obj) : {};
+  const manifest: Obj = isObj(source.manifest) ? (source.manifest as unknown as Obj) : {};
+  const decks: SceneDeckInput[] = listed.map((deck) => ({
+    id: idOf(deck.id),
+    level: levelOf(deck.level),
+    rotation: deck.rotation,
+    rooms: Array.isArray(deck.rooms) ? (deck.rooms as GridRoom[]) : [],
+    doors: Array.isArray(deck.doors) ? (deck.doors as AuthoredDoor[]) : [],
+  }));
   return {
-    decks: [],
-    levels: [],
-    sharedHull: null,
-    hullDecks: [],
-    settings: { gridCenter: null, deckSpacing: undefined, accents: {} },
+    decks,
+    levels: decks.map((d) => d.level),
+    sharedHull: hullOf(manifest.hull) ?? null,
+    hullDecks: listed.map((deck) => ({
+      id: idOf(deck.id),
+      level: levelOf(deck.level),
+      rotation: deck.rotation,
+      hull: hullOf(deck.hull),
+    })),
+    settings: {
+      gridCenter: readGridCenter(settings),
+      deckSpacing: settings.deck_spacing,
+      accents: readAccents(settings),
+    },
     faultFlags: { rotation: false, door: false },
-    roomVisibility: {},
+    roomVisibility: isObj(source.room_visibility) ? (source.room_visibility as RoomVisibilityState) : {},
   };
 }

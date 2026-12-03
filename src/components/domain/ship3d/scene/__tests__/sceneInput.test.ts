@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AllDecksResponse } from '@/services/encounterApi';
+import type { HullDef } from '@/types/encounterMap';
 import { buildSceneModel } from '../buildSceneModel';
 import { gmSceneInput, playerSceneInput } from '../sceneInput';
 
@@ -14,8 +15,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const SHARED_HULL = { polygon: [[-1, -1], [9, -1], [9, 5], [-1, 5]] };
-const POD_HULL = { polygon: [[10, 0], [12, 0], [12, 2], [10, 2]] };
+const SHARED_HULL: HullDef = { polygon: [[-1, -1], [9, -1], [9, 5], [-1, 5]] };
+const POD_HULL: HullDef = { polygon: [[10, 0], [12, 0], [12, 2], [10, 2]] };
 
 /** A three-deck location seen from the middle deck: one current deck, two ghosts and a full hull list. */
 function multiDeckPayload() {

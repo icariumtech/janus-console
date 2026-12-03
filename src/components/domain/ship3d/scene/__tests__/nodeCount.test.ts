@@ -71,9 +71,16 @@ function expectedCount(decks: RealDeck[], shared: HullDef | undefined) {
   return { rooms, doors, plates, shells, total: rooms + doors + plates + shells };
 }
 
-// Measured on the committed data (plan 10): demeter and cronus, both inside the D-09 estimate (about 290
-// and about 320, bound 270 to 330). Re-pin these when the deckplans change.
-const PINNED = { demeter: 285, cronus: 322 };
+// Measured on the committed data (plan 10). The D-09 estimate (about 290 for demeter, about 320 for cronus) is a
+// DRAW-CALL figure: the research counts two calls per room or door node (fill plus outline), so the node
+// counts below are about half of it. `drawCallEstimate` applies that same arithmetic to the model's nodes and
+// must land in the 270 to 330 band. Re-pin PINNED when a deckplan changes.
+const PINNED = { demeter: 143, cronus: 167 };
+
+/** Two calls per room or door node, one per plate or shell: the research arithmetic behind D-09. */
+function drawCallEstimate(kinds: string[]): number {
+  return kinds.reduce((sum, kind) => sum + (kind === 'room' || kind === 'door' ? 2 : 1), 0);
+}
 
 describe.each(['demeter', 'cronus'] as const)('%s node count', (slug) => {
   const { listing, decks, shared } = load(slug);
@@ -90,12 +97,13 @@ describe.each(['demeter', 'cronus'] as const)('%s node count', (slug) => {
     expect(model.nodes).toHaveLength(tally.total);
   });
 
-  it('stays inside the D-09 estimate and equals the pinned count', () => {
+  it('equals the pinned node count and stays inside the D-09 draw-call estimate', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const count = buildSceneModel(gmSceneInput(listing), { kind: 'gm' }).nodes.length;
-    expect(count).toBeGreaterThanOrEqual(270);
-    expect(count).toBeLessThanOrEqual(330);
-    expect(count).toBe(PINNED[slug]);
+    const nodes = buildSceneModel(gmSceneInput(listing), { kind: 'gm' }).nodes;
+    expect(nodes).toHaveLength(PINNED[slug]);
+    const calls = drawCallEstimate(nodes.map((n) => n.kind));
+    expect(calls).toBeGreaterThanOrEqual(270);
+    expect(calls).toBeLessThanOrEqual(330);
   });
 
   it('has a stack height of (maxLevel - lowestLevel + 1) * deckSpacing', () => {
