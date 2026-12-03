@@ -488,6 +488,13 @@ export interface GridEncounterMapData {
    * location-wide check; the renderer wrapper reads it to refuse the whole map (D-08, D-09).
    */
   door_structure_fault?: boolean;
+  /**
+   * Flag only (never names a deck or a rotation): the deckplan has a mixed or invalid deck rotation
+   * (Phase 38, D-02, D-13). Set by the server loader on every deck of a faulty deckplan, so a player
+   * whose payload names only one deck still gets refused. Separate from `door_structure_fault`: a
+   * door fault never sets it and a rotation fault never sets the door flag.
+   */
+  rotation_structure_fault?: boolean;
   /** Ventilation paths — hidden from players until revealed by the GM */
   vents?: VentPath[];
   /**
