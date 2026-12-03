@@ -53,6 +53,8 @@ import { makeMapView } from './geometry/mapView';
 import { normalizeDoorsLenient, type DroppedDoor } from './doors/doorNormalizer';
 import { validateDeckDoors } from './doors/doorValidator';
 import { DeckplanFaultScreen } from './DeckplanFaultScreen';
+import { deckplanFaultDetails } from './deckplanFault';
+import { rotationFaultLines } from '../ship3d/scene/deckRotation';
 import { hullPathD, mergeHulls } from './hull/hullNormalizer';
 import { partitionDetails } from './details/detailNormalizer';
 import { useRoomRevealAnimations } from './animation/useRoomRevealAnimations';
@@ -273,27 +275,78 @@ function DoorDropNotice({ dropped }: { dropped: readonly DroppedDoor[] }) {
   );
 }
 
-const ANOTHER_DECK_FAULT_LINE =
-  'Another deck of this deckplan has a door error. Open the deckplan editor to see every deck\'s errors.';
+/** One deck as the rotation rule reads it: an id and its authored rotation. */
+interface RotationDeck {
+  id: string;
+  rotation: unknown;
+}
 
 /**
- * Refuses the whole map when a door is structurally wrong (D-08). Two inputs trigger it: the displayed
- * deck's own doors fail validateDeckDoors, or `door_structure_fault` is set (a fault on another deck
- * of the same deckplan, set server-side or by the editor preview). Players get fixed text only (D-09);
- * the GM also gets the displayed deck's exact errors, or a fixed pointer line for the marker (D-10).
+ * The decks the viewer holds, in file order, for the rotation rule (D-02, D-12): the full-location hull list
+ * when the payload carries it, else the ghost decks; the displayed deck takes its own id and rotation from the
+ * map data, so a single deck is checked too. De-duplicated by id, first occurrence wins.
+ */
+function knownRotationDecks(mapData: GridEncounterMapData | undefined, deckStack: DeckStackInput | undefined): RotationDeck[] {
+  const listed: { id: string; level: number; rotation?: unknown }[] =
+    deckStack?.deckHulls && deckStack.deckHulls.length > 0 ? deckStack.deckHulls : (deckStack?.decks ?? []);
+  const activeId = deckStack?.activeDeckId ?? mapData?.deck_id ?? '';
+  const current: RotationDeck = { id: activeId, rotation: mapData?.rotation };
+  const decks: RotationDeck[] = [];
+  const seen = new Set<string>();
+  const add = (deck: RotationDeck) => {
+    if (seen.has(deck.id)) return;
+    seen.add(deck.id);
+    decks.push(deck);
+  };
+  const activeLevel = deckStack?.activeLevel;
+  let currentAdded = false;
+  for (const entry of listed) {
+    if (!entry || typeof entry !== 'object') continue;
+    if (!currentAdded && entry.id !== activeId && typeof activeLevel === 'number' && entry.level > activeLevel) {
+      add(current);
+      currentAdded = true;
+    }
+    if (entry.id === activeId) {
+      add(current);
+      currentAdded = true;
+    } else {
+      add({ id: entry.id, rotation: entry.rotation });
+    }
+  }
+  if (!currentAdded) add(current);
+  return decks;
+}
+
+/**
+ * Refuses the whole map when the deckplan is structurally wrong. Door faults (D-08): the displayed deck's own
+ * doors fail validateDeckDoors, or `door_structure_fault` is set (a fault on another deck, set server-side or
+ * by the editor preview). Rotation faults (Phase 38, D-02, D-12, D-13): the decks the viewer holds do not
+ * share one valid rotation, or `rotation_structure_fault` is set. Players get fixed text only (D-09); the GM
+ * also gets the exact lines, composed by `deckplanFaultDetails` (door lines first, then rotation lines).
  */
 export function EncounterMapRenderer(props: EncounterMapRendererProps) {
   const doors = props.mapData?.doors;
   const activeDeckId = props.deckStack?.activeDeckId;
   const issues = useMemo(() => validateDeckDoors(doors, activeDeckId), [doors, activeDeckId]);
-  const marked = props.mapData?.door_structure_fault === true;
+  const doorMarked = props.mapData?.door_structure_fault === true;
+  const rotationMarked = props.mapData?.rotation_structure_fault === true;
+  const rotationLines = useMemo(
+    () => rotationFaultLines(knownRotationDecks(props.mapData, props.deckStack)),
+    [props.mapData, props.deckStack],
+  );
 
-  if (issues.length === 0 && !marked) return <EncounterMapRendererInner {...props} />;
-
-  let details: string[] | undefined;
-  if (props.isGM) {
-    details = issues.length > 0 ? issues.map((issue) => issue.message) : [ANOTHER_DECK_FAULT_LINE];
+  if (issues.length === 0 && !doorMarked && rotationLines.length === 0 && !rotationMarked) {
+    return <EncounterMapRendererInner {...props} />;
   }
+
+  const details = props.isGM
+    ? deckplanFaultDetails({
+        doorMessages: issues.map((issue) => issue.message),
+        doorFlag: doorMarked,
+        rotationLines,
+        rotationFlag: rotationMarked,
+      })
+    : undefined;
   return <DeckplanFaultScreen details={details} />;
 }
 
