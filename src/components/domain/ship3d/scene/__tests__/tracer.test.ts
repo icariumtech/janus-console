@@ -6,9 +6,11 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import type { BufferGeometry } from 'three';
 import { DOOR_STATUSES as ENCOUNTER_DOOR_STATUSES } from '@/types/encounterMap';
 import {
   DEFAULT_DECK_SPACING,
+  ROOM_T,
   DOOR_STATUSES,
   deckFloorY,
   gridToWorld,
@@ -17,6 +19,7 @@ import {
 } from '../contract';
 import { buildSceneModel, type SceneDoorNode, type SceneModel, type SceneRoomNode } from '../buildSceneModel';
 import { playerSceneInput } from '../sceneInput';
+import { roomOutlineSegments, roomSlabGeometry } from '../generate/rooms';
 
 const FIXTURE_PATH = 'core/tests/fixtures/ship_scene_base_alpha.json';
 
@@ -205,5 +208,108 @@ describe('model key', () => {
     const open = buildSceneModel(playerSceneInput(loadFixture()), GM);
     const fogged = buildSceneModel(playerSceneInput(hidden), GM);
     expect(fogged.key).toBe(open.key);
+  });
+});
+
+/** Every [x, y, z] vertex of a geometry's position attribute. */
+function vertices(geometry: BufferGeometry): [number, number, number][] {
+  const attr = geometry.getAttribute('position');
+  const out: [number, number, number][] = [];
+  for (let i = 0; i < attr.count; i++) out.push([attr.getX(i), attr.getY(i), attr.getZ(i)]);
+  return out;
+}
+
+function roomNode(id: string): { node: SceneRoomNode; centre: { cx: number; cy: number } } {
+  const model = buildSceneModel(playerSceneInput(loadFixture()), PLAYER);
+  const node = rooms(model).find((n) => n.id === id);
+  if (!node || !model.centre) throw new Error(`fixture has no room ${id}`);
+  return { node, centre: model.centre };
+}
+
+describe('room slab geometry', () => {
+  it('puts the command_center slab at the grid bounds minus the ship centre', () => {
+    const { node, centre } = roomNode('command_center');
+    const geometry = roomSlabGeometry(node, centre);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.x).toBe(-9.5);
+    expect(box.max.x).toBe(-3.5);
+    expect(box.min.z).toBe(-6);
+    expect(box.max.z).toBe(-2);
+    expect(box.min.y).toBeCloseTo(0);
+    expect(box.max.y).toBeCloseTo(ROOM_T);
+  });
+
+  it('covers both rects of a two-rect room with finite positions', () => {
+    const { node, centre } = roomNode('main_corridor');
+    const geometry = roomSlabGeometry(node, centre);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.x).toBe(-3.5);
+    expect(box.max.x).toBe(4.5);
+    expect(box.min.z).toBe(-5);
+    expect(box.max.z).toBe(1);
+    const all = vertices(geometry).flat();
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.every(Number.isFinite)).toBe(true);
+  });
+
+  it('follows the chamfered polygon for a rect with a chamfer', () => {
+    const { node } = roomNode('command_center');
+    const chamfered: SceneRoomNode = { ...node, geometry: { rects: [{ x: 0, y: 0, w: 4, h: 4, chamfer: 1 }] } };
+    const points = vertices(roomSlabGeometry(chamfered, { cx: 0, cy: 0 }));
+    const has = (x: number, z: number) => points.some((p) => Math.abs(p[0] - x) < 1e-9 && Math.abs(p[2] - z) < 1e-9);
+    expect(has(0, 0)).toBe(false);
+    expect(has(1, 0)).toBe(true);
+    expect(has(0, 1)).toBe(true);
+    expect(has(4, 4)).toBe(false);
+  });
+
+  it('builds a slab with outward normals (top cap faces up)', () => {
+    const { node, centre } = roomNode('command_center');
+    const geometry = roomSlabGeometry(node, centre);
+    geometry.computeVertexNormals();
+    const pos = geometry.getAttribute('position');
+    const nrm = geometry.getAttribute('normal');
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.abs(pos.getY(i) - ROOM_T) < 1e-9) {
+        // A vertex on the top plane belongs to the top cap or a side wall: never to a downward face.
+        expect(nrm.getY(i)).toBeGreaterThanOrEqual(-1e-9);
+      }
+    }
+  });
+});
+
+describe('room outline segments', () => {
+  /** Segment endpoint pairs from a line-segment geometry. */
+  function segments(geometry: BufferGeometry) {
+    const v = vertices(geometry);
+    const out: { a: [number, number, number]; b: [number, number, number] }[] = [];
+    for (let i = 0; i + 1 < v.length; i += 2) out.push({ a: v[i], b: v[i + 1] });
+    return out;
+  }
+
+  it('gives command_center 4 segments on the slab top', () => {
+    const { node, centre } = roomNode('command_center');
+    const segs = segments(roomOutlineSegments(node, centre));
+    expect(segs).toHaveLength(4);
+    for (const s of segs) {
+      expect(s.a[1]).toBeCloseTo(node.floorY + ROOM_T);
+      expect(s.b[1]).toBeCloseTo(node.floorY + ROOM_T);
+    }
+  });
+
+  it('has no segment on the edge shared by the two corridor rects', () => {
+    const { node, centre } = roomNode('main_corridor');
+    const segs = segments(roomOutlineSegments(node, centre));
+    // Grid y = 3 is world z = -3; the rects touch there for grid x 9..11, which is world x -0.5..1.5.
+    const onSharedLine = segs
+      .filter((s) => Math.abs(s.a[2] + 3) < 1e-9 && Math.abs(s.b[2] + 3) < 1e-9)
+      .map((s) => [Math.min(s.a[0], s.b[0]), Math.max(s.a[0], s.b[0])])
+      .sort((p, q) => p[0] - q[0]);
+    expect(onSharedLine).toEqual([
+      [-3.5, -0.5],
+      [1.5, 4.5],
+    ]);
   });
 });
