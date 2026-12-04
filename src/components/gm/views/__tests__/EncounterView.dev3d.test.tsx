@@ -18,6 +18,18 @@ const h = vi.hoisted(() => {
       string,
       ReturnType<typeof vi.fn>
     >,
+    builds: { count: 0 },
+  };
+});
+
+vi.mock('@/components/domain/ship3d/scene/buildSceneModel', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/components/domain/ship3d/scene/buildSceneModel')>();
+  return {
+    ...real,
+    buildSceneModel: (...args: Parameters<typeof real.buildSceneModel>) => {
+      h.builds.count += 1;
+      return real.buildSceneModel(...args);
+    },
   };
 });
 
@@ -147,6 +159,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  h.builds.count = 0;
   h.decks.current = async (slug) => listing(slug);
   h.map.current = async (slug) => mapFor(slug);
   container = document.createElement('div');
@@ -271,6 +284,41 @@ describe('GM EncounterView with the developer switch', () => {
     await render(activeView('demeter', { dev_3d: true, location_data: { name: 'Demeter', model_url: '/models/demeter.glb' } }));
     expect(surface()).toHaveLength(0);
     expect(flat()).not.toBeNull();
+  });
+});
+
+describe('GM EncounterView scene model guard (WR-05)', () => {
+  // The second deck carries a room whose polygon is [1, 2], which makes the room geometry throw.
+  const malformed = (slug: string) => {
+    const bad = deck(`${slug}-d2`, 2);
+    (bad.rooms[0] as Record<string, unknown>).polygon = [1, 2];
+    return listing(slug, [deck(`${slug}-d1`, 1), bad]);
+  };
+
+  it('never builds the scene model with the switch off, so a malformed non-active deck cannot reach it', async () => {
+    h.decks.current = async (slug) => malformed(slug);
+    await render(activeView('cronus', { dev_3d: false }));
+    expect(flat()).not.toBeNull();
+    expect(surface()).toHaveLength(0);
+    expect(h.builds.count).toBe(0);
+  });
+
+  it('keeps the 2D map with the switch on and a malformed deck', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      h.decks.current = async (slug) => malformed(slug);
+      await render(activeView('cronus', { dev_3d: true }));
+      expect(flat()).not.toBeNull();
+      expect(surface()).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('does build the scene model with the switch on and a sane listing', async () => {
+    await render(activeView('cronus', { dev_3d: true }));
+    expect(h.builds.count).toBeGreaterThan(0);
+    expect(surface()).toHaveLength(1);
   });
 });
 

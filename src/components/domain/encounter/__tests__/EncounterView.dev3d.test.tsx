@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act, type ComponentProps } from 'react';
 import { readFileSync } from 'fs';
@@ -8,6 +8,19 @@ import { EncounterView } from '../EncounterView';
 // Phase 38 plans 06 and 12: the player EncounterView shows 3D only through the one surface rule (show3D) and
 // Ship3DView (D-07, D-08, D-15). WebGL does not exist in jsdom, so Ship3DView is mocked to a stub that echoes the
 // props the tests assert; the 2D map is replaced by a marker so the test sees only which branch rendered.
+
+const h = vi.hoisted(() => ({ builds: { count: 0 } }));
+
+vi.mock('@/components/domain/ship3d/scene/buildSceneModel', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/components/domain/ship3d/scene/buildSceneModel')>();
+  return {
+    ...real,
+    buildSceneModel: (...args: Parameters<typeof real.buildSceneModel>) => {
+      h.builds.count += 1;
+      return real.buildSceneModel(...args);
+    },
+  };
+});
 
 vi.mock('../../ship3d/Ship3DView', () => ({
   Ship3DView: (props: {
@@ -60,6 +73,10 @@ let mounted: { root: Root; container: HTMLDivElement }[] = [];
 beforeAll(() => {
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal('fetch', fetchSpy);
+});
+
+beforeEach(() => {
+  h.builds.count = 0;
 });
 
 afterEach(async () => {
@@ -249,4 +266,28 @@ describe('player EncounterView 3D surface', () => {
       expect(flag === 'rotation_structure_fault' ? faults.rotation : faults.door).toBe(true);
     },
   );
+
+  describe('a malformed room polygon (WR-05)', () => {
+    const malformed = (d: Json) => {
+      d.map.current_deck.rooms[0].polygon = [1, 2];
+    };
+
+    it('keeps the 2D map and does not throw with the switch on', async () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const view = await mount({ dev3d: true, locationData: payload(malformed) });
+        expect(flat(view)).not.toBeNull();
+        expect(surface(view)).toHaveLength(0);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('never builds the scene model with the switch off', async () => {
+      const view = await mount({ dev3d: false, locationData: payload(malformed) });
+      expect(flat(view)).not.toBeNull();
+      expect(surface(view)).toHaveLength(0);
+      expect(h.builds.count).toBe(0);
+    });
+  });
 });

@@ -2,11 +2,11 @@
  * surfaceChoice: the one rule both displays use for showing 3D (Phase 38 plan 12, D-07, D-08, D-15).
  * With the dev switch off nothing is 3D, a map with a model.glb included.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { deckCountOf, drawableOf, hasCentreOf, show3D } from '../surfaceChoice';
-import { playerSceneInput, type SceneInput } from '../scene/sceneInput';
+import { gmSceneInput, playerSceneInput, type SceneInput } from '../scene/sceneInput';
 
 const GLB = '/models/base_alpha.glb';
 const OK = { hasCentre: true, drawable: true };
@@ -115,6 +115,42 @@ describe('drawableOf', () => {
     const input = { ...fixtureInput(), roomVisibility: hidden };
     expect(drawableOf(input, false)).toBe(false);
     expect(drawableOf(input, false, { ...hidden, med_station: true })).toBe(true);
+  });
+
+  describe('a throw from the scene model builder (WR-05, T-38-40)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const gmMalformed = () =>
+      gmSceneInput({
+        manifest: { name: 'x', total_decks: 1, decks: [{ id: 'd1', name: 'd1', level: 1 }] },
+        decks: [
+          {
+            id: 'd1',
+            name: 'd1',
+            level: 1,
+            rooms: [{ id: 'r1', name: 'Room', rects: [{ x: 0, y: 0, w: 2, h: 2 }], polygon: [1, 2] }],
+            doors: [],
+          },
+        ],
+        model_settings: { grid_center: [1, 1] },
+      } as unknown as Parameters<typeof gmSceneInput>[0]);
+
+    it('returns false, does not throw and logs once with a ship3d: prefix for a player input', () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const input = fixtureInput((d) => { d.map.current_deck.rooms[0].polygon = [1, 2]; });
+      expect(drawableOf(input, false)).toBe(false);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(String(spy.mock.calls[0][0])).toMatch(/^ship3d:/);
+    });
+
+    it('returns false, does not throw and logs once with a ship3d: prefix for a GM input', () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(drawableOf(gmMalformed(), true)).toBe(false);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(String(spy.mock.calls[0][0])).toMatch(/^ship3d:/);
+    });
   });
 });
 
