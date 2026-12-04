@@ -28,7 +28,7 @@ import { activeDeckIdOf, buildGmDeckStack } from './gmDeckStack';
 import { MapPreview } from '../MapPreview';
 import { Ship3DView } from '@/components/domain/ship3d/Ship3DView';
 import { gmSceneInput } from '@/components/domain/ship3d/scene/sceneInput';
-import { deckCountOf, show3D } from '@/components/domain/ship3d/surfaceChoice';
+import { deckCountOf, drawableOf, hasCentreOf, show3D } from '@/components/domain/ship3d/surfaceChoice';
 import { ToolRail, type ToolRailButton } from '../layout/ToolRail';
 import { SlideOutPanel } from '../layout/SlideOutPanel';
 import { TokenPalettePanel } from '../panels/TokenPalettePanel';
@@ -487,7 +487,15 @@ export function EncounterView({
         : null,
     [bundleIsCurrent, bundle],
   );
-  const showShip3D = show3D({ dev3d: activeView?.dev_3d === true, modelUrl, deckCount: deckCountOf(gmInput) });
+  // The GM keeps hidden rooms, so this is false only for a centre-less or empty model (the memo builds the model once).
+  const gmDrawable = useMemo(() => drawableOf(gmInput, true), [gmInput]);
+  const showShip3D = show3D({
+    dev3d: activeView?.dev_3d === true,
+    modelUrl,
+    deckCount: deckCountOf(gmInput),
+    hasCentre: hasCentreOf(gmInput),
+    drawable: gmDrawable,
+  });
 
   return (
     <div className="gm-encounter-view">

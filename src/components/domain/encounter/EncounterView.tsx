@@ -18,7 +18,7 @@ import { OrbitMap } from '@components/domain/maps/OrbitMap';
 import { EncounterMapDisplay } from './EncounterMapDisplay';
 import { Ship3DView } from '../ship3d/Ship3DView';
 import { playerSceneInput } from '../ship3d/scene/sceneInput';
-import { deckCountOf, show3D } from '../ship3d/surfaceChoice';
+import { deckCountOf, drawableOf, hasCentreOf, show3D } from '../ship3d/surfaceChoice';
 import type { ViewOrientation } from './geometry/viewOrientation';
 import type { StarMapData } from '../../../types/starMap';
 import type { RoomVisibilityState, DoorStatusState, TokenState, TokenStatus } from '../../../types/encounterMap';
@@ -204,8 +204,15 @@ export function EncounterView({
     () => (viewMode === 'map' && dev3d ? playerSceneInput(locationData) : null),
     [viewMode, dev3d, locationData],
   );
+  // Whether the model Ship3DView would build holds anything to draw for this viewer; memoized because it builds one.
+  const drawable = useMemo(
+    () => drawableOf(sceneInput, isGM, roomVisibility),
+    [sceneInput, isGM, roomVisibility],
+  );
   const modelUrl = locationData?.model_url;
-  const showShip3D = viewMode === 'map' && show3D({ dev3d, modelUrl, deckCount: deckCountOf(sceneInput) });
+  const showShip3D =
+    viewMode === 'map' &&
+    show3D({ dev3d, modelUrl, deckCount: deckCountOf(sceneInput), hasCentre: hasCentreOf(sceneInput), drawable });
 
   return (
     <div className="encounter-view">

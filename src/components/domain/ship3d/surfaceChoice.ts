@@ -1,10 +1,14 @@
 /**
- * surfaceChoice: the one rule for when a display shows 3D (Phase 38 plan 12, D-07, D-08, D-15).
+ * surfaceChoice: the one rule for when a display shows 3D (Phase 38 plans 12 and 14, D-07, D-08, D-15).
  *
  * Both the GM tactical map and the player encounter display ask `show3D`. With the developer switch
  * (JANUS_DEV_3D, delivered as `dev_3d`) off, every map is the 2D map, a map with a model.glb included, so live
- * play never changes. With it on, a map that has a glb or at least one deck with a room is drawn in 3D.
+ * play never changes. With it on, a map that has a glb is drawn in 3D (the glb path needs no centre), and a deck
+ * map is drawn in 3D only when it has at least one deck with a room, a usable ship centre and something to draw.
+ * Otherwise the 2D map stays, so the pane is never blank (Gap 1 of 38-VERIFICATION, WR-01).
  */
+import type { RoomVisibilityState } from '@/types/encounterMap';
+import { buildSceneModel } from './scene/buildSceneModel';
 import type { SceneInput } from './scene/sceneInput';
 
 export interface Show3DArgs {
@@ -14,15 +18,40 @@ export interface Show3DArgs {
   modelUrl?: string | null;
   /** Decks with at least one room (`deckCountOf`). */
   deckCount: number;
+  /** The scene input holds a usable ship centre (`hasCentreOf`). Required so a caller cannot fail open. */
+  hasCentre: boolean;
+  /** The model the surface would build holds a node or a fault (`drawableOf`). Required so a caller cannot fail open. */
+  drawable: boolean;
 }
 
-export function show3D({ dev3d, modelUrl, deckCount }: Show3DArgs): boolean {
+export function show3D({ dev3d, modelUrl, deckCount, hasCentre, drawable }: Show3DArgs): boolean {
   if (dev3d !== true) return false;
-  return (typeof modelUrl === 'string' && modelUrl.length > 0) || deckCount >= 1;
+  if (typeof modelUrl === 'string' && modelUrl.length > 0) return true;
+  return deckCount >= 1 && hasCentre === true && drawable === true;
 }
 
 /** Decks of a scene input that hold at least one room; a null input has none. */
 export function deckCountOf(input: SceneInput | null | undefined): number {
   if (!input) return 0;
   return input.decks.filter((deck) => deck.rooms.length > 0).length;
+}
+
+/** True when the scene input holds a usable ship centre; the model builder draws nothing without one. */
+export function hasCentreOf(input: SceneInput | null | undefined): boolean {
+  return Array.isArray(input?.settings?.gridCenter);
+}
+
+/**
+ * True when the model `Ship3DView` would build for this viewer holds a node or a fault. It makes the same
+ * `buildSceneModel` call `Ship3DView` makes, so the fog rules are not copied (a player model leaves out hidden
+ * rooms, D-09). A fault counts: `Ship3DView` shows the fault screen for it, so the pane is not empty.
+ */
+export function drawableOf(
+  input: SceneInput | null | undefined,
+  isGM: boolean,
+  roomVisibility?: RoomVisibilityState,
+): boolean {
+  if (!input) return false;
+  const model = buildSceneModel(roomVisibility ? { ...input, roomVisibility } : input, { kind: isGM ? 'gm' : 'player' });
+  return model.fault !== null || model.nodes.length > 0;
 }
