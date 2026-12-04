@@ -26,7 +26,7 @@
 - [ ] **GEN-01**: Any deckplan without a model shows 3D deck plates, room floors, outlines and door markers generated in the browser (rect, chamfered, polygon with holes, circle rooms)
 - [ ] **GEN-02**: Decks stack at their level with configurable spacing, and `rotation` is honoured with the whole ship rotating as one (decks with different rotations are refused)
 - [ ] **GEN-03**: A ship with `hull_profile` in `model.yaml` gets a hard-surface hull and nacelles built by the Blender pipeline (the browser does not build profile hulls; decided in Phase 38 discussion)
-- [ ] **GEN-04**: A map without a hull profile gets a default hull from its hull polygons
+- [x] **GEN-04**: A map without a hull profile gets a default hull from its hull polygons
 - [ ] **GEN-05**: Generated maps and Blender-built ships look and behave the same (one styling, fog and deck-dimming path)
 - [ ] **DET-04**: Blueprint detail linework is drawn as flat lines on the floors and revealed with its room
 
@@ -115,7 +115,7 @@
 | GEN-01 | Phase 38 | Gaps Found |
 | GEN-02 | Phase 38 | Gaps Found |
 | GEN-03 | Phase 43 | Pending |
-| GEN-04 | Phase 38 | Gaps Found |
+| GEN-04 | Phase 38 | Complete |
 | GEN-05 | Phase 44 | Pending |
 | DET-04 | Phase 39 | Pending |
 | VIEW-01 | Phase 39 | Pending |
