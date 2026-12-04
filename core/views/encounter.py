@@ -7,12 +7,12 @@ import uuid
 from core.data_loader import get_loader
 from core.active_view_store import get_state
 from core.sse_broadcaster import broadcaster
-from core.deck_rotation import with_wire_rotation, wire_rotation
+from core.wire_json import wire_non_finite
 from core.encounter_utils import normalize_deck_poi
 from core.encounter_shafts import all_deck_shaft_pois, all_deck_shaft_sizes
 from core.ship_scene import model_settings_for_gm
 import core.encounter_state as enc
-from .helpers import post_json, post_only
+from .helpers import WireJsonResponse, post_json, post_only
 
 
 @login_required
@@ -474,7 +474,7 @@ def api_encounter_map_data(request, location_slug):
     # needs them to dim hidden stops (D-13). The guarded surface is the player SSE payload
     # (T-36-18, T-36-20), so this must not be filtered here.
     if map_data.get('is_multi_deck') and map_data.get('current_deck'):
-        map_data['current_deck'] = with_wire_rotation(normalize_deck_poi(map_data['current_deck']))
+        map_data['current_deck'] = wire_non_finite(normalize_deck_poi(map_data['current_deck']))
     elif map_data.get('rooms'):
         map_data = normalize_deck_poi(map_data)
 
@@ -483,7 +483,7 @@ def api_encounter_map_data(request, location_slug):
     map_data['encounter_level'] = active_view.get('encounter_level', 1)
     map_data['encounter_deck_id'] = active_view.get('encounter_deck_id', '')
 
-    return JsonResponse(map_data)
+    return WireJsonResponse(map_data)
 
 
 
@@ -529,12 +529,12 @@ def api_encounter_all_decks(request, location_slug):
     # Phase 38 D-11, D-17: `doors` and the unfiltered `model_settings.accents` extend the accepted AR-35-01
     # exposure that `rooms` already has (T-38-11). No fault flag: each deck carries its `rotation` and
     # `doors`, which is all the GM 3D surface needs to run the rotation and door checks itself.
-    return JsonResponse({
+    return WireJsonResponse({
         'is_multi_deck': True,
         'manifest': manifest,
         'decks': [{'id': d['id'], 'name': d.get('name', d['id']),
                     'level': d.get('level', 1), 'rooms': d.get('rooms', []),
-                    'rotation': wire_rotation(d.get('rotation', 0)),
+                    'rotation': d.get('rotation', 0),
                     'unit_size': d.get('unit_size', 40),
                     'hull': d.get('hull'),
                     'poi': stops_by_deck.get(d['id'], []),

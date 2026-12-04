@@ -23,7 +23,12 @@ core/                       # Main (only) Django app
 │                           #   Encounter maps carry `adjacent_decks` (fog-filtered,
 │                           #   allowlisted ghost decks) and `deck_hulls` (hull outline,
 │                           #   unit_size and rotation of every deck, never rooms).
-├── sse_broadcaster.py      # SSE fan-out singleton (per-process listener queues)
+├── sse_broadcaster.py      # SSE fan-out singleton (per-process listener queues); every
+│                           #   announce_* serialises with wire_json.dumps_wire (strict-safe)
+├── wire_json.py            # ★ Non-finite wire form (stdlib only, no Django): wire_non_finite,
+│                           #   has_non_finite, dumps_wire. Every NaN/Infinity/-Infinity float
+│                           #   travels as the string "NaN"/"Infinity"/"-Infinity"; iterative,
+│                           #   no depth cap, cycle-safe, copy-on-change, never mutates.
 ├── encounter_state.py      # Centralized get→copy→mutate→sync for encounter dicts
 ├── encounter_utils.py      # normalize_deck_poi, build_adjacent_decks, build_deck_hulls etc.
 ├── data_loader.py          # YAML/MD loader (see below)
@@ -36,8 +41,8 @@ core/                       # Main (only) Django app
 │                           #   deck rotation (0/90/180/270, all decks equal); pinned with the
 │                           #   TS mirror by core/tests/fixtures/deck_rotation_vectors.json.
 │                           #   The loader stamps `rotation_structure_fault` on decks.
-│                           #   wire_rotation / with_wire_rotation (JSON-safe non-finite
-│                           #   rotations on every deck listing: "NaN", "Infinity", "-Infinity").
+│                           #   wire_rotation / with_wire_rotation: rotation-facing delegates
+│                           #   to wire_json.wire_non_finite (same "NaN"/"Infinity"/"-Infinity").
 ├── janus_controller.py     # JANUS orchestration (submit_query / gm_generate)
 ├── janus_ai.py             # Claude API wrapper; per-location instance cache
 ├── janus_session.py        # Conversations + pending-approval queue (LocMemCache, 4h TTL)
@@ -47,6 +52,8 @@ core/                       # Main (only) Django app
 │   ├── helpers.py          # ★ @post_only / @post_json decorators — POST guard +
 │   │                       #   JSON body parse. @post_json passes parsed body as 2nd
 │   │                       #   arg: def view(request, data, ...). Use for new endpoints.
+│   │                       #   WireJsonResponse: JsonResponse that spells non-finite numbers
+│   │                       #   (use for any response that can carry authored deck numbers).
 │   ├── active_view.py      # sync_state() = THE choke point: update store → build
 │   │                       #   payload → broadcast. Also SSE stream endpoint +
 │   │                       #   invalidate_payload_cache().

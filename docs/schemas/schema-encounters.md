@@ -139,12 +139,17 @@ and the deckplan editor preview shows one warning row. Other deckplans and locat
 
 **Wire form.** YAML can author `.nan`, `.inf` and `-.inf`, which JSON cannot carry (a bare token makes the
 browser's `JSON.parse` throw and the whole active-view event is dropped). The server sends them as the
-strings `"NaN"`, `"Infinity"` and `"-Infinity"` (`wire_rotation` and `with_wire_rotation` in
-`core/deck_rotation.py`) on `current_deck`, `adjacent_decks`, the ship deck fields, the all-decks listing and
-the map-data endpoint. A string is never a valid rotation, so every client refuses the deckplan, and the GM
-line reads `<deck id>: rotation NaN`. `deck_hulls[].rotation` stays a finite number and
-`rotation_structure_fault` carries the fault there. A non-finite number in any other deck field is still not
-sanitised.
+strings `"NaN"`, `"Infinity"` and `"-Infinity"` for EVERY non-finite number in a deck payload or GM deck
+listing (`unit_size`, `level`, room rect coordinates, polygon points and holes, circle values, hull points,
+manifest levels) on `current_deck`, `adjacent_decks`, the ship deck fields, the all-decks listing and the
+map-data endpoint (`wire_non_finite` in `core/wire_json.py`; `wire_rotation` and `with_wire_rotation` in
+`core/deck_rotation.py` are the rotation-facing entry points). The SSE broadcaster (`dumps_wire`) and the GM
+JSON responses (`WireJsonResponse`, including the generic `?field=` read of `/api/gm/data/`) sanitise as a
+backstop, so a field no call site knows about cannot drop an event. The helper has no depth cap, survives a
+self-referencing structure and never mutates the loader's value, which the loader never repairs. A string is
+never a valid rotation, so every client refuses the deckplan, and the GM line reads
+`<deck id>: rotation NaN`. `deck_hulls[].rotation` stays a finite number and `rotation_structure_fault`
+carries the fault there.
 
 No save is refused because of rotation: re-orienting a ship takes several writes and every step in between is mixed.
 

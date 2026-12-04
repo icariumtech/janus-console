@@ -16,7 +16,6 @@ from core.encounter_utils import (
     build_adjacent_decks, build_deck_hulls, normalize_deck_poi, wire_colliding_room_ids,
 )
 from core import encounter_state
-from core.deck_rotation import with_wire_rotation
 from core.wire_json import wire_non_finite
 from core.encounter_shafts import (
     attach_ghost_shaft_pois, hidden_active_shaft_stops, player_shaft_sizes, shaft_continuations,
@@ -97,14 +96,14 @@ class PayloadBuilder:
         return {
             'ship_deck_data': {
                 'is_multi_deck': True,
-                'manifest': manifest,
-                'current_deck': with_wire_rotation(normalize_deck_poi({**default_deck, 'deck_id': default_deck['id']})),
+                'manifest': wire_non_finite(manifest),
+                'current_deck': wire_non_finite(normalize_deck_poi({**default_deck, 'deck_id': default_deck['id']})),
                 'current_deck_id': default_deck['id'],
                 'slug': 'deckplan',
             },
             'ship_deck_total_decks': deckplan['total_decks'],
             'ship_deck_all_decks': {
-                deck['id']: with_wire_rotation(normalize_deck_poi({**deck, 'deck_id': deck['id']}))
+                deck['id']: wire_non_finite(normalize_deck_poi({**deck, 'deck_id': deck['id']}))
                 for deck in decks
             },
         }
@@ -227,7 +226,7 @@ class PayloadBuilder:
             visibility = state.get('encounter_room_visibility') or {}
             map_dict = {
                 'is_multi_deck': True,
-                'manifest': manifest,
+                'manifest': wire_non_finite(manifest),
                 # Phase 36 D-13, T-36-18: shaft-bearing POIs of hidden rooms never reach a player here
                 # (not relaxed by the 2026-11-24 amendment; their geometry rides in `hidden_shaft_stops`).
                 'current_deck': wire_non_finite(

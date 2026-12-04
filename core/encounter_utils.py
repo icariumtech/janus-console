@@ -6,7 +6,7 @@ import copy
 import logging
 import math
 
-from core.deck_rotation import wire_rotation
+from core.wire_json import wire_non_finite
 
 logger = logging.getLogger(__name__)
 
@@ -238,14 +238,14 @@ def build_adjacent_decks(
                 'id': deck['id'],
                 'name': deck.get('name', deck['id']),
                 'level': deck.get('level', 1),
-                'rotation': wire_rotation(deck.get('rotation', 0)),
+                'rotation': deck.get('rotation', 0),
                 'unit_size': deck.get('unit_size', 40),
                 'rooms': rooms,
             }
             hull = ghost_hull(deck.get('hull'))
             if hull:
                 entry['hull'] = hull
-            ghosts.append(entry)
+            ghosts.append(wire_non_finite(entry))
         return ghosts
     except (KeyError, TypeError, AttributeError, ValueError) as exc:
         logger.warning('adjacent decks omitted: %s', exc)

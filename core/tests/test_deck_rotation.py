@@ -893,6 +893,7 @@ def schema_doc_rotation_problems(text: str) -> list:
         ('Phase 43', 'that the Blender scripts adopt the rule in Phase 43'),
         ('centre of the whole location', 'the centre the ship rotates about'),
         ('wire_rotation', 'the JSON-safe wire form of a non-finite rotation'),
+        ('wire_non_finite', 'the wire form of every non-finite deck number'),
     ):
         if phrase not in section:
             problems.append(f'the Deck rotation rule subsection is missing: {why}')
@@ -937,6 +938,9 @@ class SchemaDocRotationTests(SimpleTestCase):
 
     def test_mutation_wire_form_paragraph_loses_the_helper_name_is_rejected(self):
         self._has_problem(self.doc.replace('wire_rotation', 'wire_helper'), 'wire form')
+
+    def test_mutation_wire_form_paragraph_loses_the_generic_helper_name_is_rejected(self):
+        self._has_problem(self.doc.replace('wire_non_finite', 'wire_helper'), 'wire form')
 
     def test_empty_text_is_rejected(self):
         self.assertTrue(schema_doc_rotation_problems(''))

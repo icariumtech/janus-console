@@ -1,9 +1,10 @@
-from django.http import JsonResponse, StreamingHttpResponse
+from django.http import StreamingHttpResponse
 import queue as queue_module
-import json
 from django.conf import settings
 from core.active_view_store import get_state, update_state, update_state_fn
 from core.sse_broadcaster import broadcaster, format_sse
+from core.wire_json import dumps_wire
+from .helpers import WireJsonResponse
 from core.data_loader import get_loader
 
 _builder = None
@@ -60,7 +61,7 @@ def api_active_view_stream(request):
     def event_stream():
         # Send full current state immediately on connect so client is in sync
         initial_payload = build_active_view_payload(get_state())
-        yield format_sse(json.dumps(initial_payload, default=str), event='activeview')
+        yield format_sse(dumps_wire(initial_payload), event='activeview')
 
         q = broadcaster.listen()
         try:
@@ -87,6 +88,6 @@ def get_active_view_json(request):
     Used by the display terminal to detect when GM changes the view.
     Public endpoint - no login required.
     """
-    return JsonResponse(build_active_view_payload(get_state()))
+    return WireJsonResponse(build_active_view_payload(get_state()))
 
 

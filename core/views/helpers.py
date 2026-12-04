@@ -9,7 +9,10 @@ actual logic. Responses match the legacy hand-rolled shapes exactly
 import functools
 import json
 
+from django.core.serializers.json import DjangoJSONEncoder
 from django.http import JsonResponse
+
+from core.wire_json import has_non_finite, wire_non_finite
 
 
 def post_only(view_func):
@@ -41,4 +44,22 @@ def post_json(view_func):
 
 
 class WireJsonResponse(JsonResponse):
-    """RED stub: replaced by the sanitising implementation in the GREEN commit."""
+    """
+    A `JsonResponse` whose body always strict-parses (the plan 38 wire form, widened by quick 261204-cq4).
+
+    Django's default `allow_nan=True` writes a bare NaN or Infinity for an authored `.nan` or `.inf`, which a
+    browser `JSON.parse` refuses. Each non-finite float travels as the string 'NaN', 'Infinity' or
+    '-Infinity' instead (`core.wire_json.wire_non_finite`). A clean payload is dumped once and is
+    byte-identical to `JsonResponse`; only a payload that fails strict dumping is sanitised and dumped again.
+    Every JSON response that can carry authored numbers should use this class.
+    """
+
+    def __init__(self, data, encoder=DjangoJSONEncoder, safe=True, json_dumps_params=None, **kwargs):
+        params = {'allow_nan': False, **(json_dumps_params or {})}
+        try:
+            super().__init__(data, encoder=encoder, safe=safe, json_dumps_params=params, **kwargs)
+        except ValueError:
+            if not has_non_finite(data):
+                raise
+            super().__init__(
+                wire_non_finite(data), encoder=encoder, safe=safe, json_dumps_params=params, **kwargs)

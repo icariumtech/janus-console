@@ -27,6 +27,7 @@ from pathlib import Path
 from core.data_loader import get_loader
 from core.active_view_store import get_state
 from core.door_contract import DoorStructureError, check_deckplan_data
+from core.views.helpers import WireJsonResponse
 
 logger = logging.getLogger(__name__)
 
@@ -251,7 +252,7 @@ def api_gm_data_file(request, filepath):
                 value = _get_field_by_dotpath(data, field_path)
             except KeyError as e:
                 return JsonResponse({'error': str(e)}, status=404)
-            return JsonResponse({'value': value})
+            return WireJsonResponse({'value': value})
 
         return HttpResponse(content, content_type='text/plain; charset=utf-8')
 
