@@ -179,9 +179,13 @@ One surface draws a ship in 3D for both displays; the 2D renderer stays the live
 default until Phase 47. Entry point: `ship3d/Ship3DView.tsx`.
 
 - **Dev switch**: server env `JANUS_DEV_3D=True` -> `ActiveView.dev_3d` (exact
-  boolean). `ship3d/surfaceChoice.ts` `show3D({dev3d, modelUrl, deckCount})` is THE
+  boolean). `ship3d/surfaceChoice.ts` `show3D({dev3d, modelUrl, deckCount, hasCentre, drawable})` is THE
   rule both displays call: false for anything but `dev3d === true` (a `.glb` map
-  included), else true for a glb url or a deck with a room. There is no GM toggle
+  included), else true for a glb url or a deck with a room, a usable centre
+  (`hasCentreOf`) and something to draw (`drawableOf`, which builds the same model
+  `Ship3DView` builds). A deck map without a usable centre, or a player map whose
+  model would hold nothing (no revealed room, no hull, no fault), stays 2D; a glb map
+  needs neither (Gap 1, D-08, D-09, D-15, D-16, D-17). There is no GM toggle
   (removed in plan 12); live captions carry no "3D" wording.
 - **Scene contract** (`ship3d/scene/`): `contract.ts` (`JANUS_TYPES`,
   `gridToWorld`, `deckFloorY`, `shipRootRotationY`), `sceneInput.ts` (`SceneInput`
