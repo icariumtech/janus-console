@@ -151,6 +151,18 @@ describe('player EncounterView 3D surface', () => {
     expect(flat(view)).not.toBeNull();
   });
 
+  it('falls back to the 2D map when the map has a deck with rooms but no usable centre (dev switch on, no glb)', async () => {
+    const view = await mount({
+      dev3d: true,
+      locationData: payload((d) => {
+        d.model_settings.grid_center = null;
+      }),
+    });
+    expect(surface(view)).toHaveLength(0);
+    expect(flat(view)).not.toBeNull();
+    expect(view.querySelector('canvas')).toBeNull();
+  });
+
   it('builds the ship from the payload only: current deck plus revealed adjacent decks, shells from deck_hulls', async () => {
     const view = await mount({
       dev3d: true,

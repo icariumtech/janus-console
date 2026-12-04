@@ -5,10 +5,12 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { deckCountOf, show3D } from '../surfaceChoice';
+import { deckCountOf, drawableOf, hasCentreOf, show3D } from '../surfaceChoice';
 import { playerSceneInput, type SceneInput } from '../scene/sceneInput';
 
 const GLB = '/models/base_alpha.glb';
+const OK = { hasCentre: true, drawable: true };
+const HULL = { polygon: [[-1, -1], [20, -1], [20, 12], [-1, 12]] };
 
 function fixtureInput(edit: (data: any) => void = () => {}): SceneInput { // eslint-disable-line @typescript-eslint/no-explicit-any
   const data = JSON.parse(readFileSync(resolve(process.cwd(), 'core/tests/fixtures/ship_scene_base_alpha.json'), 'utf8'));
@@ -18,27 +20,101 @@ function fixtureInput(edit: (data: any) => void = () => {}): SceneInput { // esl
 
 describe('show3D', () => {
   it.each([undefined, null, false, 'True', 1, 'true'])('is false when dev3d is %s, whatever else is given', (dev) => {
-    expect(show3D({ dev3d: dev as unknown as boolean, modelUrl: GLB, deckCount: 4 })).toBe(false);
+    expect(show3D({ dev3d: dev as unknown as boolean, modelUrl: GLB, deckCount: 4, ...OK })).toBe(false);
   });
 
   it('is false with the switch off for a map with a glb url (D-15)', () => {
-    expect(show3D({ dev3d: false, modelUrl: GLB, deckCount: 0 })).toBe(false);
+    expect(show3D({ dev3d: false, modelUrl: GLB, deckCount: 0, ...OK })).toBe(false);
   });
 
   it('is true with the switch on and a non-empty glb url, with or without decks', () => {
-    expect(show3D({ dev3d: true, modelUrl: GLB, deckCount: 0 })).toBe(true);
-    expect(show3D({ dev3d: true, modelUrl: GLB, deckCount: 2 })).toBe(true);
+    expect(show3D({ dev3d: true, modelUrl: GLB, deckCount: 0, ...OK })).toBe(true);
+    expect(show3D({ dev3d: true, modelUrl: GLB, deckCount: 2, ...OK })).toBe(true);
   });
 
   it('is true with the switch on and at least one deck, no glb', () => {
-    expect(show3D({ dev3d: true, deckCount: 1 })).toBe(true);
-    expect(show3D({ dev3d: true, modelUrl: '', deckCount: 3 })).toBe(true);
-    expect(show3D({ dev3d: true, modelUrl: null, deckCount: 1 })).toBe(true);
+    expect(show3D({ dev3d: true, deckCount: 1, ...OK })).toBe(true);
+    expect(show3D({ dev3d: true, modelUrl: '', deckCount: 3, ...OK })).toBe(true);
+    expect(show3D({ dev3d: true, modelUrl: null, deckCount: 1, ...OK })).toBe(true);
   });
 
   it('is false with the switch on and neither a glb url nor a deck', () => {
-    expect(show3D({ dev3d: true, deckCount: 0 })).toBe(false);
-    expect(show3D({ dev3d: true, modelUrl: '', deckCount: 0 })).toBe(false);
+    expect(show3D({ dev3d: true, deckCount: 0, ...OK })).toBe(false);
+    expect(show3D({ dev3d: true, modelUrl: '', deckCount: 0, ...OK })).toBe(false);
+  });
+
+  it('is true for a glb url whether or not there is a centre or anything to draw (D-08, D-15)', () => {
+    expect(show3D({ dev3d: true, modelUrl: GLB, deckCount: 0, hasCentre: false, drawable: false })).toBe(true);
+    expect(show3D({ dev3d: true, modelUrl: GLB, deckCount: 2, hasCentre: false, drawable: false })).toBe(true);
+  });
+
+  it('is false for a deck map with no usable centre (Gap 1)', () => {
+    expect(show3D({ dev3d: true, deckCount: 1, hasCentre: false, drawable: true })).toBe(false);
+    expect(show3D({ dev3d: true, modelUrl: '', deckCount: 2, hasCentre: false, drawable: true })).toBe(false);
+  });
+
+  it('is false for a deck map with a centre but no decks', () => {
+    expect(show3D({ dev3d: true, deckCount: 0, hasCentre: true, drawable: true })).toBe(false);
+  });
+
+  it('is false for a deck map with a centre and nothing to draw (nothing revealed)', () => {
+    expect(show3D({ dev3d: true, deckCount: 1, hasCentre: true, drawable: false })).toBe(false);
+  });
+});
+
+describe('hasCentreOf', () => {
+  it('is false for a null or undefined input', () => {
+    expect(hasCentreOf(null)).toBe(false);
+    expect(hasCentreOf(undefined)).toBe(false);
+  });
+
+  it.each([
+    ['the base_alpha centre', undefined, true],
+    ['a null grid_center', (d: any) => { d.model_settings.grid_center = null; }, false], // eslint-disable-line @typescript-eslint/no-explicit-any
+    ['an absent model_settings', (d: any) => { delete d.model_settings; }, false], // eslint-disable-line @typescript-eslint/no-explicit-any
+    ['a malformed grid_center', (d: any) => { d.model_settings.grid_center = [1]; }, false], // eslint-disable-line @typescript-eslint/no-explicit-any
+  ])('with %s', (_name, edit, expected) => {
+    expect(hasCentreOf(fixtureInput(edit))).toBe(expected);
+  });
+});
+
+describe('drawableOf', () => {
+  const ROOM_IDS = ['command_center', 'main_corridor', 'mining_control', 'equipment_bay', 'med_station'];
+  const hidden = Object.fromEntries(ROOM_IDS.map((id) => [id, false]));
+
+  it('is false for a null input', () => {
+    expect(drawableOf(null, false)).toBe(false);
+  });
+
+  it('is true for the base_alpha input as a player', () => {
+    expect(drawableOf(fixtureInput(), false)).toBe(true);
+  });
+
+  it('is false for a player map with nothing revealed and no hull', () => {
+    expect(drawableOf(fixtureInput(), false, hidden)).toBe(false);
+  });
+
+  it('is true for a player map with nothing revealed but a hull shell (GEN-04)', () => {
+    expect(drawableOf(fixtureInput((d) => { d.map.manifest.hull = HULL; }), false, hidden)).toBe(true);
+  });
+
+  it('is true for the GM with every room hidden (D-09)', () => {
+    expect(drawableOf(fixtureInput(), true, hidden)).toBe(true);
+  });
+
+  it('is true when a structural fault is stamped, even with nothing revealed (the fault screen shows)', () => {
+    const faulty = fixtureInput((d) => { d.map.current_deck.rotation_structure_fault = true; });
+    expect(drawableOf(faulty, false, hidden)).toBe(true);
+  });
+
+  it('is false with a null centre and no fault', () => {
+    expect(drawableOf(fixtureInput((d) => { d.model_settings.grid_center = null; }), false)).toBe(false);
+  });
+
+  it('lets a roomVisibility argument override the input own, as Ship3DView does', () => {
+    const input = { ...fixtureInput(), roomVisibility: hidden };
+    expect(drawableOf(input, false)).toBe(false);
+    expect(drawableOf(input, false, { ...hidden, med_station: true })).toBe(true);
   });
 });
 
