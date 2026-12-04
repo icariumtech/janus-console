@@ -539,6 +539,93 @@ class NonFiniteRotationWireTests(TestCase):
                 self.assertEqual(current['rotation'], wire)
                 self.assertIs(current['rotation_structure_fault'], True)
 
+    def _three_decks(self, value):
+        _write_deckplan(self.tmp, [
+            _rot_deck('low', 1, 0, default=True), _rot_deck('mid', 2, value), _rot_deck('high', 3, 0),
+        ])
+
+    def test_an_adjacent_deck_ghost_carries_the_wire_rotation_and_stays_on_the_allowlist(self):
+        for label, value, wire in NON_FINITE:
+            with self.subTest(label):
+                reset_rotation_warnings()
+                self._three_decks(value)
+                with self.assertLogs('core.deck_rotation', level='WARNING'):
+                    payload = self._strict_payload({
+                        'view_type': 'ENCOUNTER', 'location_slug': self.SLUG, 'encounter_deck_id': 'low',
+                        'encounter_room_visibility': {},
+                    })
+                json.dumps(payload, allow_nan=False)
+                map_dict = payload['location_data']['map']
+                ghosts = {ghost['id']: ghost for ghost in map_dict['adjacent_decks']}
+                self.assertEqual(ghosts['mid']['rotation'], wire)
+                for ghost in ghosts.values():
+                    self.assertTrue(set(ghost) <= GHOST_DECK_KEYS, set(ghost) - GHOST_DECK_KEYS)
+                for hull in map_dict['deck_hulls']:
+                    self.assertIsInstance(hull['rotation'], (int, float))
+                    self.assertTrue(math.isfinite(hull['rotation']))
+
+    def test_the_ship_deck_fields_carry_the_wire_rotation_on_every_view_type(self):
+        for label, value, wire in NON_FINITE:
+            with self.subTest(label):
+                reset_rotation_warnings()
+                ship_dir = Path(self.tmp) / 'campaign' / 'ship'
+                ship_dir.mkdir(parents=True, exist_ok=True)
+                _write_deckplan(ship_dir, [_rot_deck('main', 1, value, default=True), _rot_deck('aft', 2, 0)])
+                with self.assertLogs('core.deck_rotation', level='WARNING'):
+                    payload = self._strict_payload({'view_type': 'STANDBY'})
+                json.dumps(payload, allow_nan=False)
+                self.assertEqual(payload['ship_deck_data']['current_deck']['rotation'], wire)
+                self.assertEqual(payload['ship_deck_all_decks']['main']['rotation'], wire)
+                self.assertEqual(payload['ship_deck_all_decks']['aft']['rotation'], 0)
+
+    def test_the_all_decks_listing_strict_parses_and_keeps_finite_rotations(self):
+        url = reverse('encounter_all_decks', args=[self.SLUG])
+        for label, value, wire in NON_FINITE:
+            with self.subTest(label):
+                reset_rotation_warnings()
+                _write_deckplan(self.tmp, [
+                    _rot_deck('low', 1, 90, default=True), _rot_deck('mid', 2, value), _rot_deck('high', 3),
+                ])
+                with self.assertLogs('core.deck_rotation', level='WARNING'):
+                    response = Client().get(url)
+                self.assertEqual(response.status_code, 200)
+                data = _strict_loads(response.content.decode())
+                rotations = {deck['id']: deck['rotation'] for deck in data['decks']}
+                self.assertEqual(rotations, {'low': 90, 'mid': wire, 'high': 0})
+
+    def test_the_map_data_endpoint_strict_parses_with_the_wire_rotation_and_the_flag(self):
+        url = reverse('encounter_map_data', args=[self.SLUG])
+        for label, value, wire in NON_FINITE:
+            with self.subTest(label):
+                reset_rotation_warnings()
+                self._three_decks(value)
+                with self.assertLogs('core.deck_rotation', level='WARNING'):
+                    response = Client().get(url, {'deck_id': 'mid'})
+                self.assertEqual(response.status_code, 200)
+                data = _strict_loads(response.content.decode())
+                self.assertEqual(data['current_deck']['rotation'], wire)
+                self.assertIs(data['current_deck']['rotation_structure_fault'], True)
+
+    def test_clean_deckplans_keep_every_rotation_value_unchanged(self):
+        _write_deckplan(self.tmp, [
+            _rot_deck('low', 1, 90, default=True), _rot_deck('mid', 2, 90.0), _rot_deck('high', 3, 90),
+        ])
+        with self.assertNoLogs('core.deck_rotation', level='WARNING'):
+            payload = self._strict_payload({
+                'view_type': 'ENCOUNTER', 'location_slug': self.SLUG, 'encounter_deck_id': 'low',
+                'encounter_room_visibility': {},
+            })
+            listing = _strict_loads(Client().get(reverse('encounter_all_decks', args=[self.SLUG])).content.decode())
+            data = _strict_loads(Client().get(reverse('encounter_map_data', args=[self.SLUG]), {'deck_id': 'mid'}).content.decode())
+        map_dict = payload['location_data']['map']
+        self.assertEqual(map_dict['current_deck']['rotation'], 90)
+        self.assertEqual([ghost['rotation'] for ghost in map_dict['adjacent_decks']], [90, 90])
+        self.assertEqual([deck['rotation'] for deck in listing['decks']], [90, 90, 90])
+        self.assertEqual(data['current_deck']['rotation'], 90)
+        _write_deckplan(self.tmp, [_rot_deck('low', 1, default=True), _rot_deck('high', 2)])
+        listing = _strict_loads(Client().get(reverse('encounter_all_decks', args=[self.SLUG])).content.decode())
+        self.assertEqual([deck['rotation'] for deck in listing['decks']], [0, 0])
+
 
 # --- Task 3: the schema doc states the rotation rule and a pin guards it (D-01..D-03, D-12, D-13, D-19) ---
 
