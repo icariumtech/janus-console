@@ -16,6 +16,7 @@ from core.encounter_utils import (
     build_adjacent_decks, build_deck_hulls, normalize_deck_poi, wire_colliding_room_ids,
 )
 from core import encounter_state
+from core.deck_rotation import with_wire_rotation
 from core.encounter_shafts import (
     attach_ghost_shaft_pois, hidden_active_shaft_stops, player_shaft_sizes, shaft_continuations,
     ship_deck_visibility, withhold_hidden_shaft_pois,
@@ -228,7 +229,9 @@ class PayloadBuilder:
                 'manifest': manifest,
                 # Phase 36 D-13, T-36-18: shaft-bearing POIs of hidden rooms never reach a player here
                 # (not relaxed by the 2026-11-24 amendment; their geometry rides in `hidden_shaft_stops`).
-                'current_deck': withhold_hidden_shaft_pois(normalize_deck_poi(current_deck), visibility),
+                'current_deck': with_wire_rotation(
+                    withhold_hidden_shaft_pois(normalize_deck_poi(current_deck), visibility)
+                ),
                 'current_deck_id': current_deck_id,
             }
             # Phase 35: neighbouring decks as fog-filtered, allowlisted ghosts.
