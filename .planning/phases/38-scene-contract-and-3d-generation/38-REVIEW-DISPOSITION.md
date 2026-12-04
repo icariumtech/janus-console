@@ -5,48 +5,53 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "A map with decks but no usable `grid_center` renders nothing in 3D instead of falling back to 2D (known open item)"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`.nan` or `.inf` deck rotation puts invalid JSON on the player SSE and GM listing wires, so the \"invalid rotation\" fault screen is unreachable"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The fault gate fails open when a validator throws"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Room accent changes do not rebuild or repaint, so accent colours go stale"
+  - id: WR-05
+    severity: warning
+    disposition: open
+    title: "`drawableOf` runs `buildSceneModel` unguarded in the parent view's render, so malformed geometry takes down the whole encounter view"
   - id: IN-01
     severity: info
     disposition: open
-    title: "Console warnings repeat on every poll and several times per build"
+    title: "The model is built twice per render path, so the same warning or error is logged twice"
   - id: IN-02
     severity: info
     disposition: open
-    title: "A ghost deck with no id inherits the active deck id, which can create duplicate hull node ids"
+    title: "`_has_non_finite` and `_wired` stop at depth 8, so a non-finite float nested deeper would still ship bare"
   - id: IN-03
     severity: info
     disposition: open
     title: "The all-decks listing now also exposes `doors` and unfiltered accents to every client"
-open: 7
-total: 7
-recorded: 2026-12-03T20:31:36.815Z
+open: 4
+total: 8
+recorded: 2026-12-04T05:00:00.000Z
 ---
 
 # Phase 38: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
-| WR-04 | warning | open | - |
-| IN-01 | info | open | - |
-| IN-02 | info | open | - |
-| IN-03 | info | open | - |
+| WR-01 | warning | fixed | 38-14 (fb5db22); confirmed resolved by incremental review 2c9793d |
+| WR-02 | warning | fixed | 38-15 (e8e20b6, 7871629); confirmed resolved by incremental review 2c9793d |
+| WR-03 | warning | fixed | 38-16 (0a0ccbd); confirmed resolved by incremental review 2c9793d |
+| WR-04 | warning | fixed | 38-16 (ee6b9f7); confirmed resolved by incremental review 2c9793d |
+| WR-05 | warning | open | - |
+| IN-01 | info | open | - (id reused: earlier IN-01 "console warnings repeat on every poll" was open and is replaced) |
+| IN-02 | info | open | - (id reused: earlier IN-02 "ghost deck with no id inherits active deck id" was open and is replaced) |
+| IN-03 | info | open | not reported by the current (incremental) review; kept from the first review |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
