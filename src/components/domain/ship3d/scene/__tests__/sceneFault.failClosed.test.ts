@@ -23,8 +23,6 @@ vi.mock('@/components/domain/encounter/doors/doorValidator', async (importActual
 });
 
 import { buildSceneModel } from '../buildSceneModel';
-import * as realRotation from '../deckRotation';
-import * as realDoors from '@/components/domain/encounter/doors/doorValidator';
 import { sceneFault, sceneFaultDetails } from '../sceneFault';
 import type { SceneDeckInput, SceneInput } from '../sceneInput';
 
@@ -51,7 +49,12 @@ const boom = () => {
 
 let errorSpy: ReturnType<typeof vi.spyOn>;
 
-beforeEach(() => {
+beforeEach(async () => {
+  // The unmocked modules: a plain import would resolve to the mock itself and recurse.
+  const realRotation = await vi.importActual<typeof import('../deckRotation')>('../deckRotation');
+  const realDoors = await vi.importActual<typeof import('@/components/domain/encounter/doors/doorValidator')>(
+    '@/components/domain/encounter/doors/doorValidator',
+  );
   spies.rotationFaultKind.mockImplementation(realRotation.rotationFaultKind);
   spies.validateDoorStructure.mockImplementation(realDoors.validateDoorStructure);
   errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

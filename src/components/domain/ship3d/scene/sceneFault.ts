@@ -11,7 +11,9 @@
  *   unique across all of them (D-12).
  *
  * The GM lines are composed by `deckplanFaultDetails`, the one helper the 2D wrapper also calls, so the
- * words are the same on both surfaces (D-17, D-18). Pure module: no React, no three.js, never throws.
+ * words are the same on both surfaces (D-17, D-18). Pure module: no React, no three.js. The gate fails closed:
+ * a check that throws is a fault for that check (logged), never "no fault" (WR-03, T-38-38). The GM detail
+ * helpers never throw: they stay fail-soft because the fault screen already shows.
  */
 import { deckplanFaultDetails } from '@/components/domain/encounter/deckplanFault';
 import { validateDoorStructure } from '@/components/domain/encounter/doors/doorValidator';
@@ -79,11 +81,22 @@ function knownDecks(input: SceneInput): KnownDeck[] {
   return known;
 }
 
+/** Fail-soft helper, for the GM detail lines only: a throwing validator costs the GM some lines, never the screen. */
 function safe<T>(fallback: T, compute: () => T): T {
   try {
     return compute();
   } catch {
     return fallback;
+  }
+}
+
+/** Fail-closed helper for the gate: a check that throws counts as a fault for that check, logged once per call. */
+function failClosed(label: string, compute: () => boolean): boolean {
+  try {
+    return compute();
+  } catch (error) {
+    console.error(`ship3d: the ${label} check threw, so the deckplan is refused`, error);
+    return true;
   }
 }
 
@@ -100,8 +113,8 @@ function doorMessagesOf(input: SceneInput): string[] {
 /** The fault that stops the model, or null for a clean deckplan. */
 export function sceneFault(input: SceneInput): SceneFault | null {
   const rotation =
-    input.faultFlags?.rotation === true || safe(false, () => rotationFaultKind(knownDecks(input)) !== null);
-  const door = input.faultFlags?.door === true || safe(false, () => validateDoorStructure(input.decks).length > 0);
+    input.faultFlags?.rotation === true || failClosed('rotation', () => rotationFaultKind(knownDecks(input)) !== null);
+  const door = input.faultFlags?.door === true || failClosed('door', () => validateDoorStructure(input.decks).length > 0);
   return rotation || door ? { rotation, door } : null;
 }
 
