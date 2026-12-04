@@ -97,13 +97,13 @@ class PayloadBuilder:
             'ship_deck_data': {
                 'is_multi_deck': True,
                 'manifest': manifest,
-                'current_deck': normalize_deck_poi({**default_deck, 'deck_id': default_deck['id']}),
+                'current_deck': with_wire_rotation(normalize_deck_poi({**default_deck, 'deck_id': default_deck['id']})),
                 'current_deck_id': default_deck['id'],
                 'slug': 'deckplan',
             },
             'ship_deck_total_decks': deckplan['total_decks'],
             'ship_deck_all_decks': {
-                deck['id']: normalize_deck_poi({**deck, 'deck_id': deck['id']})
+                deck['id']: with_wire_rotation(normalize_deck_poi({**deck, 'deck_id': deck['id']}))
                 for deck in decks
             },
         }

@@ -7,6 +7,7 @@ import uuid
 from core.data_loader import get_loader
 from core.active_view_store import get_state
 from core.sse_broadcaster import broadcaster
+from core.deck_rotation import with_wire_rotation, wire_rotation
 from core.encounter_utils import normalize_deck_poi
 from core.encounter_shafts import all_deck_shaft_pois, all_deck_shaft_sizes
 from core.ship_scene import model_settings_for_gm
@@ -473,7 +474,7 @@ def api_encounter_map_data(request, location_slug):
     # needs them to dim hidden stops (D-13). The guarded surface is the player SSE payload
     # (T-36-18, T-36-20), so this must not be filtered here.
     if map_data.get('is_multi_deck') and map_data.get('current_deck'):
-        map_data['current_deck'] = normalize_deck_poi(map_data['current_deck'])
+        map_data['current_deck'] = with_wire_rotation(normalize_deck_poi(map_data['current_deck']))
     elif map_data.get('rooms'):
         map_data = normalize_deck_poi(map_data)
 
@@ -533,7 +534,7 @@ def api_encounter_all_decks(request, location_slug):
         'manifest': manifest,
         'decks': [{'id': d['id'], 'name': d.get('name', d['id']),
                     'level': d.get('level', 1), 'rooms': d.get('rooms', []),
-                    'rotation': d.get('rotation', 0),
+                    'rotation': wire_rotation(d.get('rotation', 0)),
                     'unit_size': d.get('unit_size', 40),
                     'hull': d.get('hull'),
                     'poi': stops_by_deck.get(d['id'], []),

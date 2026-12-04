@@ -6,6 +6,8 @@ import copy
 import logging
 import math
 
+from core.deck_rotation import wire_rotation
+
 logger = logging.getLogger(__name__)
 
 # Phase 35: how many decks either side of the active deck are sent as ghosts (D-01).
@@ -236,7 +238,7 @@ def build_adjacent_decks(
                 'id': deck['id'],
                 'name': deck.get('name', deck['id']),
                 'level': deck.get('level', 1),
-                'rotation': deck.get('rotation', 0),
+                'rotation': wire_rotation(deck.get('rotation', 0)),
                 'unit_size': deck.get('unit_size', 40),
                 'rooms': rooms,
             }
