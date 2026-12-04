@@ -29,13 +29,13 @@ findings:
     title: "The model is built twice per render path, so the same warning or error is logged twice"
   - id: IN-02
     severity: info
-    disposition: open
+    disposition: fixed
     title: "`_has_non_finite` and `_wired` stop at depth 8, so a non-finite float nested deeper would still ship bare"
   - id: IN-03
     severity: info
     disposition: open
     title: "The all-decks listing now also exposes `doors` and unfiltered accents to every client"
-open: 3
+open: 2
 total: 8
 recorded: 2026-12-04T05:00:00.000Z
 ---
@@ -50,7 +50,7 @@ recorded: 2026-12-04T05:00:00.000Z
 | WR-04 | warning | fixed | 38-16 (ee6b9f7); confirmed resolved by incremental review 2c9793d |
 | WR-05 | warning | fixed | quick 261203-xbm (e4040fb) |
 | IN-01 | info | open | - (id reused: earlier IN-01 "console warnings repeat on every poll" was open and is replaced) |
-| IN-02 | info | open | - (id reused: earlier IN-02 "ghost deck with no id inherits active deck id" was open and is replaced) |
+| IN-02 | info | fixed | quick 261204-cq4 (c1b778f) |
 | IN-03 | info | open | not reported by the current (incremental) review; kept from the first review |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
