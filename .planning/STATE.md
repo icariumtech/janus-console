@@ -6,15 +6,15 @@ current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: executing
 stopped_at: Completed 38-13-PLAN.md
-last_updated: "2026-12-04T05:36:05.647Z"
+last_updated: "2026-12-04T05:39:56.275Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 38 execution started
-state_head: 6f57a85e1186eda609c1a6305a5861a84c70867d
+state_head: b539103776fc16d46919ca6ba3a6b2f78a113aea
 progress:
   total_phases: 11
   completed_phases: 1
   total_plans: 30
-  completed_plans: 28
+  completed_plans: 29
   percent: 9
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
-Plan: 15 of 16
+Plan: 16 of 16
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 38 execution started
 
@@ -146,7 +146,7 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-04T05:36:05.458Z
+Last session: 2026-12-04T05:39:56.087Z
 Stopped at: Completed 38-13-PLAN.md
 Next step: /gsd-verify-work 38 (phase 38 verifier; WebGL human checks listed in 38-13-SUMMARY.md)
 
@@ -236,6 +236,7 @@ Next step: /gsd-verify-work 38 (phase 38 verifier; WebGL human checks listed in 
 | Phase 38 P12 | 8 min | 2 tasks | 9 files |
 | Phase 38 P13 | 9 min | 2 tasks | 6 files |
 | Phase 38 P14 | 6 min | 2 tasks | 8 files |
+| Phase 38 P15 | 3 min | 3 tasks | 9 files |
 
 ## Operator Next Steps
 
@@ -349,6 +350,7 @@ Next step: /gsd-verify-work 38 (phase 38 verifier; WebGL human checks listed in 
 - [Phase 38]: 38-13: removed unused JanusType and USERDATA_KEYS from ship3d/scene/contract.ts rather than wiring them; nothing reads them
 - [Phase 38]: 38-13: blank 3D display for a deckplan with decks but no usable grid_center (dev switch on) left as an open item for the verifier; plan forbade new behaviour
 - [Phase 38]: Plan 14: show3D requires hasCentre and drawable; a glb map needs neither, a fault counts as drawable, and a deck map with no centre or an empty player model stays on the 2D map
+- [Phase 38]: [38-15] A non-finite deck rotation travels as the string NaN, Infinity or -Infinity (never null or 0), so every client still refuses the deckplan
 
 ### Blockers
 
