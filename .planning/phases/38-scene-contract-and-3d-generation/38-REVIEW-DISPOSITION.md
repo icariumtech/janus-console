@@ -21,7 +21,7 @@ findings:
     title: "Room accent changes do not rebuild or repaint, so accent colours go stale"
   - id: WR-05
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`drawableOf` runs `buildSceneModel` unguarded in the parent view's render, so malformed geometry takes down the whole encounter view"
   - id: IN-01
     severity: info
@@ -35,7 +35,7 @@ findings:
     severity: info
     disposition: open
     title: "The all-decks listing now also exposes `doors` and unfiltered accents to every client"
-open: 4
+open: 3
 total: 8
 recorded: 2026-12-04T05:00:00.000Z
 ---
@@ -48,7 +48,7 @@ recorded: 2026-12-04T05:00:00.000Z
 | WR-02 | warning | fixed | 38-15 (e8e20b6, 7871629); confirmed resolved by incremental review 2c9793d |
 | WR-03 | warning | fixed | 38-16 (0a0ccbd); confirmed resolved by incremental review 2c9793d |
 | WR-04 | warning | fixed | 38-16 (ee6b9f7); confirmed resolved by incremental review 2c9793d |
-| WR-05 | warning | open | - |
+| WR-05 | warning | fixed | quick 261203-xbm (e4040fb) |
 | IN-01 | info | open | - (id reused: earlier IN-01 "console warnings repeat on every poll" was open and is replaced) |
 | IN-02 | info | open | - (id reused: earlier IN-02 "ghost deck with no id inherits active deck id" was open and is replaced) |
 | IN-03 | info | open | not reported by the current (incremental) review; kept from the first review |
