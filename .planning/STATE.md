@@ -6,10 +6,10 @@ current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: verifying
 stopped_at: Completed 38-13-PLAN.md
-last_updated: "2026-12-04T06:06:35.938Z"
+last_updated: "2026-12-04T15:25:24.518Z"
 last_activity: 2026-12-04
 last_activity_desc: Phase 38 execution started
-state_head: ef0c0c1d5e91bdeb750cc1e58c01911ac7c1b20c
+state_head: b7e08138724de6f94cf4ea8826f58756052f272a
 progress:
   total_phases: 11
   completed_phases: 1
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
 Plan: 16 of 16
 Status: Phase complete — ready for verification
-Last activity: 2026-12-04 - Completed quick task 261203-xbm: Fix WR-05 (guard drawableOf, gate GM drawable on dev_3d)
+Last activity: 2026-12-04 - Completed quick task 261204-cq4: Widen non-finite wire form
 
 Progress: [█░░░░░░░░░] 9% (1/11 phases)
 
@@ -80,6 +80,7 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full v1.0 decision log.
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 261203-xbm | Fix WR-05: guard drawableOf against buildSceneModel throws and gate GM drawable memo on dev_3d | 2026-12-04 | ef0c0c1 | [261203-xbm-fix-wr-05-guard-drawableof-against-build](./quick/261203-xbm-fix-wr-05-guard-drawableof-against-build/) |
+| 261204-cq4 | Widen non-finite wire form: NaN/Infinity in any deck payload number is JSON-safe on SSE and GM listings; 2D refuses it (also fixes 38 IN-02) | 2026-12-04 | b7e0813 | [261204-cq4-widen-non-finite-wire-form-make-nan-infi](./quick/261204-cq4-widen-non-finite-wire-form-make-nan-infi/) |
 
 ## Deferred Items
 
