@@ -119,7 +119,10 @@ export interface SceneModel {
   nodes: SceneNode[];
   /** Set when a structural fault stopped the model; null otherwise. */
   fault: SceneFault | null;
-  /** Content fingerprint of the geometry-defining fields (never of `revealed` or door status). */
+  /**
+   * Content fingerprint of the geometry-defining fields and the room accent (the accent is baked into a part's
+   * colour at build time). Never covers `revealed` or door status, which update in place.
+   */
   key: string;
 }
 
@@ -133,7 +136,10 @@ function roomGeometry(room: GridRoom): SceneRoomGeometry {
 }
 
 function nodeGeometryKeyPart(node: SceneNode): unknown {
-  if (node.kind === 'room') return { kind: node.kind, id: node.id, floorY: node.floorY, geometry: node.geometry };
+  if (node.kind === 'room') {
+    // The accent is baked into the part colour at build time, so it belongs to the key (WR-04, D-09).
+    return { kind: node.kind, id: node.id, floorY: node.floorY, geometry: node.geometry, accent: node.userData.accent };
+  }
   if (node.kind === 'deck_floor') return { kind: node.kind, id: node.id, floorY: node.floorY, outlines: node.outlines };
   if (node.kind === 'hull') {
     return { kind: node.kind, id: node.id, y0: node.y0, y1: node.y1, outlines: node.outlines };
