@@ -20,6 +20,7 @@ from django.urls import reverse
 
 from core.data_loader import DataLoader, set_loader
 from core.payload_builder import PayloadBuilder
+from core.sse_broadcaster import MessageAnnouncer
 from core.tests.test_payload_builder import GHOST_DECK_KEYS, FakeLoader
 from core.deck_rotation import (
     VALID_ROTATIONS,
@@ -625,6 +626,44 @@ class NonFiniteRotationWireTests(TestCase):
         _write_deckplan(self.tmp, [_rot_deck('low', 1, default=True), _rot_deck('high', 2)])
         listing = _strict_loads(Client().get(reverse('encounter_all_decks', args=[self.SLUG])).content.decode())
         self.assertEqual([deck['rotation'] for deck in listing['decks']], [0, 0])
+
+
+class NonFiniteDeckFieldWireTests(TestCase):
+    """Quick 261204-cq4: a non-finite number in ANY deck field travels as a string, never a bare token."""
+
+    SLUG = 'fixture'
+
+    def setUp(self):
+        reset_rotation_warnings()
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.real = DataLoader(self.tmp)
+        self.loader = _RealLoaderFake(Path(self.tmp), self.real)
+        self.loader._locations[self.SLUG] = {'type': 'ship', 'name': 'fixture', 'directory': self.tmp}
+        self.addCleanup(set_loader, None)
+        set_loader(self.loader)
+
+    def _encounter_state(self, deck_id):
+        return {
+            'view_type': 'ENCOUNTER', 'location_slug': self.SLUG, 'encounter_deck_id': deck_id,
+            'encounter_room_visibility': {},
+        }
+
+    def test_a_non_finite_unit_size_travels_from_the_builder_through_the_sse_announcer(self):
+        for label, value, wire in NON_FINITE:
+            with self.subTest(label):
+                deck = _rot_deck('only', 1, default=True)
+                deck['unit_size'] = value
+                _write_deckplan(self.tmp, [deck])
+                payload = PayloadBuilder(self.loader).build(self._encounter_state('only'))
+                announcer = MessageAnnouncer()
+                queue = announcer.listen()
+                announcer.announce(payload)
+                message = queue.get_nowait()
+                body = next(ln for ln in message.splitlines() if ln.startswith('data: '))[len('data: '):]
+                current = _strict_loads(body)['location_data']['map']['current_deck']
+                self.assertEqual(current['unit_size'], wire)
+                self.assertNotIn('rotation_structure_fault', current)
 
 
 # --- Task 3: the schema doc states the rotation rule and a pin guards it (D-01..D-03, D-12, D-13, D-19) ---
