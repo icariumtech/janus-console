@@ -150,6 +150,9 @@ self-referencing structure and never mutates the loader's value, which the loade
 never a valid rotation, so every client refuses the deckplan, and the GM line reads
 `<deck id>: rotation NaN`. `deck_hulls[].rotation` stays a finite number and `rotation_structure_fault`
 carries the fault there.
+The 2D live map refuses a deckplan whose held deck (the displayed deck or a neighbour ghost) carries one of
+the three strings in `unit_size`, `level` or room geometry, with the same fault screen (players the fixed
+text, the GM the exact lines).
 
 No save is refused because of rotation: re-orienting a ship takes several writes and every step in between is mixed.
 

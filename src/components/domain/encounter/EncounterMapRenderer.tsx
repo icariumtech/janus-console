@@ -54,6 +54,7 @@ import { normalizeDoorsLenient, type DroppedDoor } from './doors/doorNormalizer'
 import { validateDeckDoors } from './doors/doorValidator';
 import { DeckplanFaultScreen } from './DeckplanFaultScreen';
 import { deckplanFaultDetails } from './deckplanFault';
+import { wireNonFiniteLines } from './wireNonFinite';
 import { rotationFaultLines } from '../ship3d/scene/deckRotation';
 import { hullPathD, mergeHulls } from './hull/hullNormalizer';
 import { partitionDetails } from './details/detailNormalizer';
@@ -317,12 +318,41 @@ function knownRotationDecks(mapData: GridEncounterMapData | undefined, deckStack
   return decks;
 }
 
+/** One held deck as the non-finite gate reads it: the numeric slots only, never a name. */
+interface NonFiniteDeck {
+  id: string;
+  unit_size: unknown;
+  level: unknown;
+  rooms: unknown;
+}
+
+/**
+ * The decks the viewer holds for the wire non-finite gate (quick 261204-cq4): the displayed deck from the map
+ * data, then each ghost deck other than the displayed one, in stack order.
+ */
+function heldNonFiniteDecks(mapData: GridEncounterMapData | undefined, deckStack: DeckStackInput | undefined): NonFiniteDeck[] {
+  const loose = (mapData ?? {}) as unknown as Record<string, unknown>;
+  const activeId = deckStack?.activeDeckId ?? mapData?.deck_id ?? '';
+  const decks: NonFiniteDeck[] = [{ id: activeId, unit_size: loose.unit_size, level: loose.level, rooms: loose.rooms }];
+  const ghosts: unknown = deckStack?.decks;
+  if (Array.isArray(ghosts)) {
+    for (const entry of ghosts as (Record<string, unknown> | null)[]) {
+      if (!entry || typeof entry !== 'object' || entry.id === activeId) continue;
+      decks.push({ id: entry.id as string, unit_size: entry.unit_size, level: entry.level, rooms: entry.rooms });
+    }
+  }
+  return decks;
+}
+
 /**
  * Refuses the whole map when the deckplan is structurally wrong. Door faults (D-08): the displayed deck's own
  * doors fail validateDeckDoors, or `door_structure_fault` is set (a fault on another deck, set server-side or
  * by the editor preview). Rotation faults (Phase 38, D-02, D-12, D-13): the decks the viewer holds do not
  * share one valid rotation, or `rotation_structure_fault` is set. Players get fixed text only (D-09); the GM
- * also gets the exact lines, composed by `deckplanFaultDetails` (door lines first, then rotation lines).
+ * also gets the exact lines, composed by `deckplanFaultDetails` (door lines first, then rotation lines, then
+ * non-finite lines). A held deck whose `unit_size`, `level` or room geometry carries a wire-spelled non-finite
+ * number ('NaN', 'Infinity', '-Infinity', quick 261204-cq4) is refused the same way, so it is never drawn from
+ * and never throws.
  */
 export function EncounterMapRenderer(props: EncounterMapRendererProps) {
   const doors = props.mapData?.doors;
@@ -334,8 +364,12 @@ export function EncounterMapRenderer(props: EncounterMapRendererProps) {
     () => rotationFaultLines(knownRotationDecks(props.mapData, props.deckStack)),
     [props.mapData, props.deckStack],
   );
+  const nonFiniteLines = useMemo(
+    () => wireNonFiniteLines(heldNonFiniteDecks(props.mapData, props.deckStack)),
+    [props.mapData, props.deckStack],
+  );
 
-  if (issues.length === 0 && !doorMarked && rotationLines.length === 0 && !rotationMarked) {
+  if (issues.length === 0 && !doorMarked && rotationLines.length === 0 && !rotationMarked && nonFiniteLines.length === 0) {
     return <EncounterMapRendererInner {...props} />;
   }
 
@@ -345,6 +379,7 @@ export function EncounterMapRenderer(props: EncounterMapRendererProps) {
         doorFlag: doorMarked,
         rotationLines,
         rotationFlag: rotationMarked,
+        nonFiniteLines,
       })
     : undefined;
   return <DeckplanFaultScreen details={details} />;
