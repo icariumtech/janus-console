@@ -9,9 +9,15 @@ import json
 import math
 from datetime import datetime
 
-from django.test import SimpleTestCase
+from unittest.mock import patch
+
+from django.http import JsonResponse
+from django.test import Client, SimpleTestCase
+from django.urls import reverse
 
 from core.sse_broadcaster import MessageAnnouncer
+from core.tests.test_gm_data_files import DataDirMixin
+from core.views.helpers import WireJsonResponse
 from core.wire_json import dumps_wire, has_non_finite, wire_non_finite
 
 NON_FINITE = (('nan', math.nan, 'NaN'), ('inf', math.inf, 'Infinity'), ('-inf', -math.inf, '-Infinity'))
@@ -193,3 +199,83 @@ class SseBoundaryTests(SimpleTestCase):
             with self.subTest(label):
                 self.announcer.announce_generic('custom', {'made_up': {'deep': [value]}})
                 self._check(value, wire)
+
+
+class WireJsonResponseTests(SimpleTestCase):
+    """`WireJsonResponse` is a `JsonResponse` whose body always strict-parses."""
+
+    def test_a_non_finite_payload_strict_parses_and_keeps_status_and_content_type(self):
+        for label, value, wire in NON_FINITE:
+            with self.subTest(label):
+                response = WireJsonResponse({'made_up': [value]}, status=201)
+                self.assertEqual(response.status_code, 201)
+                self.assertEqual(response['Content-Type'], 'application/json')
+                self.assertEqual(strict_loads(response.content.decode()), {'made_up': [wire]})
+
+    def test_safe_false_accepts_a_list(self):
+        response = WireJsonResponse([math.nan, 1], safe=False)
+        self.assertEqual(strict_loads(response.content.decode()), ['NaN', 1])
+
+    def test_safe_true_still_refuses_a_list(self):
+        with self.assertRaises(TypeError):
+            WireJsonResponse([1])
+
+    def test_a_clean_payload_is_byte_identical_to_json_response(self):
+        data = {'a': [1, 2.5, None], 'when': datetime(2026, 1, 2, 3, 4, 5), 'é': 'x'}
+        self.assertEqual(WireJsonResponse(data).content, JsonResponse(data).content)
+
+    def test_caller_dump_params_win(self):
+        response = WireJsonResponse({'b': 1, 'a': 2}, json_dumps_params={'sort_keys': True})
+        self.assertEqual(response.content.decode(), '{"a": 2, "b": 1}')
+
+    def test_a_true_cycle_still_raises_value_error(self):
+        loop = []
+        loop.append(loop)
+        with self.assertRaises(ValueError):
+            WireJsonResponse(loop, safe=False)
+
+
+class ActiveViewBoundaryTests(SimpleTestCase):
+    """The active-view GET and the stream's first event sanitise a field no site knows about."""
+
+    PAYLOAD = {'view_type': 'STANDBY', 'made_up': {'deep': [math.nan, math.inf]}}
+
+    def test_get_active_view_strict_parses(self):
+        with patch('core.views.active_view.build_active_view_payload', return_value=self.PAYLOAD), \
+                patch('core.views.active_view.get_state', return_value={}):
+            response = Client().get(reverse('active_view_api'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(strict_loads(response.content.decode())['made_up'], {'deep': ['NaN', 'Infinity']})
+
+    def test_the_stream_initial_event_strict_parses(self):
+        with patch('core.views.active_view.build_active_view_payload', return_value=self.PAYLOAD), \
+                patch('core.views.active_view.get_state', return_value={}):
+            response = Client().get(reverse('active_view_stream'))
+            chunk = next(iter(response.streaming_content))
+            response.close()
+        text = chunk.decode() if isinstance(chunk, bytes) else chunk
+        self.assertEqual(strict_loads(sse_body(text))['made_up'], {'deep': ['NaN', 'Infinity']})
+
+
+class GenericFieldReadTests(DataDirMixin, SimpleTestCase):
+    """`GET /api/gm/data/<path>?field=` sanitises authored `.nan` and `.inf`."""
+
+    def _read(self, text, field):
+        self.put_file('campaign/x.yaml', text)
+        response = self.client.get('/api/gm/data/campaign/x.yaml', {'field': field})
+        self.assertEqual(response.status_code, 200)
+        return strict_loads(response.content.decode())
+
+    def test_a_non_finite_scalar_is_spelled(self):
+        self.assertEqual(self._read('size: .nan\n', 'size'), {'value': 'NaN'})
+        self.assertEqual(self._read('size: .inf\n', 'size'), {'value': 'Infinity'})
+        self.assertEqual(self._read('size: -.inf\n', 'size'), {'value': '-Infinity'})
+
+    def test_a_nested_mapping_is_spelled(self):
+        self.assertEqual(
+            self._read('box:\n  w: .inf\n  h: 4\n  pts: [1, .nan]\n', 'box'),
+            {'value': {'w': 'Infinity', 'h': 4, 'pts': [1, 'NaN']}},
+        )
+
+    def test_a_finite_value_is_unchanged(self):
+        self.assertEqual(self._read('size: 12.5\n', 'size'), {'value': 12.5})

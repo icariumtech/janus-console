@@ -38,3 +38,7 @@ def post_json(view_func):
             return JsonResponse({'error': 'Invalid JSON'}, status=400)
         return view_func(request, data, *args, **kwargs)
     return wrapper
+
+
+class WireJsonResponse(JsonResponse):
+    """RED stub: replaced by the sanitising implementation in the GREEN commit."""

@@ -20,6 +20,7 @@ from django.urls import reverse
 
 from core.data_loader import DataLoader, set_loader
 from core.payload_builder import PayloadBuilder
+from core.wire_json import wire_non_finite
 from core.sse_broadcaster import MessageAnnouncer
 from core.tests.test_payload_builder import GHOST_DECK_KEYS, FakeLoader
 from core.deck_rotation import (
@@ -664,6 +665,179 @@ class NonFiniteDeckFieldWireTests(TestCase):
                 current = _strict_loads(body)['location_data']['map']['current_deck']
                 self.assertEqual(current['unit_size'], wire)
                 self.assertNotIn('rotation_structure_fault', current)
+
+
+
+def _geo_deck(deck_id, level, default=False, **extra):
+    """A deck with a rect room, a polygon room (with a hole) and a circle room, to carry non-finite numbers."""
+    deck = _rot_deck(deck_id, level, default=default)
+    deck['rooms'] = [
+        {'id': f'{deck_id}_a', 'name': 'A', 'rects': [{'x': 0, 'y': 0, 'w': 4, 'h': 4}]},
+        {'id': f'{deck_id}_poly', 'name': 'P', 'polygon': [[10, 0], [14, 0], [14, 4]],
+         'holes': [[[11, 1], [12, 1], [12, 2]]]},
+        {'id': f'{deck_id}_round', 'name': 'R', 'circle': {'cx': 20, 'cy': 2, 'r': 3}},
+    ]
+    deck.update(extra)
+    return deck
+
+
+def _set_rect(deck, key, value):
+    deck['rooms'][0]['rects'][0][key] = value
+
+
+def _set_poly_point(deck, value):
+    deck['rooms'][1]['polygon'][0][0] = value
+
+
+def _set_circle_r(deck, value):
+    deck['rooms'][2]['circle']['r'] = value
+
+
+def _set_key(key):
+    def setter(deck, value):
+        deck[key] = value
+    return setter
+
+
+# (label, mutation on an authored deck, getter on the wired deck)
+DECK_FIELD_CASES = (
+    ('unit_size', _set_key('unit_size'), lambda d: d['unit_size']),
+    ('level', _set_key('level'), lambda d: d['level']),
+    ('rect x', lambda d, v: _set_rect(d, 'x', v), lambda d: d['rooms'][0]['rects'][0]['x']),
+    ('rect w', lambda d, v: _set_rect(d, 'w', v), lambda d: d['rooms'][0]['rects'][0]['w']),
+    ('polygon point', _set_poly_point, lambda d: d['rooms'][1]['polygon'][0][0]),
+    ('circle r', _set_circle_r, lambda d: d['rooms'][2]['circle']['r']),
+)
+
+
+class NonFiniteDeckFieldSiteTests(TestCase):
+    """Quick 261204-cq4: each raw site is safe by itself (no SSE or response backstop in these checks)."""
+
+    SLUG = 'fixture'
+
+    def setUp(self):
+        reset_rotation_warnings()
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.real = DataLoader(self.tmp)
+        self.loader = _RealLoaderFake(Path(self.tmp), self.real)
+        self.loader._locations[self.SLUG] = {'type': 'ship', 'name': 'fixture', 'directory': self.tmp}
+        self.addCleanup(set_loader, None)
+        set_loader(self.loader)
+
+    def _encounter(self, deck_id):
+        payload = PayloadBuilder(self.loader).build({
+            'view_type': 'ENCOUNTER', 'location_slug': self.SLUG, 'encounter_deck_id': deck_id,
+            'encounter_room_visibility': {},
+        })
+        json.dumps(payload, allow_nan=False)  # NO backstop: the site itself must be strict-safe
+        return payload
+
+    def test_the_encounter_current_deck_spells_every_field(self):
+        for field, mutate, get in DECK_FIELD_CASES:
+            for label, value, wire in NON_FINITE:
+                with self.subTest(f'{field} {label}'):
+                    deck = _geo_deck('only', 1, default=True)
+                    mutate(deck, value)
+                    _write_deckplan(self.tmp, [deck])
+                    payload = self._encounter('only')
+                    self.assertEqual(get(payload['location_data']['map']['current_deck']), wire)
+
+    def test_the_encounter_manifest_level_is_spelled(self):
+        for label, value, wire in NON_FINITE:
+            with self.subTest(label):
+                _write_deckplan(self.tmp, [_geo_deck('only', value, default=True)])
+                payload = self._encounter('only')
+                self.assertEqual(payload['location_data']['map']['manifest']['decks'][0]['level'], wire)
+
+    def test_adjacent_ghost_decks_spell_every_field_and_stay_on_the_allowlist(self):
+        for field, mutate, get in DECK_FIELD_CASES:
+            for label, value, wire in NON_FINITE:
+                with self.subTest(f'{field} {label}'):
+                    mid = _geo_deck('mid', 2)
+                    mutate(mid, value)
+                    _write_deckplan(self.tmp, [_geo_deck('low', 1, default=True), mid, _geo_deck('high', 3)])
+                    payload = self._encounter('low')
+                    ghosts = {g['id']: g for g in payload['location_data']['map']['adjacent_decks']}
+                    self.assertEqual(get(ghosts['mid']), wire)
+                    for ghost in ghosts.values():
+                        self.assertTrue(set(ghost) <= GHOST_DECK_KEYS, set(ghost) - GHOST_DECK_KEYS)
+
+    def test_the_ship_fields_spell_unit_size_and_level_on_a_standby_view(self):
+        for field in ('unit_size', 'level'):
+            for label, value, wire in NON_FINITE:
+                with self.subTest(f'{field} {label}'):
+                    ship_dir = Path(self.tmp) / 'campaign' / 'ship'
+                    ship_dir.mkdir(parents=True, exist_ok=True)
+                    main = _geo_deck('main', 1, default=True)
+                    main[field] = value
+                    _write_deckplan(ship_dir, [main, _geo_deck('aft', 2)])
+                    payload = PayloadBuilder(self.loader).build({'view_type': 'STANDBY'})
+                    json.dumps(payload, allow_nan=False)
+                    self.assertEqual(payload['ship_deck_data']['current_deck'][field], wire)
+                    self.assertEqual(payload['ship_deck_all_decks']['main'][field], wire)
+                    if field == 'level':
+                        levels = {d['id']: d['level'] for d in payload['ship_deck_data']['manifest']['decks']}
+                        self.assertEqual(levels['main'], wire)
+
+    def test_a_clean_deckplan_keeps_values_and_types_and_the_authored_dict_is_never_mutated(self):
+        clean = _geo_deck('only', 1, default=True, unit_size=40)
+        clean['rooms'][2]['circle']['r'] = 12.5
+        _write_deckplan(self.tmp, [clean])
+        payload = self._encounter('only')
+        current = payload['location_data']['map']['current_deck']
+        self.assertEqual(current['unit_size'], 40)
+        self.assertIs(type(current['unit_size']), int)
+        self.assertEqual(current['rooms'][2]['circle']['r'], 12.5)
+        self.assertIs(type(current['rooms'][2]['circle']['r']), float)
+        self.assertIs(wire_non_finite(payload), payload)
+        # A dirty deck handed through a shared loader dict: the build never repairs the authored value.
+        dirty = _geo_deck('only', 1, default=True, unit_size=math.nan)
+        shared = {'name': 'x', 'total_decks': 1, 'hull': None, 'decks': [dirty]}
+        loader = FakeLoader(
+            data_dir=Path(self.tmp), deckplans={self.tmp: shared},
+            locations={self.SLUG: {'type': 'ship', 'name': 'x', 'directory': self.tmp}},
+        )
+        built = PayloadBuilder(loader).build({
+            'view_type': 'ENCOUNTER', 'location_slug': self.SLUG, 'encounter_deck_id': 'only',
+            'encounter_room_visibility': {},
+        })
+        self.assertEqual(built['location_data']['map']['current_deck']['unit_size'], 'NaN')
+        self.assertTrue(math.isnan(shared['decks'][0]['unit_size']))
+
+    def test_the_all_decks_listing_strict_parses_unit_size_level_and_rooms(self):
+        url = reverse('encounter_all_decks', args=[self.SLUG])
+        for field, mutate, get in DECK_FIELD_CASES:
+            for label, value, wire in NON_FINITE:
+                with self.subTest(f'{field} {label}'):
+                    mid = _geo_deck('mid', 2)
+                    mutate(mid, value)
+                    _write_deckplan(self.tmp, [_geo_deck('low', 1, default=True), mid, _geo_deck('high', 3)])
+                    response = Client().get(url)
+                    self.assertEqual(response.status_code, 200)
+                    data = _strict_loads(response.content.decode())
+                    by_id = {d['id']: d for d in data['decks']}
+                    self.assertEqual(get(by_id['mid']), wire)
+
+    def test_the_map_data_endpoint_strict_parses_unit_size_level_and_rooms(self):
+        url = reverse('encounter_map_data', args=[self.SLUG])
+        for field, mutate, get in DECK_FIELD_CASES:
+            for label, value, wire in NON_FINITE:
+                with self.subTest(f'{field} {label}'):
+                    mid = _geo_deck('mid', 2)
+                    mutate(mid, value)
+                    _write_deckplan(self.tmp, [_geo_deck('low', 1, default=True), mid, _geo_deck('high', 3)])
+                    response = Client().get(url, {'deck_id': 'mid'})
+                    self.assertEqual(response.status_code, 200)
+                    data = _strict_loads(response.content.decode())
+                    self.assertEqual(get(data['current_deck']), wire)
+                    self.assertTrue(data['manifest']['decks'])
+
+    def test_clean_listings_are_unchanged(self):
+        _write_deckplan(self.tmp, [_geo_deck('low', 1, default=True, unit_size=40), _geo_deck('high', 2)])
+        listing = _strict_loads(Client().get(reverse('encounter_all_decks', args=[self.SLUG])).content.decode())
+        self.assertEqual([d['unit_size'] for d in listing['decks']], [40, 40])
+        self.assertEqual([d['level'] for d in listing['decks']], [1, 2])
 
 
 # --- Task 3: the schema doc states the rotation rule and a pin guards it (D-01..D-03, D-12, D-13, D-19) ---
