@@ -85,6 +85,8 @@ async function mount(props: Partial<View>): Promise<HTMLDivElement> {
 const surface = (c: HTMLElement) => c.querySelectorAll('[data-testid="ship3d"]');
 const flat = (c: HTMLElement) => c.querySelector('[data-testid="map-2d"]');
 const GLB = '/models/base_alpha.glb';
+const ROOM_IDS = ['command_center', 'main_corridor', 'mining_control', 'equipment_bay', 'med_station'];
+const HIDDEN = Object.fromEntries(ROOM_IDS.map((id) => [id, false]));
 const withGlb = (d: Json) => {
   d.model_url = GLB;
 };
@@ -161,6 +163,55 @@ describe('player EncounterView 3D surface', () => {
     expect(surface(view)).toHaveLength(0);
     expect(flat(view)).not.toBeNull();
     expect(view.querySelector('canvas')).toBeNull();
+  });
+
+  it('keeps a glb map on the 3D surface when there is no usable centre (a glb map needs no centre)', async () => {
+    const view = await mount({
+      dev3d: true,
+      locationData: payload((d) => {
+        withGlb(d);
+        d.model_settings.grid_center = null;
+      }),
+    });
+    const found = surface(view);
+    expect(found).toHaveLength(1);
+    expect(found[0].getAttribute('data-url')).toBe(GLB);
+  });
+
+  it('leaves a stamped rotation fault with no usable centre to the 2D map, which owns the refusal', async () => {
+    const view = await mount({
+      dev3d: true,
+      locationData: payload((d) => {
+        d.model_settings.grid_center = null;
+        d.map.current_deck.rotation_structure_fault = true;
+      }),
+    });
+    expect(surface(view)).toHaveLength(0);
+    expect(flat(view)).not.toBeNull();
+  });
+
+  it('keeps the 2D map when nothing revealed and no hull: every room hidden, no glb', async () => {
+    const view = await mount({ dev3d: true, roomVisibility: HIDDEN });
+    expect(surface(view)).toHaveLength(0);
+    expect(flat(view)).not.toBeNull();
+  });
+
+  it('keeps the 3D surface when nothing revealed but the map has a hull shell (GEN-04)', async () => {
+    const view = await mount({
+      dev3d: true,
+      roomVisibility: HIDDEN,
+      locationData: payload((d) => {
+        d.map.manifest.hull = { polygon: [[-1, -1], [20, -1], [20, 12], [-1, 12]] };
+      }),
+    });
+    expect(surface(view)).toHaveLength(1);
+    expect(flat(view)).toBeNull();
+  });
+
+  it('flips to the 3D surface once one room is revealed after nothing revealed', async () => {
+    const view = await mount({ dev3d: true, roomVisibility: { ...HIDDEN, med_station: true } });
+    expect(surface(view)).toHaveLength(1);
+    expect(flat(view)).toBeNull();
   });
 
   it('builds the ship from the payload only: current deck plus revealed adjacent decks, shells from deck_hulls', async () => {

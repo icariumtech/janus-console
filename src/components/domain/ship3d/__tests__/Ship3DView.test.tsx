@@ -232,3 +232,34 @@ describe('Ship3DView: routing', () => {
     expect(byId(view, 'generated-ship')?.getAttribute('data-key')).toBe(expected);
   });
 });
+
+describe('Ship3DView: no usable centre', () => {
+  const noCentre = (d: Json) => {
+    d.model_settings.grid_center = null;
+  };
+
+  it('shows DECKPLAN DATA CORRUPT for a stamped rotation fault with no usable centre and a glb url (the fault gate runs first)', async () => {
+    const view = await mount({
+      modelUrl: '/models/base_alpha.glb',
+      input: playerInput((d) => {
+        noCentre(d);
+        d.map.current_deck.rotation_structure_fault = true;
+      }),
+    });
+    expect(byId(view, 'deckplan-fault')).not.toBeNull();
+    expect(view.textContent).toContain('DECKPLAN DATA CORRUPT');
+    expectNothingMounted(view);
+  });
+
+  it('keeps the glb hologram with no usable centre and no fault (a glb map needs no centre)', async () => {
+    const view = await mount({ modelUrl: '/models/base_alpha.glb', input: playerInput(noCentre) });
+    expect(byId(view, 'glb-hologram')?.getAttribute('data-url')).toBe('/models/base_alpha.glb');
+    expect(byId(view, 'deckplan-fault')).toBeNull();
+  });
+
+  it('mounts nothing with no usable centre, no fault and no glb (the documented safety net)', async () => {
+    const view = await mount({ input: playerInput(noCentre) });
+    expectNothingMounted(view);
+    expect(byId(view, 'deckplan-fault')).toBeNull();
+  });
+});

@@ -71,7 +71,11 @@ function deck(id: string, level: number, withRooms = true) {
   };
 }
 
-function listing(slug: string, decks = [deck(`${slug}-d1`, 1), deck(`${slug}-d2`, 2)]) {
+function listing(
+  slug: string,
+  decks = [deck(`${slug}-d1`, 1), deck(`${slug}-d2`, 2)],
+  modelSettings: Record<string, unknown> | null = { grid_center: [1, 1], accents: { [`${slug}-d1-r1`]: 'MEDICAL' } },
+) {
   return {
     is_multi_deck: decks.length > 1,
     manifest: {
@@ -81,7 +85,7 @@ function listing(slug: string, decks = [deck(`${slug}-d1`, 1), deck(`${slug}-d2`
     },
     decks,
     room_visibility: { [`${slug}-d1-r1`]: true },
-    model_settings: { grid_center: [1, 1], accents: { [`${slug}-d1-r1`]: 'MEDICAL' } },
+    ...(modelSettings ? { model_settings: modelSettings } : {}),
   };
 }
 
@@ -225,6 +229,38 @@ describe('GM EncounterView with the developer switch', () => {
     await render(activeView('cronus', { dev_3d: true }));
     expect(surface()).toHaveLength(0);
     expect(flat()).not.toBeNull();
+  });
+
+  it('keeps the 2D map for a deck with rooms but no usable centre (grid_center null, no glb)', async () => {
+    h.decks.current = async (slug) => listing(slug, undefined, { grid_center: null, accents: {} });
+    await render(activeView('cronus', { dev_3d: true }));
+    expect(surface()).toHaveLength(0);
+    expect(flat()).not.toBeNull();
+  });
+
+  it('keeps the 2D map for a deck with rooms and no usable centre when model_settings is absent', async () => {
+    h.decks.current = async (slug) => listing(slug, undefined, null);
+    await render(activeView('cronus', { dev_3d: true }));
+    expect(surface()).toHaveLength(0);
+    expect(flat()).not.toBeNull();
+  });
+
+  it('keeps the glb surface when there is no usable centre (a glb map needs no centre)', async () => {
+    h.decks.current = async (slug) => listing(slug, undefined, { grid_center: null, accents: {} });
+    await render(activeView('cronus', { dev_3d: true, location_data: { name: NAME, model_url: '/models/cronus.glb' } }));
+    expect(surface()).toHaveLength(1);
+    expect(surface()[0].getAttribute('data-url')).toBe('/models/cronus.glb');
+  });
+
+  it('keeps the 3D surface with every room hidden (the GM keeps hidden rooms, D-09)', async () => {
+    await render(
+      activeView('cronus', {
+        dev_3d: true,
+        encounter_room_visibility: { 'cronus-d1-r1': false, 'cronus-d2-r1': false },
+      }),
+    );
+    expect(surface()).toHaveLength(1);
+    expect(flat()).toBeNull();
   });
 
   it('never draws one location ship for another while the new bundle loads', async () => {
