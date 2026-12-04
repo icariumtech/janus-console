@@ -202,6 +202,30 @@ describe('accents', () => {
   });
 });
 
+describe('the model key and accents', () => {
+  const withAccents = (accents: Record<string, string>, extra: Partial<SceneInput> = {}) =>
+    ship({ settings: { gridCenter: [6, 2], deckSpacing: undefined, accents }, ...extra });
+
+  it('changes when only the accent of a room changes (the accent is baked into the part colour)', () => {
+    const none = buildSceneModel(withAccents({}), GM).key;
+    const amber = buildSceneModel(withAccents({ galley: 'amber' }), GM).key;
+    const hazard = buildSceneModel(withAccents({ galley: 'hazard' }), GM).key;
+    expect(new Set([none, amber, hazard]).size).toBe(3);
+  });
+
+  it('never moves a player key for the accent of a room the player cannot see (T-38-39)', () => {
+    const hidden = { galley: false };
+    const plain = buildSceneModel(withAccents({}, { roomVisibility: hidden }), PLAYER).key;
+    const accented = buildSceneModel(withAccents({ galley: 'hazard' }, { roomVisibility: hidden }), PLAYER).key;
+    expect(accented).toBe(plain);
+  });
+
+  it('is unchanged by an accent for an id that is no room of the ship', () => {
+    const none = buildSceneModel(withAccents({}), GM).key;
+    expect(buildSceneModel(withAccents({ nowhere: 'amber' }), GM).key).toBe(none);
+  });
+});
+
 describe('fault gate', () => {
   it.each([
     ['a stamped rotation flag', { faultFlags: { rotation: true, door: false } }, { rotation: true, door: false }],

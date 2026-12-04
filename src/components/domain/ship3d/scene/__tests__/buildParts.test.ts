@@ -251,6 +251,22 @@ describe('applyNodeStyles', () => {
   });
 });
 
+describe('accents and rebuilds', () => {
+  it('an accents-only change builds parts with the new accent colour', () => {
+    const withAccent = (accents: Record<string, string>) => {
+      const input = ship();
+      input.settings = { gridCenter: [6, 2], deckSpacing: undefined, accents };
+      return buildParts(buildSceneModel(input, GM));
+    };
+    const plain = partOf(withAccent({}), 'bridge');
+    const hazard = partOf(withAccent({ bridge: 'hazard' }), 'bridge');
+    expect(hazard.extras.accent).not.toBe(plain.extras.accent);
+    expect(hazard.surfaces[0].material.uniforms.uColor.value.getHexString()).not.toBe(
+      plain.surfaces[0].material.uniforms.uColor.value.getHexString(),
+    );
+  });
+});
+
 describe('disposeParts', () => {
   it('disposes every geometry and material exactly once', () => {
     const parts = buildParts(buildSceneModel(ship(), GM));
