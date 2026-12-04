@@ -107,3 +107,11 @@ def log_rotation_issue(source, version, kind, summary) -> None:
 def reset_rotation_warnings() -> None:
     """Forget every logged fault (tests)."""
     _WARNED.clear()
+
+
+def wire_rotation(value):
+    return value
+
+
+def with_wire_rotation(deck):
+    return deck

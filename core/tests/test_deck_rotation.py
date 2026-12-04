@@ -28,6 +28,8 @@ from core.deck_rotation import (
     reset_rotation_warnings,
     rotation_fault_kind,
     rotation_summary,
+    wire_rotation,
+    with_wire_rotation,
 )
 
 VECTOR_FILE = Path(__file__).resolve().parent / 'fixtures' / 'deck_rotation_vectors.json'
@@ -141,6 +143,108 @@ class RotationRuleTests(SimpleTestCase):
                 decks = [deck for deck in case['decks'] if isinstance(deck, dict)]
                 body = [f"{deck.get('id', '')}: rotation {_line_value(deck.get('rotation'))}" for deck in decks]
                 self.assertEqual(case['lines'], [heading, *body, closing])
+
+
+# --- Gap 2 (WR-02): a non-finite rotation travels as a string, never as a bare NaN or Infinity token ---
+
+def _reject_constant(token):
+    """json.loads parse_constant callback: a bare NaN, Infinity or -Infinity is what a browser JSON.parse refuses."""
+    raise ValueError(f'bare {token} token in JSON body')
+
+
+def _strict_loads(text):
+    """Parse like a browser: raise ValueError on a bare NaN, Infinity or -Infinity constant."""
+    return json.loads(text, parse_constant=_reject_constant)
+
+
+NON_FINITE = (('nan', math.nan, 'NaN'), ('inf', math.inf, 'Infinity'), ('-inf', -math.inf, '-Infinity'))
+
+
+class WireRotationHelperTests(SimpleTestCase):
+    """`wire_rotation` and `with_wire_rotation`: the JSON-safe wire form of a deck rotation."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.vectors = json.loads(VECTOR_FILE.read_text(encoding='utf-8'))
+
+    def test_the_guards_cannot_pass_vacuously(self):
+        with self.assertRaises(ValueError):
+            _strict_loads('{"rotation": NaN}')
+        with self.assertRaises(ValueError):
+            json.dumps({'rotation': math.nan}, allow_nan=False)
+
+    def test_a_non_finite_float_becomes_its_javascript_spelling(self):
+        for label, value, wire in NON_FINITE:
+            with self.subTest(label):
+                self.assertEqual(wire_rotation(value), wire)
+
+    def test_every_other_scalar_comes_back_as_the_same_object(self):
+        for value in (0, 90, 90.0, 45, -90, True, None, 'x', 'NaN'):
+            with self.subTest(repr(value)):
+                self.assertIs(wire_rotation(value), value)
+
+    def test_containers_swap_each_non_finite_float_and_keep_the_rest(self):
+        self.assertEqual(wire_rotation([math.nan, 90]), ['NaN', 90])
+        self.assertEqual(wire_rotation((math.inf,)), ['Infinity'])
+        self.assertEqual(wire_rotation({'a': -math.inf}), {'a': '-Infinity'})
+        self.assertEqual(wire_rotation([[1, [math.nan]], {'k': [math.inf]}]), [[1, ['NaN']], {'k': ['Infinity']}])
+
+    def test_a_clean_container_comes_back_as_the_same_object(self):
+        clean = [0, [90], {'a': 1}]
+        self.assertIs(wire_rotation(clean), clean)
+
+    def test_the_argument_is_never_mutated(self):
+        value = [math.nan, 90]
+        wire_rotation(value)
+        self.assertTrue(math.isnan(value[0]))
+        mapping = {'a': math.inf}
+        wire_rotation(mapping)
+        self.assertEqual(mapping, {'a': math.inf})
+
+    def test_a_self_referencing_list_does_not_raise(self):
+        loop = [1]
+        loop.append(loop)
+        wire_rotation(loop)
+        loop_nan = [math.nan]
+        loop_nan.append(loop_nan)
+        wire_rotation(loop_nan)
+
+    def test_with_wire_rotation_returns_the_same_object_when_nothing_is_non_finite(self):
+        for deck in ({'id': 'a', 'rotation': 90}, {'id': 'a'}, {'id': 'a', 'rotation': None}, {'id': 'a', 'rotation': 'x'}):
+            with self.subTest(repr(deck)):
+                self.assertIs(with_wire_rotation(deck), deck)
+        for other in (None, 'x', 3, ['a']):
+            with self.subTest(repr(other)):
+                self.assertIs(with_wire_rotation(other), other)
+
+    def test_with_wire_rotation_copies_a_deck_and_changes_only_the_rotation(self):
+        for label, value, wire in NON_FINITE:
+            with self.subTest(label):
+                deck = {'id': 'a', 'name': 'A', 'rotation': value, 'rooms': [{'id': 'r'}]}
+                result = with_wire_rotation(deck)
+                self.assertIsNot(result, deck)
+                self.assertEqual(result, {**deck, 'rotation': wire})
+                self.assertIs(deck['rotation'], value)
+
+    def test_the_wire_form_round_trips_to_invalid_and_dumps_strictly(self):
+        for label, value, _wire in NON_FINITE:
+            with self.subTest(label):
+                wired = wire_rotation(value)
+                self.assertEqual(rotation_fault_kind([{'id': 'a', 'rotation': wired}]), 'invalid')
+                self.assertEqual(json.dumps(wired, allow_nan=False), json.dumps(wired))
+
+    def test_each_wire_vector_matches_the_helper(self):
+        by_name = {case['name']: case for case in self.vectors['cases']}
+        for name, value in (
+            ('invalid-wire-nan', math.nan), ('invalid-wire-infinity', math.inf),
+            ('invalid-wire-negative-infinity', -math.inf),
+        ):
+            with self.subTest(name):
+                case = by_name[name]
+                self.assertEqual(case['decks'][0]['rotation'], wire_rotation(value))
+                self.assertEqual(case['kind'], 'invalid')
+                self.assertIs(case['fault'], True)
 
 
 class RotationLogTests(SimpleTestCase):
@@ -398,6 +502,42 @@ class RotationFlagPayloadTests(TestCase):
         data = response.json()
         self.assertEqual(data['current_deck_id'], 'high')
         self.assertIs(data['current_deck']['rotation_structure_fault'], True)
+
+
+class NonFiniteRotationWireTests(TestCase):
+    """A deck authored with `.nan`, `.inf` or `-.inf` reaches every response as a string, never a bare token."""
+
+    SLUG = 'fixture'
+
+    def setUp(self):
+        reset_rotation_warnings()
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.real = DataLoader(self.tmp)
+        self.loader = _RealLoaderFake(Path(self.tmp), self.real)
+        self.loader._locations[self.SLUG] = {'type': 'ship', 'name': 'fixture', 'directory': self.tmp}
+        self.addCleanup(set_loader, None)
+        set_loader(self.loader)
+
+    def _strict_payload(self, state):
+        """Build the payload, then prove it survives the SSE dump and a browser-strict parse."""
+        payload = PayloadBuilder(self.loader).build(state)
+        text = json.dumps(payload, default=str)
+        return _strict_loads(text)
+
+    def test_the_encounter_payload_strict_parses_and_keeps_the_fault_flag(self):
+        for label, value, wire in NON_FINITE:
+            with self.subTest(label):
+                reset_rotation_warnings()
+                _write_deckplan(self.tmp, [_rot_deck('only', 1, value, default=True)])
+                with self.assertLogs('core.deck_rotation', level='WARNING'):
+                    payload = self._strict_payload({
+                        'view_type': 'ENCOUNTER', 'location_slug': self.SLUG, 'encounter_deck_id': 'only',
+                        'encounter_room_visibility': {},
+                    })
+                current = payload['location_data']['map']['current_deck']
+                self.assertEqual(current['rotation'], wire)
+                self.assertIs(current['rotation_structure_fault'], True)
 
 
 # --- Task 3: the schema doc states the rotation rule and a pin guards it (D-01..D-03, D-12, D-13, D-19) ---

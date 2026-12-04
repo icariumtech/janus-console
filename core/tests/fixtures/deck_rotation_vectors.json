@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Golden deck-rotation vectors for core/deck_rotation.py (Phase 38 D-01, D-02, D-12, D-18). The TypeScript mirror (plan 38-05) reads this same file. 'fault' and 'kind' are the rule result: kind is none, mixed or invalid, and invalid wins over mixed. 'lines' are the approved GM detail lines (D-18), present only on faulty cases: a heading, one '<deck id>: rotation <N>' line per deck in file order, and a closing line. N is 0 when a deck has no rotation (or a null one); a string is written verbatim and any other value as compact JSON (45, 90.5, true, [90]). A deck with no id writes an empty id. NaN and infinity cannot be written in JSON, so the Python tests cover them directly.",
+  "note": "Golden deck-rotation vectors for core/deck_rotation.py (Phase 38 D-01, D-02, D-12, D-18). The TypeScript mirror (plan 38-05) reads this same file. 'fault' and 'kind' are the rule result: kind is none, mixed or invalid, and invalid wins over mixed. 'lines' are the approved GM detail lines (D-18), present only on faulty cases: a heading, one '<deck id>: rotation <N>' line per deck in file order, and a closing line. N is 0 when a deck has no rotation (or a null one); a string is written verbatim and any other value as compact JSON (45, 90.5, true, [90]). A deck with no id writes an empty id. NaN and infinity cannot be written as JSON numbers, so they are pinned here in their wire-string form: the server sends a non-finite rotation as the string NaN, Infinity or -Infinity (wire_rotation in core/deck_rotation.py), a string is never a valid rotation, and each invalid-wire case therefore reads as invalid with the string written verbatim.",
   "cases": [
     {"name": "empty-decks", "decks": [], "fault": false, "kind": "none"},
     {"name": "single-deck-omitted", "decks": [{"id": "main"}], "fault": false, "kind": "none"},
@@ -147,6 +147,36 @@
         "a: rotation 0",
         "b: rotation 45",
         "c: rotation 90",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-wire-nan",
+      "decks": [{"id": "a", "rotation": "NaN"}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "a: rotation NaN",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-wire-infinity",
+      "decks": [{"id": "a", "rotation": "Infinity"}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "a: rotation Infinity",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-wire-negative-infinity",
+      "decks": [{"id": "a", "rotation": "-Infinity"}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "a: rotation -Infinity",
         "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
       ]
     }
