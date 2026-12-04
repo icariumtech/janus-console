@@ -58,8 +58,15 @@ describe('normalizedRotation', () => {
   });
 
   it('rejects everything else', () => {
-    for (const v of [45, -90, 360, 90.5, '90', true, false, NaN, Infinity, -Infinity, [90], {}]) {
+    for (const v of [45, -90, 360, 90.5, '90', 'NaN', 'Infinity', '-Infinity', true, false, NaN, Infinity, -Infinity, [90], {}]) {
       expect(normalizedRotation(v)).toBeNull();
+    }
+  });
+
+  it('reads the wire strings of a non-finite rotation as invalid and writes them verbatim', () => {
+    for (const wire of ['NaN', 'Infinity', '-Infinity']) {
+      expect(rotationFaultKind([{ id: 'a', rotation: wire }])).toBe('invalid');
+      expect(rotationFaultLines([{ id: 'a', rotation: wire }])).toContain(`a: rotation ${wire}`);
     }
   });
 

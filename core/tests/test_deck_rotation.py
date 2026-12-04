@@ -679,6 +679,7 @@ def schema_doc_rotation_problems(text: str) -> list:
         (OFFSET_SENTENCE, 'that 3D ignores default_view.rotation_offset until Phase 47'),
         ('Phase 43', 'that the Blender scripts adopt the rule in Phase 43'),
         ('centre of the whole location', 'the centre the ship rotates about'),
+        ('wire_rotation', 'the JSON-safe wire form of a non-finite rotation'),
     ):
         if phrase not in section:
             problems.append(f'the Deck rotation rule subsection is missing: {why}')
@@ -720,6 +721,9 @@ class SchemaDocRotationTests(SimpleTestCase):
 
     def test_mutation_pitfall_p3_loses_the_one_rotation_wording_is_rejected(self):
         self._has_problem(self.doc.replace('rotates as one', 'rotates deck by deck'), 'rotates as one')
+
+    def test_mutation_wire_form_paragraph_loses_the_helper_name_is_rejected(self):
+        self._has_problem(self.doc.replace('wire_rotation', 'wire_helper'), 'wire form')
 
     def test_empty_text_is_rejected(self):
         self.assertTrue(schema_doc_rotation_problems(''))

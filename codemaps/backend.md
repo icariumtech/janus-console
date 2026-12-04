@@ -36,6 +36,8 @@ core/                       # Main (only) Django app
 │                           #   deck rotation (0/90/180/270, all decks equal); pinned with the
 │                           #   TS mirror by core/tests/fixtures/deck_rotation_vectors.json.
 │                           #   The loader stamps `rotation_structure_fault` on decks.
+│                           #   wire_rotation / with_wire_rotation (JSON-safe non-finite
+│                           #   rotations on every deck listing: "NaN", "Infinity", "-Infinity").
 ├── janus_controller.py     # JANUS orchestration (submit_query / gm_generate)
 ├── janus_ai.py             # Claude API wrapper; per-location instance cache
 ├── janus_session.py        # Conversations + pending-approval queue (LocMemCache, 4h TTL)

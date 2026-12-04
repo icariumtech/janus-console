@@ -137,6 +137,15 @@ own field, separate from `door_structure_fault`, and it names nothing: no deck i
 `SCHEMATIC UNAVAILABLE`). Players see only that fixed text. The GM sees the deck ids and their rotations,
 and the deckplan editor preview shows one warning row. Other deckplans and locations are unaffected.
 
+**Wire form.** YAML can author `.nan`, `.inf` and `-.inf`, which JSON cannot carry (a bare token makes the
+browser's `JSON.parse` throw and the whole active-view event is dropped). The server sends them as the
+strings `"NaN"`, `"Infinity"` and `"-Infinity"` (`wire_rotation` and `with_wire_rotation` in
+`core/deck_rotation.py`) on `current_deck`, `adjacent_decks`, the ship deck fields, the all-decks listing and
+the map-data endpoint. A string is never a valid rotation, so every client refuses the deckplan, and the GM
+line reads `<deck id>: rotation NaN`. `deck_hulls[].rotation` stays a finite number and
+`rotation_structure_fault` carries the fault there. A non-finite number in any other deck field is still not
+sanitised.
+
 No save is refused because of rotation: re-orienting a ship takes several writes and every step in between is mixed.
 
 The 3D ship rotates about the centre of the whole location's bounds (`model_settings.grid_center`), so
