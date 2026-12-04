@@ -12,15 +12,17 @@ in the comparison. `rotation_fault_kind` reports at most one fault for a deckpla
 
 Every function is pure, never mutates its input and never raises on malformed authored data.
 
-The wire form (`wire_rotation`, `with_wire_rotation`) is the one place a non-finite rotation is spelled:
-the string 'NaN', 'Infinity' or '-Infinity' on every payload and listing. A string is invalid by
-`normalized_rotation`, so the fault survives the trip; the loader never repairs the authored value (D-12, D-13).
+The wire form lives in `core/wire_json.py` (every non-finite number travels as the string 'NaN', 'Infinity'
+or '-Infinity'); `wire_rotation` and `with_wire_rotation` here are its rotation-facing entry points. A string
+is invalid by `normalized_rotation`, so the fault survives the trip; the loader never repairs the authored
+value (D-12, D-13).
 
 The golden file `core/tests/fixtures/deck_rotation_vectors.json` pins `rotation_fault_kind` for this
 module and for the TypeScript mirror (plan 38-05).
 """
 import logging
-import math
+
+from core.wire_json import has_non_finite, wire_non_finite
 
 logger = logging.getLogger(__name__)
 
@@ -114,50 +116,14 @@ def reset_rotation_warnings() -> None:
     _WARNED.clear()
 
 
-# --- Wire form (Phase 38 gap closure, WR-02) --------------------------------------------------------------
-
-# Deepest container level `_has_non_finite` and `wire_rotation` descend, so a self-referencing authored list
-# can never raise RecursionError.
-_WIRE_MAX_DEPTH = 8
-
-_WIRE_SPELLING = {'nan': 'NaN', 'inf': 'Infinity', '-inf': '-Infinity'}
-
-
-def _wire_spelling(value: float) -> str:
-    """The JavaScript spelling of a non-finite float."""
-    if math.isnan(value):
-        return _WIRE_SPELLING['nan']
-    return _WIRE_SPELLING['inf'] if value > 0 else _WIRE_SPELLING['-inf']
-
-
-def _has_non_finite(value, depth=0) -> bool:
-    """True for a non-finite float, or a list, tuple or dict holding one down to `_WIRE_MAX_DEPTH` levels."""
-    if isinstance(value, float):
-        return not math.isfinite(value)
-    if depth >= _WIRE_MAX_DEPTH:
-        return False
-    if isinstance(value, (list, tuple)):
-        return any(_has_non_finite(item, depth + 1) for item in value)
-    if isinstance(value, dict):
-        return any(_has_non_finite(item, depth + 1) for item in value.values())
-    return False
-
-
-def _wired(value, depth=0):
-    if isinstance(value, float):
-        return value if math.isfinite(value) else _wire_spelling(value)
-    if depth >= _WIRE_MAX_DEPTH:
-        return value
-    if isinstance(value, (list, tuple)):
-        return [_wired(item, depth + 1) for item in value]
-    if isinstance(value, dict):
-        return {key: _wired(item, depth + 1) for key, item in value.items()}
-    return value
+# --- Wire form (Phase 38 gap closure, WR-02; widened by quick task 261204-cq4) ---------------------------
+# The wire form itself lives in `core/wire_json.py` and covers every non-finite number, not only rotation.
+# These two names stay as the rotation-facing entry points: the 38-15 tests and the schema doc pin them.
 
 
 def wire_rotation(value):
     """
-    The JSON-safe wire form of an authored deck rotation.
+    The JSON-safe wire form of an authored deck rotation (a delegate to `wire_non_finite`).
 
     JSON cannot carry NaN or infinity (a browser `JSON.parse` throws on the bare token and `useSSE` drops
     the whole event), so each non-finite float travels as the string 'NaN', 'Infinity' or '-Infinity'.
@@ -166,9 +132,7 @@ def wire_rotation(value):
     the fault, so neither is used. Returns `value` itself when nothing in it is non-finite and never
     mutates its argument; the loader never repairs the authored value (D-12, D-13).
     """
-    if not _has_non_finite(value):
-        return value
-    return _wired(value)
+    return wire_non_finite(value)
 
 
 def with_wire_rotation(deck):
@@ -176,6 +140,6 @@ def with_wire_rotation(deck):
     `deck` with its `rotation` in wire form: the same object when there is nothing to change (or `deck`
     is not a dict), otherwise a copy that differs only in `rotation`. Never mutates a shared loader dict.
     """
-    if not isinstance(deck, dict) or not _has_non_finite(deck.get('rotation')):
+    if not isinstance(deck, dict) or not has_non_finite(deck.get('rotation')):
         return deck
-    return {**deck, 'rotation': wire_rotation(deck['rotation'])}
+    return {**deck, 'rotation': wire_non_finite(deck['rotation'])}
