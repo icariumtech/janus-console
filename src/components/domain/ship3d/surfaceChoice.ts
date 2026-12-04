@@ -5,7 +5,8 @@
  * (JANUS_DEV_3D, delivered as `dev_3d`) off, every map is the 2D map, a map with a model.glb included, so live
  * play never changes. With it on, a map that has a glb is drawn in 3D (the glb path needs no centre), and a deck
  * map is drawn in 3D only when it has at least one deck with a room, a usable ship centre and something to draw.
- * Otherwise the 2D map stays, so the pane is never blank (Gap 1 of 38-VERIFICATION, WR-01).
+ * Otherwise the 2D map stays, so the pane is never blank (Gap 1 of 38-VERIFICATION, WR-01). The probe that decides
+ * this fails closed too: malformed geometry that makes the model builder throw means "2D map stays" (WR-05).
  */
 import type { RoomVisibilityState } from '@/types/encounterMap';
 import { buildSceneModel } from './scene/buildSceneModel';
@@ -45,6 +46,9 @@ export function hasCentreOf(input: SceneInput | null | undefined): boolean {
  * True when the model `Ship3DView` would build for this viewer holds a node or a fault. It makes the same
  * `buildSceneModel` call `Ship3DView` makes, so the fog rules are not copied (a player model leaves out hidden
  * rooms, D-09). A fault counts: `Ship3DView` shows the fault screen for it, so the pane is not empty.
+ *
+ * A throw from the builder (authored geometry such as `polygon: [1, 2]`) is caught, logged once and answered
+ * `false`, so the 2D map stays instead of the whole encounter display unmounting (WR-05, T-38-40).
  */
 export function drawableOf(
   input: SceneInput | null | undefined,
@@ -52,6 +56,11 @@ export function drawableOf(
   roomVisibility?: RoomVisibilityState,
 ): boolean {
   if (!input) return false;
-  const model = buildSceneModel(roomVisibility ? { ...input, roomVisibility } : input, { kind: isGM ? 'gm' : 'player' });
-  return model.fault !== null || model.nodes.length > 0;
+  try {
+    const model = buildSceneModel(roomVisibility ? { ...input, roomVisibility } : input, { kind: isGM ? 'gm' : 'player' });
+    return model.fault !== null || model.nodes.length > 0;
+  } catch (error) {
+    console.error('ship3d: the scene model threw, so the 2D map stays', error);
+    return false;
+  }
 }

@@ -487,10 +487,12 @@ export function EncounterView({
         : null,
     [bundleIsCurrent, bundle],
   );
-  // The GM keeps hidden rooms, so this is false only for a centre-less or empty model (the memo builds the model once).
-  const gmDrawable = useMemo(() => drawableOf(gmInput, true), [gmInput]);
+  // Built only with the dev switch on, so live play with it off never runs scene-model code from this view (T-38-41).
+  // The GM keeps hidden rooms, so this is false only for a centre-less, empty or malformed model (built once).
+  const gmDev3d = activeView?.dev_3d === true;
+  const gmDrawable = useMemo(() => (gmDev3d ? drawableOf(gmInput, true) : false), [gmDev3d, gmInput]);
   const showShip3D = show3D({
-    dev3d: activeView?.dev_3d === true,
+    dev3d: gmDev3d,
     modelUrl,
     deckCount: deckCountOf(gmInput),
     hasCentre: hasCentreOf(gmInput),

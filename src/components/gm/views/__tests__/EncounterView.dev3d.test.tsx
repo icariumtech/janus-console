@@ -288,15 +288,17 @@ describe('GM EncounterView with the developer switch', () => {
 });
 
 describe('GM EncounterView scene model guard (WR-05)', () => {
-  // The second deck carries a room whose polygon is [1, 2], which makes the room geometry throw.
-  const malformed = (slug: string) => {
-    const bad = deck(`${slug}-d2`, 2);
-    (bad.rooms[0] as Record<string, unknown>).polygon = [1, 2];
-    return listing(slug, [deck(`${slug}-d1`, 1), bad]);
+  // `polygon: [1, 2]` makes the room geometry throw. The sample doors trip the door fault gate first, which would
+  // hide the throw, so the malformed listing carries none. The switch-on case puts the room on the first deck; the
+  // switch-off case puts it on the second, non-active deck.
+  const malformed = (slug: string, which: 1 | 2 = 1) => {
+    const decks = [deck(`${slug}-d1`, 1), deck(`${slug}-d2`, 2)].map((d) => ({ ...d, doors: [] }));
+    (decks[which - 1].rooms[0] as Record<string, unknown>).polygon = [1, 2];
+    return listing(slug, decks);
   };
 
   it('never builds the scene model with the switch off, so a malformed non-active deck cannot reach it', async () => {
-    h.decks.current = async (slug) => malformed(slug);
+    h.decks.current = async (slug) => malformed(slug, 2);
     await render(activeView('cronus', { dev_3d: false }));
     expect(flat()).not.toBeNull();
     expect(surface()).toHaveLength(0);
