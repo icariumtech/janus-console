@@ -18,6 +18,8 @@
  * - Room nodes carry geometry fields only, never a name or description, and the accent of that room only.
  *   The raw accents mapping is never stored.
  * - Rotation is never baked into vertices: `rotationDeg` is applied once at the ship root (D-01).
+ * - The optional third argument `{ quiet: true }` silences every warning and error on this path for a caller that
+ *   only probes the model (`drawableOf`, review IN-01); it never changes the model or its key.
  */
 import { isRevealed } from '@/components/domain/hologram/hologramStyle';
 import { normalizeDoorsLenient } from '@/components/domain/encounter/doors/doorNormalizer';
@@ -26,6 +28,7 @@ import { normalizedRotation } from './deckRotation';
 import { hullShellOutlines, hullShellRange } from './generate/hull';
 import { roomOutlines, type Outline } from './generate/shapes';
 import { sceneFault, type SceneFault } from './sceneFault';
+import { sceneLogFor, type SceneBuildOptions } from './sceneLog';
 import {
   JANUS_TYPES,
   deckFloorY,
@@ -36,7 +39,7 @@ import {
 import { geometryKey } from './geometryKey';
 import type { SceneInput, Viewer } from './sceneInput';
 
-export type { SceneFault };
+export type { SceneFault, SceneBuildOptions };
 
 /** The userData keys `styleFor`, `roomsOf` and `isRevealed` read, so glb and generated nodes share one style table. */
 export interface SceneNodeUserData {
@@ -195,11 +198,12 @@ function distinctLevels(input: SceneInput, decks: { level: unknown }[], hullDeck
  * Build the model for one viewer. Order of the checks: the structural-fault gate first (it needs no centre),
  * then a missing centre or no deck at all (zero nodes, no fault), then the nodes.
  */
-export function buildSceneModel(input: SceneInput, viewer: Viewer): SceneModel {
+export function buildSceneModel(input: SceneInput, viewer: Viewer, options: SceneBuildOptions = {}): SceneModel {
+  const log = sceneLogFor(options);
   const { settings, roomVisibility } = input;
   const decks = (Array.isArray(input.decks) ? input.decks : []).filter(isObj) as unknown as SceneInput['decks'];
   const hullDecks = (Array.isArray(input.hullDecks) ? input.hullDecks : []).filter(isObj) as unknown as SceneInput['hullDecks'];
-  const deckSpacing = resolveDeckSpacing(settings.deckSpacing);
+  const deckSpacing = resolveDeckSpacing(settings.deckSpacing, log);
   const levels = distinctLevels(input, decks, hullDecks);
   const lowestLevel = levels.length > 0 ? levels[0] : 0;
   const maxLevel = levels.length > 0 ? levels[levels.length - 1] : 0;
@@ -207,7 +211,7 @@ export function buildSceneModel(input: SceneInput, viewer: Viewer): SceneModel {
   const centre: Centre | null = settings.gridCenter ? { cx: settings.gridCenter[0], cy: settings.gridCenter[1] } : null;
   const empty = { rotationDeg, centre, deckSpacing, lowestLevel, stackHeight: 0, nodes: [] as SceneNode[], fault: null };
 
-  const fault = sceneFault(input);
+  const fault = sceneFault(input, log);
   if (fault) return finish({ ...empty, fault });
   if (!centre || (decks.length === 0 && hullDecks.length === 0)) return finish(empty);
 
@@ -233,12 +237,12 @@ export function buildSceneModel(input: SceneInput, viewer: Viewer): SceneModel {
       const geometry = roomGeometry(room);
       nodes.push({ kind: 'room', id: room.id, floorY, revealed, userData, geometry });
       // D-16: a player's plate is the footprint of revealed rooms only; the GM plate uses every room.
-      plateOutlines.push(...roomOutlines({ id: room.id, geometry }));
+      plateOutlines.push(...roomOutlines({ id: room.id, geometry }, log));
     }
 
     const { doors, dropped } = normalizeDoorsLenient(Array.isArray(deck.doors) ? deck.doors : [], deck.rooms ?? []);
     if (dropped.length > 0) {
-      console.warn(`ship3d: dropped ${dropped.length} door(s) on deck ${deck.id}: ${dropped.map((d) => d.label).join(', ')}`);
+      log.warn(`ship3d: dropped ${dropped.length} door(s) on deck ${deck.id}: ${dropped.map((d) => d.label).join(', ')}`);
     }
     for (const door of doors) {
       const roomIds = [door.roomA, door.roomB].filter((id): id is string => id !== null);
@@ -282,7 +286,7 @@ export function buildSceneModel(input: SceneInput, viewer: Viewer): SceneModel {
   // Hull shells never carry fog: one per deck of the location, from the shared hull plus that deck's own (D-05).
   for (const hullDeck of hullDecks) {
     if (!finite(hullDeck.level)) continue;
-    const outlines = hullShellOutlines(input.sharedHull, hullDeck.hull);
+    const outlines = hullShellOutlines(input.sharedHull, hullDeck.hull, log);
     if (outlines.length === 0) continue;
     const { y0, y1 } = hullShellRange(hullDeck.level, levels, lowestLevel, deckSpacing);
     nodes.push({

@@ -7,27 +7,29 @@
  * these stacked shells.
  *
  * Rings stay in unrotated grid coordinates (D-01); the ship root group rotates them. Authored hull data is
- * untrusted (T-38-18): `mergeHulls` drops malformed polygons with a warning, a hole inside no polygon is
+ * untrusted (T-38-18): `mergeHullsWith` drops malformed polygons with a warning, a hole inside no polygon is
  * dropped with a warning, and nothing here throws.
  */
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import type { HullDef } from '@/types/encounterMap';
-import { mergeHulls } from '@/components/domain/encounter/hull/hullNormalizer';
+import { mergeHullsWith } from '@/components/domain/encounter/hull/hullNormalizer';
 import { pointInPolygon } from '@/utils/polygon2d';
 import { deckFloorY, type Centre } from '../contract';
 import { normaliseWinding } from '../windingNormalise';
+import { consoleLog, type SceneLog } from '../sceneLog';
 import { extrudeOutlines, ringFromPairs, ringSegmentPositions, type Outline, type Pt } from './shapes';
 
 /** Outlines of one deck's shell: the merged hull polygons, each with the holes that lie inside it. */
 export function hullShellOutlines(
   sharedHull: HullDef | null | undefined,
   deckHull: HullDef | null | undefined,
+  log: SceneLog = consoleLog,
 ): Outline[] {
-  let merged: ReturnType<typeof mergeHulls>;
+  let merged: ReturnType<typeof mergeHullsWith>;
   try {
-    merged = mergeHulls(sharedHull, deckHull);
+    merged = mergeHullsWith((message) => log.warn(message), sharedHull, deckHull);
   } catch {
-    console.warn('ship3d: skipped a hull that could not be read');
+    log.warn('ship3d: skipped a hull that could not be read');
     return [];
   }
   if (!merged) return [];
@@ -36,7 +38,7 @@ export function hullShellOutlines(
   for (const raw of merged.polygons) {
     const ring = ringFromPairs(raw);
     if (!ring) {
-      console.warn('ship3d: dropped a hull polygon with no area or an oversized coordinate');
+      log.warn('ship3d: dropped a hull polygon with no area or an oversized coordinate');
       continue;
     }
     outlines.push({ outer: normaliseWinding(ring, 'ccw'), holes: [] });
@@ -46,7 +48,7 @@ export function hullShellOutlines(
     const hole = ringFromPairs(rawHole);
     const owner = hole ? outlines.find((o) => pointInPolygon(hole[0], o.outer)) : undefined;
     if (!hole || !owner) {
-      console.warn('ship3d: dropped a hull hole that lies inside no hull polygon');
+      log.warn('ship3d: dropped a hull hole that lies inside no hull polygon');
       continue;
     }
     owner.holes.push(normaliseWinding(hole, 'cw'));

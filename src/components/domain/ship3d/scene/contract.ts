@@ -8,6 +8,8 @@
  * Rotation is never baked into vertices: the model carries rotation degrees and the ship root rotates once.
  */
 
+import { consoleLog, type SceneLog } from './sceneLog';
+
 // The one TypeScript list of door statuses lives in encounterMap.ts (D-07); re-export, never copy.
 export { DOOR_STATUSES } from '@/types/encounterMap';
 export type { DoorStatus } from '@/types/encounterMap';
@@ -63,9 +65,9 @@ export function shipRootRotationY(degrees: number): number {
  * the normal case and gets the default silently; anything else gets the default and exactly one console.warn.
  * Never a fault (D-11).
  */
-export function resolveDeckSpacing(raw: unknown): number {
+export function resolveDeckSpacing(raw: unknown, log: SceneLog = consoleLog): number {
   if (raw === undefined) return DEFAULT_DECK_SPACING;
   if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) return raw;
-  console.warn(`ship3d: ignoring invalid deck_spacing ${String(raw)}; using ${DEFAULT_DECK_SPACING}`);
+  log.warn(`ship3d: ignoring invalid deck_spacing ${String(raw)}; using ${DEFAULT_DECK_SPACING}`);
   return DEFAULT_DECK_SPACING;
 }

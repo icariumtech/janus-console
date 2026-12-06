@@ -183,7 +183,7 @@ default until Phase 47. Entry point: `ship3d/Ship3DView.tsx`.
   rule both displays call: false for anything but `dev3d === true` (a `.glb` map
   included), else true for a glb url or a deck with a room, a usable centre
   (`hasCentreOf`) and something to draw (`drawableOf`, which builds the same model
-  `Ship3DView` builds). A deck map without a usable centre, or a player map whose
+  `Ship3DView` builds, quietly, so a fault or warning is logged once, by `Ship3DView`). A deck map without a usable centre, or a player map whose
   model would hold nothing (no revealed room, no hull, no fault), stays 2D; a glb map
   needs neither (Gap 1, D-08, D-09, D-15, D-16, D-17). There is no GM toggle
   (removed in plan 12); live captions carry no "3D" wording.
@@ -191,7 +191,7 @@ default until Phase 47. Entry point: `ship3d/Ship3DView.tsx`.
   `gridToWorld`, `deckFloorY`, `shipRootRotationY`), `sceneInput.ts` (`SceneInput`
   and the two adapters: `playerSceneInput(locationData)` from the payload alone,
   `gmSceneInput(allDecksListing)` over every deck with doors and unfiltered
-  accents), `buildSceneModel(input, viewer)` -> `SceneModel` (nodes: rooms, door
+  accents), `buildSceneModel(input, viewer, { quiet? })` -> `SceneModel` (nodes: rooms, door
   bars, deck plates, stepped hull shells; a player model never holds a hidden room,
   the GM keeps it flagged), `geometryKey.ts` (content key so geometry rebuilds only
   on real change).

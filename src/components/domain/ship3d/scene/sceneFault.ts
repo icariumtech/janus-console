@@ -18,6 +18,7 @@
 import { deckplanFaultDetails } from '@/components/domain/encounter/deckplanFault';
 import { validateDoorStructure } from '@/components/domain/encounter/doors/doorValidator';
 import { rotationFaultKind, rotationFaultLines } from './deckRotation';
+import { consoleLog, type SceneLog } from './sceneLog';
 import type { SceneInput } from './sceneInput';
 
 /** Which structural fault stopped the model (flags only, never a room or door name). */
@@ -91,11 +92,11 @@ function safe<T>(fallback: T, compute: () => T): T {
 }
 
 /** Fail-closed helper for the gate: a check that throws counts as a fault for that check, logged once per call. */
-function failClosed(label: string, compute: () => boolean): boolean {
+function failClosed(label: string, compute: () => boolean, log: SceneLog): boolean {
   try {
     return compute();
   } catch (error) {
-    console.error(`ship3d: the ${label} check threw, so the deckplan is refused`, error);
+    log.error(`ship3d: the ${label} check threw, so the deckplan is refused`, error);
     return true;
   }
 }
@@ -111,10 +112,10 @@ function doorMessagesOf(input: SceneInput): string[] {
 }
 
 /** The fault that stops the model, or null for a clean deckplan. */
-export function sceneFault(input: SceneInput): SceneFault | null {
+export function sceneFault(input: SceneInput, log: SceneLog = consoleLog): SceneFault | null {
   const rotation =
-    input.faultFlags?.rotation === true || failClosed('rotation', () => rotationFaultKind(knownDecks(input)) !== null);
-  const door = input.faultFlags?.door === true || failClosed('door', () => validateDoorStructure(input.decks).length > 0);
+    input.faultFlags?.rotation === true || failClosed('rotation', () => rotationFaultKind(knownDecks(input)) !== null, log);
+  const door = input.faultFlags?.door === true || failClosed('door', () => validateDoorStructure(input.decks).length > 0, log);
   return rotation || door ? { rotation, door } : null;
 }
 

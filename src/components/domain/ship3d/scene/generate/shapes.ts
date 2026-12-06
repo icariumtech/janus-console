@@ -13,6 +13,7 @@ import { roomChamferedPolygon } from '@/components/domain/encounter/geometry/roo
 import { CIRCLE_SEGMENTS, type Centre } from '../contract';
 import type { SceneRoomGeometry } from '../buildSceneModel';
 import { normaliseWinding, signedArea, type Pt } from '../windingNormalise';
+import { consoleLog, type SceneLog } from '../sceneLog';
 
 export type { Pt };
 
@@ -76,9 +77,9 @@ export interface RoomShapeParts {
 }
 
 /** Split a room's footprint into rects and the other kinds, validating each and warning once per bad shape. */
-export function roomShapeParts(room: { id: string; geometry: SceneRoomGeometry }): RoomShapeParts {
+export function roomShapeParts(room: { id: string; geometry: SceneRoomGeometry }, log: SceneLog = consoleLog): RoomShapeParts {
   const { geometry, id } = room;
-  const skip = (reason: string) => console.warn(`ship3d: skipped a shape of room ${id}: ${reason}`);
+  const skip = (reason: string) => log.warn(`ship3d: skipped a shape of room ${id}: ${reason}`);
   const rects: GridRect[] = [];
   const rectOutlines: Outline[] = [];
   const otherOutlines: Outline[] = [];
@@ -126,8 +127,8 @@ export function roomShapeParts(room: { id: string; geometry: SceneRoomGeometry }
 }
 
 /** Every outline of a room: its rects, then its polygon and circle. Empty when nothing is valid. */
-export function roomOutlines(room: { id: string; geometry: SceneRoomGeometry }): Outline[] {
-  const parts = roomShapeParts(room);
+export function roomOutlines(room: { id: string; geometry: SceneRoomGeometry }, log: SceneLog = consoleLog): Outline[] {
+  const parts = roomShapeParts(room, log);
   return [...parts.rectOutlines, ...parts.otherOutlines];
 }
 

@@ -28,14 +28,19 @@ import { HullDef, NormalizedHull } from '../../../../types/encounterMap';
 
 type Point = [number, number];
 
+/** Where a dropped-polygon warning goes. The default is the console; the 3D model path passes its own sink. */
+export type HullWarn = (message: string) => void;
+
+const consoleHullWarn: HullWarn = (message) => console.warn(message);
+
 /**
  * A polygon (or hole) is valid iff it has at least 3 vertices and every
  * coordinate is finite. Invalid entries are dropped with a `console.warn`
  * naming the index and reason; this function never throws.
  */
-function isValidPolygon(poly: unknown, index: number, kind: 'polygon' | 'hole'): poly is Point[] {
+function isValidPolygon(poly: unknown, index: number, kind: 'polygon' | 'hole', warn: HullWarn): poly is Point[] {
   if (!Array.isArray(poly) || poly.length < 3) {
-    console.warn(`[hullNormalizer] dropped ${kind} at index ${index}: fewer than 3 vertices`);
+    warn(`[hullNormalizer] dropped ${kind} at index ${index}: fewer than 3 vertices`);
     return false;
   }
   for (const vertex of poly) {
@@ -45,7 +50,7 @@ function isValidPolygon(poly: unknown, index: number, kind: 'polygon' | 'hole'):
       !Number.isFinite(vertex[0]) ||
       !Number.isFinite(vertex[1])
     ) {
-      console.warn(`[hullNormalizer] dropped ${kind} at index ${index}: non-finite coordinate`);
+      warn(`[hullNormalizer] dropped ${kind} at index ${index}: non-finite coordinate`);
       return false;
     }
   }
@@ -66,6 +71,7 @@ function isValidPolygon(poly: unknown, index: number, kind: 'polygon' | 'hole'):
  */
 export function normalizeHull(
   authored: HullDef | NormalizedHull | null | undefined,
+  warn: HullWarn = consoleHullWarn,
 ): NormalizedHull | null {
   if (!authored) return null;
 
@@ -75,13 +81,13 @@ export function normalizeHull(
 
   const polygons: Point[][] = [];
   candidatePolygons.forEach((poly, i) => {
-    if (isValidPolygon(poly, i, 'polygon')) polygons.push(poly);
+    if (isValidPolygon(poly, i, 'polygon', warn)) polygons.push(poly);
   });
 
   const candidateHoles = authored.holes ?? [];
   const holes: Point[][] = [];
   candidateHoles.forEach((hole, i) => {
-    if (isValidPolygon(hole, i, 'hole')) holes.push(hole);
+    if (isValidPolygon(hole, i, 'hole', warn)) holes.push(hole);
   });
 
   if (polygons.length === 0 && holes.length === 0) return null;
@@ -98,6 +104,14 @@ export function normalizeHull(
 export function mergeHulls(
   ...inputs: Array<HullDef | NormalizedHull | null | undefined>
 ): NormalizedHull | null {
+  return mergeHullsWith(consoleHullWarn, ...inputs);
+}
+
+/** `mergeHulls` with the dropped-polygon warnings sent to `warn` instead of the console. */
+export function mergeHullsWith(
+  warn: HullWarn,
+  ...inputs: Array<HullDef | NormalizedHull | null | undefined>
+): NormalizedHull | null {
   const seen = new Set<HullDef | NormalizedHull>();
   const polygons: Point[][] = [];
   const holes: Point[][] = [];
@@ -106,7 +120,7 @@ export function mergeHulls(
     if (!input) continue;
     if (seen.has(input)) continue;
     seen.add(input);
-    const normalized = normalizeHull(input);
+    const normalized = normalizeHull(input, warn);
     if (!normalized) continue;
     polygons.push(...normalized.polygons);
     holes.push(...normalized.holes);

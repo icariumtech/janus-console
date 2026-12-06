@@ -47,6 +47,10 @@ export function hasCentreOf(input: SceneInput | null | undefined): boolean {
  * `buildSceneModel` call `Ship3DView` makes, so the fog rules are not copied (a player model leaves out hidden
  * rooms, D-09). A fault counts: `Ship3DView` shows the fault screen for it, so the pane is not empty.
  *
+ * The probe builds quietly (review IN-01): a door drop or a fail-closed error is logged once, by `Ship3DView`,
+ * not a second time here. Only the probe's own "the builder threw" error below is kept, because a throw means
+ * `Ship3DView` never mounts and nothing else would report it.
+ *
  * A throw from the builder (authored geometry such as `polygon: [1, 2]`) is caught, logged once and answered
  * `false`, so the 2D map stays instead of the whole encounter display unmounting (WR-05, T-38-40).
  */
@@ -57,7 +61,7 @@ export function drawableOf(
 ): boolean {
   if (!input) return false;
   try {
-    const model = buildSceneModel(roomVisibility ? { ...input, roomVisibility } : input, { kind: isGM ? 'gm' : 'player' });
+    const model = buildSceneModel(roomVisibility ? { ...input, roomVisibility } : input, { kind: isGM ? 'gm' : 'player' }, { quiet: true });
     return model.fault !== null || model.nodes.length > 0;
   } catch (error) {
     console.error('ship3d: the scene model threw, so the 2D map stays', error);
