@@ -23,11 +23,26 @@ created: "2026-12-06"
 | Preset | not applicable |
 | Component library | none (shadcn). In-repo: `src/components/ui/` (Panel, DashboardPanel, CompactPanel) for chrome; Ant Design 6.1.1 for GM console controls; React Three Fiber 9.5.0 and drei 10.7.7 for the 3D scene |
 | Icon library | none. The 2D icon set is reused for POIs (`src/assets/icons`, via `EncounterIcons.ts`); door status glyphs are drawn in-scene |
-| Font | `'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace` (`src/styles/global.css`). See Open Item 7 |
+| Font | `'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace` (`src/styles/global.css:12`). **Conflict resolved as a decision:** CLAUDE.md names Cascadia Code, but `global.css:12` leads with Share Tech Mono, and STYLE_GUIDE.md:31 agrees with `global.css`. This stack is used for all 3D text. Open Item 7 asks for confirmation |
 
 **Shadcn gate.** Not run. The orchestrator fixed the stack (Ant Design, R3F, drei, existing design system) and asked that the component library not be re-asked, so `Tool: none` is recorded here as the design-system decision.
 
 **Component Inventory.** Omitted. The gate omits this section when `Tool: none`. Reuse guidance lives in the tables below.
+
+---
+
+## Visual Focal Point
+
+One primary anchor per primary screen. The anchor is the Default in Open Item 16. It is the deck centre, because the camera target sits there and does not move on a 90 degree step (D-03).
+
+| Screen | Primary anchor (the eye lands here first) | Second read | Third read |
+|--------|-------------------------------------------|-------------|------------|
+| Player 3D view | Revealed room walls around the deck centre, at screen centre. The deck centre is the camera target and the world origin, since `gridToWorld` subtracts `cx, cy` | Door bars with their status icons, in the status colours | Room labels (Label style), then the top-left caption |
+| GM 3D view | The same deck centre. Revealed rooms are the anchor | Hidden rooms as 0.22 ghosts (Fog), which show what the players cannot see | Door menu and POI card, which appear only on tap, and the top-left caption |
+
+Rules:
+- Amber (`#8b7355`) appears inside the anchor area only as a LOCKED door stroke or an objective POI border. No other accent or glow competes with the anchor.
+- The top-left caption is 12px Label text. It is never the largest or brightest text on screen.
 
 ---
 
@@ -109,7 +124,7 @@ Every status has a distinct icon shape, so OPEN and CLOSED are not told apart by
 | Primary CTA (GM) | SET DOOR STATUS (title of the GM door menu; the five status rows follow) |
 | Empty state heading (player, zero revealed rooms) | NO SCHEMATIC REVEALED *(new copy, Open Item 9)* |
 | Empty state body (player, zero revealed rooms) | The GM has not revealed any rooms on this deck yet. |
-| Empty deck (GM, zero rooms) | Canvas renders nothing; caption only. No copy added. |
+| Empty deck (GM, zero rooms) | `System view for {location name}`, `Orbit view for {location name}` or `Map view for {location name}`, chosen by location type. Existing copy reused verbatim from `src/components/gm/views/EncounterView.tsx:544-546` (class `gm-encounter-view__empty`). The 3D canvas is not mounted in this state. The top-left `{location name} · 3D PREVIEW (DEV)` caption (`src/components/domain/hologram/HologramCanvas.tsx:100`) draws only when the canvas mounts, so it is never the empty-state copy. Open Item 17 |
 | No map at all | NO MAP DATA AVAILABLE (existing, `EncounterMapDisplay`) |
 | Error state (model build failure) | HOLOGRAM SIGNAL LOST (existing) |
 | Error state GM hint | Reload this display. If it happens again, the browser console has the error. (existing `GM_HOLOGRAM_HINT`) |
@@ -157,7 +172,7 @@ Every status has a distinct icon shape, so OPEN and CLOSED are not told apart by
 | Two-finger slide | Pan | Pan |
 | Pinch | Zoom | Zoom |
 | Twist | Yaw about vertical axis | Yaw about vertical axis |
-| Mouse left-drag | Pan | Orbit |
+| Mouse left-drag | Pan (deviation from D-04; Open Item 15) | Orbit |
 | Mouse right-drag | Pan | Pan |
 | Mouse wheel | Zoom | Zoom |
 | Mouse Shift + left-drag | Yaw | Yaw (Default; Open Item 5) |
@@ -267,7 +282,7 @@ Applicable state considerations resolved: 9 covered, 2 backstop, 1 unresolved
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
 | empty | Player 3D view, zero revealed rooms | ✅ covered | Empty canvas plus caption and the NO SCHEMATIC REVEALED copy (Copywriting). Copy needs confirmation, Open Item 9 |
-| empty | GM 3D view, deck with zero rooms | ✅ covered | Canvas renders nothing; caption only (Phase 38 rule). NO MAP DATA AVAILABLE covers the no-map case |
+| empty | GM 3D view, deck with zero rooms | ✅ covered | Canvas not mounted. The 2D empty caption `System view`, `Orbit view` or `Map view` for `{location name}` is the copy (Copywriting: Empty deck). Open Item 17. NO MAP DATA AVAILABLE covers the no-map case |
 | loading | Generated map and glb map | ✅ covered | Generated maps build synchronously, with no loading state. glb keeps RECONSTRUCTING SCHEMATIC n% |
 | error | Model build failure or structural fault | ✅ covered | Existing HOLOGRAM SIGNAL LOST and DECKPLAN DATA CORRUPT screens, with the GM hint |
 | partial | Some rooms revealed | ✅ covered | Players see revealed rooms only. GM sees hidden rooms as 0.22 ghosts |
@@ -320,7 +335,7 @@ Each item gives the Default that the plan will use unless the user overrides it.
 4. **LOCKED door colour.** Phase 38's `hologramStyle.ts` draws LOCKED in hazard, but D-08 says follow 2D (amber). Default: amber, which changes a Phase 38 style. Confirm.
 5. **Mouse rotate binding.** D-04 is silent on mouse yaw. Default: Shift + left-drag. Confirm.
 6. **Orbit preset and zoom limits.** Default: elevation 30 degrees, azimuth 45 degrees plus offset, polar 10 to 80 degrees, one grid cell at most 96 CSS px. Confirm.
-7. **Font stack.** CLAUDE.md says Cascadia Code. `global.css` leads with `'Share Tech Mono'`, and `ShipHologramView.css` uses Cascadia Code. Default: the global stack. Confirm which the GM wants.
+7. **Font stack (conflict, resolved as a decision).** CLAUDE.md names Cascadia Code. `src/styles/global.css:12` leads with `'Share Tech Mono'`, and STYLE_GUIDE.md:31 agrees with it, while STYLE_GUIDE.md:50 names Cascadia Code. The 3D caption carries its own override, `font-family: 'Cascadia Code', monospace` at `src/components/domain/hologram/ShipHologramView.css:12`. Default: all 3D text uses the global stack, and that caption override is changed to it in this phase. Confirm, or name Cascadia Code as the 3D stack with the global stack as the exception.
 8. **GM vent toggle in 3D.** Default: long-press (touch) or right-click (mouse), reusing the `VentTogglePopup` copy. Confirm.
 9. **New copy.** NO SCHEMATIC REVEALED and its body line are new. Confirm the wording, or keep the in-character tone of the existing copy.
 10. **Phone verification scope.** VIEW-08 and ROADMAP success criterion 5 require phone and touch behaviour. Project memory says the `/terminal/` display is not phone-tested. Default: sizing and touch are verified by unit tests and a touch device test on the GM device, with no on-phone UAT for `/terminal/`. Confirm, since this changes the UAT plan.
@@ -328,6 +343,9 @@ Each item gives the Default that the plan will use unless the user overrides it.
 12. **DAMAGED swatch.** 2D `DoorStatusPopup` uses `#6a4a4a`, but the rendered 2D DAMAGED door is `#8b5555`. Default: the 3D menu uses the rendered colour. Confirm; the popup swatch may be a 2D bug to fix in passing.
 13. **RESET VIEW on player displays.** Default: added, because players can look around locally (D-02) and need a way back. Confirm.
 14. **Canvas background.** Default: keep `#000000` from Phase 38. The 2D map uses `#0a0a0a`. Confirm if parity of the surround matters more than the existing hologram look.
+15. **Mouse left-drag in top-down (deviation from D-04).** D-04 says mouse left-drag orbits. Its top-down exception covers touch only ("in top-down mode one finger pans instead"). The gesture table makes mouse left-drag pan in top-down, to match touch, because top-down has no orbit (polar angle locked at 0). Default: pan. Confirm, or make left-drag a no-op in top-down so pan stays on right-drag only.
+16. **Primary visual anchor (Visual Focal Point).** Default: the deck centre, which is the camera target and the world origin, is the anchor on both the player and GM screens. Confirm, or name a different anchor per screen.
+17. **Zero-room active deck (GM).** Default: the 3D canvas is not mounted, and the 2D empty caption `System view`, `Orbit view` or `Map view` for `{location name}` is the copy (`src/components/gm/views/EncounterView.tsx:544-546`). Phase 38 gates only zero nodes (`src/components/domain/ship3d/Ship3DView.tsx:114`), so Phase 39 adds a room-count gate for the active deck. Confirm. Players with zero revealed rooms keep NO SCHEMATIC REVEALED (item 9).
 
 ---
 
