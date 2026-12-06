@@ -6,10 +6,10 @@ current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: verifying
 stopped_at: Completed 38-13-PLAN.md
-last_updated: "2026-12-04T15:25:24.518Z"
-last_activity: 2026-12-04
+last_updated: "2026-12-06T18:55:55.346Z"
+last_activity: 2026-12-06
 last_activity_desc: Phase 38 execution started
-state_head: b7e08138724de6f94cf4ea8826f58756052f272a
+state_head: cd56c263ba386a4770dec2a54da9288e2b6f33a6
 progress:
   total_phases: 11
   completed_phases: 1
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
 Plan: 16 of 16
 Status: Phase complete — ready for verification
-Last activity: 2026-12-04 - Completed quick task 261204-cq4: Widen non-finite wire form
+Last activity: 2026-12-06 - Completed quick task 261206-hrm: GM-gate the all-decks listing (IN-03)
 
 Progress: [█░░░░░░░░░] 9% (1/11 phases)
 
@@ -81,6 +81,7 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full v1.0 decision log.
 |---|-------------|------|--------|-----------|
 | 261203-xbm | Fix WR-05: guard drawableOf against buildSceneModel throws and gate GM drawable memo on dev_3d | 2026-12-04 | ef0c0c1 | [261203-xbm-fix-wr-05-guard-drawableof-against-build](./quick/261203-xbm-fix-wr-05-guard-drawableof-against-build/) |
 | 261204-cq4 | Widen non-finite wire form: NaN/Infinity in any deck payload number is JSON-safe on SSE and GM listings; 2D refuses it (also fixes 38 IN-02) | 2026-12-04 | b7e0813 | [261204-cq4-widen-non-finite-wire-form-make-nan-infi](./quick/261204-cq4-widen-non-finite-wire-form-make-nan-infi/) |
+| 261206-hrm | IN-03: require GM login on the all-decks listing (narrows AR-35-01; map-data unchanged) | 2026-12-06 | cd56c26 | [261206-hrm-in-03-filter-the-all-decks-listing-per-v](./quick/261206-hrm-in-03-filter-the-all-decks-listing-per-v/) |
 
 ## Deferred Items
 
@@ -101,7 +102,7 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full v1.0 decision log.
 ### Phase 35 carry-over (2026-11-16)
 
 - ⚠️ [Phase 35] Live data on icarium: D-20 level swap for campaign/ship/deckplan.yaml not applied/checked (root-only file) — ROADMAP backlog 999.1
-- ⚠️ [Phase 35] `api_encounter_map_data` / `api_encounter_all_decks` remain unauthenticated (accepted risk AR-35-01, pre-existing)
+- ⚠️ [Phase 35] `api_encounter_map_data` remains unauthenticated (accepted risk AR-35-01, pre-existing). AR-35-01 narrowed 2026-12-06 (quick 261206-hrm, de9cd0c): `api_encounter_all_decks` now requires a GM login
 - [Phase 35] IN-01: room-outline fallback stack step depends on active deck/fog; docstring claims otherwise (no current location affected)
 
 
