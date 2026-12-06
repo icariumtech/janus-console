@@ -31,7 +31,7 @@
     {
       "number": "38",
       "name": "Scene Contract and 3D Generation",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "39",
@@ -81,8 +81,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 2 of 11 · 9% · executing"
+    "label": "Advance to the next step (plan phase 39)",
+    "reason": "Phase 3 of 11 — needs a plan"
   },
-  "updated_at": "2026-12-04T04:27:45.595Z"
+  "updated_at": "2026-12-06T20:36:49.318Z"
 }
