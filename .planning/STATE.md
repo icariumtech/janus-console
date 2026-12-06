@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: 3D Ships & Encounters
-current_phase: 38
-current_phase_name: Scene Contract and 3D Generation
-status: verifying
-stopped_at: Completed 38-13-PLAN.md
-last_updated: "2026-12-06T19:24:00.124Z"
+current_phase: 39
+current_phase_name: 3D Encounter View (Camera, Fog, Doors, POIs)
+status: planning
+stopped_at: Phase 38 complete, ready to plan Phase 39
+last_updated: "2026-12-06T20:36:49.299Z"
 last_activity: 2026-12-06
-last_activity_desc: Phase 38 execution started
-state_head: 74e279c48ba82ed8e6a1004ab46bdfaca8614c8b
+last_activity_desc: Phase 38 complete, transitioned to Phase 39
+state_head: 733b1bbc6d02d39327ff3fb7f5afcfd919bb8a67
 progress:
   total_phases: 11
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 30
   completed_plans: 30
-  percent: 9
+  percent: 18
 ---
 
 # Project State
@@ -29,12 +29,12 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 
 ## Current Position
 
-Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
-Plan: 16 of 16
-Status: Phase complete — ready for verification
-Last activity: 2026-12-06 - Completed quick task 261206-idu: quiet drawableOf probe (IN-01)
+Phase: 39 — 3D Encounter View (Camera, Fog, Doors, POIs)
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-06 — Phase 38 complete, transitioned to Phase 39
 
-Progress: [█░░░░░░░░░] 9% (1/11 phases)
+Progress: [██░░░░░░░░] 18% (1/11 phases)
 
 
 ## v1.0 Milestone Archive
@@ -156,7 +156,7 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 **Resume file:** None
 
 Last session: 2026-12-04T05:42:36.481Z
-Stopped at: Completed 38-13-PLAN.md
+Stopped at: Phase 38 complete, ready to plan Phase 39
 Next step: /gsd-verify-work 38 (phase 38 verifier; WebGL human checks listed in 38-13-SUMMARY.md)
 
 ## Performance Metrics

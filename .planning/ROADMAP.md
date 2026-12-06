@@ -79,7 +79,7 @@ See `.planning/milestones/v3.0-ROADMAP.md` for full phase details.
 **Sequencing:** Phase 37 (fixed-position doors) comes first because the generator, the Blender write-back and door dragging all need explicit ids and fixed positions. Two tracks follow it. The web track is 38 → 39 → 40 → 41 → 42. The Blender track starts with Phase 43, which needs only Phases 37 and 38 and can run in parallel with 39–42. Phase 44 joins the two tracks, and 45 → 46 finish the Blender track. Phase 47 deletes the 2D renderer last, so every earlier phase reverts independently. Fog stays client-side and uploads keep the trusted-network model (both decided at scoping), so there is no separate decisions phase; the remaining open questions are listed on the phase where they get decided.
 
 - [x] **Phase 37: Fixed-Position Doors** - Every door gets an explicit id and a fixed position; `along` doors are converted and rejected from then on (completed 2026-12-02)
-- [ ] **Phase 38: Scene Contract and 3D Generation** - Any deckplan without a model renders as a stacked 3D ship (floors, doors, default hull from hull polygons) generated in the browser
+- [x] **Phase 38: Scene Contract and 3D Generation** - Any deckplan without a model renders as a stacked 3D ship (floors, doors, default hull from hull polygons) generated in the browser (completed 2026-12-06)
 - [ ] **Phase 39: 3D Encounter View (Camera, Fog, Doors, POIs)** - Players and GM see the active deck in 3D with camera modes, room reveal, door status, vents and POIs, behind a flag
 - [ ] **Phase 40: 3D Encounter View (Tokens, Decks, Shafts)** - Token placement and movement, deck switching with ghost decks, shaft columns and reconnect restore in 3D
 - [ ] **Phase 41: Map Surfaces on 3D** - The BRIDGE ship map, STATUS tab and GM map preview move to 3D without exhausting WebGL contexts
@@ -153,7 +153,7 @@ Plans:
   2. A multi-deck ship shows its decks stacked at their levels with the configured spacing; a ship whose decks set `rotation` appears rotated as one (decks and hull together), and a deckplan whose decks have different rotations is refused (player fault screen, exact message for the GM)
   3. A map with hull polygons gets a default hull of stacked deck shells (shared outline plus each deck's own hull additions, walls with faint caps) that wraps every floor
   4. The GM-facing 3D toggle is gone; 3D is reachable only through a developer-only switch, live play stays on 2D (glb maps included while the switch is off), and with the switch on, maps with a `model.glb` keep showing it (D-15)
-**Plans:** 16/16 plans executed
+**Plans:** 16/16 plans complete
 
 Plans:
 **Wave 1**
@@ -323,7 +323,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 29, 31–36 (see v3.0 archive) | v3.0 | 52/52 | ✓ Complete | 2026-12-01 |
 | 30. AI Map Editing MCP Tools | (ad-interim) | 3/3 | ✓ Complete | 2026-06-06 |
 | 37. Fixed-Position Doors | v4.0 | 14/14 | Complete    | 2026-12-02 |
-| 38. Scene Contract and 3D Generation | v4.0 | 16/16 | In Progress | - |
+| 38. Scene Contract and 3D Generation | v4.0 | 16/16 | Complete    | 2026-12-06 |
 | 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 0/TBD | Not started | - |
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 0/TBD | Not started | - |
 | 41. Map Surfaces on 3D | v4.0 | 0/TBD | Not started | - |
