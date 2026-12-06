@@ -114,3 +114,12 @@ Carried from Phase 38 (locked): dev-only switch, 2D stays default in live play (
 ---
 
 *Phase: 39-3d-encounter-view-camera-fog-doors-pois*
+
+## Post-Research Decisions (2026-12-06, user-confirmed during plan-phase)
+
+- **D-R1 Vents:** Vents are their own toggleable layer, not tied to room reveal. The GM clicks to show/hide vents. Narrative: players must find a computer terminal to get the vent layout, then the GM reveals it. Planner: check how 2D handles vent visibility; if no wire/state field exists for vent reveal, add one (payload + SSE + GM control) and update docs/schemas/schema-encounters.md. Players never receive vent geometry while hidden.
+- **D-R2 default_view:** 3D view honours the wire values (`encounter_rotation_offset`, `encounter_projection`), so an authored `default_view` keeps applying on location change. This amends D-19.
+- **D-R3 Deck scope:** Active deck only (roadmap goal + UI-SPEC). Phase 38 stacked-deck view is not carried into the 3D encounter view.
+- **D-R4 Hidden POIs:** Extend `core/payload_builder.py` withholding so name/status/description of POIs in hidden rooms are never sent to players (VIEW-03).
+- **D-R5 (defaults, not asked):** Cascadia Code for 3D text per CLAUDE.md; LOCKED door colour amber per D-08 (not hazard).
+- **D-R6 Phone testing:** /terminal/ player display is never phone-tested; drop phone-fit checks for it. GM console touch behaviour still applies.
