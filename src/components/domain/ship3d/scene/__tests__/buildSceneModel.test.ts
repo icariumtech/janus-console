@@ -354,3 +354,69 @@ describe('deck spacing and the model key', () => {
     expect(open.key).not.toBe(fogged.key);
   });
 });
+
+describe('the quiet option (review IN-01)', () => {
+  // Trips every model-path warning: deck_spacing, a room shape, an off-wall door, and the shared hull sites.
+  function noisyShip(): SceneInput {
+    const input = ship({
+      settings: { gridCenter: [6, 2], deckSpacing: 0, accents: {} },
+      sharedHull: {
+        ...SHARED_HULL,
+        polygons: [
+          [[0, 0], [1, 1]],
+          [[0, 0], [20000, 0], [20000, 5]],
+        ],
+        holes: [[[100, 100], [101, 100], [101, 101]]],
+      } as unknown as SceneInput['sharedHull'],
+    });
+    const bad: GridRoom = { id: 'bad_shape', name: 'BAD', polygon: [[0, 0], [1, 1]] };
+    input.decks[0] = {
+      ...input.decks[0],
+      rooms: [...LOW_ROOMS, bad],
+      doors: [...LOW_DOORS, door('door_far', ['bridge'], 40, 40, 0)],
+    };
+    return input;
+  }
+
+  const silence = () => ({
+    warn: vi.spyOn(console, 'warn').mockImplementation(() => {}),
+    error: vi.spyOn(console, 'error').mockImplementation(() => {}),
+  });
+
+  it('the default build logs every site, so the quiet tests cannot pass vacuously', () => {
+    const { warn } = silence();
+    buildSceneModel(noisyShip(), PLAYER);
+    const messages = warn.mock.calls.map((c) => String(c[0]));
+    for (const pattern of [
+      /ignoring invalid deck_spacing/,
+      /skipped a shape of room bad_shape/,
+      /dropped 1 door\(s\) on deck low/,
+      /\[hullNormalizer\]/,
+      /dropped a hull polygon/,
+      /dropped a hull hole/,
+    ]) {
+      expect(messages.some((m) => pattern.test(m)), String(pattern)).toBe(true);
+    }
+  });
+
+  it.each([
+    ['player', PLAYER],
+    ['gm', GM],
+  ])('makes no console warn or error for the %s viewer', (_name, viewer) => {
+    const { warn, error } = silence();
+    buildSceneModel(noisyShip(), viewer, { quiet: true });
+    expect(warn).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['player', PLAYER],
+    ['gm', GM],
+  ])('builds the same model, key included, as the default build for the %s viewer', (_name, viewer) => {
+    silence();
+    const loud = buildSceneModel(noisyShip(), viewer);
+    const quiet = buildSceneModel(noisyShip(), viewer, { quiet: true });
+    expect(quiet).toEqual(loud);
+    expect(quiet.key).toBe(loud.key);
+  });
+});

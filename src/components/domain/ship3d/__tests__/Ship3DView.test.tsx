@@ -263,3 +263,23 @@ describe('Ship3DView: no usable centre', () => {
     expect(byId(view, 'deckplan-fault')).toBeNull();
   });
 });
+
+describe('Ship3DView: its own build still logs (review IN-01)', () => {
+  it('logs the door drop exactly once while showing the generated ship', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const view = await mount({
+      input: playerInput((d) => {
+        d.map.current_deck.doors.push({
+          id: 'door_far',
+          rooms: ['command_center'],
+          position: { x: 400, y: 400, angle: 0 },
+          type: 'standard',
+          status: 'CLOSED',
+        });
+      }),
+    });
+    expect(byId(view, 'generated-ship')).not.toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toMatch(/dropped 1 door/);
+  });
+});

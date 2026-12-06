@@ -23,6 +23,7 @@ vi.mock('@/components/domain/encounter/doors/doorValidator', async (importActual
 });
 
 import { buildSceneModel } from '../buildSceneModel';
+import { drawableOf } from '../../surfaceChoice';
 import { sceneFault, sceneFaultDetails } from '../sceneFault';
 import type { SceneDeckInput, SceneInput } from '../sceneInput';
 
@@ -118,5 +119,39 @@ describe('buildSceneModel with a throwing validator', () => {
       expect(model.fault).toEqual({ rotation: true, door: false });
       expect(model.nodes).toHaveLength(0);
     }
+  });
+});
+
+describe('the quiet build (review IN-01)', () => {
+  it.each([{ kind: 'player' }, { kind: 'gm' }] as const)(
+    'a throwing rotation validator still gives the fault marker and no nodes, and logs nothing (%o)',
+    (viewer) => {
+      spies.rotationFaultKind.mockImplementation(boom);
+      const model = buildSceneModel(input(), viewer, { quiet: true });
+      expect(model.fault).toEqual({ rotation: true, door: false });
+      expect(model.nodes).toHaveLength(0);
+      expect(errorSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it('the default path still logs exactly one error', () => {
+    spies.rotationFaultKind.mockImplementation(boom);
+    buildSceneModel(input(), { kind: 'player' });
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(String(errorSpy.mock.calls[0][0])).toMatch(/^ship3d:.*rotation/);
+  });
+
+  it.each([
+    ['rotation throws', true, false, false],
+    ['rotation throws', true, false, true],
+    ['door throws', false, true, false],
+    ['door throws', false, true, true],
+    ['both throw', true, true, false],
+    ['both throw', true, true, true],
+  ])('drawableOf is true and logs no error when %s (isGM %s)', (_name, rotation, door, isGM) => {
+    if (rotation) spies.rotationFaultKind.mockImplementation(boom);
+    if (door) spies.validateDoorStructure.mockImplementation(boom);
+    expect(drawableOf(input(), isGM)).toBe(true);
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 });

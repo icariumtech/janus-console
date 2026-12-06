@@ -7,6 +7,7 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { deckCountOf, drawableOf, hasCentreOf, show3D } from '../surfaceChoice';
 import { gmSceneInput, playerSceneInput, type SceneInput } from '../scene/sceneInput';
+import { buildSceneModel } from '../scene/buildSceneModel';
 
 const GLB = '/models/base_alpha.glb';
 const OK = { hasCentre: true, drawable: true };
@@ -115,6 +116,38 @@ describe('drawableOf', () => {
     const input = { ...fixtureInput(), roomVisibility: hidden };
     expect(drawableOf(input, false)).toBe(false);
     expect(drawableOf(input, false, { ...hidden, med_station: true })).toBe(true);
+  });
+
+  describe('the probe builds quietly (review IN-01)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const doorDropInput = () =>
+      fixtureInput((d) => {
+        d.map.current_deck.doors.push({
+          id: 'door_far',
+          rooms: ['command_center'],
+          position: { x: 400, y: 400, angle: 0 },
+          type: 'standard',
+          status: 'CLOSED',
+        });
+      });
+
+    it('the normal build of the door-drop input still warns once', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      buildSceneModel(doorDropInput(), { kind: 'player' });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toMatch(/dropped 1 door/);
+    });
+
+    it.each([false, true])('answers true and logs nothing for a door drop (isGM %s)', (isGM) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(drawableOf(doorDropInput(), isGM)).toBe(true);
+      expect(warn).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+    });
   });
 
   describe('a throw from the scene model builder (WR-05, T-38-40)', () => {
