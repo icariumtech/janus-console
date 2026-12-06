@@ -488,9 +488,12 @@ def api_encounter_map_data(request, location_slug):
 
 
 
+@login_required
 def api_encounter_all_decks(request, location_slug):
     """
     Get all decks' data for a multi-deck location.
+    Requires a GM login (`@login_required`): an anonymous caller is redirected to the login page
+    and receives no deck data (review IN-03, quick 261206-hrm).
     Used by GM console to show rooms across all levels.
     GET: /api/encounter-map/<location_slug>/all-decks/
     """
@@ -522,13 +525,15 @@ def api_encounter_all_decks(request, location_slug):
     }
     active_view = get_state()
     # Phase 36 D-16: every drawable shaft stop per deck, with its room (GM only). The listing is
-    # public, so this extends the accepted AR-35-01 exposure (T-36-07); `room` must never be added
-    # to the player wire (`adjacent_decks[].poi`). The top-level `shaft_sizes` (D-23) extends the same
-    # accepted exposure with the sizes of drawable shafts only (T-36-35).
+    # GM-only now (review IN-03, quick 261206-hrm), so the stops with their room (T-36-07) and the
+    # top-level `shaft_sizes` (D-23, T-36-35) reach GM sessions only; `room` must never be added to
+    # the player wire (`adjacent_decks[].poi`).
     stops_by_deck = all_deck_shaft_pois(decks)
-    # Phase 38 D-11, D-17: `doors` and the unfiltered `model_settings.accents` extend the accepted AR-35-01
-    # exposure that `rooms` already has (T-38-11). No fault flag: each deck carries its `rotation` and
-    # `doors`, which is all the GM 3D surface needs to run the rotation and door checks itself.
+    # Phase 38 D-11, D-17: `doors` and the unfiltered `model_settings.accents` are GM-only for the same
+    # reason (T-38-11), and the room geometry in `rooms` is now GM-only on this listing too, while
+    # `api_encounter_map_data` still serves the current deck's rooms under risk AR-35-01. No fault flag:
+    # each deck carries its `rotation` and `doors`, which is all the GM 3D surface needs to run the
+    # rotation and door checks itself.
     return WireJsonResponse({
         'is_multi_deck': True,
         'manifest': manifest,

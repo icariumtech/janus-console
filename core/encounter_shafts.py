@@ -732,7 +732,7 @@ def all_deck_shaft_pois(decks) -> dict:
     `{shaft, icon, position: {x, y}}`, plus `room` only when the stop has one; authored extras never
     appear. A deck's stops are ordered by shaft id. Every valid deck (a dict with a string id) has an
     entry, empty when it holds no stop. Never raises. `room` exists only on this listing, never on the
-    player wire (T-36-07).
+    player wire (T-36-07). The listing requires a GM login.
     """
     try:
         collisions = colliding_room_ids(decks)

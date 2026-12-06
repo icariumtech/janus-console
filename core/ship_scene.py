@@ -209,5 +209,5 @@ def model_settings_for_player(deckplan: Any, data_dir: Any, location_dir: Any, v
 
 
 def model_settings_for_gm(deckplan: Any, data_dir: Any, location_dir: Any) -> dict:
-    """The same block with every accent, for the GM all-decks listing (D-11, AR-35-01)."""
+    """The same block with every accent, for the GM-only all-decks listing (D-11, T-38-11, behind a GM login)."""
     return {'grid_center': grid_center_for(deckplan), **read_model_settings(data_dir, location_dir)}

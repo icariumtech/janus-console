@@ -320,6 +320,8 @@ POIs are entries in a room's `poi:` list. The backend auto-generates `id`, `room
 | `shaft_sizes` | GM listing `GET /api/encounter-map/<location_slug>/all-decks/`, top level | `{shaft id: {w, h}}` in grid cells for every drawable shaft with an authored usable size other than 1 by 1; always present, `{}` when none. Fog-free like the rest of the listing; invalid shafts, entries with no stops and unusable sizes are left out |
 | `decks[].poi` | GM listing `GET /api/encounter-map/<location_slug>/all-decks/`, one list per deck | list of `{shaft, icon, position: {x, y}, room?}` holding every drawable stop, including stops in hidden rooms; stops in room ids shared across decks and stops of invalid shafts are left out. `room` is present only on this listing and never on the player payload |
 
+**Access.** `GET /api/encounter-map/<location_slug>/all-decks/` requires a GM login (Django session): an anonymous request gets a 302 to `/accounts/login/` and no deck data. `GET /api/encounter-map/<location_slug>/` (the displayed deck) stays readable without a login (risk AR-35-01).
+
 **P7 - a size is read only when it is usable.** An unusable size (missing `w` or `h`, zero, negative, not a finite number, a boolean, a string, over 20) draws the shaft 1 by 1 and is reported. A `shafts:` entry whose id matches no ladder or elevator stop is ignored and reported (check the case and spelling of the id). The cap is 20 cells per side. The size belongs to the shaft, not to a stop, so give it once under `shafts:`, never on a POI.
 
 **P6 - a shaft is drawn only when it is valid, so check the ids and positions.** Usual causes of a

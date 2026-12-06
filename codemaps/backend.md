@@ -128,7 +128,9 @@ Key methods:
   may see; a failure degrades to centre only, never drops the payload).
 - GM all-decks listing (`views/encounter.py`, the all-decks endpoint) adds per-deck
   `doors` and a top-level `model_settings` = `model_settings_for_gm` (unfiltered
-  accents), extending the accepted AR-35-01 exposure that `rooms` already has.
+  accents). The listing requires a GM login (`@login_required`, anonymous callers get the 302
+  to the login page), so `doors`, the unfiltered accents, hidden-room geometry and shaft stops
+  with rooms reach GM sessions only; map-data stays anonymous under AR-35-01.
 - Loader (`data_loader.py`) stamps `rotation_structure_fault` / `door_structure_fault`
   on decks; the client 3D fault gate reads them. Schema: `docs/schemas/schema-ships.md`.
 - The `encounter_hologram` field and `/gm/encounter/set-hologram/` endpoint remain
