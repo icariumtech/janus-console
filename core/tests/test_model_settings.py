@@ -14,6 +14,7 @@ from django.urls import reverse
 
 from core.data_loader import set_loader
 from core.payload_builder import PayloadBuilder
+from core.tests.gm_client import gm_client
 from core.tests.test_payload_builder import FakeLoader
 from core.ship_scene import (
     MAX_MODEL_YAML_BYTES,
@@ -270,7 +271,7 @@ class GmAllDecksListingTests(_TempDataDir, TestCase):
         self.addCleanup(set_loader, None)
         state = {'encounter_room_visibility': {'vault': False}, 'encounter_deck_id': ''}
         with mock.patch('core.views.encounter.get_state', return_value=state):
-            response = self.client.get(reverse('encounter_all_decks', args=['x']))
+            response = gm_client().get(reverse('encounter_all_decks', args=['x']))
         self.assertEqual(response.status_code, 200)
         settings = response.json()['model_settings']
         self.assertEqual(settings['deck_spacing'], 3.5)

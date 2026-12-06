@@ -19,12 +19,14 @@ import json
 from pathlib import Path
 from unittest import mock
 
+from django.conf import settings
 from django.test import TestCase, Client
 from django.urls import reverse
 
 from core.payload_builder import PayloadBuilder
 from core.encounter_utils import normalize_deck_poi
 from core.data_loader import set_loader
+from core.tests.gm_client import gm_client
 from core.tests.test_payload_builder import FakeLoader
 
 
@@ -211,7 +213,7 @@ class ApiEncounterAllDecksPassthroughTests(TestCase):
     (rotation, unit_size, hull) with documented defaults (Phase 35 D-07, D-08)."""
 
     def setUp(self):
-        self.client = Client()
+        self.client = gm_client()
         deckplan = _multi_deck_deckplan()
         upper = next(d for d in deckplan['decks'] if d['id'] == 'upper_deck')
         upper['rotation'] = 90
@@ -309,6 +311,12 @@ def _shaft_deckplan(lo_rooms, up_rooms, extra_decks=()):
 class _ShaftListingCase(TestCase):
     SLUG = 'shaft-loc'
     URL_NAME = 'encounter_all_decks'
+    # The all-decks listing is GM-only; map-data stays anonymous (AR-35-01), so its pin sets this False.
+    GM_SESSION = True
+
+    def setUp(self):
+        super().setUp()
+        self.client = gm_client() if self.GM_SESSION else Client()
 
     def _install(self, deckplan, visibility=None):
         directory = Path('/nonexistent') / self.SLUG
@@ -412,6 +420,7 @@ class ApiEncounterMapDataShaftPinTests(_ShaftListingCase):
     `api_encounter_map_data` is deliberately NOT filtered, so the GM tactical map can dim hidden-room stops.
     """
     URL_NAME = 'encounter_map_data'
+    GM_SESSION = False
 
     def test_a_hidden_room_stop_is_still_returned_to_the_gm_but_withheld_from_the_player_payload(self):
         plan = _shaft_deckplan([_shaft_room('lo_room')], [_shaft_room('up_room')])
@@ -428,6 +437,42 @@ class ApiEncounterMapDataShaftPinTests(_ShaftListingCase):
         })
         self.assertEqual(
             [p for p in player['location_data']['map']['current_deck']['poi'] if p.get('shaft') == 'L'], [])
+
+
+# ----------------------------------------------------------------------
+# Quick 261206-hrm (review IN-03): the all-decks listing requires a GM login
+# ----------------------------------------------------------------------
+
+class ApiEncounterAllDecksAccessTests(_ShaftListingCase):
+    """The all-decks listing is GM-only; the displayed-deck map-data read stays anonymous (AR-35-01)."""
+
+    def _plan_with_hidden_room(self):
+        plan = _shaft_deckplan([_shaft_room('lo_room')], [_shaft_room('up_room')])
+        plan['decks'][0]['doors'] = [{'id': 'lo_door', 'position': {'x': 1, 'y': 1}}]
+        return plan
+
+    def test_anonymous_get_is_redirected_to_login_with_no_deck_data(self):
+        self._install(self._plan_with_hidden_room(), {'lo_room': False})
+        response = Client().get(reverse('encounter_all_decks', args=[self.SLUG]))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response['Location'].startswith(settings.LOGIN_URL + '?next='))
+        self.assertEqual(response.content, b'')
+        for needle in (b'rooms', b'doors', b'model_settings', b'shaft_sizes', b'lo_room'):
+            self.assertNotIn(needle, response.content)
+
+    def test_logged_in_gm_gets_the_full_listing(self):
+        data, by_id = self._listing(self._plan_with_hidden_room(), {'lo_room': False})
+        self.assertEqual(set(data), {
+            'is_multi_deck', 'manifest', 'decks', 'room_visibility', 'current_deck_id', 'shaft_sizes', 'model_settings',
+        })
+        self.assertIn('lo_room', [r['id'] for r in by_id['lo']['rooms']])
+        self.assertEqual([d['id'] for d in by_id['lo']['doors']], ['lo_door'])
+        self.assertIn('lo_room', [p.get('room') for p in by_id['lo']['poi']])
+
+    def test_map_data_read_stays_anonymous(self):
+        self._install(self._plan_with_hidden_room(), {'lo_room': False})
+        response = Client().get(reverse('encounter_map_data', args=[self.SLUG]))
+        self.assertEqual(response.status_code, 200)
 
 
 # ----------------------------------------------------------------------

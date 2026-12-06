@@ -22,6 +22,7 @@ from core.data_loader import DataLoader, set_loader
 from core.payload_builder import PayloadBuilder
 from core.wire_json import wire_non_finite
 from core.sse_broadcaster import MessageAnnouncer
+from core.tests.gm_client import gm_client
 from core.tests.test_payload_builder import GHOST_DECK_KEYS, FakeLoader
 from core.deck_rotation import (
     VALID_ROTATIONS,
@@ -520,6 +521,7 @@ class NonFiniteRotationWireTests(TestCase):
         self.loader._locations[self.SLUG] = {'type': 'ship', 'name': 'fixture', 'directory': self.tmp}
         self.addCleanup(set_loader, None)
         set_loader(self.loader)
+        self.gm = gm_client()
 
     def _strict_payload(self, state):
         """Build the payload, then prove it survives the SSE dump and a browser-strict parse."""
@@ -589,7 +591,7 @@ class NonFiniteRotationWireTests(TestCase):
                     _rot_deck('low', 1, 90, default=True), _rot_deck('mid', 2, value), _rot_deck('high', 3),
                 ])
                 with self.assertLogs('core.deck_rotation', level='WARNING'):
-                    response = Client().get(url)
+                    response = self.gm.get(url)
                 self.assertEqual(response.status_code, 200)
                 data = _strict_loads(response.content.decode())
                 rotations = {deck['id']: deck['rotation'] for deck in data['decks']}
@@ -617,7 +619,7 @@ class NonFiniteRotationWireTests(TestCase):
                 'view_type': 'ENCOUNTER', 'location_slug': self.SLUG, 'encounter_deck_id': 'low',
                 'encounter_room_visibility': {},
             })
-            listing = _strict_loads(Client().get(reverse('encounter_all_decks', args=[self.SLUG])).content.decode())
+            listing = _strict_loads(self.gm.get(reverse('encounter_all_decks', args=[self.SLUG])).content.decode())
             data = _strict_loads(Client().get(reverse('encounter_map_data', args=[self.SLUG]), {'deck_id': 'mid'}).content.decode())
         map_dict = payload['location_data']['map']
         self.assertEqual(map_dict['current_deck']['rotation'], 90)
@@ -625,7 +627,7 @@ class NonFiniteRotationWireTests(TestCase):
         self.assertEqual([deck['rotation'] for deck in listing['decks']], [90, 90, 90])
         self.assertEqual(data['current_deck']['rotation'], 90)
         _write_deckplan(self.tmp, [_rot_deck('low', 1, default=True), _rot_deck('high', 2)])
-        listing = _strict_loads(Client().get(reverse('encounter_all_decks', args=[self.SLUG])).content.decode())
+        listing = _strict_loads(self.gm.get(reverse('encounter_all_decks', args=[self.SLUG])).content.decode())
         self.assertEqual([deck['rotation'] for deck in listing['decks']], [0, 0])
 
 
@@ -724,6 +726,7 @@ class NonFiniteDeckFieldSiteTests(TestCase):
         self.loader._locations[self.SLUG] = {'type': 'ship', 'name': 'fixture', 'directory': self.tmp}
         self.addCleanup(set_loader, None)
         set_loader(self.loader)
+        self.gm = gm_client()
 
     def _encounter(self, deck_id):
         payload = PayloadBuilder(self.loader).build({
@@ -813,7 +816,7 @@ class NonFiniteDeckFieldSiteTests(TestCase):
                     mid = _geo_deck('mid', 2)
                     mutate(mid, value)
                     _write_deckplan(self.tmp, [_geo_deck('low', 1, default=True), mid, _geo_deck('high', 3)])
-                    response = Client().get(url)
+                    response = self.gm.get(url)
                     self.assertEqual(response.status_code, 200)
                     data = _strict_loads(response.content.decode())
                     by_id = {d['id']: d for d in data['decks']}
@@ -835,7 +838,7 @@ class NonFiniteDeckFieldSiteTests(TestCase):
 
     def test_clean_listings_are_unchanged(self):
         _write_deckplan(self.tmp, [_geo_deck('low', 1, default=True, unit_size=40), _geo_deck('high', 2)])
-        listing = _strict_loads(Client().get(reverse('encounter_all_decks', args=[self.SLUG])).content.decode())
+        listing = _strict_loads(self.gm.get(reverse('encounter_all_decks', args=[self.SLUG])).content.decode())
         self.assertEqual([d['unit_size'] for d in listing['decks']], [40, 40])
         self.assertEqual([d['level'] for d in listing['decks']], [1, 2])
 
