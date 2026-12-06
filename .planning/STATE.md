@@ -6,10 +6,10 @@ current_phase: 38
 current_phase_name: Scene Contract and 3D Generation
 status: verifying
 stopped_at: Completed 38-13-PLAN.md
-last_updated: "2026-12-06T18:55:55.346Z"
+last_updated: "2026-12-06T19:24:00.124Z"
 last_activity: 2026-12-06
 last_activity_desc: Phase 38 execution started
-state_head: cd56c263ba386a4770dec2a54da9288e2b6f33a6
+state_head: 74e279c48ba82ed8e6a1004ab46bdfaca8614c8b
 progress:
   total_phases: 11
   completed_phases: 1
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 Phase: 38 (Scene Contract and 3D Generation) — EXECUTING
 Plan: 16 of 16
 Status: Phase complete — ready for verification
-Last activity: 2026-12-06 - Completed quick task 261206-hrm: GM-gate the all-decks listing (IN-03)
+Last activity: 2026-12-06 - Completed quick task 261206-idu: quiet drawableOf probe (IN-01)
 
 Progress: [█░░░░░░░░░] 9% (1/11 phases)
 
@@ -82,6 +82,7 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full v1.0 decision log.
 | 261203-xbm | Fix WR-05: guard drawableOf against buildSceneModel throws and gate GM drawable memo on dev_3d | 2026-12-04 | ef0c0c1 | [261203-xbm-fix-wr-05-guard-drawableof-against-build](./quick/261203-xbm-fix-wr-05-guard-drawableof-against-build/) |
 | 261204-cq4 | Widen non-finite wire form: NaN/Infinity in any deck payload number is JSON-safe on SSE and GM listings; 2D refuses it (also fixes 38 IN-02) | 2026-12-04 | b7e0813 | [261204-cq4-widen-non-finite-wire-form-make-nan-infi](./quick/261204-cq4-widen-non-finite-wire-form-make-nan-infi/) |
 | 261206-hrm | IN-03: require GM login on the all-decks listing (narrows AR-35-01; map-data unchanged) | 2026-12-06 | cd56c26 | [261206-hrm-in-03-filter-the-all-decks-listing-per-v](./quick/261206-hrm-in-03-filter-the-all-decks-listing-per-v/) |
+| 261206-idu | IN-01: drawableOf builds its probe model quietly, so model warnings and errors log once (via Ship3DView) | 2026-12-06 | 74e279c | [261206-idu-in-01-make-the-drawableof-probe-build-qu](./quick/261206-idu-in-01-make-the-drawableof-probe-build-qu/) |
 
 ## Deferred Items
 
