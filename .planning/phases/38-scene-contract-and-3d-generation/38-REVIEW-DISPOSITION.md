@@ -33,9 +33,9 @@ findings:
     title: "`_has_non_finite` and `_wired` stop at depth 8, so a non-finite float nested deeper would still ship bare"
   - id: IN-03
     severity: info
-    disposition: open
+    disposition: fixed
     title: "The all-decks listing now also exposes `doors` and unfiltered accents to every client"
-open: 2
+open: 1
 total: 8
 recorded: 2026-12-04T05:00:00.000Z
 ---
@@ -51,7 +51,7 @@ recorded: 2026-12-04T05:00:00.000Z
 | WR-05 | warning | fixed | quick 261203-xbm (e4040fb) |
 | IN-01 | info | open | - (id reused: earlier IN-01 "console warnings repeat on every poll" was open and is replaced) |
 | IN-02 | info | fixed | quick 261204-cq4 (c1b778f) |
-| IN-03 | info | open | not reported by the current (incremental) review; kept from the first review |
+| IN-03 | info | fixed | quick 261206-hrm (de9cd0c) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
