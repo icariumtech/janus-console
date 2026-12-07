@@ -201,7 +201,32 @@ Plans:
   3. Door status (LOCKED, DAMAGED, ...) is shown on every door, and the GM can change it from the 3D view with players seeing the change
   4. Vents and POIs show in revealed rooms, and tapping a POI opens its popup
   5. On a phone or tablet the view pans and zooms by touch, labels are readable at phone size, and it stays smooth on a mid-range phone
-**Plans**: TBD
+**Plans:** 13 plans
+
+Plans:
+**Wave 1**
+- [ ] 39-01-PLAN.md — Tracer: wire projection and rotation to a mode-keyed camera rig and ship yaw on the active deck, player path only; camera limits and per-mode actions
+- [ ] 39-02-PLAN.md — Server withholding of hidden-room POIs and hidden vents from the player payload, schema-encounters doc, PARITY.md seed
+- [ ] 39-03-PLAN.md — Geometry builders: room walls, blueprint detail lines and fills, vent polylines
+- [ ] 39-04-PLAN.md — Overlay input and viewer-aware overlay model, door icon table, LOCKED door colour to amber
+- [ ] 39-05-PLAN.md — Pure motion state: reveal progress and retention, shortest-path yaw tween, degrade ladder
+- [ ] 39-06-PLAN.md — Pure interaction maths: tap and pick, twist, label overlap, floating card placement
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 39-07-PLAN.md — Merged geometry content builder, node geometry cache and the 150 draw-call budget test on demeter deck_a
+- [ ] 39-08-PLAN.md — Twist gesture, local look-around with RESET VIEW, and the phone profile of HologramCanvas (coarse DPR, demand loop, degrade ladder)
+- [ ] 39-11-PLAN.md — Touch-sized UI: POI card, door status menu, view controls, screen-space picker and room label layer
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 39-09-PLAN.md — Scene controller, yaw driver and the EncounterScene component (rooms grow up from the floor)
+- [ ] 39-10-PLAN.md — Overlay meshes: details, vents, POI decals and door status icon sprites
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 39-12-PLAN.md — Player 3D encounter display composed and switched on behind the dev flag, with the empty state
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 39-13-PLAN.md — GM console wiring (door menu, VENTS, rotate, camera), GM tests, PARITY finalised, full suite and device checks
+
 **UI hint**: yes
 **Reuses**: The `ShipHologram`/`ShipHologramView` renderer and the `encounter_hologram` toggle become the flagged renderer switch (2D stays the default until Phase 47). `scheduleReveal.ts` for reveal timing, `doorVisibility.ts` and `roomGeometry.ts` for rules, the unchanged wire fields (`encounter_projection`, rotation, room visibility) and SSE channels, so an authored `default_view` keeps applying on location change.
 **Notes**: Discussion items: whether drei `CameraControls` can swap between an orthographic top-down camera and a perspective orbit camera (unverified; fallback is keying the controls on mode); fog is client-side (decided; accepted risk AR-35-01 extends to 3D); iOS WebGL behaviour needs a device test; keep the view component independent of who owns the Canvas so Phase 41's context decision does not force a rewrite; phone budget (~150 draw calls, DPR cap 1.5 on coarse pointers, `frameloop="demand"`, `touch-action: none` on the canvas only). Start the 2D-to-3D parity checklist here; it becomes the gate in Phase 47.
