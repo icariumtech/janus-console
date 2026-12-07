@@ -6,7 +6,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act, type ReactNode } from 'react';
-import cssText from '../ShipHologramView.css?raw';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import { HologramCanvas } from '../HologramCanvas';
 import { useCoarsePointer } from '../useCoarsePointer';
 
@@ -125,6 +126,9 @@ describe('HologramCanvas phoneBudget', () => {
     (captured.canvas?.onCreated as (state: unknown) => void)({ gl: { domElement } });
     expect(domElement.style.touchAction).toBe('none');
     expect((captured.canvas?.style as { touchAction?: string } | undefined)?.touchAction).toBeUndefined();
+    // Vitest does not load CSS through an import, so read the stylesheet from disk.
+    const cssText = readFileSync(resolve(process.cwd(), 'src/components/domain/hologram/ShipHologramView.css'), 'utf8');
+    expect(cssText.length).toBeGreaterThan(100);
     expect(cssText.includes('touch-action')).toBe(false);
   });
 

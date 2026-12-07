@@ -6,10 +6,13 @@
  *
  * Nothing in the shell is interactive beyond OrbitControls.
  */
-import { Component, type ReactNode } from 'react';
+import { Component, useMemo, useState, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { PostProcessing } from '../maps/r3f/shared/PostProcessing';
+import { DegradeMonitor } from '../ship3d/camera/DegradeMonitor';
+import { bloomForStage, dprForStage, type Stage } from '../ship3d/camera/degradeLadder';
+import { useCoarsePointer } from './useCoarsePointer';
 import './ShipHologramView.css';
 
 /** The GM-only line under HOLOGRAM SIGNAL LOST (UI-SPEC, Copywriting: Error state). */
@@ -37,7 +40,12 @@ export interface HologramCanvasProps {
    * element; when absent the shell is exactly the orbit camera of the glb hologram.
    */
   cameraRig?: ReactNode;
-  /** Phone profile (Phase 39, D-12, D-13). Scaffold: no behaviour yet. */
+  /**
+   * Phone profile (Phase 39, D-12, D-13), opt in. Demand frame loop; DPR capped at 1.5 on a coarse pointer
+   * ([1, 2] on a fine one); `touch-action: none` on the canvas element only; and the one-way degrade ladder
+   * (DPR 1.0 first, bloom off second) fed by a monitor inside the Canvas. Default false: the canvas is exactly
+   * the always-on, DPR [1, 2] canvas of the glb hologram and the generated ship.
+   */
   phoneBudget?: boolean;
 }
 
@@ -76,6 +84,18 @@ export class HologramErrorBoundary extends Component<
 // Stable identity: a new bloom config object would make EffectComposer rebuild its pass.
 const BLOOM = { intensity: 0.9, luminanceThreshold: 0.35, luminanceSmoothing: 0.2 };
 
+/** The default pixel ratio range, and the coarse-pointer cap of the phone profile (D-12). */
+const DEFAULT_DPR: [number, number] = [1, 2];
+const COARSE_MAX_DPR = 1.5;
+
+/**
+ * `touch-action: none` on the canvas element only (D-04, Pitfall 8): the browser must not scroll or zoom the page
+ * under a two-finger gesture, but the rest of the page keeps its native touch behaviour. Never in a stylesheet.
+ */
+function disableCanvasTouchAction({ gl }: { gl: { domElement: HTMLCanvasElement } }) {
+  gl.domElement.style.touchAction = 'none';
+}
+
 /**
  * Callers should memoize the element that renders this (see ShipHologramView): the consoles re-render every few
  * seconds (polling), and any re-render of the Canvas children makes EffectComposer remove and re-add its
@@ -91,14 +111,27 @@ export function HologramCanvas({
   isGM = false,
   gmHint,
   cameraRig,
+  phoneBudget = false,
 }: HologramCanvasProps) {
+  // The degrade stage lives for the lifetime of the canvas and never moves back (D-13). It only ever leaves
+  // 'full' when the monitor below is mounted, which is the phone profile alone.
+  const [stage, setStage] = useState<Stage>('full');
+  const coarse = useCoarsePointer(phoneBudget);
+  const maxDpr = coarse ? COARSE_MAX_DPR : DEFAULT_DPR[1];
+  const dpr = useMemo<number | [number, number]>(
+    () => (!phoneBudget || stage === 'full' ? (phoneBudget ? [1, maxDpr] : DEFAULT_DPR) : dprForStage(stage, maxDpr)),
+    [phoneBudget, stage, maxDpr],
+  );
+  const phoneCanvasProps = phoneBudget ? { frameloop: 'demand' as const, onCreated: disableCanvasTouchAction } : {};
+
   return (
     <div className="ship-hologram-view">
       <HologramErrorBoundary resetKey={resetKey} isGM={isGM} gmHint={gmHint}>
         <Canvas
-          dpr={[1, 2]}
+          dpr={dpr}
           camera={{ position: [-70, 55, 70], fov: 35, near: 0.1, far: 5000 }}
           gl={{ antialias: true, alpha: false }}
+          {...phoneCanvasProps}
         >
           <color attach="background" args={['#000000']} />
           {children}
@@ -112,7 +145,8 @@ export function HologramCanvas({
               maxPolarAngle={Math.PI * 0.49}
             />
           )}
-          <PostProcessing enabled={bloom} bloom={BLOOM} />
+          <PostProcessing enabled={bloom && bloomForStage(stage)} bloom={BLOOM} />
+          {phoneBudget && <DegradeMonitor onStage={setStage} />}
         </Canvas>
         {overlay}
       </HologramErrorBoundary>
