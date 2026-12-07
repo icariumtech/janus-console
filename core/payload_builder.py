@@ -14,6 +14,7 @@ from typing import Any
 from django.conf import settings
 from core.encounter_utils import (
     build_adjacent_decks, build_deck_hulls, normalize_deck_poi, wire_colliding_room_ids,
+    withhold_hidden_room_pois, withhold_hidden_vents,
 )
 from core import encounter_state
 from core.wire_json import wire_non_finite
@@ -229,8 +230,16 @@ class PayloadBuilder:
                 'manifest': wire_non_finite(manifest),
                 # Phase 36 D-13, T-36-18: shaft-bearing POIs of hidden rooms never reach a player here
                 # (not relaxed by the 2026-11-24 amendment; their geometry rides in `hidden_shaft_stops`).
+                # Phase 39 D-R1, D-R4, T-39-03, T-39-04: every POI of a hidden room is withheld too, and
+                # `vents` ride only while the GM has revealed them (`encounter_vents_visible`).
                 'current_deck': wire_non_finite(
-                    withhold_hidden_shaft_pois(normalize_deck_poi(current_deck), visibility)
+                    withhold_hidden_vents(
+                        withhold_hidden_room_pois(
+                            withhold_hidden_shaft_pois(normalize_deck_poi(current_deck), visibility),
+                            visibility,
+                        ),
+                        state.get('encounter_vents_visible'),
+                    )
                 ),
                 'current_deck_id': current_deck_id,
             }
