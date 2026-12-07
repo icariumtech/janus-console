@@ -1,0 +1,161 @@
+/**
+ * ScenePicker - screen-space tap picking of door and POI anchors for the 3D encounter view
+ * (Phase 39 plan 14, D-09, D-12; UI-SPEC "Tap versus drag"; Pitfall 18; T-39-31).
+ *
+ * R3F child: it renders nothing. Door and POI anchors are projected to CSS px and the nearest one within
+ * PICK_RADIUS_PX of a tap wins, so picking adds no proxy mesh, no ray test and no draw call to the budget.
+ *
+ * - A drag never picks: only a pointer-up that passes isTap (under 10 px and 300 ms) reports anything.
+ * - Door anchors take part only when `allowDoorPick` is true. The player surface passes false, so a player
+ *   display can never select a door (read-only players, T-39-31).
+ * - A tap that lands on nothing reports null so an open card closes.
+ * - The canvas has no browser menu: contextmenu is always default-prevented. It picks a door only when the
+ *   right button barely moved since its pointer-down, so a right-drag pan on Windows (where contextmenu
+ *   fires on release) does not open the door menu (Pitfall 18).
+ *
+ * Anchors are structural (an id and a ship-root-space position): a DoorAnchor or PoiAnchor from the scene
+ * builders is assignable, and this module imports neither.
+ */
+import { useEffect, useRef, type RefObject } from 'react';
+import * as THREE from 'three';
+import { useThree } from '@react-three/fiber';
+import { PICK_RADIUS_PX, isTap, pickNearest, type PointerSample } from '../camera/gestures';
+
+export interface PickableAnchor {
+  id: string;
+  /** Position in ship-root space. */
+  position: [number, number, number];
+}
+
+export interface ScenePick {
+  kind: 'door' | 'poi';
+  id: string;
+  /** Projected anchor in CSS px relative to the canvas element. */
+  screen: { x: number; y: number };
+}
+
+export interface ScenePickerProps {
+  /** The ship root whose local space the anchors live in. */
+  root: RefObject<THREE.Object3D | null>;
+  doors: readonly PickableAnchor[];
+  pois: readonly PickableAnchor[];
+  allowDoorPick: boolean;
+  onPick(pick: ScenePick | null): void;
+}
+
+/** A point further outside the clip volume than this (20 percent) is treated as not on screen. */
+const CLIP_MARGIN = 1.2;
+
+const scratch = new THREE.Vector3();
+
+/**
+ * Project a world point to CSS px in the canvas (origin top-left, y down). Null when the point is behind
+ * the camera or more than 20 percent outside the clip volume. The camera's matrices must be current.
+ */
+export function projectToScreen(
+  world: THREE.Vector3,
+  camera: THREE.Camera,
+  size: { width: number; height: number },
+): { x: number; y: number } | null {
+  scratch.copy(world).applyMatrix4(camera.matrixWorldInverse);
+  if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera && scratch.z >= 0) return null;
+  scratch.applyMatrix4(camera.projectionMatrix);
+  const { x, y, z } = scratch;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return null;
+  if (Math.abs(x) > CLIP_MARGIN || Math.abs(y) > CLIP_MARGIN || z > 1 || z < -1) return null;
+  return { x: (x * 0.5 + 0.5) * size.width, y: (-y * 0.5 + 0.5) * size.height };
+}
+
+interface Target {
+  /** Unique key across both kinds. */
+  id: string;
+  x: number;
+  y: number;
+  kind: 'door' | 'poi';
+  anchorId: string;
+}
+
+export function ScenePicker(props: ScenePickerProps) {
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
+  const size = useThree((s) => s.size);
+  const latest = useRef(props);
+  latest.current = props;
+
+  useEffect(() => {
+    const el = gl.domElement;
+    const downByButton = new Map<number, PointerSample>();
+
+    const sample = (e: MouseEvent): PointerSample => {
+      const rect = el.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top, t: e.timeStamp };
+    };
+
+    const targetsFor = (kinds: { doors: boolean; pois: boolean }): Target[] => {
+      const { root, doors, pois, allowDoorPick } = latest.current;
+      camera.updateMatrixWorld();
+      root.current?.updateWorldMatrix(true, false);
+      const out: Target[] = [];
+      const add = (list: readonly PickableAnchor[], kind: 'door' | 'poi') => {
+        for (const a of list) {
+          const world = new THREE.Vector3(...a.position);
+          root.current?.localToWorld(world);
+          const s = projectToScreen(world, camera, size);
+          if (s) out.push({ id: `${kind}:${a.id}`, x: s.x, y: s.y, kind, anchorId: a.id });
+        }
+      };
+      if (kinds.doors && allowDoorPick) add(doors, 'door');
+      if (kinds.pois) add(pois, 'poi');
+      return out;
+    };
+
+    const toPick = (t: Target): ScenePick => ({ kind: t.kind, id: t.anchorId, screen: { x: t.x, y: t.y } });
+
+    const onDown = (e: Event) => {
+      const pe = e as PointerEvent;
+      if (pe.isPrimary === false) return;
+      downByButton.set(pe.button ?? 0, sample(pe));
+    };
+
+    const onUp = (e: Event) => {
+      const pe = e as PointerEvent;
+      if (pe.isPrimary === false) return;
+      const button = pe.button ?? 0;
+      const down = downByButton.get(button);
+      downByButton.delete(button);
+      // A right-button release is handled by contextmenu, never as a primary pick.
+      if (button !== 0 || !down) return;
+      const up = sample(pe);
+      if (!isTap(down, up)) return;
+      const hit = pickNearest(targetsFor({ doors: true, pois: true }), up, PICK_RADIUS_PX);
+      latest.current.onPick(hit ? toPick(hit) : null);
+    };
+
+    const onCancel = () => downByButton.clear();
+
+    const onContextMenu = (e: Event) => {
+      const me = e as MouseEvent;
+      me.preventDefault();
+      if (!latest.current.allowDoorPick) return;
+      const here = sample(me);
+      const down = downByButton.get(2) ?? downByButton.get(0);
+      // Movement only: contextmenu fires on release on Windows, so elapsed time says nothing about a drag.
+      if (down && !isTap(down, { ...here, t: down.t })) return;
+      const hit = pickNearest(targetsFor({ doors: true, pois: false }), here, PICK_RADIUS_PX);
+      if (hit) latest.current.onPick(toPick(hit));
+    };
+
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onCancel);
+    el.addEventListener('contextmenu', onContextMenu);
+    return () => {
+      el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onCancel);
+      el.removeEventListener('contextmenu', onContextMenu);
+    };
+  }, [gl, camera, size]);
+
+  return null;
+}
