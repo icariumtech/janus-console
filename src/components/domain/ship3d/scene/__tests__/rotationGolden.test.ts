@@ -79,3 +79,50 @@ describe('negative control: the reversed sign', () => {
     }
   });
 });
+
+describe('composed yaw: authored deck rotation plus wire offset (Phase 39, D-R2, Pitfall 1)', () => {
+  // The scene model carries the authored rotation only; the wire offset is added at the ship root, never
+  // baked into the model key. The composed total must land where the 2D map puts the same corner when it
+  // rotates by authored + offset.
+  const AUTHORED = [0, 15, 90];
+  const OFFSETS = [90, 270];
+
+  for (const authored of AUTHORED) {
+    for (const offset of OFFSETS) {
+      it(`authored ${authored} plus offset ${offset} matches the 2D projection at ${authored + offset}`, () => {
+        const total = authored + offset;
+        for (const [gx, gy] of CORNERS) {
+          const [rx, rz] = rotated(gx, gy, shipRootRotationY(total));
+          const [sx, sy] = projected(gx, gy, total);
+          expect(rx).toBeCloseTo(sx, 9);
+          expect(rz).toBeCloseTo(sy, 9);
+        }
+      });
+    }
+  }
+
+  it('is an addition: rotating by authored then by offset equals rotating once by the sum', () => {
+    for (const authored of AUTHORED) {
+      for (const offset of OFFSETS) {
+        for (const [gx, gy] of CORNERS) {
+          const [ax, az] = rotated(gx, gy, shipRootRotationY(authored));
+          // Apply the offset rotation to the already-rotated point.
+          const v = new Vector3(ax, 0, az).applyMatrix4(new Matrix4().makeRotationY(shipRootRotationY(offset)));
+          const [sx, sz] = rotated(gx, gy, shipRootRotationY(authored + offset));
+          expect(v.x).toBeCloseTo(sx, 9);
+          expect(v.z).toBeCloseTo(sz, 9);
+        }
+      }
+    }
+  });
+
+  it('negative control: a reversed composed sign disagrees with the 2D projection', () => {
+    let disagreements = 0;
+    for (const [gx, gy] of CORNERS) {
+      const [rx, rz] = rotated(gx, gy, -shipRootRotationY(15 + 90));
+      const [sx, sy] = projected(gx, gy, 15 + 90);
+      if (Math.abs(rx - sx) > 1e-6 || Math.abs(rz - sy) > 1e-6) disagreements += 1;
+    }
+    expect(disagreements).toBe(CORNERS.length);
+  });
+});
