@@ -201,7 +201,7 @@ Plans:
   3. Door status (LOCKED, DAMAGED, ...) is shown on every door, and the GM can change it from the 3D view with players seeing the change
   4. POIs show in revealed rooms and tapping one opens its popup; vents are a GM-toggled layer that players see only while the GM has revealed it
   5. On a phone or tablet the view pans and zooms by touch, labels are readable at phone size, and it stays smooth on a mid-range phone
-**Plans:** 6/15 plans executed
+**Plans:** 10/15 plans executed
 
 Plans:
 **Wave 1**
@@ -213,10 +213,10 @@ Plans:
 - [x] 39-06-PLAN.md — Pure interaction maths: tap and pick, twist, label overlap, floating card placement
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 39-07-PLAN.md — Merged geometry content builder, node geometry cache and the 150 draw-call budget test on demeter deck_a
-- [ ] 39-08-PLAN.md — Twist gesture, local look-around with RESET VIEW, and the phone profile of HologramCanvas (coarse DPR, demand loop, degrade ladder)
-- [ ] 39-11-PLAN.md — Touch-sized DOM UI: POI card, door status menu and view controls (bespoke chrome, approved exception; shared overlay button styles)
-- [ ] 39-14-PLAN.md — Screen-space tap picker, room label anchors and the single room label layer
+- [x] 39-07-PLAN.md — Merged geometry content builder, node geometry cache and the 150 draw-call budget test on demeter deck_a
+- [x] 39-08-PLAN.md — Twist gesture, local look-around with RESET VIEW, and the phone profile of HologramCanvas (coarse DPR, demand loop, degrade ladder)
+- [x] 39-11-PLAN.md — Touch-sized DOM UI: POI card, door status menu and view controls (bespoke chrome, approved exception; shared overlay button styles)
+- [x] 39-14-PLAN.md — Screen-space tap picker, room label anchors and the single room label layer
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 39-09-PLAN.md — Scene controller, yaw driver and the EncounterScene component (rooms grow up from the floor)
@@ -351,7 +351,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 30. AI Map Editing MCP Tools | (ad-interim) | 3/3 | ✓ Complete | 2026-06-06 |
 | 37. Fixed-Position Doors | v4.0 | 14/14 | Complete    | 2026-12-02 |
 | 38. Scene Contract and 3D Generation | v4.0 | 16/16 | Complete    | 2026-12-06 |
-| 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 6/15 | In Progress | - |
+| 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 10/15 | In Progress | - |
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 0/TBD | Not started | - |
 | 41. Map Surfaces on 3D | v4.0 | 0/TBD | Not started | - |
 | 42. Editor Preview on 3D | v4.0 | 0/TBD | Not started | - |
