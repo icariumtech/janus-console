@@ -14,7 +14,7 @@
  * camera-controls' box-fit helpers are unsupported for orthographic cameras, so the rest pose comes from
  * `cameraModes` instead.
  */
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { CameraControls, CameraControlsImpl } from '@react-three/drei';
@@ -36,13 +36,24 @@ export interface CameraRigProps {
   floorY: number;
   /** Changes when the camera must snap back to the rest pose: mode, rotation offset or deck. */
   sharedKey: string;
+  /** Called when the local pose starts or stops differing from the shared pose (scaffold: never called). */
+  onPoseDiverged?: (diverged: boolean) => void;
+}
+
+/** Imperative handle of the rig (scaffold: resetView does nothing yet). */
+export interface CameraRigHandle {
+  resetView(): void;
 }
 
 const NEAR = 0.1;
 const FAR = 5000;
 const { ACTION } = CameraControlsImpl;
 
-export function CameraRig({ mode, extent, floorY, sharedKey }: CameraRigProps) {
+export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function CameraRig(
+  { mode, extent, floorY, sharedKey },
+  handleRef,
+) {
+  useImperativeHandle(handleRef, () => ({ resetView() {} }), []);
   const size = useThree((state) => state.size);
   const set = useThree((state) => state.set);
   const gl = useThree((state) => state.gl);
@@ -130,4 +141,4 @@ export function CameraRig({ mode, extent, floorY, sharedKey }: CameraRigProps) {
       {...limitProps}
     />
   );
-}
+});

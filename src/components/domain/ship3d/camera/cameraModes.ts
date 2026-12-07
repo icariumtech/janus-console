@@ -221,3 +221,12 @@ export function controlActionsFor(mode: CameraMode, ACTION: ActionConstants): Co
   }
   return byMode[mode];
 }
+
+// Scaffold (RED): replaced in the GREEN commit.
+export function poseDiffers(_a: RestPose, _b: RestPose, _extent: Extent): boolean {
+  return false;
+}
+
+export function poseFromControls(_position: { x: number; y: number; z: number }, _target: { x: number; y: number; z: number }, _zoom: number): RestPose {
+  return { position: [0, 0, 0], target: [0, 0, 0], zoom: 1 };
+}
