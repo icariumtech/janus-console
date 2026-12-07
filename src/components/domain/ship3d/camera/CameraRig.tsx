@@ -14,7 +14,7 @@
  * camera-controls' box-fit helpers are unsupported for orthographic cameras, so the rest pose comes from
  * `cameraModes` instead.
  */
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { CameraControls, CameraControlsImpl } from '@react-three/drei';
@@ -26,6 +26,7 @@ import {
   type CameraMode,
   type Extent,
 } from './cameraModes';
+import { useTwistGesture } from './useTwistGesture';
 
 export interface CameraRigProps {
   mode: CameraMode;
@@ -44,7 +45,16 @@ const { ACTION } = CameraControlsImpl;
 export function CameraRig({ mode, extent, floorY, sharedKey }: CameraRigProps) {
   const size = useThree((state) => state.size);
   const set = useThree((state) => state.set);
-  const controlsRef = useRef<CameraControlsImpl>(null);
+  const gl = useThree((state) => state.gl);
+  const controlsRef = useRef<CameraControlsImpl | null>(null);
+  // The same instance as state, so the twist hook re-binds when the keyed controls remount on a mode change.
+  const [controls, setControls] = useState<CameraControlsImpl | null>(null);
+  const bindControls = useCallback((instance: CameraControlsImpl | null) => {
+    controlsRef.current = instance;
+    setControls(instance);
+  }, []);
+  // Two-finger twist yaws the view in both modes (D-04); camera-controls has no twist action of its own.
+  useTwistGesture({ controls, element: gl.domElement, enabled: true });
 
   const orthographic = useMemo(() => new THREE.OrthographicCamera(-1, 1, 1, -1, NEAR, FAR), []);
   const perspective = useMemo(() => new THREE.PerspectiveCamera(ORBIT_FOV_DEG, 1, NEAR, FAR), []);
@@ -109,7 +119,7 @@ export function CameraRig({ mode, extent, floorY, sharedKey }: CameraRigProps) {
   return (
     <CameraControls
       key={mode}
-      ref={controlsRef}
+      ref={bindControls}
       makeDefault
       camera={camera}
       minPolarAngle={limits.minPolarAngle}
