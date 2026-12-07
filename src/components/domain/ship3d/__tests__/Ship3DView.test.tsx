@@ -28,25 +28,51 @@ vi.mock('../../hologram/HologramCanvas', async (importActual) => {
       label,
       isGM,
       gmHint,
-      cameraRig,
     }: {
       children?: ReactNode;
       resetKey: string;
       label?: string;
       isGM?: boolean;
       gmHint?: string;
-      cameraRig?: ReactNode;
     }) => (
       <div data-testid="holo-canvas" data-reset={resetKey} data-label={label} data-is-gm={String(!!isGM)} data-gm-hint={gmHint}>
         {children}
-        {cameraRig}
       </div>
     ),
   };
 });
-vi.mock('../camera/CameraRig', () => ({
-  CameraRig: ({ mode, sharedKey }: { mode: string; sharedKey: string }) => (
-    <div data-testid="camera-rig" data-mode={mode} data-shared-key={sharedKey} />
+// Phase 39 plan 12: the encounter branch renders one EncounterHologram (its own suite covers the composition).
+vi.mock('../EncounterHologram', () => ({
+  EncounterHologram: (props: {
+    model: { key: string; nodes: unknown[] };
+    rooms: { id: string }[];
+    deckId: string;
+    orientation: { projection: string; rotationOffset: number };
+    overlay: { deckId: string } | null;
+    ventsVisible: boolean;
+    label?: string;
+    isGM: boolean;
+    currentDeckId?: string;
+    mapIdentity?: string;
+  }) => (
+    <div
+      data-testid="encounter-hologram"
+      data-key={props.model.key}
+      data-nodes={String(props.model.nodes.length)}
+      data-rooms={props.rooms.map((r) => r.id).join(',')}
+      data-deck={props.deckId}
+      data-projection={props.orientation.projection}
+      data-offset={String(props.orientation.rotationOffset)}
+      data-overlay={props.overlay ? props.overlay.deckId : ''}
+      data-vents={String(props.ventsVisible)}
+      data-label={props.label}
+      data-is-gm={String(props.isGM)}
+      data-current-deck={props.currentDeckId}
+      data-map={props.mapIdentity}
+      data-callbacks={['onDoorStatusChange', 'onVentsToggle', 'onProjectionChange', 'onRotate']
+        .filter((name) => (props as unknown as Record<string, unknown>)[name] !== undefined)
+        .join(',')}
+    />
   ),
 }));
 vi.mock('../GeneratedShip', () => ({
@@ -282,67 +308,157 @@ function twoDeckInput(): SceneInput {
   };
 }
 
-describe('Ship3DView: the encounter surface (Phase 39 plan 01)', () => {
-  it('draws the generated ship without a camera rig and with the auto-fit when `encounter` is absent', async () => {
+describe('Ship3DView: the encounter surface (Phase 39 plans 01 and 12)', () => {
+  const surface = (extra: Partial<NonNullable<Ship3DViewProps['encounter']>> = {}): NonNullable<Ship3DViewProps['encounter']> => ({
+    viewOrientation: { projection: 'top-down', rotationOffset: 0 },
+    activeDeckId: 'main',
+    ...extra,
+  });
+  const hologram = (c: HTMLElement) => byId(c, 'encounter-hologram');
+
+  it('draws the generated ship, not the encounter hologram, when `encounter` is absent', async () => {
     const view = await mount({ input: playerInput() });
-    expect(byId(view, 'camera-rig')).toBeNull();
+    expect(hologram(view)).toBeNull();
     expect(byId(view, 'generated-ship')?.getAttribute('data-fit')).toBe('true');
     expect(byId(view, 'generated-ship')?.getAttribute('data-yaw')).toBe('0');
   });
 
-  it('takes the orbit camera and the yaw from the wire orientation, with no auto-fit (D-01, D-R2)', async () => {
-    const view = await mount({
-      input: playerInput(),
-      encounter: { viewOrientation: { projection: 'iso', rotationOffset: 90 }, activeDeckId: 'main' },
-    });
-    const rig = byId(view, 'camera-rig');
-    expect(rig?.getAttribute('data-mode')).toBe('orbit');
-    expect(rig?.getAttribute('data-shared-key')).toBe('orbit|90|main');
-    expect(byId(view, 'generated-ship')?.getAttribute('data-fit')).toBe('false');
-    expect(byId(view, 'generated-ship')?.getAttribute('data-yaw')).toBe('90');
+  it('renders the encounter hologram instead of the generated ship when `encounter` is set (Test 1)', async () => {
+    const view = await mount({ input: playerInput(), encounter: surface() });
+    expect(hologram(view)).not.toBeNull();
+    expect(byId(view, 'generated-ship')).toBeNull();
+    expect(byId(view, 'holo-canvas')).toBeNull();
   });
 
-  it('takes the top-down camera for the top-down projection', async () => {
+  it('takes the wire projection and rotation offset from the orientation, with the active deck id (D-01, D-R2)', async () => {
     const view = await mount({
       input: playerInput(),
-      encounter: { viewOrientation: { projection: 'top-down', rotationOffset: 0 }, activeDeckId: 'main' },
+      encounter: surface({ viewOrientation: { projection: 'iso', rotationOffset: 90 } }),
     });
-    expect(byId(view, 'camera-rig')?.getAttribute('data-mode')).toBe('top-down');
+    expect(hologram(view)?.getAttribute('data-projection')).toBe('iso');
+    expect(hologram(view)?.getAttribute('data-offset')).toBe('90');
+    expect(hologram(view)?.getAttribute('data-deck')).toBe('main');
   });
 
-  it('draws the active deck only, building the model from the narrowed input (D-R3)', async () => {
+  it('draws the active deck only, building the model and the rooms from the narrowed input (D-R3)', async () => {
     const input = twoDeckInput();
-    const view = await mount({
-      input,
-      encounter: { viewOrientation: { projection: 'top-down', rotationOffset: 0 }, activeDeckId: 'upper' },
-    });
+    const view = await mount({ input, encounter: surface({ activeDeckId: 'upper' }) });
     const narrowed = narrowToActiveDeck(input, 'upper');
     expect(narrowed.decks.map((d) => d.id)).toEqual(['upper']);
-    expect(byId(view, 'generated-ship')?.getAttribute('data-key')).toBe(buildSceneModel(narrowed, { kind: 'player' }).key);
-    expect(byId(view, 'generated-ship')?.getAttribute('data-key')).not.toBe(buildSceneModel(input, { kind: 'player' }).key);
-    expect(byId(view, 'camera-rig')?.getAttribute('data-shared-key')).toBe('top-down|0|upper');
+    expect(hologram(view)?.getAttribute('data-key')).toBe(buildSceneModel(narrowed, { kind: 'player' }).key);
+    expect(hologram(view)?.getAttribute('data-key')).not.toBe(buildSceneModel(input, { kind: 'player' }).key);
+    expect(hologram(view)?.getAttribute('data-deck')).toBe('upper');
+    expect(hologram(view)?.getAttribute('data-rooms')).toBe(narrowed.decks[0].rooms.map((r) => r.id).join(','));
   });
 
-  it('keeps the fault gate first: a faulty deckplan shows the fault screen and no rig (T-38-21)', async () => {
+  it('forwards the overlay input, the vents flag, the map identity and the caption', async () => {
+    const view = await mount({
+      input: playerInput(),
+      label: 'Base Alpha',
+      currentDeckId: 'main',
+      encounter: surface({
+        overlay: { deckId: 'main', rooms: [], details: [], vents: [], poi: [] },
+        ventsVisible: true,
+        mapIdentity: 'base_alpha',
+      }),
+    });
+    const el = hologram(view);
+    expect(el?.getAttribute('data-overlay')).toBe('main');
+    expect(el?.getAttribute('data-vents')).toBe('true');
+    expect(el?.getAttribute('data-map')).toBe('base_alpha');
+    expect(el?.getAttribute('data-label')).toBe('Base Alpha');
+    expect(el?.getAttribute('data-current-deck')).toBe('main');
+    expect(el?.getAttribute('data-is-gm')).toBe('false');
+  });
+
+  it('passes no GM callback unless the surface carries one', async () => {
+    const player = await mount({ input: playerInput(), encounter: surface() });
+    expect(hologram(player)?.getAttribute('data-callbacks')).toBe('');
+    const noop = () => {};
+    const gm = await mount({
+      input: playerInput(),
+      isGM: true,
+      encounter: surface({ onDoorStatusChange: noop, onVentsToggle: noop, onProjectionChange: noop, onRotate: noop }),
+    });
+    expect(hologram(gm)?.getAttribute('data-callbacks')).toBe('onDoorStatusChange,onVentsToggle,onProjectionChange,onRotate');
+  });
+
+  it('keeps the fault gate first: a faulty deckplan shows the fault screen and no hologram (T-38-21)', async () => {
     const view = await mount({
       input: playerInput((d) => {
         d.map.current_deck.rotation_structure_fault = true;
       }),
-      encounter: { viewOrientation: { projection: 'iso', rotationOffset: 0 }, activeDeckId: 'main' },
+      encounter: surface({ viewOrientation: { projection: 'iso', rotationOffset: 0 } }),
     });
     expect(byId(view, 'deckplan-fault')).not.toBeNull();
-    expect(byId(view, 'camera-rig')).toBeNull();
+    expect(hologram(view)).toBeNull();
     expectNothingMounted(view);
+  });
+
+  it('judges the fault gate on every deck before narrowing: a flag stamped on the neighbour deck still wins', async () => {
+    const input = twoDeckInput();
+    input.faultFlags = { rotation: true, door: false };
+    const view = await mount({ input, encounter: surface({ activeDeckId: 'upper' }) });
+    expect(byId(view, 'deckplan-fault')).not.toBeNull();
+    expect(hologram(view)).toBeNull();
   });
 
   it('keeps the glb hologram for a glb map even with `encounter` (the glb path is unchanged)', async () => {
     const view = await mount({
       modelUrl: '/models/base_alpha.glb',
       input: playerInput(),
-      encounter: { viewOrientation: { projection: 'iso', rotationOffset: 0 }, activeDeckId: 'main' },
+      encounter: surface({ viewOrientation: { projection: 'iso', rotationOffset: 0 } }),
     });
     expect(byId(view, 'glb-hologram')).not.toBeNull();
-    expect(byId(view, 'camera-rig')).toBeNull();
+    expect(hologram(view)).toBeNull();
+  });
+
+  describe('a player with nothing revealed on the active deck (Test 2, VIEW-03 empty state)', () => {
+    const hiddenOf = (input: SceneInput, deckId: string) =>
+      Object.fromEntries((input.decks.find((d) => d.id === deckId)?.rooms ?? []).map((r) => [r.id, false]));
+
+    it('renders the encounter hologram with no nodes, while the Phase 38 branch still renders nothing', async () => {
+      const input = playerInput();
+      const roomVisibility = hiddenOf(input, 'main');
+      const encounter = await mount({ input, roomVisibility, encounter: surface() });
+      expect(hologram(encounter)).not.toBeNull();
+      expect(hologram(encounter)?.getAttribute('data-nodes')).toBe('0');
+      const phase38 = await mount({ input, roomVisibility });
+      expectNothingMounted(phase38);
+      expect(byId(phase38, 'encounter-hologram')).toBeNull();
+    });
+
+    it('does not go blank when the active deck has nothing revealed but another deck does (39-01 known issue)', async () => {
+      const input = twoDeckInput();
+      const roomVisibility = hiddenOf(input, 'main');
+      const view = await mount({ input, roomVisibility, encounter: surface({ activeDeckId: 'main' }) });
+      expect(hologram(view)).not.toBeNull();
+      expect(hologram(view)?.getAttribute('data-nodes')).toBe('0');
+      expect(hologram(view)?.getAttribute('data-deck')).toBe('main');
+    });
+
+    it('renders nothing for a map with no deck at all, even on the encounter surface', async () => {
+      const view = await mount({
+        input: playerInput((d) => {
+          d.map.current_deck.rooms = [];
+          d.map.current_deck.doors = [];
+        }),
+        encounter: surface(),
+      });
+      expect(hologram(view)).toBeNull();
+      expectNothingMounted(view);
+    });
+
+    it('renders nothing with no usable centre, even on the encounter surface (the safety net stays)', async () => {
+      const view = await mount({
+        input: playerInput((d) => {
+          d.model_settings.grid_center = null;
+        }),
+        encounter: surface(),
+      });
+      expect(hologram(view)).toBeNull();
+      expectNothingMounted(view);
+    });
   });
 });
 

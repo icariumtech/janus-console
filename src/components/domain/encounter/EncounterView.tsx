@@ -17,8 +17,10 @@ import { SystemMap } from '@components/domain/maps/SystemMap';
 import { OrbitMap } from '@components/domain/maps/OrbitMap';
 import { EncounterMapDisplay } from './EncounterMapDisplay';
 import { Ship3DView } from '../ship3d/Ship3DView';
+import { narrowToActiveDeck } from '../ship3d/scene/activeDeck';
+import { playerOverlayInput } from '../ship3d/scene/overlayInput';
 import { playerSceneInput } from '../ship3d/scene/sceneInput';
-import { deckCountOf, drawableOf, hasCentreOf, show3D } from '../ship3d/surfaceChoice';
+import { buildableOf, deckCountOf, hasCentreOf, show3DEncounter } from '../ship3d/surfaceChoice';
 import { DEFAULT_VIEW_ORIENTATION, type ViewOrientation } from './geometry/viewOrientation';
 import type { StarMapData } from '../../../types/starMap';
 import type { RoomVisibilityState, DoorStatusState, TokenState, TokenStatus } from '../../../types/encounterMap';
@@ -204,15 +206,33 @@ export function EncounterView({
     () => (viewMode === 'map' && dev3d ? playerSceneInput(locationData) : null),
     [viewMode, dev3d, locationData],
   );
-  // Whether the model Ship3DView would build holds anything to draw for this viewer; memoized because it builds one.
-  const drawable = useMemo(
-    () => drawableOf(sceneInput, isGM, roomVisibility),
+  // The encounter surface keeps the 3D view for a deck that has rooms even when nothing is revealed to this viewer
+  // (the empty state, VIEW-03), so the rule asks whether the active deck has rooms and whether the model builds,
+  // not whether it holds a node. The fault gate still judges the full input inside Ship3DView.
+  const activeDeckInput = useMemo(
+    () => (sceneInput ? narrowToActiveDeck(sceneInput, currentDeckId) : null),
+    [sceneInput, currentDeckId],
+  );
+  // Memoized because it builds one model.
+  const buildable = useMemo(
+    () => buildableOf(sceneInput, isGM, roomVisibility),
     [sceneInput, isGM, roomVisibility],
+  );
+  // The active deck's details, vents and POIs from the payload's current_deck only; no GM data reaches this path.
+  const overlay = useMemo(
+    () => (viewMode === 'map' && dev3d ? playerOverlayInput(locationData) : null),
+    [viewMode, dev3d, locationData],
   );
   const modelUrl = locationData?.model_url;
   const showShip3D =
     viewMode === 'map' &&
-    show3D({ dev3d, modelUrl, deckCount: deckCountOf(sceneInput), hasCentre: hasCentreOf(sceneInput), drawable });
+    show3DEncounter({
+      dev3d,
+      modelUrl,
+      deckCount: deckCountOf(activeDeckInput),
+      hasCentre: hasCentreOf(sceneInput),
+      buildable,
+    });
 
   return (
     <div className="encounter-view">
@@ -256,7 +276,13 @@ export function EncounterView({
           currentDeckId={currentDeckId}
           isGM={isGM}
           label={`${locationData?.name ?? ''} · ${DEV_CAPTION}`}
-          encounter={{ viewOrientation: viewOrientation ?? DEFAULT_VIEW_ORIENTATION, activeDeckId: currentDeckId }}
+          encounter={{
+            viewOrientation: viewOrientation ?? DEFAULT_VIEW_ORIENTATION,
+            activeDeckId: currentDeckId,
+            overlay,
+            ventsVisible: ventsVisible ?? false,
+            mapIdentity: locationSlug ?? '',
+          }}
         />
       )}
 

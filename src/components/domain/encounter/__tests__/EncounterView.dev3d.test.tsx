@@ -31,6 +31,13 @@ vi.mock('../../ship3d/Ship3DView', () => ({
     currentDeckId?: string;
     roomVisibility?: unknown;
     doorStatus?: unknown;
+    encounter?: {
+      viewOrientation: { projection: string; rotationOffset: number };
+      activeDeckId?: string;
+      overlay?: { deckId: string; poi: { id: string }[]; vents: unknown[] } | null;
+      ventsVisible?: boolean;
+      mapIdentity?: string;
+    };
   }) => (
     <div
       data-testid="ship3d"
@@ -43,6 +50,16 @@ vi.mock('../../ship3d/Ship3DView', () => ({
       data-faults={JSON.stringify(props.input?.faultFlags)}
       data-vis={JSON.stringify(props.roomVisibility ?? null)}
       data-doors={JSON.stringify(props.doorStatus ?? null)}
+      data-has-encounter={String(!!props.encounter)}
+      data-projection={props.encounter?.viewOrientation.projection}
+      data-offset={String(props.encounter?.viewOrientation.rotationOffset)}
+      data-active-deck={props.encounter?.activeDeckId}
+      data-vents={String(props.encounter?.ventsVisible)}
+      data-map={props.encounter?.mapIdentity}
+      data-overlay-deck={props.encounter?.overlay?.deckId}
+      data-overlay-poi={props.encounter?.overlay?.poi.map((p) => p.id).join(',')}
+      data-overlay-vents={String(props.encounter?.overlay?.vents.length)}
+      data-encounter-keys={props.encounter ? Object.keys(props.encounter).sort().join(',') : ''}
     />
   ),
 }));
@@ -207,10 +224,13 @@ describe('player EncounterView 3D surface', () => {
     expect(flat(view)).not.toBeNull();
   });
 
-  it('keeps the 2D map when nothing revealed and no hull: every room hidden, no glb', async () => {
+  // Phase 39 plan 12 (deliberate change to a Phase 38 rule, plan 15's surface rule): a deck with rooms and a centre
+  // keeps the 3D surface with nothing revealed, so the empty state is reachable and the last room's fall can play.
+  it('keeps the 3D surface when nothing is revealed and there is no hull: the empty state, not the 2D map', async () => {
     const view = await mount({ dev3d: true, roomVisibility: HIDDEN });
-    expect(surface(view)).toHaveLength(0);
-    expect(flat(view)).not.toBeNull();
+    expect(surface(view)).toHaveLength(1);
+    expect(flat(view)).toBeNull();
+    expect(surface(view)[0].getAttribute('data-has-encounter')).toBe('true');
   });
 
   it('keeps the 3D surface when nothing revealed but the map has a hull shell (GEN-04)', async () => {
@@ -225,7 +245,7 @@ describe('player EncounterView 3D surface', () => {
     expect(flat(view)).toBeNull();
   });
 
-  it('flips to the 3D surface once one room is revealed after nothing revealed', async () => {
+  it('stays on the 3D surface once one room is revealed after nothing revealed (no flip to the 2D map)', async () => {
     const view = await mount({ dev3d: true, roomVisibility: { ...HIDDEN, med_station: true } });
     expect(surface(view)).toHaveLength(1);
     expect(flat(view)).toBeNull();
@@ -266,6 +286,74 @@ describe('player EncounterView 3D surface', () => {
       expect(flag === 'rotation_structure_fault' ? faults.rotation : faults.door).toBe(true);
     },
   );
+
+  describe('the encounter surface props (Phase 39 plan 12)', () => {
+    const withPoi = (d: Json) => {
+      d.map.current_deck.poi = [
+        { id: 'pod', type: 'objective', room: 'command_center', icon: 'pod', position: { x: 2, y: 2 }, name: 'Pod' },
+      ];
+      d.map.adjacent_decks = [
+        {
+          id: 'upper',
+          level: 2,
+          rotation: 0,
+          rooms: [{ id: 'u1', rects: [{ x: 0, y: 0, w: 2, h: 2 }] }],
+          poi: [{ id: 'far', type: 'objective', room: 'u1', icon: 'pod', position: { x: 1, y: 1 }, name: 'Far' }],
+        },
+      ];
+    };
+
+    it('forwards the wire projection and rotation offset, the active deck id and the vents flag', async () => {
+      const view = await mount({
+        dev3d: true,
+        currentDeckId: 'main',
+        ventsVisible: true,
+        viewOrientation: { projection: 'iso', rotationOffset: 90 },
+      });
+      const found = surface(view)[0];
+      expect(found.getAttribute('data-projection')).toBe('iso');
+      expect(found.getAttribute('data-offset')).toBe('90');
+      expect(found.getAttribute('data-active-deck')).toBe('main');
+      expect(found.getAttribute('data-vents')).toBe('true');
+      expect(found.getAttribute('data-map')).toBe('base_alpha');
+    });
+
+    it('falls back to the default orientation and vents off when the wire has none', async () => {
+      const found = surface(await mount({ dev3d: true }))[0];
+      expect(found.getAttribute('data-projection')).toBe('top-down');
+      expect(found.getAttribute('data-offset')).toBe('0');
+      expect(found.getAttribute('data-vents')).toBe('false');
+    });
+
+    it('builds the overlay input from current_deck only: another deck POI never reaches it', async () => {
+      const found = surface(await mount({ dev3d: true, currentDeckId: 'main', locationData: payload(withPoi) }))[0];
+      expect(found.getAttribute('data-overlay-deck')).toBe('main');
+      expect(found.getAttribute('data-overlay-poi')).toBe('pod');
+    });
+
+    it('passes no GM callback, for a player or for a GM-flagged view (T-39-26)', async () => {
+      for (const isGM of [false, true]) {
+        const found = surface(await mount({ dev3d: true, isGM }))[0];
+        const keys = (found.getAttribute('data-encounter-keys') ?? '').split(',');
+        for (const name of ['onDoorStatusChange', 'onVentsToggle', 'onProjectionChange', 'onRotate']) {
+          expect(keys).not.toContain(name);
+        }
+      }
+    });
+
+    it('does not flicker the surface choice on a fresh payload object with the same content', async () => {
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const root = createRoot(container);
+      mounted.push({ root, container });
+      const render = (locationData: View['locationData']) =>
+        act(async () => root.render(<EncounterView locationSlug="base_alpha" locationType="base" locationData={locationData} dev3d />));
+      await render(payload());
+      await render(payload());
+      expect(surface(container)).toHaveLength(1);
+      expect(flat(container)).toBeNull();
+    });
+  });
 
   describe('a malformed room polygon (WR-05)', () => {
     const malformed = (d: Json) => {

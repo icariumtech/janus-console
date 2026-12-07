@@ -7,12 +7,14 @@
  *    DECKPLAN DATA CORRUPT and mounts nothing, glb-backed maps included. Players get the fixed text only; the GM
  *    also gets the exact lines the 2D map shows (`sceneFaultDetails`).
  * 2. A map with a model.glb keeps the glb hologram (D-08).
- * 3. A model with no nodes renders nothing, so no empty canvas.
+ * 3. A model with no nodes renders nothing, so no empty canvas (the Phase 38 path; the encounter view differs, below).
  * 4. Otherwise the generated ship is drawn in the shared canvas, with the error boundary keyed on the model key.
  *
  * The encounter view (Phase 39) passes `encounter`: the scene is narrowed to the active deck AFTER the fault gate
- * (D-R3), the camera mode and the ship yaw come from the wire orientation (D-01, D-R2), and a CameraRig replaces
- * the default orbit camera. Without `encounter` the generated ship is drawn exactly as in Phase 38.
+ * (D-R3), and one EncounterHologram composes the camera rig (wire mode and yaw, D-01, D-R2), the scene, the
+ * overlays, the picker, the labels and the DOM overlay UI. A deck with rooms keeps that surface even when nothing
+ * is revealed to the player: the hologram then shows the empty state instead of a blank screen. Without
+ * `encounter` the generated ship is drawn exactly as in Phase 38.
  *
  * The viewer kind comes from `isGM` alone, so a player model never holds a hidden room (T-38-17, T-38-21).
  */
@@ -21,21 +23,36 @@ import type { DoorStatusState, RoomVisibilityState } from '@/types/encounterMap'
 import { DeckplanFaultScreen } from '../encounter/DeckplanFaultScreen';
 import { GM_HOLOGRAM_HINT, HologramCanvas } from '../hologram/HologramCanvas';
 import { ShipHologramView } from '../hologram/ShipHologramView';
-import type { ViewOrientation } from '../encounter/geometry/viewOrientation';
+import type { RotateDelta, ViewOrientation, ViewProjection } from '../encounter/geometry/viewOrientation';
+import { EncounterHologram } from './EncounterHologram';
 import { GeneratedShip } from './GeneratedShip';
-import { CameraRig } from './camera/CameraRig';
-import { cameraModeFor, rotatedExtent } from './camera/cameraModes';
-import { narrowToActiveDeck, sceneExtent, sceneFloorY } from './scene/activeDeck';
+import { narrowToActiveDeck } from './scene/activeDeck';
 import { buildSceneModel, type SceneModel } from './scene/buildSceneModel';
+import type { DoorStatus } from './scene/contract';
+import type { EncounterOverlayInput } from './scene/overlayInput';
 import { sceneFaultDetails } from './scene/sceneFault';
 import type { SceneInput } from './scene/sceneInput';
 
 /** What the encounter view adds to the surface: the GM's orientation off the wire and the deck to draw. */
 export interface EncounterSurface {
-  /** Read from the wire only; there is no GM callback on this path. */
+  /** Read from the wire only. */
   viewOrientation: ViewOrientation;
   /** The one deck drawn; an unknown or empty id falls back to the first deck. */
   activeDeckId?: string;
+  /** The active deck's details, vents and POIs for this viewer (`playerOverlayInput` or `gmOverlayInput`). */
+  overlay?: EncounterOverlayInput | null;
+  /** Whether the vent layer is revealed (`encounter_vents_visible`); a player never receives vents while it is off. */
+  ventsVisible?: boolean;
+  /** Changes when the map changes, so the reveal animation does not play for a map switch. */
+  mapIdentity?: string;
+  /**
+   * GM-only callbacks. The player surface passes none: a control and the door pick exist only for the callback
+   * supplied (D-02, D-14).
+   */
+  onDoorStatusChange?: (doorId: string, status: DoorStatus) => void;
+  onVentsToggle?: (next: boolean) => void;
+  onProjectionChange?: (projection: ViewProjection) => void;
+  onRotate?: (delta: RotateDelta) => void;
 }
 
 export interface Ship3DViewProps {
@@ -99,67 +116,6 @@ const GeneratedHologram = memo(
     sameRecord(prev.doorStatus, next.doorStatus),
 );
 
-interface EncounterHologramProps {
-  /** The narrowed model: the active deck only. */
-  model: SceneModel;
-  deckId: string;
-  orientation: ViewOrientation;
-  label?: string;
-  roomVisibility?: RoomVisibilityState;
-  doorStatus?: DoorStatusState;
-  currentDeckId?: string;
-  isGM: boolean;
-}
-
-/** Same memo rule as GeneratedHologram (bloom rebuilds on any re-render), plus the orientation and the deck. */
-const EncounterHologram = memo(
-  function EncounterHologram({ model, deckId, orientation, label, roomVisibility, doorStatus, currentDeckId, isGM }: EncounterHologramProps) {
-    const mode = cameraModeFor(orientation.projection);
-    const yawDeg = orientation.rotationOffset;
-    // The footprint after the ship root turns, so the rest pose frames what is on screen.
-    const extent = useMemo(
-      () => rotatedExtent(sceneExtent(model), model.rotationDeg + yawDeg),
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      [model.key, model.rotationDeg, yawDeg],
-    );
-    const floorY = useMemo(
-      () => sceneFloorY(model),
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      [model.key],
-    );
-    return (
-      <HologramCanvas
-        resetKey={model.key}
-        label={label}
-        isGM={isGM}
-        gmHint={GM_HOLOGRAM_HINT}
-        cameraRig={<CameraRig mode={mode} extent={extent} floorY={floorY} sharedKey={`${mode}|${yawDeg}|${deckId}`} />}
-      >
-        <GeneratedShip
-          model={model}
-          roomVisibility={roomVisibility}
-          doorStatus={doorStatus}
-          currentDeckId={currentDeckId}
-          isGM={isGM}
-          fit={false}
-          yawDeg={yawDeg}
-        />
-      </HologramCanvas>
-    );
-  },
-  (prev, next) =>
-    prev.model.key === next.model.key &&
-    prev.model.rotationDeg === next.model.rotationDeg &&
-    prev.deckId === next.deckId &&
-    prev.orientation.projection === next.orientation.projection &&
-    prev.orientation.rotationOffset === next.orientation.rotationOffset &&
-    prev.label === next.label &&
-    prev.currentDeckId === next.currentDeckId &&
-    prev.isGM === next.isGM &&
-    sameRecord(prev.roomVisibility, next.roomVisibility) &&
-    sameRecord(prev.doorStatus, next.doorStatus),
-);
-
 export function Ship3DView({ input, modelUrl, roomVisibility, doorStatus, currentDeckId, isGM, label, encounter }: Ship3DViewProps) {
   const model = useMemo(
     () =>
@@ -180,9 +136,12 @@ export function Ship3DView({ input, modelUrl, roomVisibility, doorStatus, curren
   const drawn = useMemo(() => {
     if (!input || !isEncounter || faulty) return null;
     const narrowed = narrowToActiveDeck(roomVisibility ? { ...input, roomVisibility } : input, activeDeckId);
+    const deck = narrowed.decks[0];
     return {
       model: buildSceneModel(narrowed, { kind: isGM ? 'gm' : 'player' }, { quiet: true }),
-      deckId: narrowed.decks[0]?.id ?? '',
+      deckId: deck?.id ?? '',
+      rooms: deck?.rooms ?? [],
+      hasRooms: (deck?.rooms.length ?? 0) > 0,
     };
   }, [input, roomVisibility, isGM, activeDeckId, isEncounter, faulty]);
   // The detail lines are the GM's alone: a player never receives a deck id or a detail line (D-09 of Phase 37).
@@ -204,22 +163,32 @@ export function Ship3DView({ input, modelUrl, roomVisibility, doorStatus, curren
       />
     );
   }
-  if (!model || model.nodes.length === 0) return null;
-  if (encounter && drawn) {
-    if (drawn.model.nodes.length === 0) return null;
+  if (encounter) {
+    // A deck with rooms and a usable centre keeps the encounter surface even with nothing revealed: zero nodes
+    // draws the empty canvas and the empty state, never a blank screen (the full model's node count is not asked).
+    if (!drawn || !drawn.hasRooms || !drawn.model.centre) return null;
     return (
       <EncounterHologram
         model={drawn.model}
+        rooms={drawn.rooms}
         deckId={drawn.deckId}
+        mapIdentity={encounter.mapIdentity}
         orientation={encounter.viewOrientation}
+        overlay={encounter.overlay ?? null}
+        ventsVisible={encounter.ventsVisible ?? false}
         label={label}
         roomVisibility={roomVisibility ?? input?.roomVisibility}
         doorStatus={doorStatus}
         currentDeckId={currentDeckId}
         isGM={isGM}
+        onDoorStatusChange={encounter.onDoorStatusChange}
+        onVentsToggle={encounter.onVentsToggle}
+        onProjectionChange={encounter.onProjectionChange}
+        onRotate={encounter.onRotate}
       />
     );
   }
+  if (!model || model.nodes.length === 0) return null;
   return (
     <GeneratedHologram
       model={model}
