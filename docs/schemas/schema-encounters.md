@@ -157,7 +157,7 @@ text, the GM the exact lines).
 No save is refused because of rotation: re-orienting a ship takes several writes and every step in between is mixed.
 
 The 3D ship rotates about the centre of the whole location's bounds (`model_settings.grid_center`), so
-every deck and the hull turn together. The 3D view ignores `default_view.rotation_offset` until Phase 47, so a ship with a non-zero offset looks different in 2D and 3D until then.
+every deck and the hull turn together. The 3D encounter view follows `encounter_projection` and `encounter_rotation_offset` from the wire exactly as the 2D map does, so an authored `default_view` applies in 3D on location change: the authored deck `rotation` is applied at the ship root and the wire offset is added to it. The glb hologram path keeps ignoring the wire view until Phase 44 retires it. `default_view.rotation_offset` and deck `rotation` stay different things (P3).
 
 The Blender scripts (`tools/blender/`) ignore `rotation` today and adopt this rule in Phase 43.
 
@@ -299,6 +299,10 @@ POIs are entries in a room's `poi:` list. The backend auto-generates `id`, `room
 | `description` | string | no | Extra detail shown in hover popover |
 | `shaft` | string | no | Id linking ladder and elevator POIs on different decks of one location into one shaft column in the iso stacked view; counted only on the six ladder and elevator icons (rules in the Shafts section) |
 
+The player encounter payload leaves out every POI of a hidden room: the flat `current_deck.poi` entry and the
+room-level `poi` list, name, status and description included. Revealing the room restores them (Phase 39, D-R4;
+extends the shaft-only withholding described under Shafts). The GM sees every POI.
+
 **POI type values and colors:**
 
 | Type | Color | Use for |
@@ -318,6 +322,7 @@ POIs are entries in a room's `poi:` list. The backend auto-generates `id`, `room
 | `hidden_shaft_stops` | player encounter payload, under `location_data.map` next to `adjacent_decks` | list of `{shaft, icon, position: {x, y}}`, sorted by shaft id, present only when non-empty: the active deck's stops that sit in hidden rooms, of shafts that are drawn for players (so each has a revealed stop elsewhere). Geometry only, never a POI icon or popup, and never inside `current_deck.poi` or a room-level `poi` list; hidden stops in colliding room ids are not sent |
 | `shaft_sizes` | player encounter payload, under `location_data.map` next to `adjacent_decks` | `{shaft id: {w, h}}` in grid cells, present only when non-empty: the shafts shown to the player (drawable in the player view) that have a stop on the active deck or a sent neighbour deck and an authored usable size other than 1 by 1. Exactly the keys `w` and `h`; never in `ship_deck_*` |
 | `shaft_sizes` | GM listing `GET /api/encounter-map/<location_slug>/all-decks/`, top level | `{shaft id: {w, h}}` in grid cells for every drawable shaft with an authored usable size other than 1 by 1; always present, `{}` when none. Fog-free like the rest of the listing; invalid shafts, entries with no stops and unusable sizes are left out |
+| `current_deck.vents`, hidden-room POIs | player encounter payload, under `location_data.map.current_deck` | withheld, not added: `vents` is omitted unless the live state `encounter_vents_visible` is true, and no POI of a hidden room is sent (flat `poi` and room-level `poi` alike). No new wire field exists; the GM VENTS button reuses `encounter_vents_visible` (Phase 39, D-R1, D-R4) |
 | `decks[].poi` | GM listing `GET /api/encounter-map/<location_slug>/all-decks/`, one list per deck | list of `{shaft, icon, position: {x, y}, room?}` holding every drawable stop, including stops in hidden rooms; stops in room ids shared across decks and stops of invalid shafts are left out. `room` is present only on this listing and never on the player payload |
 
 **Access.** `GET /api/encounter-map/<location_slug>/all-decks/` requires a GM login (Django session): an anonymous request gets a 302 to `/accounts/login/` and no deck data. `GET /api/encounter-map/<location_slug>/` (the displayed deck) stays readable without a login (risk AR-35-01).
@@ -450,15 +455,21 @@ decks:
 ## Vent Fields
 
 Vents are entries in the deck-level `vents:` list. Each vent is a multi-segment
-polyline (ventilation shaft route) that the GM can reveal or hide individually.
-Hidden by default — players only see a vent after the GM right-clicks it and
-chooses "Reveal to players."
+polyline (ventilation shaft route). Vents are one GM-toggled layer for the whole deck,
+not revealed vent by vent: the live state field `encounter_vents_visible` (bool, default
+false) is set with `POST /api/gm/encounter/set-vents-visible/` (2D: right-click a vent;
+3D: the GM VENTS button) and rides the existing SSE broadcast, so no new wire field exists.
+While it is false the player encounter payload omits `current_deck.vents` entirely
+(Phase 39, D-R1); while it is true the authored list is sent unchanged.
 
 | Field | Type | Required | Note |
 |---|---|---|---|
 | `id` | string | yes | Unique within this deck |
 | `points` | list | yes | `[[x,y], ...]` polyline vertices in grid cell coords |
 | `label` | string | no | Display name shown in the GM right-click menu |
+
+**Pitfall:** the GM listing and the public `GET /api/encounter-map/<location_slug>/` endpoint still return `vents`
+regardless of `encounter_vents_visible` (accepted risk AR-35-01); only the player SSE payload withholds them.
 
 **SVG layer:** `Vents` sublayer within each deck layer (multi-deck) or top-level
 `Vents` layer (single-deck). Each path = one vent; `inkscape:label` → label + id.
