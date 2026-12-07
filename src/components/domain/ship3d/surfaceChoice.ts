@@ -68,3 +68,51 @@ export function drawableOf(
     return false;
   }
 }
+
+export interface Show3DEncounterArgs {
+  /** The developer switch; only the boolean `true` turns 3D on. */
+  dev3d: boolean;
+  /** The map's model.glb url, when it has one. */
+  modelUrl?: string | null;
+  /** Decks with at least one room (`deckCountOf`). */
+  deckCount: number;
+  /** The scene input holds a usable ship centre (`hasCentreOf`). */
+  hasCentre: boolean;
+  /** The model builder does not throw for this input (`buildableOf`). */
+  buildable: boolean;
+}
+
+/**
+ * The encounter view's surface rule (Phase 39 plan 15, VIEW-03), additive to `show3D`.
+ *
+ * Same as `show3D` except that it does not need the model to hold a node: a deck with rooms and a usable
+ * centre keeps the 3D surface even when nothing is revealed to the player, so the NO SCHEMATIC REVEALED empty
+ * state is reachable and the last room's fall can animate. The dev switch off, the glb path and the other
+ * Phase 38 fallbacks (zero decks, no usable centre, a malformed polygon) are unchanged.
+ */
+export function show3DEncounter({ dev3d, modelUrl, deckCount, hasCentre, buildable }: Show3DEncounterArgs): boolean {
+  if (dev3d !== true) return false;
+  if (typeof modelUrl === 'string' && modelUrl.length > 0) return true;
+  return deckCount >= 1 && hasCentre === true && buildable === true;
+}
+
+/**
+ * True when the scene model builder does not throw for this viewer: the quiet probe of `drawableOf` without
+ * its node count. A faulty deckplan builds (the fault screen owns it) and so does a model with nothing
+ * revealed. A throw (authored geometry such as `polygon: [1, 2]`) is logged once and answered `false`, so the
+ * 2D map stays (WR-05, T-38-40).
+ */
+export function buildableOf(
+  input: SceneInput | null | undefined,
+  isGM: boolean,
+  roomVisibility?: RoomVisibilityState,
+): boolean {
+  if (!input) return false;
+  try {
+    buildSceneModel(roomVisibility ? { ...input, roomVisibility } : input, { kind: isGM ? 'gm' : 'player' }, { quiet: true });
+    return true;
+  } catch (error) {
+    console.error('ship3d: the scene model threw, so the 2D map stays', error);
+    return false;
+  }
+}
