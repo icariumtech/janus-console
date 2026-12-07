@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { deckCountOf, drawableOf, hasCentreOf, show3D } from '../surfaceChoice';
+import { buildableOf, deckCountOf, drawableOf, hasCentreOf, show3D, show3DEncounter } from '../surfaceChoice';
 import { gmSceneInput, playerSceneInput, type SceneInput } from '../scene/sceneInput';
 import { buildSceneModel } from '../scene/buildSceneModel';
 
@@ -202,5 +202,78 @@ describe('deckCountOf', () => {
     const empty = { ...input.decks[0], id: 'empty', level: 2, rooms: [] };
     expect(deckCountOf({ ...input, decks: [...input.decks, empty] })).toBe(1);
     expect(deckCountOf({ ...input, decks: [...input.decks, { ...input.decks[0], id: 'two', level: 2 }] })).toBe(2);
+  });
+});
+
+describe('show3DEncounter (Phase 39 plan 15)', () => {
+  const ROOMS = ['command_center', 'main_corridor', 'mining_control', 'equipment_bay', 'med_station'];
+  const allHidden = Object.fromEntries(ROOMS.map((id) => [id, false]));
+  const BUILD = { hasCentre: true, buildable: true };
+
+  it.each([undefined, null, false, 'True', 1, 'true'])('is false when dev3d is %s, whatever else is given', (dev) => {
+    expect(show3DEncounter({ dev3d: dev as unknown as boolean, modelUrl: GLB, deckCount: 4, ...BUILD })).toBe(false);
+  });
+
+  it('is true for a non-empty glb url whatever the rest says', () => {
+    expect(show3DEncounter({ dev3d: true, modelUrl: GLB, deckCount: 0, hasCentre: false, buildable: false })).toBe(true);
+  });
+
+  it('is true for a deck with rooms, a centre and a buildable model', () => {
+    expect(show3DEncounter({ dev3d: true, deckCount: 1, ...BUILD })).toBe(true);
+    expect(show3DEncounter({ dev3d: true, modelUrl: '', deckCount: 2, ...BUILD })).toBe(true);
+  });
+
+  it('is false for zero decks, no usable centre or an unbuildable model', () => {
+    expect(show3DEncounter({ dev3d: true, deckCount: 0, ...BUILD })).toBe(false);
+    expect(show3DEncounter({ dev3d: true, deckCount: 1, hasCentre: false, buildable: true })).toBe(false);
+    expect(show3DEncounter({ dev3d: true, deckCount: 1, hasCentre: true, buildable: false })).toBe(false);
+  });
+
+  it('keeps the 3D surface for a deck with rooms and a centre when every room is hidden from a player', () => {
+    const input = fixtureInput();
+    const args = { dev3d: true, deckCount: deckCountOf(input), hasCentre: hasCentreOf(input) };
+    expect(drawableOf(input, false, allHidden)).toBe(false);
+    expect(show3DEncounter({ ...args, buildable: buildableOf(input, false, allHidden) })).toBe(true);
+  });
+
+  it('still falls back for zero decks, no centre and a malformed polygon', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const empty = fixtureInput((d) => { d.map.current_deck.rooms = []; });
+    expect(show3DEncounter({ dev3d: true, deckCount: deckCountOf(empty), hasCentre: hasCentreOf(empty), buildable: buildableOf(empty, false) })).toBe(false);
+    const noCentre = fixtureInput((d) => { d.model_settings.grid_center = null; });
+    expect(show3DEncounter({ dev3d: true, deckCount: deckCountOf(noCentre), hasCentre: hasCentreOf(noCentre), buildable: buildableOf(noCentre, false) })).toBe(false);
+    const bad = fixtureInput((d) => { d.map.current_deck.rooms[0].polygon = [1, 2]; });
+    expect(show3DEncounter({ dev3d: true, deckCount: deckCountOf(bad), hasCentre: hasCentreOf(bad), buildable: buildableOf(bad, false) })).toBe(false);
+    vi.restoreAllMocks();
+  });
+});
+
+describe('buildableOf (Phase 39 plan 15)', () => {
+  const ROOMS = ['command_center', 'main_corridor', 'mining_control', 'equipment_bay', 'med_station'];
+  const allHidden = Object.fromEntries(ROOMS.map((id) => [id, false]));
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('is true for a player model that builds with nothing revealed', () => {
+    expect(buildableOf(fixtureInput(), false, allHidden)).toBe(true);
+  });
+
+  it('is false for a null input', () => {
+    expect(buildableOf(null, false)).toBe(false);
+  });
+
+  it('is true for a faulty deckplan (the fault screen owns it)', () => {
+    const faulty = fixtureInput((d) => { d.map.current_deck.rotation_structure_fault = true; });
+    expect(buildableOf(faulty, false, allHidden)).toBe(true);
+  });
+
+  it('is false and logs one ship3d: error when the builder throws', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const bad = fixtureInput((d) => { d.map.current_deck.rooms[0].polygon = [1, 2]; });
+    expect(buildableOf(bad, false)).toBe(false);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(String(spy.mock.calls[0][0])).toMatch(/^ship3d:/);
   });
 });
