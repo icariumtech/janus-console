@@ -56,8 +56,11 @@ export function nodeDim({ revealed, otherDeck }: { revealed: boolean; otherDeck:
   return (revealed ? 1 : HIDDEN_ROOM_DIM) * (otherDeck ? OTHER_DECK_DIM : 1);
 }
 
-/** Door statuses drawn in the hazard colour: a subset of DOOR_STATUSES (D-05, D-07). */
-export const DOOR_ALERT_STATUSES: ReadonlySet<DoorStatus> = new Set<DoorStatus>(['LOCKED', 'SEALED', 'DAMAGED']);
+/**
+ * Door statuses drawn in the hazard colour: a subset of DOOR_STATUSES (D-05, D-07). LOCKED is not one of them:
+ * it follows the 2D amber (Phase 39 D-08, D-R5), so a locked door reads as a deliberate lock, not as damage.
+ */
+export const DOOR_ALERT_STATUSES: ReadonlySet<DoorStatus> = new Set<DoorStatus>(['SEALED', 'DAMAGED']);
 
 /** Style for a node, or null when the node is not drawn (unknown type). */
 export function styleFor(extras: HoloExtras, doorStatus: DoorStatusState = {}): HoloStyle | null {
@@ -84,6 +87,7 @@ export function styleFor(extras: HoloExtras, doorStatus: DoorStatusState = {}): 
     case 'door': {
       const status = extras.door_id ? doorStatus[extras.door_id] : undefined;
       if (status && DOOR_ALERT_STATUSES.has(status)) return { color: COLORS.hazard, fill: 0.35, edge: 2.4 };
+      if (status === 'LOCKED') return { color: COLORS.amber, fill: 0.35, edge: 2.4 };
       const typeColor = CONNECTION_STYLES[extras.door_type ?? 'standard']?.doorFill ?? COLORS.teal;
       return { color: typeColor === COLORS.teal ? '#7aa5a5' : typeColor, fill: status === 'OPEN' ? 0.08 : 0.25, edge: 1.8 };
     }
