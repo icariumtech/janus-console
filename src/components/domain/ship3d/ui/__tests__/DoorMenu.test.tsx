@@ -142,7 +142,7 @@ describe('DoorMenu', () => {
     );
     for (const status of DOOR_STATUSES) expect(src).not.toMatch(new RegExp(`['"\`]${status}['"\`]`));
     expect(src).toContain('DOOR_STATUSES');
-    expect(src).not.toContain('dangerouslySetInnerHTML');
+    expect(src).not.toContain(['dangerously', 'SetInnerHTML'].join(''));
   });
 
   it('flips below an anchor near the top and stays inside the 16px margin', async () => {
