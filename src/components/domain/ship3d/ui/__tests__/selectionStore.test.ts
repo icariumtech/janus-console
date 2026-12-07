@@ -1,0 +1,96 @@
+// selectionStore (Phase 39 plan 15, VIEW-04, VIEW-05, T-39-32).
+import { describe, it, expect, vi } from 'vitest';
+import { createSelectionStore } from '../selectionStore';
+
+describe('createSelectionStore', () => {
+  it('starts empty and replaces the selection one at a time', () => {
+    const store = createSelectionStore({ doorsAllowed: true });
+    const listener = vi.fn();
+    store.subscribe(listener);
+    expect(store.getSnapshot().selection).toBe(null);
+    expect(store.getSnapshot().diverged).toBe(false);
+    expect(store.getSnapshot().anchor).toBe(null);
+
+    store.select({ kind: 'poi', id: 'a' });
+    expect(store.getSnapshot().selection?.id).toBe('a');
+    store.select({ kind: 'poi', id: 'b' });
+    expect(store.getSnapshot().selection?.id).toBe('b');
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    store.select({ kind: 'poi', id: 'b' });
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    store.select(null);
+    expect(store.getSnapshot().selection).toBe(null);
+    expect(listener).toHaveBeenCalledTimes(3);
+  });
+
+  it('notifies for an anchor only when the rounded position or visibility changes', () => {
+    const store = createSelectionStore({ doorsAllowed: true });
+    const listener = vi.fn();
+    store.select({ kind: 'poi', id: 'a' });
+    store.subscribe(listener);
+    store.setAnchorScreen({ x: 10.2, y: 20.2, visible: true });
+    expect(listener).toHaveBeenCalledTimes(1);
+    store.setAnchorScreen({ x: 10.4, y: 19.8, visible: true });
+    expect(listener).toHaveBeenCalledTimes(1);
+    store.setAnchorScreen({ x: 11.4, y: 20, visible: true });
+    expect(listener).toHaveBeenCalledTimes(2);
+    store.setAnchorScreen({ x: 11.4, y: 20, visible: false });
+    expect(listener).toHaveBeenCalledTimes(3);
+    store.select(null);
+    expect(store.getSnapshot().anchor).toBe(null);
+  });
+
+  it('notifies for divergence only on a change and keeps the snapshot stable between changes', () => {
+    const store = createSelectionStore({ doorsAllowed: false });
+    const listener = vi.fn();
+    store.subscribe(listener);
+    const first = store.getSnapshot();
+    expect(store.getSnapshot()).toBe(first);
+    store.setDiverged(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    store.setDiverged(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    const second = store.getSnapshot();
+    expect(second).not.toBe(first);
+    expect(store.getSnapshot()).toBe(second);
+    store.setDiverged(false);
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores a door selection when doors are not allowed (T-39-32)', () => {
+    const store = createSelectionStore({ doorsAllowed: false });
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.select({ kind: 'door', id: 'd1' });
+    expect(store.getSnapshot().selection).toBe(null);
+    expect(listener).not.toHaveBeenCalled();
+    store.select({ kind: 'poi', id: 'p1' });
+    expect(store.getSnapshot().selection?.kind).toBe('poi');
+  });
+
+  it('accepts a door selection when doors are allowed', () => {
+    const store = createSelectionStore({ doorsAllowed: true });
+    store.select({ kind: 'door', id: 'd1' });
+    expect(store.getSnapshot().selection?.kind).toBe('door');
+  });
+
+  it('removes a subscriber on unsubscribe and survives a throwing one', () => {
+    const store = createSelectionStore({ doorsAllowed: true });
+    const bad = vi.fn(() => {
+      throw new Error('boom');
+    });
+    const good = vi.fn();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    store.subscribe(bad);
+    const off = store.subscribe(good);
+    store.select({ kind: 'poi', id: 'a' });
+    expect(good).toHaveBeenCalledTimes(1);
+    off();
+    store.select({ kind: 'poi', id: 'b' });
+    expect(good).toHaveBeenCalledTimes(1);
+    expect(bad).toHaveBeenCalledTimes(2);
+    error.mockRestore();
+  });
+});
