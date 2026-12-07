@@ -14,11 +14,18 @@ const h = vi.hoisted(() => {
   return {
     decks: { current: null as unknown as (slug: string) => Promise<unknown> },
     map: { current: null as unknown as (slug: string) => Promise<unknown> },
-    fns: { togglePortrait: stub(), showAllRooms: stub(), hideAllRooms: stub() } as Record<
-      string,
-      ReturnType<typeof vi.fn>
-    >,
+    fns: {
+      togglePortrait: stub(),
+      showAllRooms: stub(),
+      hideAllRooms: stub(),
+      setDoorStatus: vi.fn(async () => ({ all_door_status: {} })),
+      setVentsVisible: stub(),
+      rotateView: stub(),
+      setProjection: stub(),
+    } as Record<string, ReturnType<typeof vi.fn>>,
     builds: { count: 0 },
+    // Every `encounter` prop the Ship3DView stub received, newest last; null for a render without one.
+    encounters: [] as unknown[],
   };
 });
 
@@ -45,6 +52,25 @@ vi.mock('@/components/gm/MapPreview', () => ({
   MapPreview: () => <div data-testid="map-2d" />,
 }));
 
+interface StubOverlay {
+  deckId: string;
+  rooms: unknown[];
+  details: unknown[];
+  vents: unknown[];
+  poi: unknown[];
+}
+interface StubEncounter {
+  viewOrientation: { projection: string; rotation: number };
+  activeDeckId?: string;
+  overlay?: StubOverlay | null;
+  ventsVisible?: boolean;
+  mapIdentity?: string;
+  onDoorStatusChange?: (doorId: string, status: string) => void;
+  onVentsToggle?: (next: boolean) => void;
+  onProjectionChange?: (projection: string) => void;
+  onRotate?: (delta: number) => void;
+}
+
 vi.mock('@/components/domain/ship3d/Ship3DView', () => ({
   Ship3DView: (props: {
     input: { decks: { id: string; doors: unknown[] }[]; hullDecks: unknown[]; settings: { gridCenter: unknown } } | null;
@@ -54,19 +80,34 @@ vi.mock('@/components/domain/ship3d/Ship3DView', () => ({
     currentDeckId?: string;
     roomVisibility?: unknown;
     doorStatus?: unknown;
-  }) => (
-    <div
-      data-testid="ship3d"
-      data-url={props.modelUrl}
-      data-label={props.label}
-      data-is-gm={String(props.isGM)}
-      data-deck={props.currentDeckId}
-      data-input-decks={props.input?.decks.map((d) => d.id).join(',')}
-      data-door-counts={props.input?.decks.map((d) => d.doors.length).join(',')}
-      data-centre={JSON.stringify(props.input?.settings.gridCenter)}
-      data-vis={JSON.stringify(props.roomVisibility ?? null)}
-    />
-  ),
+    encounter?: StubEncounter;
+  }) => {
+    h.encounters.push(props.encounter ?? null);
+    const enc = props.encounter;
+    return (
+      <div
+        data-testid="ship3d"
+        data-url={props.modelUrl}
+        data-label={props.label}
+        data-is-gm={String(props.isGM)}
+        data-deck={props.currentDeckId}
+        data-input-decks={props.input?.decks.map((d) => d.id).join(',')}
+        data-door-counts={props.input?.decks.map((d) => d.doors.length).join(',')}
+        data-centre={JSON.stringify(props.input?.settings.gridCenter)}
+        data-vis={JSON.stringify(props.roomVisibility ?? null)}
+        data-enc-deck={enc?.activeDeckId}
+        data-enc-projection={enc?.viewOrientation.projection}
+        data-enc-rotation={enc ? String(enc.viewOrientation.rotation) : undefined}
+        data-enc-vents-visible={enc ? String(enc.ventsVisible) : undefined}
+        data-enc-map-identity={enc?.mapIdentity}
+        data-enc-overlay-deck={enc?.overlay?.deckId}
+        data-enc-overlay-vents={enc?.overlay ? String(enc.overlay.vents.length) : undefined}
+        data-enc-overlay-details={enc?.overlay ? String(enc.overlay.details.length) : undefined}
+        data-enc-overlay-poi={enc?.overlay ? String(enc.overlay.poi.length) : undefined}
+        data-enc-callbacks={enc ? ['onDoorStatusChange', 'onVentsToggle', 'onProjectionChange', 'onRotate'].filter((k) => typeof enc[k as keyof StubEncounter] === 'function').join(',') : undefined}
+      />
+    );
+  },
 }));
 
 vi.mock('@/components/gm/panels/TokenPalettePanel', () => ({ TokenPalettePanel: () => null }));
@@ -103,6 +144,21 @@ function listing(
 
 function mapFor(slug: string) {
   return { deck_id: `${slug}-d1`, name: `${slug} d1`, rooms: [{ id: `${slug}-d1-r1`, name: 'Room', rects: [] }] };
+}
+
+// The active deck's own map carries what the all-decks listing never does: vents, details and general POIs.
+function richMapFor(slug: string, deckId = `${slug}-d1`) {
+  return {
+    deck_id: deckId,
+    name: `${slug} ${deckId}`,
+    rooms: [{ id: `${deckId}-r1`, name: 'Room', rects: [{ x: 0, y: 0, w: 2, h: 2 }] }],
+    vents: [
+      { id: 'v1', points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] },
+      { id: 'v2', points: [{ x: 1, y: 0 }, { x: 2, y: 1 }] },
+    ],
+    details: [{ type: 'line', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }] }],
+    poi: [{ id: 'p1', type: 'objective', room: `${deckId}-r1`, position: { x: 1, y: 1 }, name: 'Console', icon: 'console' }],
+  };
 }
 
 function activeView(slug: string, overrides: Partial<ActiveView> = {}): ActiveView {
@@ -160,6 +216,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   h.builds.count = 0;
+  h.encounters.length = 0;
+  for (const fn of Object.values(h.fns)) fn.mockClear();
   h.decks.current = async (slug) => listing(slug);
   h.map.current = async (slug) => mapFor(slug);
   container = document.createElement('div');
@@ -342,5 +400,95 @@ describe('GM EncounterView empty captions', () => {
 
   it('reads Map view for any other location type', async () => {
     expect(await caption('galaxy', 'Milky Way')).toBe('Map view for Milky Way');
+  });
+});
+
+
+describe('GM EncounterView encounter surface (Phase 39 plan 13)', () => {
+  const enc = (key: string) => surface()[0]?.getAttribute(key);
+  const latest = () => h.encounters[h.encounters.length - 1] as StubEncounter;
+
+  it('passes the active deck, the broadcast view, the vents flag, the overlay and all four GM callbacks', async () => {
+    h.map.current = async (slug) => richMapFor(slug);
+    await render(
+      activeView('cronus', {
+        dev_3d: true,
+        encounter_projection: 'iso',
+        encounter_rotation_offset: 90,
+        encounter_vents_visible: true,
+      } as Partial<ActiveView>),
+    );
+    expect(surface()).toHaveLength(1);
+    expect(enc('data-enc-deck')).toBe('cronus-d1');
+    expect(enc('data-enc-projection')).toBe('iso');
+    expect(enc('data-enc-rotation')).toBe('90');
+    expect(enc('data-enc-vents-visible')).toBe('true');
+    expect(enc('data-enc-overlay-deck')).toBe('cronus-d1');
+    expect(enc('data-enc-map-identity')).toBe('cronus');
+    expect(enc('data-enc-callbacks')).toBe('onDoorStatusChange,onVentsToggle,onProjectionChange,onRotate');
+  });
+
+  it('builds the overlay from the active deck map: vents, details and POIs the listing does not carry', async () => {
+    h.map.current = async (slug) => richMapFor(slug);
+    await render(activeView('cronus', { dev_3d: true }));
+    expect(enc('data-enc-overlay-vents')).toBe('2');
+    expect(enc('data-enc-overlay-details')).toBe('1');
+    expect(enc('data-enc-overlay-poi')).toBe('1');
+  });
+
+  it('mounts no surface while the shown bundle is the previous location, and forwards the callbacks once it is current', async () => {
+    h.map.current = async (slug) => richMapFor(slug);
+    await render(activeView('cronus', { dev_3d: true }));
+    expect(enc('data-enc-callbacks')).toBe('onDoorStatusChange,onVentsToggle,onProjectionChange,onRotate');
+    h.decks.current = () => new Promise(() => {});
+    h.map.current = () => new Promise(() => {});
+    h.encounters.length = 0;
+    await render(activeView('demeter', { dev_3d: true }));
+    // Stale: nothing is drawn, so no render of the surface can carry a callback aimed at the new location.
+    expect(surface()).toHaveLength(0);
+    expect(h.encounters.some((e) => e !== null && (e as StubEncounter).onDoorStatusChange)).toBe(false);
+    h.decks.current = async (slug) => listing(slug);
+    h.map.current = async (slug) => richMapFor(slug);
+    await render(activeView('hermes', { dev_3d: true }));
+    expect(enc('data-enc-callbacks')).toBe('onDoorStatusChange,onVentsToggle,onProjectionChange,onRotate');
+  });
+
+  it('forwards the GM callbacks to the existing encounter endpoints with the same arguments', async () => {
+    h.map.current = async (slug) => richMapFor(slug);
+    await render(activeView('cronus', { dev_3d: true }));
+    const encounter = latest();
+    await act(async () => {
+      encounter.onDoorStatusChange?.('door-1', 'LOCKED');
+      encounter.onVentsToggle?.(true);
+      encounter.onRotate?.(90);
+      encounter.onProjectionChange?.('iso');
+    });
+    expect(h.fns.setDoorStatus).toHaveBeenCalledWith('door-1', 'LOCKED');
+    expect(h.fns.setVentsVisible).toHaveBeenCalledWith(true);
+    expect(h.fns.rotateView).toHaveBeenCalledWith(90);
+    expect(h.fns.setProjection).toHaveBeenCalledWith('iso');
+  });
+
+  it('keeps the 2D map when the active deck has no rooms even though another deck does', async () => {
+    h.decks.current = async (slug) => listing(slug, [deck(`${slug}-d1`, 1), deck(`${slug}-d2`, 2, false)]);
+    h.map.current = async (slug) => richMapFor(slug, `${slug}-d2`);
+    await render(activeView('cronus', { dev_3d: true, encounter_deck_id: 'cronus-d2' }));
+    expect(surface()).toHaveLength(0);
+    expect(flat()).not.toBeNull();
+  });
+
+  it('keeps the 3D surface for an active deck with rooms when every room is hidden', async () => {
+    await render(
+      activeView('cronus', { dev_3d: true, encounter_room_visibility: { 'cronus-d1-r1': false, 'cronus-d2-r1': false } }),
+    );
+    expect(surface()).toHaveLength(1);
+    expect(enc('data-enc-callbacks')).toContain('onVentsToggle');
+  });
+
+  it('passes no overlay-bearing surface with the switch off, and still builds no scene model', async () => {
+    await render(activeView('cronus', { dev_3d: false }));
+    expect(surface()).toHaveLength(0);
+    expect(h.encounters).toHaveLength(0);
+    expect(h.builds.count).toBe(0);
   });
 });
