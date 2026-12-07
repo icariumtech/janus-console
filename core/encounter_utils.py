@@ -105,6 +105,16 @@ def is_room_hidden(visibility: dict, room_id) -> bool:
     return visibility.get(room_id) is False
 
 
+def withhold_hidden_room_pois(deck, visibility):
+    """RED skeleton: not implemented yet."""
+    return deck
+
+
+def withhold_hidden_vents(deck, vents_visible):
+    """RED skeleton: not implemented yet."""
+    return deck
+
+
 def _valid_decks(decks) -> list:
     """Keep, in input order, only the decks that are dicts with a string id and a list of rooms."""
     if not isinstance(decks, list):

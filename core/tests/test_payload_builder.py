@@ -18,7 +18,7 @@ import yaml
 from django.test import TestCase
 
 from core.data_loader import DataLoader
-from core.encounter_utils import normalize_deck_poi
+from core.encounter_utils import normalize_deck_poi, withhold_hidden_room_pois, withhold_hidden_vents
 from core.encounter_shafts import GHOST_POI_KEYS, reset_shaft_warnings, ship_deck_visibility
 from core.payload_builder import PayloadBuilder
 
@@ -1740,3 +1740,130 @@ class ShaftSizesPayloadTests(_ShaftPayloadCase):
         self.assertEqual(response['location_data']['map']['shaft_sizes'], {'S': {'w': 3, 'h': 2}})
         for field in SHIP_FIELDS:
             self.assertNotIn('shaft_sizes', json.dumps(response[field]))
+
+
+def _fog_plan():
+    """One deck: `bridge` (revealed) and `vault` (hidden) each hold a room-level POI, plus a vents list."""
+    return {
+        'name': 'Fog Ship', 'total_decks': 1, 'hull': None,
+        'decks': [{
+            'id': 'main', 'name': 'Main', 'level': 1, 'default': True,
+            'rooms': [
+                {'id': 'bridge', 'rects': [{'x': 0, 'y': 0, 'w': 4, 'h': 4}],
+                 'poi': [{'icon': 'terminal', 'label': 'Open Console', 'status': 'online',
+                          'description': 'Visible Description'}]},
+                {'id': 'vault', 'rects': [{'x': 5, 'y': 0, 'w': 4, 'h': 4}],
+                 'poi': [{'icon': 'safe', 'label': 'Secret Safe', 'status': 'locked',
+                          'description': 'Hidden Description'}]},
+            ],
+            'vents': [{'id': 'v1', 'points': [{'x': 1, 'y': 1}, {'x': 2, 'y': 1}]}],
+        }],
+    }
+
+
+class HiddenRoomPoiAndVentFogTests(_ShaftPayloadCase):
+    """The player current_deck never carries a hidden room's POI or hidden vents (D-R1, D-R4, T-39-03, T-39-04)."""
+
+    def _deck(self, state=None, plan=None):
+        loc_dir = Path('/fake/fixture')
+        self.loader._locations['fixture'] = {'type': 'ship', 'name': 'fixture', 'directory': str(loc_dir)}
+        self.loader._deckplans[str(loc_dir)] = plan if plan is not None else _fog_plan()
+        payload = {'view_type': 'ENCOUNTER', 'location_slug': 'fixture', 'encounter_deck_id': 'main'}
+        payload.update(state or {})
+        self.response = self.builder.build(payload)
+        return self.response['location_data']['map']['current_deck']
+
+    def test_a_hidden_room_poi_is_absent_from_the_flat_list_and_a_revealed_one_is_kept(self):
+        deck = self._deck({'encounter_room_visibility': {'vault': False}})
+        by_room = {p['room']: p for p in deck['poi']}
+        self.assertNotIn('vault', by_room)
+        self.assertEqual(by_room['bridge']['name'], 'Open Console')
+        self.assertEqual(by_room['bridge']['status'], 'online')
+        self.assertEqual(by_room['bridge']['description'], 'Visible Description')
+
+    def test_the_hidden_room_poi_text_appears_nowhere_in_the_payload(self):
+        deck = self._deck({'encounter_room_visibility': {'vault': False}})
+        vault = next(r for r in deck['rooms'] if r['id'] == 'vault')
+        self.assertEqual(vault.get('poi', []), [])
+        serialised = json.dumps(self.response)
+        for secret in ('Secret Safe', 'Hidden Description', 'locked'):
+            self.assertNotIn(secret, serialised)
+        self.assertIn('Open Console', serialised)
+
+    def test_an_empty_or_missing_visibility_map_keeps_every_poi(self):
+        for label, state in (('empty map', {'encounter_room_visibility': {}}), ('missing key', {}),
+                             ('explicit True', {'encounter_room_visibility': {'vault': True}}),
+                             ('other room hidden', {'encounter_room_visibility': {'bridge': False}})):
+            with self.subTest(label):
+                deck = self._deck(state)
+                rooms = {p['room'] for p in deck['poi']}
+                if label == 'other room hidden':
+                    self.assertEqual(rooms, {'vault'})
+                else:
+                    self.assertEqual(rooms, {'bridge', 'vault'})
+
+    def test_vents_are_absent_while_hidden_and_equal_the_authored_list_while_revealed(self):
+        for label, state in (('absent', {}), ('false', {'encounter_vents_visible': False}),
+                             ('truthy non-bool', {'encounter_vents_visible': 'yes'})):
+            with self.subTest(label):
+                self.assertNotIn('vents', self._deck(state))
+        self.assertEqual(self._deck({'encounter_vents_visible': True})['vents'], _fog_plan()['decks'][0]['vents'])
+
+    def test_the_loader_deck_is_never_mutated(self):
+        plan = _fog_plan()
+        before = copy.deepcopy(plan)
+        self._deck({'encounter_room_visibility': {'vault': False}}, plan)
+        self.assertEqual(plan, before)
+        self.assertEqual(plan['decks'][0]['rooms'][1]['poi'][0]['label'], 'Secret Safe')
+        self.assertEqual(plan['decks'][0]['vents'], before['decks'][0]['vents'])
+
+    def test_the_helpers_never_raise_and_return_malformed_input_unchanged(self):
+        deck = {'id': 'd', 'poi': [{'room': 'vault', 'name': 'X'}]}
+        for label, bad_deck, visibility in (
+                ('non-dict deck', ['not', 'a', 'deck'], {'vault': False}),
+                ('None deck', None, {'vault': False}),
+                ('non-dict visibility', deck, ['vault']),
+                ('empty visibility', deck, {}),
+        ):
+            with self.subTest(label):
+                self.assertIs(withhold_hidden_room_pois(bad_deck, visibility), bad_deck)
+        for bad_deck in (None, 'x', 7, ['v']):
+            with self.subTest(vents=bad_deck):
+                self.assertIs(withhold_hidden_vents(bad_deck, False), bad_deck)
+        no_rooms = {'id': 'd', 'poi': [{'room': 'vault', 'name': 'X'}]}
+        self.assertEqual(withhold_hidden_room_pois(no_rooms, {'vault': False})['poi'], [])
+        self.assertIs(withhold_hidden_vents({'id': 'd', 'vents': [1]}, True)['vents'][0], 1)
+
+    def test_malformed_poi_entries_are_kept(self):
+        deck = {'id': 'd', 'poi': ['junk', {'room': 7, 'name': 'Numeric'}, {'name': 'Roomless'},
+                                   {'room': ['vault'], 'name': 'Unhashable'}, {'room': 'vault', 'name': 'Gone'}],
+                'rooms': ['junk', {'id': ['x'], 'poi': [{'label': 'k'}]}, {'id': 'vault', 'poi': [{'label': 'Gone'}]}]}
+        result = withhold_hidden_room_pois(deck, {'vault': False})
+        self.assertEqual([p if isinstance(p, str) else p['name'] for p in result['poi']],
+                         ['junk', 'Numeric', 'Roomless', 'Unhashable'])
+        self.assertEqual(result['rooms'][0], 'junk')
+        self.assertEqual(result['rooms'][1]['poi'], [{'label': 'k'}])
+        self.assertEqual(result['rooms'][2]['poi'], [])
+        self.assertEqual(len(deck['poi']), 5)
+        self.assertEqual(deck['rooms'][2]['poi'], [{'label': 'Gone'}])
+
+    def test_a_hidden_shaft_poi_is_still_absent_and_the_shaft_keys_are_unchanged(self):
+        # T-36-18 stays: the shaft stop is withheld and its geometry still rides in hidden_shaft_stops.
+        hidden = {'hid': False}
+        plan = self._secret_lift()
+        without_terminal = copy.deepcopy(plan)
+        without_terminal['decks'][0]['rooms'][0]['poi'] = [
+            p for p in without_terminal['decks'][0]['rooms'][0]['poi'] if p.get('icon') != 'terminal']
+        map_data = self._map(plan, 'lower', hidden)
+        self.assertEqual(
+            [p for p in map_data['current_deck']['poi'] if p.get('shaft') is not None and p.get('room') == 'hid'], [])
+        self.assertEqual(map_data['hidden_shaft_stops'],
+                         [{'shaft': 'secret_lift', 'icon': 'ladder', 'position': {'x': 1, 'y': 1}}])
+        other = self._map(without_terminal, 'lower', hidden)
+        for key in ('adjacent_decks', 'shaft_continuations', 'hidden_shaft_stops'):
+            self.assertEqual(json.dumps(map_data.get(key), sort_keys=True), json.dumps(other.get(key), sort_keys=True))
+
+    def _secret_lift(self):
+        plan = _hidden_stop_plan()
+        plan['decks'][1]['rooms'] = [_ladder_room('up_secret', shaft='secret_lift', position={'x': 1, 'y': 1})]
+        return plan
