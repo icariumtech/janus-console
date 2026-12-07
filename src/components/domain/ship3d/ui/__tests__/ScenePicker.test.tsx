@@ -165,10 +165,10 @@ describe('ScenePicker taps', () => {
     const one = await mountPicker({ doors: [{ id: 'only', position: [1, 0, 0] }], allowDoorPick: true });
     const o = screenOf([1, 0, 0]);
     tap(o.x, o.y, 4000);
-    expect(one.picks.at(-1)?.id).toBe('only');
-    expect(Math.round(one.picks.at(-1)!.screen.x)).toBe(Math.round(o.x));
+    expect(one.picks[one.picks.length - 1]?.id).toBe('only');
+    expect(Math.round(one.picks[one.picks.length - 1]!.screen.x)).toBe(Math.round(o.x));
     tap(o.x + 60, o.y, 6000);
-    expect(one.picks.at(-1)).toBeNull();
+    expect(one.picks[one.picks.length - 1]).toBeNull();
   });
 });
 
