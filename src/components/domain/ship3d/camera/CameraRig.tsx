@@ -20,7 +20,8 @@ import { useThree } from '@react-three/fiber';
 import { CameraControls, CameraControlsImpl } from '@react-three/drei';
 import {
   ORBIT_FOV_DEG,
-  TOP_DOWN_POLAR_RAD,
+  controlActionsFor,
+  controlLimitsFor,
   restPoseFor,
   type CameraMode,
   type Extent,
@@ -39,13 +40,6 @@ export interface CameraRigProps {
 const NEAR = 0.1;
 const FAR = 5000;
 const { ACTION } = CameraControlsImpl;
-
-/** Top-down: the polar angle is locked (a drag turns the ship's yaw only) and one finger pans (D-04). */
-const TOP_DOWN_PROPS = {
-  minPolarAngle: TOP_DOWN_POLAR_RAD,
-  maxPolarAngle: TOP_DOWN_POLAR_RAD,
-  'touches-one': ACTION.TOUCH_TRUCK,
-};
 
 export function CameraRig({ mode, extent, floorY, sharedKey }: CameraRigProps) {
   const size = useThree((state) => state.size);
@@ -73,23 +67,57 @@ export function CameraRig({ mode, extent, floorY, sharedKey }: CameraRigProps) {
     perspective.updateProjectionMatrix();
   }, [orthographic, perspective, size.width, size.height]);
 
-  // The latest framing numbers, read by the snap below without making it depend on them.
-  const framing = useRef({ extent, floorY, size });
-  framing.current = { extent, floorY, size };
+  // Limits and actions of the active mode (D-04). Re-derived when the footprint or the canvas changes; the
+  // action objects are cached per mode, so their identity is stable across renders (drei re-applies props).
+  const { width, height } = size;
+  const limits = useMemo(
+    () => controlLimitsFor(mode, { width: extent.width, depth: extent.depth }, { width, height }, floorY),
+    [mode, extent.width, extent.depth, width, height, floorY],
+  );
+  const { mouseButtons, touches } = controlActionsFor(mode, ACTION);
 
-  // Snap to the rest pose on a GM change (D-02): no transition. Depends on the key alone.
+  // The pan target stays inside the footprint grown by 25 percent. Runs again for the fresh controls of a mode
+  // change (mode is part of `limits`), and before the rest pose below so the pose is clamped by the same box.
   useLayoutEffect(() => {
     const controls = controlsRef.current;
     if (!controls) return;
-    const { extent: e, floorY: y, size: s } = framing.current;
-    const pose = restPoseFor(mode, e, { width: s.width, height: s.height }, y);
+    controls.setBoundary(new THREE.Box3(new THREE.Vector3(...limits.boundary.min), new THREE.Vector3(...limits.boundary.max)));
+  }, [limits]);
+
+  // The latest framing numbers, read by the snap below without making it depend on them.
+  const framing = useRef({ extent, floorY, width, height });
+  framing.current = { extent, floorY, width, height };
+
+  // Snap to the rest pose on a GM change (D-02): no transition. Depends on the key alone, so polling re-renders
+  // and a model that gains a revealed room never undo the player's own pan and zoom.
+  useLayoutEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const f = framing.current;
+    const pose = restPoseFor(mode, f.extent, { width: f.width, height: f.height }, f.floorY);
     controls.setLookAt(...pose.position, ...pose.target, false);
     controls.zoomTo(pose.zoom, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharedKey]);
 
-  // Only the props of the active mode are passed (never `undefined`): the controls are keyed on the mode, so each
-  // instance is configured once, at creation.
-  const modeProps = mode === 'top-down' ? TOP_DOWN_PROPS : {};
-  return <CameraControls key={mode} ref={controlsRef} makeDefault camera={camera} {...modeProps} />;
+  // Only the limits that apply to the active camera are passed, and never `undefined`. The controls are keyed on
+  // the mode, so each instance starts from the camera-controls defaults for its own camera type.
+  const limitProps =
+    mode === 'top-down'
+      ? { minZoom: limits.minZoom, maxZoom: limits.maxZoom }
+      : { minDistance: limits.minDistance, maxDistance: limits.maxDistance };
+  return (
+    <CameraControls
+      key={mode}
+      ref={controlsRef}
+      makeDefault
+      camera={camera}
+      minPolarAngle={limits.minPolarAngle}
+      maxPolarAngle={limits.maxPolarAngle}
+      // The action numbers are the camera-controls ACTION constants; the library types them as literal unions.
+      mouseButtons={mouseButtons as CameraControlsImpl['mouseButtons']}
+      touches={touches as CameraControlsImpl['touches']}
+      {...limitProps}
+    />
+  );
 }

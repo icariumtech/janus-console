@@ -107,3 +107,117 @@ export function restPoseFor(mode: CameraMode, extent: Extent, viewport: Viewport
   const phi = (90 - ORBIT_ELEVATION_DEG) * DEG;
   return { position: spherical(target, distance, phi, ORBIT_AZIMUTH_DEG * DEG), target, zoom: 1 };
 }
+
+/** One grid cell may never show larger than this many CSS px (the zoom-in cap, UI-SPEC Limits). */
+export const MAX_CELL_PX = 96;
+/** Orbit polar angle (from vertical) stays between 10 and 80 degrees: never below the floor, never flat on top. */
+export const ORBIT_MIN_POLAR_RAD = 10 * DEG;
+export const ORBIT_MAX_POLAR_RAD = 80 * DEG;
+/** The pan target may leave the footprint by 25 percent. */
+export const PAN_GROWTH = 1.25;
+
+type Vec3 = [number, number, number];
+
+export interface ControlLimits {
+  /** Orthographic only (CSS px per cell); the orbit camera keeps the camera-controls defaults. */
+  minZoom: number;
+  maxZoom: number;
+  minPolarAngle: number;
+  maxPolarAngle: number;
+  /** Perspective only; the top-down camera keeps the camera-controls defaults. */
+  minDistance: number;
+  maxDistance: number;
+  /** The pan target stays inside this box (world units). */
+  boundary: { min: Vec3; max: Vec3 };
+}
+
+/**
+ * Zoom, polar and pan limits of a mode (D-04, UI-SPEC Limits). Top-down: the zoom floor is the fit zoom (the
+ * whole deck inside the viewport with the margin), the cap is `MAX_CELL_PX`, the polar angle is locked at
+ * `TOP_DOWN_POLAR_RAD` so a drag can only yaw. Orbit: polar 10 to 80 degrees, and the camera distance runs from
+ * the closest at which a cell is `MAX_CELL_PX` wide to twice the rest distance. The rest framing always wins
+ * over the cap: a deck so small that the fit zoom is above the cap keeps its fit zoom as both floor and cap.
+ */
+export function controlLimitsFor(mode: CameraMode, extent: Extent, viewport: Viewport, floorY: number): ControlLimits {
+  const rest = restPoseFor(mode, extent, viewport, floorY);
+  const boundary = {
+    min: [(-extent.width / 2) * PAN_GROWTH, floorY - 1, (-extent.depth / 2) * PAN_GROWTH] as Vec3,
+    max: [(extent.width / 2) * PAN_GROWTH, floorY + 1, (extent.depth / 2) * PAN_GROWTH] as Vec3,
+  };
+
+  if (mode === 'top-down') {
+    return {
+      minZoom: rest.zoom,
+      maxZoom: Math.max(MAX_CELL_PX, rest.zoom),
+      minPolarAngle: TOP_DOWN_POLAR_RAD,
+      maxPolarAngle: TOP_DOWN_POLAR_RAD,
+      minDistance: Number.EPSILON,
+      maxDistance: Infinity,
+      boundary,
+    };
+  }
+
+  const restDistance = Math.hypot(
+    rest.position[0] - rest.target[0],
+    rest.position[1] - rest.target[1],
+    rest.position[2] - rest.target[2],
+  );
+  const tanHalfV = Math.tan((ORBIT_FOV_DEG * DEG) / 2);
+  const capDistance = Math.max(viewport.height, 1) / (2 * MAX_CELL_PX * tanHalfV);
+  return {
+    minZoom: 0.01,
+    maxZoom: Infinity,
+    minPolarAngle: ORBIT_MIN_POLAR_RAD,
+    maxPolarAngle: ORBIT_MAX_POLAR_RAD,
+    minDistance: Math.min(capDistance, restDistance),
+    maxDistance: restDistance * 2,
+    boundary,
+  };
+}
+
+/** The camera-controls action constants the rig needs; passed in so this module never imports the library. */
+export interface ActionConstants {
+  NONE: number;
+  ROTATE: number;
+  TRUCK: number;
+  DOLLY: number;
+  ZOOM: number;
+  TOUCH_ROTATE: number;
+  TOUCH_TRUCK: number;
+  TOUCH_ZOOM_TRUCK: number;
+  TOUCH_DOLLY_TRUCK: number;
+}
+
+export interface ControlActions {
+  mouseButtons: { left: number; middle: number; right: number; wheel: number };
+  touches: { one: number; two: number; three: number };
+}
+
+const actionCache = new WeakMap<object, Record<CameraMode, ControlActions>>();
+
+/**
+ * Mouse and touch actions of a mode (D-04). Top-down: one finger pans, two fingers pan and zoom; left drag is
+ * the rotate action (a yaw, because the polar angle is locked), right drag pans, the wheel zooms. Orbit: one
+ * finger orbits, two fingers pan and dolly; left drag orbits, right drag pans, the wheel dollies. The middle
+ * button does nothing. camera-controls 3.1.2 has no Shift binding and no twist gesture: the Shift-drag yaw is not
+ * offered, and plan 08 adds twist as a custom handler.
+ *
+ * The result is cached per `ACTION` object, so the rig re-applies identical objects on every render.
+ */
+export function controlActionsFor(mode: CameraMode, ACTION: ActionConstants): ControlActions {
+  let byMode = actionCache.get(ACTION);
+  if (!byMode) {
+    byMode = {
+      'top-down': {
+        mouseButtons: { left: ACTION.ROTATE, middle: ACTION.NONE, right: ACTION.TRUCK, wheel: ACTION.ZOOM },
+        touches: { one: ACTION.TOUCH_TRUCK, two: ACTION.TOUCH_ZOOM_TRUCK, three: ACTION.TOUCH_TRUCK },
+      },
+      orbit: {
+        mouseButtons: { left: ACTION.ROTATE, middle: ACTION.NONE, right: ACTION.TRUCK, wheel: ACTION.DOLLY },
+        touches: { one: ACTION.TOUCH_ROTATE, two: ACTION.TOUCH_DOLLY_TRUCK, three: ACTION.TOUCH_TRUCK },
+      },
+    };
+    actionCache.set(ACTION, byMode);
+  }
+  return byMode[mode];
+}
