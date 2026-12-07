@@ -221,3 +221,37 @@ export function controlActionsFor(mode: CameraMode, ACTION: ActionConstants): Co
   }
   return byMode[mode];
 }
+
+/** Position and target may differ by this fraction of the larger footprint side before the pose counts as moved. */
+export const POSE_POSITION_TOLERANCE = 1e-3;
+/** Zoom may differ by this fraction before the pose counts as moved. */
+export const POSE_ZOOM_TOLERANCE = 1e-3;
+
+/**
+ * Whether a local camera pose has left the shared one (D-02). Position and target compare with a tolerance of
+ * `POSE_POSITION_TOLERANCE` of the larger footprint side (at least one world unit), zoom relatively. A pose with a
+ * non-finite number counts as differing: it can never be trusted to equal the shared one.
+ */
+export function poseDiffers(a: RestPose, b: RestPose, extent: Extent): boolean {
+  const all = [...a.position, ...a.target, a.zoom, ...b.position, ...b.target, b.zoom];
+  if (!all.every(Number.isFinite)) return true;
+  const tolerance = POSE_POSITION_TOLERANCE * Math.max(extent.width, extent.depth, 1);
+  for (let i = 0; i < 3; i += 1) {
+    if (Math.abs(a.position[i] - b.position[i]) > tolerance) return true;
+    if (Math.abs(a.target[i] - b.target[i]) > tolerance) return true;
+  }
+  return Math.abs(a.zoom - b.zoom) > POSE_ZOOM_TOLERANCE * Math.max(Math.abs(a.zoom), Math.abs(b.zoom), 1e-9);
+}
+
+/** A plain RestPose from camera-controls' position and target vectors and the camera zoom (no three import here). */
+export function poseFromControls(
+  position: { x: number; y: number; z: number },
+  target: { x: number; y: number; z: number },
+  zoom: number,
+): RestPose {
+  return {
+    position: [position.x, position.y, position.z],
+    target: [target.x, target.y, target.z],
+    zoom,
+  };
+}
