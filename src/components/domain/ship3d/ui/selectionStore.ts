@@ -1,0 +1,91 @@
+/**
+ * selectionStore - one external store for the encounter view's selected POI or door, the selected anchor's
+ * screen position and the pose-divergence flag (Phase 39 plan 15, VIEW-04, VIEW-05, T-39-32).
+ *
+ * No React in here. The store keeps everything that changes with a tap outside the Canvas children, so
+ * opening or closing a POI card never re-renders them and the bloom pass is not rebuilt (Phase 38
+ * memoisation rule). The DOM overlay reads it with useSyncExternalStore, so every snapshot is an immutable
+ * object replaced only on a real change.
+ */
+
+export type Selection = { kind: 'poi' | 'door'; id: string } | null;
+
+export interface AnchorScreen {
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
+export interface StoreSnapshot {
+  selection: Selection;
+  /** Selected anchor in CSS px of the canvas; null with no selection or before the first projection. */
+  anchor: AnchorScreen | null;
+  /** True when this display's pose differs from the shared pose (shows RESET VIEW). */
+  diverged: boolean;
+}
+
+export interface SelectionStore {
+  getSnapshot(): StoreSnapshot;
+  subscribe(listener: () => void): () => void;
+  select(selection: Selection): void;
+  setAnchorScreen(anchor: AnchorScreen | null): void;
+  setDiverged(diverged: boolean): void;
+}
+
+export interface SelectionStoreOptions {
+  /**
+   * False on a player display: a door selection is then ignored, a second line of defence behind the
+   * picker's allowDoorPick (T-39-32).
+   */
+  doorsAllowed: boolean;
+}
+
+export function createSelectionStore({ doorsAllowed }: SelectionStoreOptions): SelectionStore {
+  let snapshot: StoreSnapshot = { selection: null, anchor: null, diverged: false };
+  const listeners = new Set<() => void>();
+
+  const commit = (next: StoreSnapshot): void => {
+    snapshot = next;
+    // Copy so a listener that unsubscribes during the loop does not skip another.
+    for (const listener of [...listeners]) {
+      try {
+        listener();
+      } catch (error) {
+        console.error('ship3d: a selection store subscriber threw', error);
+      }
+    }
+  };
+
+  return {
+    getSnapshot: () => snapshot,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    select(selection) {
+      if (selection?.kind === 'door' && !doorsAllowed) return;
+      const current = snapshot.selection;
+      if (current === selection) return;
+      if (current && selection && current.kind === selection.kind && current.id === selection.id) return;
+      // A new selection starts without an anchor: the old one belongs to the previous target.
+      commit({ ...snapshot, selection, anchor: null });
+    },
+    setAnchorScreen(anchor) {
+      const current = snapshot.anchor;
+      if (anchor === null) {
+        if (current === null) return;
+        commit({ ...snapshot, anchor: null });
+        return;
+      }
+      const next: AnchorScreen = { x: Math.round(anchor.x), y: Math.round(anchor.y), visible: anchor.visible };
+      if (current && current.x === next.x && current.y === next.y && current.visible === next.visible) return;
+      commit({ ...snapshot, anchor: next });
+    },
+    setDiverged(diverged) {
+      if (snapshot.diverged === diverged) return;
+      commit({ ...snapshot, diverged });
+    },
+  };
+}
