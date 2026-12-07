@@ -22,10 +22,14 @@ import {
   ORBIT_FOV_DEG,
   controlActionsFor,
   controlLimitsFor,
+  poseDiffers,
+  poseFromControls,
   restPoseFor,
   type CameraMode,
   type Extent,
+  type RestPose,
 } from './cameraModes';
+import { prefersReducedMotion } from '../../encounter/useOrientationTransition';
 import { useTwistGesture } from './useTwistGesture';
 
 export interface CameraRigProps {
@@ -36,24 +40,30 @@ export interface CameraRigProps {
   floorY: number;
   /** Changes when the camera must snap back to the rest pose: mode, rotation offset or deck. */
   sharedKey: string;
-  /** Called when the local pose starts or stops differing from the shared pose (scaffold: never called). */
+  /**
+   * Called when the local pose starts or stops differing from the shared pose (D-02): after a user control ends
+   * or the camera comes to rest away from it, and after RESET VIEW or a shared-view change brings it back.
+   * Called on a change only, never with the initial not-diverged state.
+   */
   onPoseDiverged?: (diverged: boolean) => void;
 }
 
-/** Imperative handle of the rig (scaffold: resetView does nothing yet). */
+/** Imperative handle of the rig: the RESET VIEW button of the overlay UI calls `resetView`. */
 export interface CameraRigHandle {
+  /** Return to the shared pose over 0.5 s, or instantly under reduced motion (D-02). */
   resetView(): void;
 }
 
 const NEAR = 0.1;
 const FAR = 5000;
 const { ACTION } = CameraControlsImpl;
+/** camera-controls smooth time for the RESET VIEW return: about 0.5 s (UI-SPEC), restored at the next rest or drag. */
+export const RESET_SMOOTH_TIME_S = 0.5;
 
 export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function CameraRig(
-  { mode, extent, floorY, sharedKey },
+  { mode, extent, floorY, sharedKey, onPoseDiverged },
   handleRef,
 ) {
-  useImperativeHandle(handleRef, () => ({ resetView() {} }), []);
   const size = useThree((state) => state.size);
   const set = useThree((state) => state.set);
   const gl = useThree((state) => state.gl);
@@ -109,17 +119,103 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
   const framing = useRef({ extent, floorY, width, height });
   framing.current = { extent, floorY, width, height };
 
-  // Snap to the rest pose on a GM change (D-02): no transition. Depends on the key alone, so polling re-renders
-  // and a model that gains a revealed room never undo the player's own pan and zoom.
-  useLayoutEffect(() => {
-    const controls = controlsRef.current;
-    if (!controls) return;
+  // Whether the local pose has been reported as diverged, and the pose last applied as the shared one. The applied
+  // pose is read back from the controls, not taken from `restPoseFor`: the controls clamp it (the top-down polar
+  // lock moves the camera a hair off vertical), and the comparison must be against what the controls really hold.
+  const divergedRef = useRef(false);
+  const appliedRef = useRef<RestPose | null>(null);
+  const onPoseDivergedRef = useRef(onPoseDiverged);
+  onPoseDivergedRef.current = onPoseDiverged;
+  const savedSmoothTime = useRef<number | null>(null);
+  const scratch = useMemo(() => ({ position: new THREE.Vector3(), target: new THREE.Vector3() }), []);
+
+  const report = (diverged: boolean) => {
+    if (divergedRef.current === diverged) return;
+    divergedRef.current = diverged;
+    onPoseDivergedRef.current?.(diverged);
+  };
+
+  // Put the controls on the shared rest pose, with or without the smooth transition. The end values are read back
+  // straight away: they are set synchronously, so the applied pose is known before the transition has run.
+  const applyRestPose = (transition: boolean) => {
+    const instance = controlsRef.current;
+    if (!instance) return;
     const f = framing.current;
     const pose = restPoseFor(mode, f.extent, { width: f.width, height: f.height }, f.floorY);
-    controls.setLookAt(...pose.position, ...pose.target, false);
-    controls.zoomTo(pose.zoom, false);
+    instance.setLookAt(...pose.position, ...pose.target, transition);
+    instance.zoomTo(pose.zoom, transition);
+    instance.getPosition(scratch.position, true);
+    instance.getTarget(scratch.target, true);
+    appliedRef.current = poseFromControls(scratch.position, scratch.target, pose.zoom);
+  };
+  // The imperative handle and the control listeners below outlive a render; they call the latest closure.
+  const applyRestPoseRef = useRef(applyRestPose);
+  applyRestPoseRef.current = applyRestPose;
+
+  // Snap to the rest pose on a GM change (D-02): no transition, and a GM change always ends a local look-around.
+  // Depends on the key alone, so polling re-renders and a model that gains a revealed room never undo the
+  // player's own pan and zoom.
+  useLayoutEffect(() => {
+    if (!controlsRef.current) return;
+    applyRestPoseRef.current(false);
+    report(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharedKey]);
+
+  useImperativeHandle(
+    handleRef,
+    () => ({
+      resetView() {
+        const instance = controlsRef.current;
+        if (!instance) return;
+        const instant = prefersReducedMotion();
+        if (!instant) {
+          if (savedSmoothTime.current === null) savedSmoothTime.current = instance.smoothTime;
+          instance.smoothTime = RESET_SMOOTH_TIME_S;
+        }
+        applyRestPoseRef.current(!instant);
+        // The animated return reports not diverged when the camera comes to rest on the shared pose.
+        if (instant) report(false);
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  // Watch the local pose: after a user control ends and whenever the camera comes to rest (a twist, a damped
+  // glide and the RESET VIEW return all end in a rest), compare it with the shared pose.
+  useLayoutEffect(() => {
+    if (!controls) return undefined;
+    const restoreSmoothTime = () => {
+      if (savedSmoothTime.current === null) return;
+      controls.smoothTime = savedSmoothTime.current;
+      savedSmoothTime.current = null;
+    };
+    const evaluate = () => {
+      const applied = appliedRef.current;
+      if (!applied) return;
+      controls.getPosition(scratch.position, true);
+      controls.getTarget(scratch.target, true);
+      const zoom = mode === 'top-down' ? orthographic.zoom : 1;
+      const current = poseFromControls(scratch.position, scratch.target, zoom);
+      report(poseDiffers(applied, current, framing.current.extent));
+    };
+    const onControlStart = () => restoreSmoothTime();
+    const onRest = () => {
+      restoreSmoothTime();
+      evaluate();
+    };
+    controls.addEventListener('controlstart', onControlStart);
+    controls.addEventListener('controlend', evaluate);
+    controls.addEventListener('rest', onRest);
+    return () => {
+      controls.removeEventListener('controlstart', onControlStart);
+      controls.removeEventListener('controlend', evaluate);
+      controls.removeEventListener('rest', onRest);
+      savedSmoothTime.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [controls, mode, orthographic, scratch]);
 
   // Only the limits that apply to the active camera are passed, and never `undefined`. The controls are keyed on
   // the mode, so each instance starts from the camera-controls defaults for its own camera type.
