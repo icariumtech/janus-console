@@ -32,6 +32,11 @@ export interface HologramCanvasProps {
   isGM?: boolean;
   /** Extra line under the failure heading, shown only when `isGM` is true. */
   gmHint?: string;
+  /**
+   * R3F element that owns the camera (Phase 39 CameraRig). When given it replaces the default OrbitControls
+   * element; when absent the shell is exactly the orbit camera of the glb hologram.
+   */
+  cameraRig?: ReactNode;
 }
 
 export class HologramErrorBoundary extends Component<
@@ -74,7 +79,17 @@ const BLOOM = { intensity: 0.9, luminanceThreshold: 0.35, luminanceSmoothing: 0.
  * seconds (polling), and any re-render of the Canvas children makes EffectComposer remove and re-add its
  * EffectPass, recompiling the bloom shader. That showed up as a visible hitch in the rotation.
  */
-export function HologramCanvas({ resetKey, children, bloom = true, autoRotate = false, label, overlay, isGM = false, gmHint }: HologramCanvasProps) {
+export function HologramCanvas({
+  resetKey,
+  children,
+  bloom = true,
+  autoRotate = false,
+  label,
+  overlay,
+  isGM = false,
+  gmHint,
+  cameraRig,
+}: HologramCanvasProps) {
   return (
     <div className="ship-hologram-view">
       <HologramErrorBoundary resetKey={resetKey} isGM={isGM} gmHint={gmHint}>
@@ -85,14 +100,16 @@ export function HologramCanvas({ resetKey, children, bloom = true, autoRotate = 
         >
           <color attach="background" args={['#000000']} />
           {children}
-          <OrbitControls
-            makeDefault
-            autoRotate={autoRotate}
-            autoRotateSpeed={0.35}
-            enablePan={false}
-            enableDamping
-            maxPolarAngle={Math.PI * 0.49}
-          />
+          {cameraRig ?? (
+            <OrbitControls
+              makeDefault
+              autoRotate={autoRotate}
+              autoRotateSpeed={0.35}
+              enablePan={false}
+              enableDamping
+              maxPolarAngle={Math.PI * 0.49}
+            />
+          )}
           <PostProcessing enabled={bloom} bloom={BLOOM} />
         </Canvas>
         {overlay}
