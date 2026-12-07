@@ -1,0 +1,383 @@
+/**
+ * EncounterHologram: the composition of the player 3D encounter display (Phase 39 plan 12, VIEW-01 to VIEW-05,
+ * VIEW-08, DET-04, T-39-26). WebGL does not exist in jsdom, so the canvas shell, the scene, the overlays, the
+ * picker, the labels, the tracker, the rig and the DOM overlay UI are mocked; each mock records the props the tests
+ * assert. The pure pieces behind them have their own suites.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRoot, type Root } from 'react-dom/client';
+import { act, forwardRef, useEffect, useImperativeHandle, type ReactNode } from 'react';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import { rotatedExtent } from '../camera/cameraModes';
+import { narrowToActiveDeck, sceneExtent, sceneFloorY } from '../scene/activeDeck';
+import { buildSceneModel } from '../scene/buildSceneModel';
+import { playerOverlayInput } from '../scene/overlayInput';
+import { playerSceneInput, type SceneInput } from '../scene/sceneInput';
+import { EncounterHologram, type EncounterHologramProps } from '../EncounterHologram';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const h = vi.hoisted(() => ({
+  sceneRenders: 0,
+  scene: null as any,
+  canvas: null as any,
+  overlays: null as any,
+  picker: null as any,
+  labels: null as any,
+  tracker: null as any,
+  ui: null as any,
+  uiRenders: 0,
+  rig: null as any,
+  resetView: vi.fn(),
+  drawn: new Set<string>(),
+  doors: [] as any[],
+  pois: [] as any[],
+}));
+
+vi.mock('../../hologram/HologramCanvas', () => ({
+  GM_HOLOGRAM_HINT: 'GM HINT',
+  HologramCanvas: (props: { children?: ReactNode; cameraRig?: ReactNode; overlay?: ReactNode; label?: string; isGM?: boolean; resetKey: string; phoneBudget?: boolean; gmHint?: string }) => {
+    h.canvas = props;
+    return (
+      <div data-testid="canvas" data-phone={String(!!props.phoneBudget)} data-is-gm={String(!!props.isGM)} data-label={props.label} data-reset={props.resetKey}>
+        {props.children}
+        {props.cameraRig}
+        <div data-testid="overlay-slot">{props.overlay}</div>
+      </div>
+    );
+  },
+}));
+vi.mock('../camera/CameraRig', () => ({
+  CameraRig: forwardRef<{ resetView(): void }, any>(function CameraRig(props, ref) {
+    h.rig = props;
+    useImperativeHandle(ref, () => ({ resetView: h.resetView }));
+    return (
+      <div
+        data-testid="rig"
+        data-mode={props.mode}
+        data-width={String(props.extent.width)}
+        data-depth={String(props.extent.depth)}
+        data-floor={String(props.floorY)}
+        data-shared={props.sharedKey}
+      />
+    );
+  }),
+}));
+vi.mock('../EncounterScene', () => ({
+  EncounterScene: (props: any) => {
+    h.sceneRenders += 1;
+    h.scene = props;
+    return <div data-testid="scene">{props.children?.({ drawnRoomIds: h.drawn, doors: h.doors, root: { current: null } })}</div>;
+  },
+}));
+vi.mock('../EncounterOverlays', () => ({
+  EncounterOverlays: (props: any) => {
+    h.overlays = props;
+    const { onPoiAnchors } = props;
+    useEffect(() => {
+      onPoiAnchors?.(h.pois);
+    }, [onPoiAnchors]);
+    return null;
+  },
+}));
+vi.mock('../ui/ScenePicker', () => ({
+  ScenePicker: (props: any) => {
+    h.picker = props;
+    return null;
+  },
+}));
+vi.mock('../ui/RoomLabelLayer', () => ({
+  RoomLabelLayer: (props: any) => {
+    h.labels = props;
+    return null;
+  },
+}));
+vi.mock('../ui/AnchorTracker', () => ({
+  AnchorTracker: (props: any) => {
+    h.tracker = props;
+    return null;
+  },
+}));
+vi.mock('../ui/EncounterOverlayUi', () => ({
+  EncounterOverlayUi: (props: any) => {
+    h.ui = props;
+    h.uiRenders += 1;
+    return <div data-testid="overlay-ui" data-empty={String(props.emptyState)} data-vents={String(!!props.ventsVisible)} data-projection={props.projection} />;
+  },
+}));
+
+function fixture(edit: (data: any) => void = () => {}): any {
+  const data = JSON.parse(readFileSync(resolve(process.cwd(), 'core/tests/fixtures/ship_scene_base_alpha.json'), 'utf8'));
+  edit(data);
+  return data;
+}
+
+function playerInput(edit: (data: any) => void = () => {}): SceneInput {
+  return playerSceneInput({ slug: 'base_alpha', name: 'Base Alpha', type: 'base', ...fixture(edit) });
+}
+
+const ORIENTATION = { projection: 'top-down', rotationOffset: 0 } as const;
+
+/** Props for a player surface, built the way Ship3DView builds them. */
+function propsFor(input: SceneInput, extra: Partial<EncounterHologramProps> = {}): EncounterHologramProps {
+  const roomVisibility = extra.roomVisibility ?? input.roomVisibility;
+  const narrowed = narrowToActiveDeck({ ...input, roomVisibility }, undefined);
+  const model = buildSceneModel(narrowed, { kind: extra.isGM ? 'gm' : 'player' }, { quiet: true });
+  return {
+    model,
+    rooms: narrowed.decks[0].rooms,
+    deckId: narrowed.decks[0].id,
+    mapIdentity: 'base_alpha',
+    orientation: ORIENTATION,
+    overlay: null,
+    ventsVisible: false,
+    label: 'Base Alpha · 3D PREVIEW (DEV)',
+    isGM: false,
+    roomVisibility,
+    doorStatus: {},
+    ...extra,
+  };
+}
+
+let mounted: { root: Root; container: HTMLDivElement }[] = [];
+
+beforeAll(() => {
+  (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+
+beforeEach(() => {
+  h.sceneRenders = 0;
+  h.uiRenders = 0;
+  h.drawn = new Set();
+  h.doors = [];
+  h.pois = [];
+  h.picker = null;
+  h.labels = null;
+  h.tracker = null;
+  h.overlays = null;
+  h.resetView.mockClear();
+});
+
+afterEach(async () => {
+  for (const { root, container } of mounted) {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+  mounted = [];
+  vi.restoreAllMocks();
+});
+
+async function mount(props: EncounterHologramProps): Promise<{ container: HTMLDivElement; rerender: (next: EncounterHologramProps) => Promise<void> }> {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  mounted.push({ root, container });
+  await act(async () => root.render(<EncounterHologram {...props} />));
+  return { container, rerender: async (next) => act(async () => root.render(<EncounterHologram {...next} />)) };
+}
+
+const byId = (c: HTMLElement, id: string) => c.querySelector(`[data-testid="${id}"]`);
+
+describe('EncounterHologram: the canvas, the rig and the overlay slot (Test 1)', () => {
+  it('mounts the phone profile canvas with the rig, the caption and the overlay UI for a player', async () => {
+    const input = playerInput();
+    const props = propsFor(input);
+    const { container } = await mount(props);
+    const canvas = byId(container, 'canvas');
+    expect(canvas?.getAttribute('data-phone')).toBe('true');
+    expect(canvas?.getAttribute('data-is-gm')).toBe('false');
+    expect(canvas?.getAttribute('data-label')).toBe('Base Alpha · 3D PREVIEW (DEV)');
+    expect(canvas?.getAttribute('data-reset')).toBe(`${props.model.key}|main`);
+    expect(h.canvas.gmHint).toBe('GM HINT');
+    expect(byId(container, 'overlay-ui')).not.toBeNull();
+    expect(byId(container, 'rig')).not.toBeNull();
+  });
+
+  it('feeds the rig the wire mode and the extent and floor of the narrowed model', async () => {
+    const input = playerInput();
+    const props = propsFor(input, { orientation: { projection: 'iso', rotationOffset: 90 } });
+    const { container } = await mount(props);
+    const rig = byId(container, 'rig');
+    const extent = rotatedExtent(sceneExtent(props.model), props.model.rotationDeg + 90);
+    expect(rig?.getAttribute('data-mode')).toBe('orbit');
+    expect(rig?.getAttribute('data-width')).toBe(String(extent.width));
+    expect(rig?.getAttribute('data-depth')).toBe(String(extent.depth));
+    expect(rig?.getAttribute('data-floor')).toBe(String(sceneFloorY(props.model)));
+    expect(rig?.getAttribute('data-shared')).toBe('orbit|90|main');
+  });
+
+  it('passes the scene the model, the viewer, the rooms, the wire offset and the map identity', async () => {
+    const input = playerInput();
+    const props = propsFor(input, { orientation: { projection: 'top-down', rotationOffset: 180 } });
+    await mount(props);
+    expect(h.scene.model).toBe(props.model);
+    expect(h.scene.viewer).toBe('player');
+    expect(h.scene.rooms.map((r: { id: string }) => r.id)).toEqual(props.rooms.map((r) => r.id));
+    expect(h.scene.rotationOffset).toBe(180);
+    expect(h.scene.mapIdentity).toBe('base_alpha|main');
+  });
+
+  it('wires RESET VIEW to the rig handle and the rig divergence to the store', async () => {
+    const { container } = await mount(propsFor(playerInput()));
+    expect(container).toBeTruthy();
+    h.ui.onReset();
+    expect(h.resetView).toHaveBeenCalledTimes(1);
+    expect(h.ui.store.getSnapshot().diverged).toBe(false);
+    await act(async () => h.rig.onPoseDiverged(true));
+    expect(h.ui.store.getSnapshot().diverged).toBe(true);
+  });
+});
+
+describe('EncounterHologram: a player surface has no write path (Test 2, T-39-26)', () => {
+  it('passes no GM callback anywhere and refuses door picks', async () => {
+    await mount(propsFor(playerInput()));
+    expect(h.picker.allowDoorPick).toBe(false);
+    expect(h.picker.doors).toEqual([]);
+    for (const name of ['onDoorStatusChange', 'onVentsToggle', 'onProjectionChange', 'onRotate']) {
+      expect(h.ui[name]).toBeUndefined();
+    }
+  });
+
+  it('creates the store with doorsAllowed false: a door selection is ignored', async () => {
+    await mount(propsFor(playerInput()));
+    const store = h.ui.store;
+    await act(async () => store.select({ kind: 'door', id: 'door-a' }));
+    expect(store.getSnapshot().selection).toBeNull();
+    await act(async () => store.select({ kind: 'poi', id: 'poi-a' }));
+    expect(store.getSnapshot().selection).toEqual({ kind: 'poi', id: 'poi-a' });
+  });
+
+  it('a surface that carries the GM callbacks gets the door pick, the menu path and the controls', async () => {
+    const onDoorStatusChange = vi.fn();
+    const onVentsToggle = vi.fn();
+    const onProjectionChange = vi.fn();
+    const onRotate = vi.fn();
+    h.doors = [{ id: 'door-a', position: [0, 0, 0], status: 'CLOSED', doorType: undefined, roomIds: [] }];
+    await mount(propsFor(playerInput(), { isGM: true, onDoorStatusChange, onVentsToggle, onProjectionChange, onRotate }));
+    expect(h.picker.allowDoorPick).toBe(true);
+    expect(h.picker.doors).toBe(h.doors);
+    expect(h.ui.onDoorStatusChange).toBe(onDoorStatusChange);
+    expect(h.ui.onVentsToggle).toBe(onVentsToggle);
+    expect(h.ui.onProjectionChange).toBe(onProjectionChange);
+    expect(h.ui.onRotate).toBe(onRotate);
+    await act(async () => h.ui.store.select({ kind: 'door', id: 'door-a' }));
+    expect(h.ui.store.getSnapshot().selection).toEqual({ kind: 'door', id: 'door-a' });
+  });
+});
+
+describe('EncounterHologram: the canvas children keep their identity (Test 3, Phase 38 memo rule)', () => {
+  it('does not re-render the scene for equal props with new object identities', async () => {
+    const input = playerInput();
+    const overlay = playerOverlayInput({ map: { current_deck: { id: 'main', rooms: input.decks[0].rooms, poi: [{ id: 'p', name: 'Pod', room: 'command_center', icon: 'pod', position: { x: 1, y: 1 } }] } } });
+    const first = propsFor(input, { overlay });
+    const { rerender } = await mount(first);
+    const rendersAfterMount = h.sceneRenders;
+    expect(rendersAfterMount).toBeGreaterThan(0);
+    const again = propsFor(input, {
+      overlay: overlay ? JSON.parse(JSON.stringify(overlay)) : null,
+      roomVisibility: { ...first.roomVisibility },
+      doorStatus: { ...first.doorStatus },
+    });
+    expect(again.model).not.toBe(first.model);
+    expect(again.model.key).toBe(first.model.key);
+    await rerender(again);
+    expect(h.sceneRenders).toBe(rendersAfterMount);
+  });
+
+  it('does not re-render the scene when the selection store updates', async () => {
+    await mount(propsFor(playerInput()));
+    const rendersAfterMount = h.sceneRenders;
+    const uiBefore = h.uiRenders;
+    await act(async () => h.ui.store.select({ kind: 'poi', id: 'poi-a' }));
+    await act(async () => h.ui.store.setAnchorScreen({ x: 10, y: 20, visible: true }));
+    await act(async () => h.ui.store.select(null));
+    expect(h.sceneRenders).toBe(rendersAfterMount);
+    // The DOM overlay does follow the store.
+    expect(h.uiRenders).toBeGreaterThan(uiBefore);
+  });
+
+  it('does re-render the scene when the room visibility really changes', async () => {
+    const input = playerInput();
+    const first = propsFor(input);
+    const { rerender } = await mount(first);
+    const rendersAfterMount = h.sceneRenders;
+    await rerender(propsFor(input, { roomVisibility: { command_center: false } }));
+    expect(h.sceneRenders).toBeGreaterThan(rendersAfterMount);
+  });
+});
+
+describe('EncounterHologram: the empty state (Test 4)', () => {
+  it('flags a model with no nodes', async () => {
+    const hidden = Object.fromEntries(playerInput().decks[0].rooms.map((r) => [r.id, false]));
+    const props = propsFor(playerInput(), { roomVisibility: hidden });
+    expect(props.model.nodes).toHaveLength(0);
+    const { container } = await mount(props);
+    expect(byId(container, 'canvas')).not.toBeNull();
+    expect(h.ui.emptyState).toBe(true);
+  });
+
+  it('does not flag a model with nodes', async () => {
+    const props = propsFor(playerInput());
+    expect(props.model.nodes.length).toBeGreaterThan(0);
+    await mount(props);
+    expect(h.ui.emptyState).toBe(false);
+  });
+});
+
+describe('EncounterHologram: the overlay input and vents (Test 5)', () => {
+  it('carries the live ventsVisible to the overlays and the UI', async () => {
+    const { container, rerender } = await mount(propsFor(playerInput(), { ventsVisible: true }));
+    expect(h.overlays.ventsVisible).toBe(true);
+    expect(byId(container, 'overlay-ui')?.getAttribute('data-vents')).toBe('true');
+    await rerender(propsFor(playerInput(), { ventsVisible: false }));
+    expect(h.overlays.ventsVisible).toBe(false);
+    expect(byId(container, 'overlay-ui')?.getAttribute('data-vents')).toBe('false');
+  });
+
+  it('hands the overlays a player payload without vents as an empty vent list', async () => {
+    const input = playerInput();
+    const overlay = playerOverlayInput({ map: { current_deck: { id: 'main', rooms: input.decks[0].rooms } } });
+    expect(overlay?.vents).toEqual([]);
+    await mount(propsFor(input, { overlay }));
+    expect(h.overlays.overlay.vents).toEqual([]);
+    expect(h.overlays.viewer).toBe('player');
+  });
+});
+
+describe('EncounterHologram: picking, labels and the POI lookup', () => {
+  it('turns a pick into a selection and a null pick into a cleared selection', async () => {
+    await mount(propsFor(playerInput()));
+    const store = h.ui.store;
+    await act(async () => h.picker.onPick({ kind: 'poi', id: 'poi-a', screen: { x: 1, y: 2 } }));
+    expect(store.getSnapshot().selection).toEqual({ kind: 'poi', id: 'poi-a' });
+    await act(async () => h.picker.onPick(null));
+    expect(store.getSnapshot().selection).toBeNull();
+  });
+
+  it('tracks the selected POI anchor and hands the overlay UI the POI lookup', async () => {
+    h.pois = [{ id: 'poi-a', position: [1, 2, 3], poi: { id: 'poi-a', name: 'Pod' }, ghost: false }];
+    await mount(propsFor(playerInput()));
+    expect(h.ui.poiAnchors).toEqual(h.pois);
+    expect(h.tracker.selected).toBeNull();
+    await act(async () => h.ui.store.select({ kind: 'poi', id: 'poi-a' }));
+    expect(h.tracker.selected).toEqual({ id: 'poi-a', position: [1, 2, 3] });
+  });
+
+  it('labels only the rooms that are drawn for a player', async () => {
+    h.drawn = new Set(['command_center']);
+    await mount(propsFor(playerInput()));
+    expect(h.labels.labels.map((l: { id: string }) => l.id)).toEqual(['command_center']);
+  });
+
+  it('passes the overlays the scene context: drawn rooms, door anchors, the centre and the floor', async () => {
+    h.drawn = new Set(['command_center']);
+    h.doors = [{ id: 'door-a', position: [0, 0, 0], status: 'LOCKED', doorType: undefined, roomIds: [] }];
+    const props = propsFor(playerInput());
+    await mount(props);
+    expect(h.overlays.drawnRoomIds).toBe(h.drawn);
+    expect(h.overlays.doors).toBe(h.doors);
+    expect(h.overlays.centre).toBe(props.model.centre);
+    expect(h.overlays.floorY).toBe(sceneFloorY(props.model));
+    expect(h.ui.doors).toBe(h.doors);
+  });
+});
