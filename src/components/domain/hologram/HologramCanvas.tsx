@@ -37,6 +37,8 @@ export interface HologramCanvasProps {
    * element; when absent the shell is exactly the orbit camera of the glb hologram.
    */
   cameraRig?: ReactNode;
+  /** Phone profile (Phase 39, D-12, D-13). Scaffold: no behaviour yet. */
+  phoneBudget?: boolean;
 }
 
 export class HologramErrorBoundary extends Component<
