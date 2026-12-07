@@ -41,7 +41,6 @@ vi.mock('../../hologram/HologramCanvas', async (importActual) => {
     ),
   };
 });
-vi.mock('../camera/CameraRig', () => ({ CameraRig: () => null }));
 // Phase 39 plan 12: the encounter branch renders one EncounterHologram (its own suite covers the composition).
 vi.mock('../EncounterHologram', () => ({
   EncounterHologram: (props: {

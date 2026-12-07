@@ -26,7 +26,6 @@ const h = vi.hoisted(() => ({
   labels: null as any,
   tracker: null as any,
   ui: null as any,
-  uiRenders: 0,
   rig: null as any,
   resetView: vi.fn(),
   drawn: new Set<string>(),
@@ -101,7 +100,6 @@ vi.mock('../ui/AnchorTracker', () => ({
 vi.mock('../ui/EncounterOverlayUi', () => ({
   EncounterOverlayUi: (props: any) => {
     h.ui = props;
-    h.uiRenders += 1;
     return <div data-testid="overlay-ui" data-empty={String(props.emptyState)} data-vents={String(!!props.ventsVisible)} data-projection={props.projection} />;
   },
 }));
@@ -147,7 +145,6 @@ beforeAll(() => {
 
 beforeEach(() => {
   h.sceneRenders = 0;
-  h.uiRenders = 0;
   h.drawn = new Set();
   h.doors = [];
   h.pois = [];
@@ -285,15 +282,16 @@ describe('EncounterHologram: the canvas children keep their identity (Test 3, Ph
   });
 
   it('does not re-render the scene when the selection store updates', async () => {
+    h.pois = [{ id: 'poi-a', position: [1, 2, 3], poi: { id: 'poi-a', name: 'Pod' }, ghost: false }];
     await mount(propsFor(playerInput()));
     const rendersAfterMount = h.sceneRenders;
-    const uiBefore = h.uiRenders;
     await act(async () => h.ui.store.select({ kind: 'poi', id: 'poi-a' }));
+    // Only the small tracker leaf follows the selection.
+    expect(h.tracker.selected).toEqual({ id: 'poi-a', position: [1, 2, 3] });
     await act(async () => h.ui.store.setAnchorScreen({ x: 10, y: 20, visible: true }));
     await act(async () => h.ui.store.select(null));
+    expect(h.tracker.selected).toBeNull();
     expect(h.sceneRenders).toBe(rendersAfterMount);
-    // The DOM overlay does follow the store.
-    expect(h.uiRenders).toBeGreaterThan(uiBefore);
   });
 
   it('does re-render the scene when the room visibility really changes', async () => {

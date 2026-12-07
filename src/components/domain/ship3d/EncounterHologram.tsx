@@ -1,11 +1,52 @@
 /**
- * EncounterHologram: scaffold (signature only). The composition lands in the GREEN commit of Phase 39 plan 12.
+ * EncounterHologram: the composition of the 3D encounter display (Phase 39 plan 12, VIEW-01 to VIEW-05, VIEW-08,
+ * DET-04, D-14, T-39-26, T-39-27). It mounts, behind the encounter prop of Ship3DView:
+ *
+ * - the phone profile canvas (`phoneBudget`: demand loop, DPR cap, canvas-only touch-action, degrade ladder),
+ * - the camera rig (wire mode and rotation offset, RESET VIEW handle, divergence reported to the store),
+ * - the scene (EncounterScene: merged rooms and walls, reveal animation, yaw), and inside its yaw group the
+ *   overlays (details, vents, POI decals, door icons), the screen-space picker, the room labels and the anchor
+ *   tracker,
+ * - the DOM overlay UI (controls, POI card, door menu, empty state) in the canvas overlay slot.
+ *
+ * Memoisation rule (Phase 38): any re-render of the Canvas children makes EffectComposer rebuild its bloom pass.
+ * So the component is memoised on content (like GeneratedHologram), and everything that changes with a tap lives
+ * outside the canvas children: the selection store feeds the DOM overlay and a small leaf tracker, and the POI and
+ * door lookups reach the overlay UI through an external store. `EncounterCanvasContent` is the separate memoised
+ * subtree that takes only stable props, so it does not depend on who owns the Canvas (RESEARCH Open Question 7).
+ *
+ * A player surface has no write path: the selection store refuses door selections, the picker is given no door
+ * anchors and `allowDoorPick` false, and the overlay UI mounts a control only for a callback it is given, so with
+ * none of the GM callbacks there is no door menu, VENTS, rotate or camera button (D-02, D-14, T-39-26). The GM
+ * console (plan 13) passes the callbacks.
  */
-import type { GridRoom, DoorStatusState, RoomVisibilityState } from '@/types/encounterMap';
-import type { DoorStatus } from './scene/contract';
-import type { RotateDelta, ViewOrientation, ViewProjection } from '../encounter/geometry/viewOrientation';
+import { memo, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import type { RefObject } from 'react';
+import type * as THREE from 'three';
+import type { DoorStatusState, GridRoom, RoomVisibilityState } from '@/types/encounterMap';
+import { GM_HOLOGRAM_HINT, HologramCanvas } from '../hologram/HologramCanvas';
+import type {
+  RotateDelta,
+  RotationOffset,
+  ViewOrientation,
+  ViewProjection,
+} from '../encounter/geometry/viewOrientation';
+import { EncounterOverlays } from './EncounterOverlays';
+import { EncounterScene, type SceneContext } from './EncounterScene';
+import { CameraRig, type CameraRigHandle } from './camera/CameraRig';
+import { cameraModeFor, rotatedExtent } from './camera/cameraModes';
+import { sceneExtent, sceneFloorY } from './scene/activeDeck';
+import type { DoorAnchor } from './scene/buildEncounterContent';
 import type { SceneModel } from './scene/buildSceneModel';
-import type { EncounterOverlayInput } from './scene/overlayInput';
+import type { DoorStatus } from './scene/contract';
+import type { PoiAnchor } from './scene/overlayContent';
+import { overlayContentKey, type EncounterOverlayInput } from './scene/overlayInput';
+import { AnchorTracker } from './ui/AnchorTracker';
+import { EncounterOverlayUi } from './ui/EncounterOverlayUi';
+import { RoomLabelLayer } from './ui/RoomLabelLayer';
+import { ScenePicker, type ScenePick } from './ui/ScenePicker';
+import { roomLabelAnchors } from './ui/labelAnchors';
+import { createSelectionStore, type SelectionStore } from './ui/selectionStore';
 
 export interface EncounterHologramProps {
   /** The narrowed model: the active deck only. */
@@ -16,6 +57,7 @@ export interface EncounterHologramProps {
   /** Changes when the map changes, so the reveal hook does not animate a map switch. */
   mapIdentity?: string;
   orientation: ViewOrientation;
+  /** The active deck's details, vents and POIs for this viewer (`playerOverlayInput` / `gmOverlayInput`). */
   overlay: EncounterOverlayInput | null;
   ventsVisible: boolean;
   label?: string;
@@ -23,12 +65,432 @@ export interface EncounterHologramProps {
   doorStatus?: DoorStatusState;
   currentDeckId?: string;
   isGM: boolean;
+  /** GM-only callbacks. A control (and the door pick) exists only for the callback supplied; the player passes none. */
   onDoorStatusChange?: (doorId: string, status: DoorStatus) => void;
   onVentsToggle?: (next: boolean) => void;
   onProjectionChange?: (projection: ViewProjection) => void;
   onRotate?: (delta: RotateDelta) => void;
 }
 
-export function EncounterHologram(_props: EncounterHologramProps) {
-  return null;
+const NO_VISIBILITY: RoomVisibilityState = {};
+const NO_DOOR_STATUS: DoorStatusState = {};
+const NO_DOORS: readonly DoorAnchor[] = [];
+
+function sameRecord(a?: Record<string, unknown>, b?: Record<string, unknown>): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
 }
+
+/** What the room list is worth to the canvas: ids, names and label offsets (geometry is covered by the model key). */
+function roomsKeyOf(rooms: readonly GridRoom[]): string {
+  return rooms.map((room) => `${room.id}:${room.name}:${room.label_offset ? room.label_offset.join(',') : ''}`).join('|');
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The anchor lookups: what the picker, the tracker and the DOM overlay read about the drawn POIs and doors.
+// ---------------------------------------------------------------------------------------------------------------------
+
+interface AnchorLookupSnapshot {
+  pois: readonly PoiAnchor[];
+  doors: readonly DoorAnchor[];
+}
+
+interface AnchorLookups {
+  getSnapshot(): AnchorLookupSnapshot;
+  getPois(): readonly PoiAnchor[];
+  subscribe(listener: () => void): () => void;
+  setPois(pois: readonly PoiAnchor[]): void;
+  setDoors(doors: readonly DoorAnchor[]): void;
+}
+
+/** An external store, so a POI rebuild reaches the DOM overlay without re-rendering the canvas children. */
+function createAnchorLookups(): AnchorLookups {
+  let snapshot: AnchorLookupSnapshot = { pois: [], doors: NO_DOORS };
+  const listeners = new Set<() => void>();
+  const commit = (next: AnchorLookupSnapshot) => {
+    snapshot = next;
+    for (const listener of [...listeners]) listener();
+  };
+  return {
+    getSnapshot: () => snapshot,
+    getPois: () => snapshot.pois,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    setPois(pois) {
+      if (pois !== snapshot.pois) commit({ ...snapshot, pois });
+    },
+    setDoors(doors) {
+      if (doors !== snapshot.doors) commit({ ...snapshot, doors });
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Inside the canvas
+// ---------------------------------------------------------------------------------------------------------------------
+
+interface TrackedSelectionProps {
+  root: RefObject<THREE.Object3D | null>;
+  doors: readonly DoorAnchor[];
+  store: SelectionStore;
+  lookups: AnchorLookups;
+}
+
+/**
+ * The only canvas leaf that follows the selection: it re-renders on a selection change (never on an anchor move,
+ * the store keeps the selection reference) and hands the selected anchor to the tracker.
+ */
+function TrackedSelection({ root, doors, store, lookups }: TrackedSelectionProps) {
+  const selection = useSyncExternalStore(store.subscribe, () => store.getSnapshot().selection);
+  const pois = useSyncExternalStore(lookups.subscribe, lookups.getPois);
+  const selected = useMemo(() => {
+    if (!selection) return null;
+    const found = (selection.kind === 'poi' ? pois : doors).find((anchor) => anchor.id === selection.id);
+    return found ? { id: found.id, position: found.position } : null;
+  }, [selection, pois, doors]);
+  return <AnchorTracker root={root} selected={selected} store={store} />;
+}
+
+interface SceneLayersProps {
+  ctx: SceneContext;
+  model: SceneModel;
+  rooms: GridRoom[];
+  viewer: 'player' | 'gm';
+  roomVisibility: RoomVisibilityState;
+  doorStatus: DoorStatusState;
+  overlay: EncounterOverlayInput | null;
+  ventsVisible: boolean;
+  floorY: number;
+  store: SelectionStore;
+  lookups: AnchorLookups;
+  allowDoorPick: boolean;
+}
+
+/** Everything drawn inside the yaw group beside the scene content: overlays, picker, labels and the tracker. */
+function SceneLayers({
+  ctx,
+  model,
+  rooms,
+  viewer,
+  roomVisibility,
+  doorStatus,
+  overlay,
+  ventsVisible,
+  floorY,
+  store,
+  lookups,
+  allowDoorPick,
+}: SceneLayersProps) {
+  const { drawnRoomIds, doors, root } = ctx;
+  const centre = model.centre;
+  const pois = useSyncExternalStore(lookups.subscribe, lookups.getPois);
+
+  // The DOM overlay reads the door anchors of the current content too (door menu current status).
+  useEffect(() => {
+    lookups.setDoors(doors);
+  }, [lookups, doors]);
+
+  const onPoiAnchors = useCallback((anchors: PoiAnchor[]) => lookups.setPois(anchors), [lookups]);
+  const onPick = useCallback(
+    (pick: ScenePick | null) => store.select(pick ? { kind: pick.kind, id: pick.id } : null),
+    [store],
+  );
+
+  const labels = useMemo(() => {
+    if (!centre) return [];
+    const floorOf = new Map<string, number>();
+    for (const node of model.nodes) if (node.kind === 'room') floorOf.set(node.id, node.floorY);
+    return roomLabelAnchors(rooms, centre, (roomId) => floorOf.get(roomId) ?? floorY, {
+      // A player labels only the rooms that are drawn; the GM labels every room, hidden ones as ghosts.
+      presentRoomIds: viewer === 'player' ? drawnRoomIds : null,
+      roomVisibility,
+    });
+  }, [centre, model, rooms, floorY, viewer, drawnRoomIds, roomVisibility]);
+
+  if (!centre) return null;
+  return (
+    <>
+      <EncounterOverlays
+        overlay={overlay}
+        viewer={viewer}
+        roomVisibility={roomVisibility}
+        ventsVisible={ventsVisible}
+        doorStatus={doorStatus}
+        drawnRoomIds={drawnRoomIds}
+        doors={doors}
+        centre={centre}
+        floorY={floorY}
+        onPoiAnchors={onPoiAnchors}
+      />
+      {/* A player surface gets no door anchors at all: a door tap cannot even be a candidate (T-39-26). */}
+      <ScenePicker root={root} doors={allowDoorPick ? doors : NO_DOORS} pois={pois} allowDoorPick={allowDoorPick} onPick={onPick} />
+      <RoomLabelLayer root={root} labels={labels} />
+      <TrackedSelection root={root} doors={doors} store={store} lookups={lookups} />
+    </>
+  );
+}
+
+interface EncounterCanvasContentProps {
+  model: SceneModel;
+  rooms: GridRoom[];
+  mapIdentity: string;
+  viewer: 'player' | 'gm';
+  roomVisibility: RoomVisibilityState;
+  doorStatus: DoorStatusState;
+  overlay: EncounterOverlayInput | null;
+  ventsVisible: boolean;
+  rotationOffset: RotationOffset;
+  currentDeckId?: string;
+  floorY: number;
+  store: SelectionStore;
+  lookups: AnchorLookups;
+  allowDoorPick: boolean;
+}
+
+function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCanvasContentProps): boolean {
+  return (
+    prev.model.key === next.model.key &&
+    prev.model.rotationDeg === next.model.rotationDeg &&
+    prev.rooms === next.rooms &&
+    prev.mapIdentity === next.mapIdentity &&
+    prev.viewer === next.viewer &&
+    prev.ventsVisible === next.ventsVisible &&
+    prev.rotationOffset === next.rotationOffset &&
+    prev.currentDeckId === next.currentDeckId &&
+    prev.floorY === next.floorY &&
+    prev.store === next.store &&
+    prev.lookups === next.lookups &&
+    prev.allowDoorPick === next.allowDoorPick &&
+    overlayContentKey(prev.overlay) === overlayContentKey(next.overlay) &&
+    sameRecord(prev.roomVisibility, next.roomVisibility) &&
+    sameRecord(prev.doorStatus, next.doorStatus)
+  );
+}
+
+/**
+ * The Canvas children. Nothing that changes with a tap or a camera move is a prop here, and it is memoised on
+ * content, so opening a POI card never re-renders it and the bloom pass is not rebuilt.
+ */
+const EncounterCanvasContent = memo(function EncounterCanvasContent({
+  model,
+  rooms,
+  mapIdentity,
+  viewer,
+  roomVisibility,
+  doorStatus,
+  overlay,
+  ventsVisible,
+  rotationOffset,
+  currentDeckId,
+  floorY,
+  store,
+  lookups,
+  allowDoorPick,
+}: EncounterCanvasContentProps) {
+  return (
+    <EncounterScene
+      model={model}
+      viewer={viewer}
+      roomVisibility={roomVisibility}
+      doorStatus={doorStatus}
+      rooms={rooms}
+      mapIdentity={mapIdentity}
+      rotationOffset={rotationOffset}
+      currentDeckId={currentDeckId}
+    >
+      {(ctx) => (
+        <SceneLayers
+          ctx={ctx}
+          model={model}
+          rooms={rooms}
+          viewer={viewer}
+          roomVisibility={roomVisibility}
+          doorStatus={doorStatus}
+          overlay={overlay}
+          ventsVisible={ventsVisible}
+          floorY={floorY}
+          store={store}
+          lookups={lookups}
+          allowDoorPick={allowDoorPick}
+        />
+      )}
+    </EncounterScene>
+  );
+}, sameCanvasContent);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The DOM overlay
+// ---------------------------------------------------------------------------------------------------------------------
+
+interface OverlayHostProps {
+  store: SelectionStore;
+  lookups: AnchorLookups;
+  rigRef: RefObject<CameraRigHandle | null>;
+  doorStatus: DoorStatusState;
+  emptyState: boolean;
+  projection: ViewProjection;
+  ventsVisible: boolean;
+  onDoorStatusChange?: (doorId: string, status: DoorStatus) => void;
+  onVentsToggle?: (next: boolean) => void;
+  onProjectionChange?: (projection: ViewProjection) => void;
+  onRotate?: (delta: RotateDelta) => void;
+}
+
+/** Reads the lookups from their store, so a POI rebuild re-renders this DOM and never the canvas children. */
+function OverlayHost({ store, lookups, rigRef, doorStatus, ...ui }: OverlayHostProps) {
+  const { pois, doors } = useSyncExternalStore(lookups.subscribe, lookups.getSnapshot, lookups.getSnapshot);
+  const onReset = useCallback(() => rigRef.current?.resetView(), [rigRef]);
+
+  // A POI card whose POI left the drawn set (its room was hidden) closes instead of waiting to reappear.
+  useEffect(() => {
+    const selection = store.getSnapshot().selection;
+    if (selection?.kind === 'poi' && pois.length > 0 && !pois.some((poi) => poi.id === selection.id)) store.select(null);
+  }, [pois, store]);
+
+  return <EncounterOverlayUi store={store} poiAnchors={pois} doors={doors} doorStatus={doorStatus} onReset={onReset} {...ui} />;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The composition
+// ---------------------------------------------------------------------------------------------------------------------
+
+function sameHologram(prev: EncounterHologramProps, next: EncounterHologramProps): boolean {
+  return (
+    prev.model.key === next.model.key &&
+    prev.model.rotationDeg === next.model.rotationDeg &&
+    prev.deckId === next.deckId &&
+    prev.mapIdentity === next.mapIdentity &&
+    prev.orientation.projection === next.orientation.projection &&
+    prev.orientation.rotationOffset === next.orientation.rotationOffset &&
+    prev.ventsVisible === next.ventsVisible &&
+    prev.label === next.label &&
+    prev.currentDeckId === next.currentDeckId &&
+    prev.isGM === next.isGM &&
+    prev.onDoorStatusChange === next.onDoorStatusChange &&
+    prev.onVentsToggle === next.onVentsToggle &&
+    prev.onProjectionChange === next.onProjectionChange &&
+    prev.onRotate === next.onRotate &&
+    overlayContentKey(prev.overlay) === overlayContentKey(next.overlay) &&
+    roomsKeyOf(prev.rooms) === roomsKeyOf(next.rooms) &&
+    sameRecord(prev.roomVisibility, next.roomVisibility) &&
+    sameRecord(prev.doorStatus, next.doorStatus)
+  );
+}
+
+/** Memoized on content: consoles re-render every few seconds (polling) with fresh objects. */
+export const EncounterHologram = memo(function EncounterHologram({
+  model,
+  rooms,
+  deckId,
+  mapIdentity,
+  orientation,
+  overlay,
+  ventsVisible,
+  label,
+  roomVisibility,
+  doorStatus,
+  currentDeckId,
+  isGM,
+  onDoorStatusChange,
+  onVentsToggle,
+  onProjectionChange,
+  onRotate,
+}: EncounterHologramProps) {
+  const mode = cameraModeFor(orientation.projection);
+  const yawDeg = orientation.rotationOffset;
+  const viewer = isGM ? 'gm' : 'player';
+  // Doors can be selected (and the door menu mounted) only when the surface can change their status.
+  const doorsAllowed = onDoorStatusChange !== undefined;
+
+  const store = useMemo(() => createSelectionStore({ doorsAllowed }), [doorsAllowed]);
+  const lookups = useMemo(createAnchorLookups, []);
+  const rigRef = useRef<CameraRigHandle | null>(null);
+
+  // A new deck is a new selection space.
+  useEffect(() => {
+    store.select(null);
+  }, [deckId, store]);
+
+  const onPoseDiverged = useCallback((diverged: boolean) => store.setDiverged(diverged), [store]);
+
+  // The footprint after the ship root turns, so the rest pose frames what is on screen.
+  const extent = useMemo(
+    () => rotatedExtent(sceneExtent(model), model.rotationDeg + yawDeg),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [model.key, model.rotationDeg, yawDeg],
+  );
+  const floorY = useMemo(
+    () => sceneFloorY(model),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [model.key],
+  );
+
+  // The reveal hook and the label layer keep the same room list between polls.
+  const roomsKey = `${deckId}|${model.key}|${roomsKeyOf(rooms)}`;
+  const stableRooms = useMemo(
+    () => rooms,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [roomsKey],
+  );
+
+  // Zero revealed rooms for a player: the empty canvas plus the empty state (UI-SPEC).
+  const emptyState = !isGM && !model.nodes.some((node) => node.kind === 'room');
+
+  return (
+    <HologramCanvas
+      resetKey={`${model.key}|${deckId}`}
+      label={label}
+      isGM={isGM}
+      gmHint={GM_HOLOGRAM_HINT}
+      phoneBudget
+      cameraRig={
+        <CameraRig
+          ref={rigRef}
+          mode={mode}
+          extent={extent}
+          floorY={floorY}
+          sharedKey={`${mode}|${yawDeg}|${deckId}`}
+          onPoseDiverged={onPoseDiverged}
+        />
+      }
+      overlay={
+        <OverlayHost
+          store={store}
+          lookups={lookups}
+          rigRef={rigRef}
+          doorStatus={doorStatus ?? NO_DOOR_STATUS}
+          emptyState={emptyState}
+          projection={orientation.projection}
+          ventsVisible={ventsVisible}
+          onDoorStatusChange={onDoorStatusChange}
+          onVentsToggle={onVentsToggle}
+          onProjectionChange={onProjectionChange}
+          onRotate={onRotate}
+        />
+      }
+    >
+      <EncounterCanvasContent
+        model={model}
+        rooms={stableRooms}
+        mapIdentity={`${mapIdentity ?? ''}|${deckId}`}
+        viewer={viewer}
+        roomVisibility={roomVisibility ?? NO_VISIBILITY}
+        doorStatus={doorStatus ?? NO_DOOR_STATUS}
+        overlay={overlay}
+        ventsVisible={ventsVisible}
+        rotationOffset={yawDeg}
+        currentDeckId={currentDeckId}
+        floorY={floorY}
+        store={store}
+        lookups={lookups}
+        allowDoorPick={doorsAllowed}
+      />
+    </HologramCanvas>
+  );
+}, sameHologram);
