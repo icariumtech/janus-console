@@ -60,7 +60,7 @@ interface StubOverlay {
   poi: unknown[];
 }
 interface StubEncounter {
-  viewOrientation: { projection: string; rotation: number };
+  viewOrientation: { projection: string; rotationOffset: number };
   activeDeckId?: string;
   overlay?: StubOverlay | null;
   ventsVisible?: boolean;
@@ -97,7 +97,7 @@ vi.mock('@/components/domain/ship3d/Ship3DView', () => ({
         data-vis={JSON.stringify(props.roomVisibility ?? null)}
         data-enc-deck={enc?.activeDeckId}
         data-enc-projection={enc?.viewOrientation.projection}
-        data-enc-rotation={enc ? String(enc.viewOrientation.rotation) : undefined}
+        data-enc-rotation={enc ? String(enc.viewOrientation.rotationOffset) : undefined}
         data-enc-vents-visible={enc ? String(enc.ventsVisible) : undefined}
         data-enc-map-identity={enc?.mapIdentity}
         data-enc-overlay-deck={enc?.overlay?.deckId}

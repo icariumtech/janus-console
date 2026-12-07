@@ -28,7 +28,9 @@ import { activeDeckIdOf, buildGmDeckStack } from './gmDeckStack';
 import { MapPreview } from '../MapPreview';
 import { Ship3DView } from '@/components/domain/ship3d/Ship3DView';
 import { gmSceneInput } from '@/components/domain/ship3d/scene/sceneInput';
-import { deckCountOf, drawableOf, hasCentreOf, show3D } from '@/components/domain/ship3d/surfaceChoice';
+import { narrowToActiveDeck } from '@/components/domain/ship3d/scene/activeDeck';
+import { gmOverlayInput } from '@/components/domain/ship3d/scene/overlayInput';
+import { buildableOf, deckCountOf, hasCentreOf, show3DEncounter } from '@/components/domain/ship3d/surfaceChoice';
 import { ToolRail, type ToolRailButton } from '../layout/ToolRail';
 import { SlideOutPanel } from '../layout/SlideOutPanel';
 import { TokenPalettePanel } from '../panels/TokenPalettePanel';
@@ -490,14 +492,28 @@ export function EncounterView({
   // Built only with the dev switch on, so live play with it off never runs scene-model code from this view (T-38-41).
   // The GM keeps hidden rooms, so this is false only for a centre-less, empty or malformed model (built once).
   const gmDev3d = activeView?.dev_3d === true;
-  const gmDrawable = useMemo(() => (gmDev3d ? drawableOf(gmInput, true) : false), [gmDev3d, gmInput]);
-  const showShip3D = show3D({
+  // The 3D view draws the active deck only (D-R3). The id comes from the displayed map, like the deck stack, so
+  // the surface follows the geometry on screen; the activeView id is the fallback.
+  const surfaceDeckId = bundleDeckId ?? (currentDeckId || undefined);
+  const activeInput = useMemo(
+    () => (gmInput ? narrowToActiveDeck(gmInput, surfaceDeckId) : null),
+    [gmInput, surfaceDeckId],
+  );
+  // Memoized because it builds one model; false without the switch so the model is never built (WR-05).
+  const gmBuildable = useMemo(() => (gmDev3d ? buildableOf(gmInput, true) : false), [gmDev3d, gmInput]);
+  const showShip3D = show3DEncounter({
     dev3d: gmDev3d,
     modelUrl,
-    deckCount: deckCountOf(gmInput),
+    deckCount: deckCountOf(activeInput),
     hasCentre: hasCentreOf(gmInput),
-    drawable: gmDrawable,
+    buildable: gmBuildable,
   });
+  // The active deck's details, vents and POIs come from the deck map this console already loaded: the all-decks
+  // listing carries none of them. The GM is trusted with hidden content, so nothing is filtered here.
+  const gmOverlay = useMemo(
+    () => (showShip3D && gmDev3d ? gmOverlayInput(currentDeckMapData) : null),
+    [showShip3D, gmDev3d, currentDeckMapData],
+  );
 
   return (
     <div className="gm-encounter-view">
@@ -514,6 +530,18 @@ export function EncounterView({
             currentDeckId={currentDeckId}
             isGM={true}
             label={`${activeView?.location_data?.name ?? ''} · ${DEV_CAPTION}`}
+            encounter={{
+              viewOrientation: shownMapInputs.viewOrientation,
+              activeDeckId: surfaceDeckId,
+              overlay: gmOverlay,
+              ventsVisible: shownMapInputs.ventsVisible,
+              mapIdentity: locationSlug,
+              // Withheld by the mutation gate until the shown bundle is the active location (T-34-28).
+              onDoorStatusChange: mapMutationProps.onDoorStatusChange,
+              onVentsToggle: mapMutationProps.onVentsToggle,
+              onProjectionChange: viewControl.onProjectionChange,
+              onRotate: viewControl.onRotate,
+            }}
           />
         ) : currentDeckMapData ? (
           <MapPreview
