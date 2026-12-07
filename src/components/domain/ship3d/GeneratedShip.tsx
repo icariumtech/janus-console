@@ -28,9 +28,24 @@ export interface GeneratedShipProps {
   currentDeckId?: string;
   /** GM sees hidden rooms (dimmed); players do not see them at all. */
   isGM?: boolean;
+  /**
+   * Frame the stack with drei `Bounds` (default). The encounter view passes false: its CameraRig owns the camera
+   * and `Bounds` would fight it from its own frame loop.
+   */
+  fit?: boolean;
+  /** Extra yaw in degrees on top of the authored deck rotation (the GM's rotation offset). Default 0. */
+  yawDeg?: number;
 }
 
-export function GeneratedShip({ model, roomVisibility, doorStatus, currentDeckId = '', isGM = false }: GeneratedShipProps) {
+export function GeneratedShip({
+  model,
+  roomVisibility,
+  doorStatus,
+  currentDeckId = '',
+  isGM = false,
+  fit = true,
+  yawDeg = 0,
+}: GeneratedShipProps) {
   // Keyed on the content key string: the model object is rebuilt on every poll, its geometry only when it changes.
   const { root, parts, box } = useMemo(() => {
     const built = buildParts(model);
@@ -45,7 +60,7 @@ export function GeneratedShip({ model, roomVisibility, doorStatus, currentDeckId
     applyNodeStyles(parts, { roomVisibility, doorStatus, currentDeckId, isGM });
   }, [parts, roomVisibility, doorStatus, currentDeckId, isGM]);
 
-  const rotationY = shipRootRotationY(model.rotationDeg);
+  const rotationY = shipRootRotationY(model.rotationDeg + yawDeg);
   const gridProps = useMemo(() => {
     const size = new THREE.Vector3();
     const center = new THREE.Vector3();
@@ -58,13 +73,20 @@ export function GeneratedShip({ model, roomVisibility, doorStatus, currentDeckId
   }, [box, rotationY]);
 
   if (parts.length === 0) return null;
+  const turned = (
+    <group rotation-y={rotationY}>
+      <primitive object={root} />
+    </group>
+  );
   return (
     <>
-      <Bounds fit clip observe margin={0.9}>
-        <group rotation-y={rotationY}>
-          <primitive object={root} />
-        </group>
-      </Bounds>
+      {fit ? (
+        <Bounds fit clip observe margin={0.9}>
+          {turned}
+        </Bounds>
+      ) : (
+        turned
+      )}
       <gridHelper
         args={[gridProps.extent, Math.max(10, Math.round(gridProps.extent / 4)), COLORS.borderMain, COLORS.borderSubtle]}
         position={[...gridProps.position]}

@@ -1,0 +1,95 @@
+/**
+ * CameraRig — the camera of the 3D encounter view (Phase 39, D-01, D-02, D-04). R3F content: it must render inside
+ * a <Canvas>, as the `cameraRig` of HologramCanvas, where it takes the place of the default OrbitControls.
+ *
+ * It owns two cameras, an orthographic one for the top-down mode and a perspective one for the orbit mode, and
+ * makes the active one the default camera of the R3F store. drei `CameraControls` is keyed on the mode, so a
+ * change of mode is a clean remount with the new camera (an instant cut, no interpolation: assumption 2).
+ *
+ * Whenever `sharedKey` changes (a GM change of mode, rotation offset or deck) the camera jumps to the shared rest
+ * pose with no transition (D-02). Pan, zoom and orbit by the user survive everything else, including the polling
+ * re-renders and a model that gains a revealed room: the effect depends on the key alone.
+ *
+ * No drei auto-fit wrapper anywhere on this path: it writes the camera in its own frame loop and fights the controls.
+ * camera-controls' box-fit helpers are unsupported for orthographic cameras, so the rest pose comes from
+ * `cameraModes` instead.
+ */
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { useThree } from '@react-three/fiber';
+import { CameraControls, CameraControlsImpl } from '@react-three/drei';
+import {
+  ORBIT_FOV_DEG,
+  TOP_DOWN_POLAR_RAD,
+  restPoseFor,
+  type CameraMode,
+  type Extent,
+} from './cameraModes';
+
+export interface CameraRigProps {
+  mode: CameraMode;
+  /** World-unit footprint of the drawn deck, after the ship yaw. */
+  extent: Extent;
+  /** World Y of the drawn deck's floor. */
+  floorY: number;
+  /** Changes when the camera must snap back to the rest pose: mode, rotation offset or deck. */
+  sharedKey: string;
+}
+
+const NEAR = 0.1;
+const FAR = 5000;
+const { ACTION } = CameraControlsImpl;
+
+/** Top-down: the polar angle is locked (a drag turns the ship's yaw only) and one finger pans (D-04). */
+const TOP_DOWN_PROPS = {
+  minPolarAngle: TOP_DOWN_POLAR_RAD,
+  maxPolarAngle: TOP_DOWN_POLAR_RAD,
+  'touches-one': ACTION.TOUCH_TRUCK,
+};
+
+export function CameraRig({ mode, extent, floorY, sharedKey }: CameraRigProps) {
+  const size = useThree((state) => state.size);
+  const set = useThree((state) => state.set);
+  const controlsRef = useRef<CameraControlsImpl>(null);
+
+  const orthographic = useMemo(() => new THREE.OrthographicCamera(-1, 1, 1, -1, NEAR, FAR), []);
+  const perspective = useMemo(() => new THREE.PerspectiveCamera(ORBIT_FOV_DEG, 1, NEAR, FAR), []);
+  const camera = mode === 'top-down' ? orthographic : perspective;
+
+  // The active camera becomes the default one, before the first frame is drawn.
+  useLayoutEffect(() => {
+    set({ camera });
+  }, [camera, set]);
+
+  // The orthographic frustum is the canvas in CSS px, so its zoom is CSS px per grid cell. Keep the perspective
+  // aspect in step too, whichever camera is active.
+  useLayoutEffect(() => {
+    orthographic.left = size.width / -2;
+    orthographic.right = size.width / 2;
+    orthographic.top = size.height / 2;
+    orthographic.bottom = size.height / -2;
+    orthographic.updateProjectionMatrix();
+    perspective.aspect = size.width / Math.max(size.height, 1);
+    perspective.updateProjectionMatrix();
+  }, [orthographic, perspective, size.width, size.height]);
+
+  // The latest framing numbers, read by the snap below without making it depend on them.
+  const framing = useRef({ extent, floorY, size });
+  framing.current = { extent, floorY, size };
+
+  // Snap to the rest pose on a GM change (D-02): no transition. Depends on the key alone.
+  useLayoutEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const { extent: e, floorY: y, size: s } = framing.current;
+    const pose = restPoseFor(mode, e, { width: s.width, height: s.height }, y);
+    controls.setLookAt(...pose.position, ...pose.target, false);
+    controls.zoomTo(pose.zoom, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sharedKey]);
+
+  // Only the props of the active mode are passed (never `undefined`): the controls are keyed on the mode, so each
+  // instance is configured once, at creation.
+  const modeProps = mode === 'top-down' ? TOP_DOWN_PROPS : {};
+  return <CameraControls key={mode} ref={controlsRef} makeDefault camera={camera} {...modeProps} />;
+}

@@ -19,7 +19,7 @@ import { EncounterMapDisplay } from './EncounterMapDisplay';
 import { Ship3DView } from '../ship3d/Ship3DView';
 import { playerSceneInput } from '../ship3d/scene/sceneInput';
 import { deckCountOf, drawableOf, hasCentreOf, show3D } from '../ship3d/surfaceChoice';
-import type { ViewOrientation } from './geometry/viewOrientation';
+import { DEFAULT_VIEW_ORIENTATION, type ViewOrientation } from './geometry/viewOrientation';
 import type { StarMapData } from '../../../types/starMap';
 import type { RoomVisibilityState, DoorStatusState, TokenState, TokenStatus } from '../../../types/encounterMap';
 import './EncounterView.css';
@@ -256,6 +256,7 @@ export function EncounterView({
           currentDeckId={currentDeckId}
           isGM={isGM}
           label={`${locationData?.name ?? ''} · ${DEV_CAPTION}`}
+          encounter={{ viewOrientation: viewOrientation ?? DEFAULT_VIEW_ORIENTATION, activeDeckId: currentDeckId }}
         />
       )}
 

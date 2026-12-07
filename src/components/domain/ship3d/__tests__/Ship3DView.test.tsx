@@ -11,6 +11,7 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { ANOTHER_DECK_FAULT_LINE } from '@/components/domain/encounter/deckplanFault';
 import { ANOTHER_DECK_ROTATION_LINE } from '../scene/deckRotation';
+import { narrowToActiveDeck } from '../scene/activeDeck';
 import { buildSceneModel } from '../scene/buildSceneModel';
 import { playerSceneInput, type SceneDeckInput, type SceneInput } from '../scene/sceneInput';
 import { Ship3DView, type Ship3DViewProps } from '../Ship3DView';
@@ -27,22 +28,49 @@ vi.mock('../../hologram/HologramCanvas', async (importActual) => {
       label,
       isGM,
       gmHint,
+      cameraRig,
     }: {
       children?: ReactNode;
       resetKey: string;
       label?: string;
       isGM?: boolean;
       gmHint?: string;
+      cameraRig?: ReactNode;
     }) => (
       <div data-testid="holo-canvas" data-reset={resetKey} data-label={label} data-is-gm={String(!!isGM)} data-gm-hint={gmHint}>
         {children}
+        {cameraRig}
       </div>
     ),
   };
 });
+vi.mock('../camera/CameraRig', () => ({
+  CameraRig: ({ mode, sharedKey }: { mode: string; sharedKey: string }) => (
+    <div data-testid="camera-rig" data-mode={mode} data-shared-key={sharedKey} />
+  ),
+}));
 vi.mock('../GeneratedShip', () => ({
-  GeneratedShip: ({ model, isGM, currentDeckId }: { model: { key: string }; isGM?: boolean; currentDeckId?: string }) => (
-    <div data-testid="generated-ship" data-key={model.key} data-is-gm={String(!!isGM)} data-deck={currentDeckId} />
+  GeneratedShip: ({
+    model,
+    isGM,
+    currentDeckId,
+    fit,
+    yawDeg,
+  }: {
+    model: { key: string };
+    isGM?: boolean;
+    currentDeckId?: string;
+    fit?: boolean;
+    yawDeg?: number;
+  }) => (
+    <div
+      data-testid="generated-ship"
+      data-key={model.key}
+      data-is-gm={String(!!isGM)}
+      data-deck={currentDeckId}
+      data-fit={String(fit ?? true)}
+      data-yaw={String(yawDeg ?? 0)}
+    />
   ),
 }));
 vi.mock('../../hologram/ShipHologramView', () => ({
@@ -230,6 +258,91 @@ describe('Ship3DView: routing', () => {
     const view = await mount({ input, roomVisibility: { [hiddenId]: false } });
     const expected = buildSceneModel({ ...input, roomVisibility: { [hiddenId]: false } }, { kind: 'player' }).key;
     expect(byId(view, 'generated-ship')?.getAttribute('data-key')).toBe(expected);
+  });
+});
+
+/** The one-deck input with a second deck cloned above it (rooms renamed), so narrowing has a deck to drop. */
+function twoDeckInput(): SceneInput {
+  const base = playerInput();
+  const upper = {
+    ...base.decks[0],
+    id: 'upper',
+    level: base.decks[0].level + 1,
+    rooms: base.decks[0].rooms.map((r) => ({ ...r, id: `upper_${r.id}` })),
+    doors: [],
+  };
+  return {
+    ...base,
+    decks: [...base.decks, upper],
+    levels: [...base.levels, upper.level],
+    hullDecks: [
+      { id: 'main', level: base.decks[0].level, rotation: base.decks[0].rotation, hull: null },
+      { id: 'upper', level: upper.level, rotation: base.decks[0].rotation, hull: null },
+    ],
+  };
+}
+
+describe('Ship3DView: the encounter surface (Phase 39 plan 01)', () => {
+  it('draws the generated ship without a camera rig and with the auto-fit when `encounter` is absent', async () => {
+    const view = await mount({ input: playerInput() });
+    expect(byId(view, 'camera-rig')).toBeNull();
+    expect(byId(view, 'generated-ship')?.getAttribute('data-fit')).toBe('true');
+    expect(byId(view, 'generated-ship')?.getAttribute('data-yaw')).toBe('0');
+  });
+
+  it('takes the orbit camera and the yaw from the wire orientation, with no auto-fit (D-01, D-R2)', async () => {
+    const view = await mount({
+      input: playerInput(),
+      encounter: { viewOrientation: { projection: 'iso', rotationOffset: 90 }, activeDeckId: 'main' },
+    });
+    const rig = byId(view, 'camera-rig');
+    expect(rig?.getAttribute('data-mode')).toBe('orbit');
+    expect(rig?.getAttribute('data-shared-key')).toBe('orbit|90|main');
+    expect(byId(view, 'generated-ship')?.getAttribute('data-fit')).toBe('false');
+    expect(byId(view, 'generated-ship')?.getAttribute('data-yaw')).toBe('90');
+  });
+
+  it('takes the top-down camera for the top-down projection', async () => {
+    const view = await mount({
+      input: playerInput(),
+      encounter: { viewOrientation: { projection: 'top-down', rotationOffset: 0 }, activeDeckId: 'main' },
+    });
+    expect(byId(view, 'camera-rig')?.getAttribute('data-mode')).toBe('top-down');
+  });
+
+  it('draws the active deck only, building the model from the narrowed input (D-R3)', async () => {
+    const input = twoDeckInput();
+    const view = await mount({
+      input,
+      encounter: { viewOrientation: { projection: 'top-down', rotationOffset: 0 }, activeDeckId: 'upper' },
+    });
+    const narrowed = narrowToActiveDeck(input, 'upper');
+    expect(narrowed.decks.map((d) => d.id)).toEqual(['upper']);
+    expect(byId(view, 'generated-ship')?.getAttribute('data-key')).toBe(buildSceneModel(narrowed, { kind: 'player' }).key);
+    expect(byId(view, 'generated-ship')?.getAttribute('data-key')).not.toBe(buildSceneModel(input, { kind: 'player' }).key);
+    expect(byId(view, 'camera-rig')?.getAttribute('data-shared-key')).toBe('top-down|0|upper');
+  });
+
+  it('keeps the fault gate first: a faulty deckplan shows the fault screen and no rig (T-38-21)', async () => {
+    const view = await mount({
+      input: playerInput((d) => {
+        d.map.current_deck.rotation_structure_fault = true;
+      }),
+      encounter: { viewOrientation: { projection: 'iso', rotationOffset: 0 }, activeDeckId: 'main' },
+    });
+    expect(byId(view, 'deckplan-fault')).not.toBeNull();
+    expect(byId(view, 'camera-rig')).toBeNull();
+    expectNothingMounted(view);
+  });
+
+  it('keeps the glb hologram for a glb map even with `encounter` (the glb path is unchanged)', async () => {
+    const view = await mount({
+      modelUrl: '/models/base_alpha.glb',
+      input: playerInput(),
+      encounter: { viewOrientation: { projection: 'iso', rotationOffset: 0 }, activeDeckId: 'main' },
+    });
+    expect(byId(view, 'glb-hologram')).not.toBeNull();
+    expect(byId(view, 'camera-rig')).toBeNull();
   });
 });
 
