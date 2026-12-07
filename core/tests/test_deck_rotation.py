@@ -853,8 +853,8 @@ NO_SAVE_SENTENCE = (
     'between is mixed.'
 )
 OFFSET_SENTENCE = (
-    'The 3D view ignores `default_view.rotation_offset` until Phase 47, so a ship with a non-zero offset '
-    'looks different in 2D and 3D until then.'
+    'The 3D encounter view follows `encounter_projection` and `encounter_rotation_offset` from the wire '
+    'exactly as the 2D map does, so an authored `default_view` applies in 3D on location change'
 )
 DECKS_MAY_DIFFER = re.compile(r'decks?\s+(?:may|can)\s+(?:differ|have\s+different)|each\s+deck\s+has\s+its\s+own\s+rotation', re.I)
 RULE_HEADING = '### Deck rotation rule'
@@ -892,7 +892,7 @@ def schema_doc_rotation_problems(text: str) -> list:
         ('DECKPLAN DATA CORRUPT', 'the fixed player fault screen'),
         ('names nothing', 'that the flag names nothing'),
         (NO_SAVE_SENTENCE, 'that no save is refused'),
-        (OFFSET_SENTENCE, 'that 3D ignores default_view.rotation_offset until Phase 47'),
+        (OFFSET_SENTENCE, 'that the 3D view follows the wire encounter_rotation_offset, so default_view.rotation_offset applies in 3D (Phase 39 D-R2)'),
         ('Phase 43', 'that the Blender scripts adopt the rule in Phase 43'),
         ('centre of the whole location', 'the centre the ship rotates about'),
         ('wire_rotation', 'the JSON-safe wire form of a non-finite rotation'),
