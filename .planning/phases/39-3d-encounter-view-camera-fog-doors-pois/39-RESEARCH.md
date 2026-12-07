@@ -89,7 +89,9 @@ These conflict with CONTEXT, the UI spec defaults, the roadmap, or existing code
 | D | **Hidden-room POI text on the player wire** | `current_deck` goes through `withhold_hidden_shaft_pois(normalize_deck_poi(...))` (`core/payload_builder.py:232-234`). That function withholds only shaft-bearing POIs (comment at lines 230-231). Other hidden-room POIs keep `name`, `status` and `description` (`normalize_deck_poi` sets all three, `core/encounter_utils.py:76-86`). VIEW-03 says players never see hidden rooms. | Withhold non-shaft POIs of hidden rooms in the same `current_deck` path (same pattern, same function family). The 2D view already hides them client-side, so the visible result does not change. Changes wire content, not fields. | Yes |
 | E | **Font for 3D text** | CLAUDE.md states "**Font**: Cascadia Code (monospace)". The UI spec default is `'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace` from `global.css:12`, with Open Item 7 asking for confirmation. The current 3D caption uses `'Cascadia Code', monospace` (`ShipHologramView.css:12`). | Follow CLAUDE.md: 3D text uses Cascadia Code, matching the existing caption. The project-level stack conflict in `global.css` is a separate issue. This reverses the UI spec default. | Yes |
 | F | **LOCKED door colour** | `DOOR_ALERT_STATUSES` contains LOCKED (`src/components/domain/hologram/hologramStyle.ts:60`, Read), so LOCKED is hazard-coloured (`hologramStyle.ts:86`, Read). UI spec and D-08 want amber, as 2D. | Amber, as D-08 says. Changes a Phase 38 style rule, so the parity checklist row must say so. | Yes (UI spec Open Item 4) |
-| G | **Floating card chrome vs CLAUDE.md panel rule** | CLAUDE.md: "Panels: Use `DashboardPanel` or `CompactPanel` from `@/components/ui/`". The UI spec specifies bespoke chamfer, border and background for the POI card and door menu. `CompactPanel` exists at `src/components/ui/CompactPanel.tsx` (not read in this session). | Evaluate `CompactPanel` as the card shell first. If its chrome does not fit, record the deviation in `PARITY.md`. | No (planner check) |
+| G | **Floating card chrome vs CLAUDE.md panel rule** | CLAUDE.md: "Panels: Use `DashboardPanel` or `CompactPanel` from `@/components/ui/`". The UI spec specifies bespoke chamfer, border and background for the POI card and door menu. `CompactPanel` exists at `src/components/ui/CompactPanel.tsx` (not read in this session). | Evaluate `CompactPanel` as the card shell first. If its chrome does not fit, record the deviation in `PARITY.md`. | No (planner check). **RESOLVED 2026-12-07: the user approved bespoke chrome for the POI card and door menu as an exception to the CLAUDE.md panel rule (the cards need 16 px and 14 px text; `CompactPanel` text is 11 to 13 px). Recorded in plan 11 and PARITY.md.** |
+
+**Status (2026-12-07):** A to F are resolved by CONTEXT D-R1 to D-R5 (F, the LOCKED colour, by D-R5 and D-08). G is resolved by the user approval above. The seven Open Questions at the end of this file carry the resolutions.
 
 Non-blocking decisions the planner can take without the user: ship-root yaw versus camera yaw for the 90° step (Pattern 2 recommends ship root); instant mode cut (UI spec Open Item 2); mouse left-drag pans in top-down (Open Item 15, recommended, consistent with touch); GM reveals instant to match 2D, which passes `enabled = !isGM` to the reveal hook (`useRoomRevealAnimations.ts` header comment, Read).
 
@@ -539,34 +541,26 @@ export function isTap(down: { x: number; y: number; t: number }, up: { x: number
 
 **If this table is empty:** not applicable. Items A1-A12 need confirmation through the spike or the device test before plans lock.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Vent gating (Decision A).**
-   - What we know: `VentPath` has no room; 2D is global.
-   - What's unclear: whether vent polylines cross rooms (demeter corridors may).
-   - Recommendation: Option C; confirm with the user.
-2. **`default_view` (Decision B).**
-   - What we know: navigation writes the shared wire field on each location change.
-   - What's unclear: whether the user wants D-19 kept literally.
-   - Recommendation: honour the wire value and amend D-19.
-3. **Active deck only (Decision C).**
-   - What we know: roadmap says active deck; Phase 38 stacked decks passed UAT.
-   - What's unclear: whether the user wants the stack kept until Phase 40.
-   - Recommendation: active deck, as the roadmap says.
-4. **Hidden-room POI text (Decision D).**
-   - What we know: only shaft POIs are withheld today.
-   - What's unclear: whether the user accepts withholding all hidden-room POIs (wire content change).
-   - Recommendation: withhold them; the 2D view already hides them.
-5. **Font (Decision E).**
-   - What we know: CLAUDE.md says Cascadia Code.
-   - Recommendation: Cascadia Code for 3D text.
-6. **Merge strategy (M1 vs M2).**
-   - What we know: budget needs merging; M1 rebuilds on player visibility change.
-   - What's unclear: whether M1's rebuild cost is acceptable on a phone.
-   - Recommendation: spike both on demeter `deck_a` and measure.
-7. **Who owns the `Canvas` in Phase 41.**
-   - What we know: `HologramCanvas` owns it today.
-   - Recommendation: pass the camera rig and content as children (`EncounterScene`), so Phase 41 can wrap it in `View` without changes.
+All seven are resolved. Q1 to Q5 were decided by the user during plan-phase (CONTEXT `Post-Research Decisions` D-R1 to D-R5); Q6 and Q7 are resolved by the plan set.
+
+1. **Vent gating (Decision A). (RESOLVED)**
+   - What we knew: `VentPath` has no room; 2D is global.
+   - Resolution: CONTEXT D-R1. Vents are their own GM-toggled layer, not tied to room reveal, using the existing `encounter_vents_visible` state and `set-vents-visible` endpoint (no new wire field). The player payload omits `current_deck.vents` while hidden (plan 02); the overlay model returns vents only while `ventsVisible` (plan 04). Options A and C are not used. REQUIREMENTS VIEW-05 and ROADMAP success criterion 4 were amended to match.
+2. **`default_view` (Decision B). (RESOLVED)**
+   - Resolution: CONTEXT D-R2. The 3D view honours the wire values (`encounter_rotation_offset`, `encounter_projection`), so an authored `default_view` keeps applying on location change. This amends Phase 38 D-19 (supersession note added to `38-CONTEXT.md`; schema doc updated by plan 02).
+3. **Active deck only (Decision C). (RESOLVED)**
+   - Resolution: CONTEXT D-R3. The encounter view draws the active deck only; the Phase 38 stacked view is not carried over and ghost decks are Phase 40 (plan 01 `narrowToActiveDeck`, recorded as a PARITY row).
+4. **Hidden-room POI text (Decision D). (RESOLVED)**
+   - Resolution: CONTEXT D-R4. `core/payload_builder.py` withholds every POI of a hidden room from the player payload, not only shaft POIs (plan 02, T-39-03).
+5. **Font (Decision E). (RESOLVED)**
+   - Resolution: CONTEXT D-R5. 3D text uses Cascadia Code, per CLAUDE.md (plans 10 and 11).
+6. **Merge strategy (M1 vs M2). (RESOLVED)**
+   - Resolution: **M1** (static merge per style bucket, rebuilt when the player's visible room set changes, with transient meshes only for rooms mid-animation). Evidence: plan 07's `drawBudget` unit test measures the real demeter `deck_a` (55 rooms, 59 doors) and cronus' largest deck under the 150 draw-call budget, with a floor so it cannot pass vacuously; plan 10 re-measures with overlays composed. Rebuild cost is bounded by the node geometry cache (plan 07) and the rebuild count is asserted in plan 09's controller test.
+   - Fallback trigger to **M2** (one merged wall mesh with a per-vertex room index and a `DataTexture` for progress and dim, no rebuild on reveal): taken only if plan 13's device check shows a reveal or hide hitch or a frame-time drop on the GM touch device that the DPR-then-bloom degrade ladder does not absorb. M2 would be a new follow-up plan, not a change to the plans as written.
+7. **Who owns the `Canvas` in Phase 41. (RESOLVED)**
+   - Resolution: `HologramCanvas` keeps the Canvas. The scene (`EncounterScene`, plan 09) and its overlay children are plain R3F children with no Canvas ownership, mounted as one separate memoised subtree (`EncounterCanvasContent`, plan 12) that takes only stable props. Phase 41 can wrap that subtree in `View` or another Canvas owner without changing it.
 
 ## Environment Availability
 
@@ -698,7 +692,7 @@ export function isTap(down: { x: number; y: number; t: number }, up: { x: number
 Directives the plan must follow. Research does not recommend anything that contradicts them.
 
 - **Schema Sync:** update the matching schema in the same commit when a YAML, model or wire shape changes. Phase 39 affects `docs/schemas/schema-encounters.md` (vents `room` if Decision A is Option A; any `encounter_*` wire change; `default_view` note for Decision B). If `model.yaml` or ship settings change, update `docs/schemas/schema-ships.md`. Do not edit `janus-skills/resources/schema-*.md`.
-- **Panels:** use `DashboardPanel` or `CompactPanel` from `@/components/ui/` (Decision G).
+- **Panels:** use `DashboardPanel` or `CompactPanel` from `@/components/ui/`, except the POI card and the door menu, which use bespoke chrome as a user-approved exception (Decision G, resolved 2026-12-07).
 - **Font:** Cascadia Code (Decision E).
 - **Colours:** Teal `#4a6b6b` for structure, Amber `#8b7355` for actions and highlights (Decision F for LOCKED).
 - **Chamfer 12 px** for angular corners (UI spec card and menu).

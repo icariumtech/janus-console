@@ -199,9 +199,9 @@ Plans:
   1. The GM can switch the camera between top-down and orbit and rotate it in 90° steps, and every player display follows both changes
   2. When the GM reveals a room it appears on player displays with the existing reveal timing, together with its blueprint detail linework, and hiding it removes it again; players never see hidden rooms, the GM sees them dimmed
   3. Door status (LOCKED, DAMAGED, ...) is shown on every door, and the GM can change it from the 3D view with players seeing the change
-  4. Vents and POIs show in revealed rooms, and tapping a POI opens its popup
+  4. POIs show in revealed rooms and tapping one opens its popup; vents are a GM-toggled layer that players see only while the GM has revealed it
   5. On a phone or tablet the view pans and zooms by touch, labels are readable at phone size, and it stays smooth on a mid-range phone
-**Plans:** 13 plans
+**Plans:** 15 plans
 
 Plans:
 **Wave 1**
@@ -215,11 +215,13 @@ Plans:
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 39-07-PLAN.md — Merged geometry content builder, node geometry cache and the 150 draw-call budget test on demeter deck_a
 - [ ] 39-08-PLAN.md — Twist gesture, local look-around with RESET VIEW, and the phone profile of HologramCanvas (coarse DPR, demand loop, degrade ladder)
-- [ ] 39-11-PLAN.md — Touch-sized UI: POI card, door status menu, view controls, screen-space picker and room label layer
+- [ ] 39-11-PLAN.md — Touch-sized DOM UI: POI card, door status menu and view controls (bespoke chrome, approved exception; shared overlay button styles)
+- [ ] 39-14-PLAN.md — Screen-space tap picker, room label anchors and the single room label layer
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 39-09-PLAN.md — Scene controller, yaw driver and the EncounterScene component (rooms grow up from the floor)
 - [ ] 39-10-PLAN.md — Overlay meshes: details, vents, POI decals and door status icon sprites
+- [ ] 39-15-PLAN.md — Selection store, anchor tracker, DOM overlay UI and the encounter surface rule
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 39-12-PLAN.md — Player 3D encounter display composed and switched on behind the dev flag, with the empty state
