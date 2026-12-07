@@ -138,7 +138,7 @@ function roomGeometry(room: GridRoom): SceneRoomGeometry {
   return geometry;
 }
 
-function nodeGeometryKeyPart(node: SceneNode): unknown {
+export function nodeGeometryKeyPart(node: SceneNode): unknown {
   if (node.kind === 'room') {
     // The accent is baked into the part colour at build time, so it belongs to the key (WR-04, D-09).
     return { kind: node.kind, id: node.id, floorY: node.floorY, geometry: node.geometry, accent: node.userData.accent };
