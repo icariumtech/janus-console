@@ -1,0 +1,274 @@
+/**
+ * EncounterHologram on the GM surface (Phase 39 plan 13, VIEW-03, VIEW-04, VIEW-05, DET-04, D-06, D-14). The same
+ * mocked-canvas approach as the player composition test: WebGL does not exist in jsdom, so the canvas shell, the
+ * scene, the overlays, the picker, the labels, the tracker, the rig and the DOM overlay UI are mocked and record the
+ * props the tests assert. The ghost rules are asserted through the real overlay model.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRoot, type Root } from 'react-dom/client';
+import { act, forwardRef, useEffect, useImperativeHandle, type ReactNode } from 'react';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import { narrowToActiveDeck } from '../scene/activeDeck';
+import { buildSceneModel } from '../scene/buildSceneModel';
+import { gmOverlayInput } from '../scene/overlayInput';
+import { buildOverlayModel } from '../scene/overlayModel';
+import { playerSceneInput, type SceneInput } from '../scene/sceneInput';
+import { EncounterHologram, type EncounterHologramProps } from '../EncounterHologram';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const h = vi.hoisted(() => ({
+  sceneRenders: 0,
+  scene: null as any,
+  canvas: null as any,
+  overlays: null as any,
+  picker: null as any,
+  labels: null as any,
+  tracker: null as any,
+  ui: null as any,
+  rig: null as any,
+  resetView: vi.fn(),
+  drawn: new Set<string>(),
+  doors: [] as any[],
+  pois: [] as any[],
+}));
+
+vi.mock('../../hologram/HologramCanvas', () => ({
+  GM_HOLOGRAM_HINT: 'GM HINT',
+  HologramCanvas: (props: { children?: ReactNode; cameraRig?: ReactNode; overlay?: ReactNode; label?: string; isGM?: boolean; resetKey: string; phoneBudget?: boolean; gmHint?: string }) => {
+    h.canvas = props;
+    return (
+      <div data-testid="canvas" data-phone={String(!!props.phoneBudget)} data-is-gm={String(!!props.isGM)} data-label={props.label} data-reset={props.resetKey}>
+        {props.children}
+        {props.cameraRig}
+        <div data-testid="overlay-slot">{props.overlay}</div>
+      </div>
+    );
+  },
+}));
+vi.mock('../camera/CameraRig', () => ({
+  CameraRig: forwardRef<{ resetView(): void }, any>(function CameraRig(props, ref) {
+    h.rig = props;
+    useImperativeHandle(ref, () => ({ resetView: h.resetView }));
+    return (
+      <div
+        data-testid="rig"
+        data-mode={props.mode}
+        data-width={String(props.extent.width)}
+        data-depth={String(props.extent.depth)}
+        data-floor={String(props.floorY)}
+        data-shared={props.sharedKey}
+      />
+    );
+  }),
+}));
+vi.mock('../EncounterScene', () => ({
+  EncounterScene: (props: any) => {
+    h.sceneRenders += 1;
+    h.scene = props;
+    return <div data-testid="scene">{props.children?.({ drawnRoomIds: h.drawn, doors: h.doors, root: { current: null } })}</div>;
+  },
+}));
+vi.mock('../EncounterOverlays', () => ({
+  EncounterOverlays: (props: any) => {
+    h.overlays = props;
+    const { onPoiAnchors } = props;
+    useEffect(() => {
+      onPoiAnchors?.(h.pois);
+    }, [onPoiAnchors]);
+    return null;
+  },
+}));
+vi.mock('../ui/ScenePicker', () => ({
+  ScenePicker: (props: any) => {
+    h.picker = props;
+    return null;
+  },
+}));
+vi.mock('../ui/RoomLabelLayer', () => ({
+  RoomLabelLayer: (props: any) => {
+    h.labels = props;
+    return null;
+  },
+}));
+vi.mock('../ui/AnchorTracker', () => ({
+  AnchorTracker: (props: any) => {
+    h.tracker = props;
+    return null;
+  },
+}));
+vi.mock('../ui/EncounterOverlayUi', () => ({
+  EncounterOverlayUi: (props: any) => {
+    h.ui = props;
+    return <div data-testid="overlay-ui" data-empty={String(props.emptyState)} data-vents={String(!!props.ventsVisible)} data-projection={props.projection} />;
+  },
+}));
+
+function fixture(edit: (data: any) => void = () => {}): any {
+  const data = JSON.parse(readFileSync(resolve(process.cwd(), 'core/tests/fixtures/ship_scene_base_alpha.json'), 'utf8'));
+  edit(data);
+  return data;
+}
+
+function playerInput(edit: (data: any) => void = () => {}): SceneInput {
+  return playerSceneInput({ slug: 'base_alpha', name: 'Base Alpha', type: 'base', ...fixture(edit) });
+}
+
+const ORIENTATION = { projection: 'top-down', rotationOffset: 0 } as const;
+
+/** Props for a player surface, built the way Ship3DView builds them. */
+function propsFor(input: SceneInput, extra: Partial<EncounterHologramProps> = {}): EncounterHologramProps {
+  const roomVisibility = extra.roomVisibility ?? input.roomVisibility;
+  const narrowed = narrowToActiveDeck({ ...input, roomVisibility }, undefined);
+  const model = buildSceneModel(narrowed, { kind: extra.isGM ? 'gm' : 'player' }, { quiet: true });
+  return {
+    model,
+    rooms: narrowed.decks[0].rooms,
+    deckId: narrowed.decks[0].id,
+    mapIdentity: 'base_alpha',
+    orientation: ORIENTATION,
+    overlay: null,
+    ventsVisible: false,
+    label: 'Base Alpha · 3D PREVIEW (DEV)',
+    isGM: false,
+    roomVisibility,
+    doorStatus: {},
+    ...extra,
+  };
+}
+
+let mounted: { root: Root; container: HTMLDivElement }[] = [];
+
+beforeAll(() => {
+  (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+
+beforeEach(() => {
+  h.sceneRenders = 0;
+  h.drawn = new Set();
+  h.doors = [];
+  h.pois = [];
+  h.picker = null;
+  h.labels = null;
+  h.tracker = null;
+  h.overlays = null;
+  h.resetView.mockClear();
+});
+
+afterEach(async () => {
+  for (const { root, container } of mounted) {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+  mounted = [];
+  vi.restoreAllMocks();
+});
+
+async function mount(props: EncounterHologramProps): Promise<{ container: HTMLDivElement; rerender: (next: EncounterHologramProps) => Promise<void> }> {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  mounted.push({ root, container });
+  await act(async () => root.render(<EncounterHologram {...props} />));
+  return { container, rerender: async (next) => act(async () => root.render(<EncounterHologram {...next} />)) };
+}
+
+const byId = (c: HTMLElement, id: string) => c.querySelector(`[data-testid="${id}"]`);
+
+
+describe('EncounterHologram GM: callbacks open the write paths (Test 1)', () => {
+  it('accepts door selections and gives the picker allowDoorPick true when the status callback is supplied', async () => {
+    const onDoorStatusChange = vi.fn();
+    h.doors = [{ id: 'door-a', position: [0, 0, 0], status: 'CLOSED', doorType: undefined, roomIds: [] }];
+    await mount(propsFor(playerInput(), { isGM: true, onDoorStatusChange }));
+    expect(h.picker.allowDoorPick).toBe(true);
+    expect(h.picker.doors).toBe(h.doors);
+    await act(async () => h.ui.store.select({ kind: 'door', id: 'door-a' }));
+    expect(h.ui.store.getSnapshot().selection).toEqual({ kind: 'door', id: 'door-a' });
+  });
+
+  it('refuses door picks and selections without the callback, even for a GM viewer', async () => {
+    await mount(propsFor(playerInput(), { isGM: true }));
+    expect(h.picker.allowDoorPick).toBe(false);
+    expect(h.picker.doors).toEqual([]);
+    await act(async () => h.ui.store.select({ kind: 'door', id: 'door-a' }));
+    expect(h.ui.store.getSnapshot().selection).toBeNull();
+  });
+
+  it('hands the overlay UI the same memoised callbacks it was given', async () => {
+    const cbs = { onDoorStatusChange: vi.fn(), onVentsToggle: vi.fn(), onProjectionChange: vi.fn(), onRotate: vi.fn() };
+    await mount(propsFor(playerInput(), { isGM: true, ...cbs }));
+    for (const [name, fn] of Object.entries(cbs)) expect(h.ui[name]).toBe(fn);
+  });
+});
+
+describe('EncounterHologram GM: the viewer is gm (Test 2)', () => {
+  it('builds the canvas content with viewer gm, so hidden rooms are ghosts and the reveal hook is off', async () => {
+    const input = playerInput();
+    const hidden = { [input.decks[0].rooms[0].id]: false };
+    const { container } = await mount(propsFor(input, { isGM: true, roomVisibility: hidden }));
+    expect(byId(container, 'canvas')?.getAttribute('data-is-gm')).toBe('true');
+    expect(h.scene.viewer).toBe('gm');
+    expect(h.overlays.viewer).toBe('gm');
+    expect(h.scene.roomVisibility).toEqual(hidden);
+  });
+
+  it('never shows the NO SCHEMATIC REVEALED empty state to the GM', async () => {
+    const hidden = Object.fromEntries(playerInput().decks[0].rooms.map((r) => [r.id, false]));
+    await mount(propsFor(playerInput(), { isGM: true, roomVisibility: hidden }));
+    expect(h.ui.emptyState).toBe(false);
+  });
+
+  it('labels every named room for the GM, a hidden room as a ghost', async () => {
+    const input = playerInput();
+    h.drawn = new Set();
+    const hiddenId = input.decks[0].rooms[0].id;
+    const props = propsFor(input, { isGM: true, roomVisibility: { [hiddenId]: false } });
+    await mount(props);
+    const named = props.rooms.filter((r) => r.name).map((r) => r.id);
+    expect(named.length).toBeGreaterThan(1);
+    expect(h.labels.labels.map((l: { id: string }) => l.id).sort()).toEqual([...named].sort());
+    expect(h.labels.labels.find((l: { id: string }) => l.id === hiddenId)?.ghost).toBe(true);
+  });
+});
+
+describe('EncounterHologram GM: ghosts through the real overlay model (Test 3)', () => {
+  const overlay = gmOverlayInput({
+    deck_id: 'main',
+    rooms: [
+      { id: 'bridge', name: 'Bridge' },
+      { id: 'vault', name: 'Vault' },
+    ],
+    details: [
+      { id: 'in-bridge', room: 'bridge', points: [[0, 0], [1, 1]] },
+      { id: 'in-vault', room: 'vault', points: [[0, 0], [1, 1]] },
+    ],
+    vents: [{ id: 'v1', points: [[0, 0], [2, 0]] }],
+    poi: [
+      { id: 'p-bridge', type: 'item', room: 'bridge', position: { x: 1, y: 1 }, name: 'A', icon: 'x' },
+      { id: 'p-vault', type: 'item', room: 'vault', position: { x: 1, y: 1 }, name: 'B', icon: 'x' },
+    ],
+  });
+
+  it('hands the overlays the GM adapter output unchanged for the GM viewer', async () => {
+    expect(overlay).not.toBeNull();
+    await mount(propsFor(playerInput(), { isGM: true, overlay }));
+    expect(h.overlays.overlay.vents).toHaveLength(1);
+    expect(h.overlays.overlay.poi).toHaveLength(2);
+    expect(h.overlays.overlay.details).toHaveLength(2);
+  });
+
+  it('flags the hidden room items and the vents ghost while ventsVisible is false, and drops none', () => {
+    const model = buildOverlayModel(overlay!, { kind: 'gm' }, { roomVisibility: { vault: false }, ventsVisible: false });
+    expect(model.pois.map((p) => `${p.poi.id}:${p.ghost}`)).toEqual(['p-bridge:false', 'p-vault:true']);
+    expect(model.detailGroups.map((g) => `${g.roomId}:${g.ghost}`)).toEqual(['bridge:false', 'vault:true']);
+    expect(model.vents?.ghost).toBe(true);
+    expect(model.vents?.entries).toHaveLength(1);
+  });
+
+  it('draws the vents solid once ventsVisible is true', () => {
+    const model = buildOverlayModel(overlay!, { kind: 'gm' }, { roomVisibility: { vault: false }, ventsVisible: true });
+    expect(model.vents?.ghost).toBe(false);
+    expect(model.pois).toHaveLength(2);
+  });
+});
