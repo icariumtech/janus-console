@@ -79,7 +79,8 @@ describe('stepLadder', () => {
     expect(s.stage).toBe('dpr1');
     s = feed(s, 16, 30_000);
     expect(s.stage).toBe('dpr1');
-    s = feed(s, 40, 3000);
+    // Fast frames may leave a part-filled window, so allow two windows of slow frames to land one full one.
+    s = feed(s, 40, 6000);
     expect(s.stage).toBe('bloomOff');
     s = feed(s, 8, 30_000);
     expect(s.stage).toBe('bloomOff');
