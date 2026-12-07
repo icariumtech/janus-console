@@ -105,14 +105,52 @@ def is_room_hidden(visibility: dict, room_id) -> bool:
     return visibility.get(room_id) is False
 
 
+def _in_hidden_room(visibility: dict, room_id) -> bool:
+    """Hidden only for a string room id the map explicitly sets False (an unhashable id never reaches `.get`)."""
+    return isinstance(room_id, str) and is_room_hidden(visibility, room_id)
+
+
 def withhold_hidden_room_pois(deck, visibility):
-    """RED skeleton: not implemented yet."""
-    return deck
+    """
+    `deck` without any POI that sits in a hidden room (Phase 39 D-R4, T-39-03).
+
+    Removes every dict entry of the flattened `poi` list whose string `room` is
+    hidden (name, status, description, icon and position go with it), and
+    empties the raw room-level `poi` list of every hidden room, which
+    `normalize_deck_poi` leaves in place. Returns the input unchanged when
+    `deck` is not a dict or `visibility` is not a non-empty dict; otherwise a NEW
+    shallow copy in which only the touched lists and rooms are new objects. A
+    POI that is not a dict, or whose `room` is not a string, is kept.
+    """
+    if not isinstance(deck, dict) or not isinstance(visibility, dict) or not visibility:
+        return deck
+    result = dict(deck)
+    if isinstance(deck.get('poi'), list):
+        result['poi'] = [
+            entry for entry in deck['poi']
+            if not (isinstance(entry, dict) and _in_hidden_room(visibility, entry.get('room')))
+        ]
+    if isinstance(deck.get('rooms'), list):
+        result['rooms'] = [
+            {**room, 'poi': []}
+            if isinstance(room, dict) and isinstance(room.get('poi'), list) and _in_hidden_room(visibility, room.get('id'))
+            else room
+            for room in deck['rooms']
+        ]
+    return result
 
 
 def withhold_hidden_vents(deck, vents_visible):
-    """RED skeleton: not implemented yet."""
-    return deck
+    """
+    `deck` without its `vents` unless the GM has revealed them (Phase 39 D-R1, T-39-04).
+
+    Vents are one GM-toggled layer for the whole deck: only `vents_visible is True`
+    lets the authored list through. Returns the input unchanged when `deck` is not
+    a dict (or when vents are revealed), otherwise a NEW shallow copy without the key.
+    """
+    if not isinstance(deck, dict) or vents_visible is True:
+        return deck
+    return {key: value for key, value in deck.items() if key != 'vents'}
 
 
 def _valid_decks(decks) -> list:

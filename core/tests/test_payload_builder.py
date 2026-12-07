@@ -1024,14 +1024,14 @@ class ActiveDeckShaftFogTests(_ShaftPayloadCase):
                 self.assertEqual(map_data['current_deck'], expected)
                 self.assertEqual(self._hid_room(map_data)['poi'], deck['rooms'][0]['poi'])
 
-    def test_other_hidden_room_pois_still_reach_players_d17_stays_deferred(self):
-        # Test A3
+    def test_other_hidden_room_pois_are_withheld_too_phase_39_d_r4(self):
+        # Test A3: Phase 35 D-17 deferred this; Phase 39 D-R4 withholds every POI of a hidden room.
         deck = _hidden_stop_plan()['decks'][0]
         unfiltered = normalize_deck_poi(deck)
         terminal = next(p for p in unfiltered['poi'] if p['icon'] == 'terminal')
         map_data = self._map(_hidden_stop_plan(), 'lower', {'hid': False})
-        self.assertIn(terminal, map_data['current_deck']['poi'])
-        self.assertIn({'icon': 'terminal', 'label': 'Console'}, self._hid_room(map_data)['poi'])
+        self.assertNotIn(terminal, map_data['current_deck']['poi'])
+        self.assertEqual(self._hid_room(map_data)['poi'], [])
 
     def test_the_filter_is_copy_on_write_and_handles_top_level_pois(self):
         # Test A4
