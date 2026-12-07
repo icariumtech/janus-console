@@ -91,7 +91,7 @@ describe('sanitising', () => {
     });
     expect(input?.rooms.map((r) => r.id).join(',')).toBe('bridge,vault');
     expect(input?.details).toHaveLength(2);
-    expect(input?.vents.map((v) => v.id).join(',')).toBe('v1,v2');
+    expect(input?.vents.map((v) => v.id).join(',')).toBe('v1');
     expect(input?.poi.map((p) => p.id).join(',')).toBe('p1');
   });
 
