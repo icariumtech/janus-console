@@ -214,17 +214,17 @@ describe('applyNodeStyles', () => {
     expect(galley.surfaces[0].material.uniforms.uOpacity.value).toBeCloseTo(styleFor(galley.extras)!.fill);
   });
 
-  it('colours a locked door the hazard colour, in place, with no geometry replaced', () => {
+  it('colours a locked door amber, in place, with no geometry replaced', () => {
     const parts = buildParts(buildSceneModel(ship(), GM));
     const bar = partOf(parts, 'door_a');
     applyNodeStyles(parts, { roomVisibility: {}, doorStatus: {}, currentDeckId: 'low', isGM });
     const before = { geometry: bar.mesh.geometry, material: bar.surfaces[0].material, mesh: bar.mesh };
     const idsBefore = allGeometries(parts);
     const calmColour = bar.surfaces[0].material.uniforms.uColor.value.getHex();
-    expect(calmColour).not.toBe(new THREE.Color(COLORS.hazard).getHex());
+    expect(calmColour).not.toBe(new THREE.Color(COLORS.amber).getHex());
 
     applyNodeStyles(parts, { roomVisibility: {}, doorStatus: { door_a: 'LOCKED' }, currentDeckId: 'low', isGM });
-    expect(bar.surfaces[0].material.uniforms.uColor.value.getHex()).toBe(new THREE.Color(COLORS.hazard).getHex());
+    expect(bar.surfaces[0].material.uniforms.uColor.value.getHex()).toBe(new THREE.Color(COLORS.amber).getHex());
     expect(bar.mesh.geometry).toBe(before.geometry);
     expect(bar.surfaces[0].material).toBe(before.material);
     expect(bar.mesh).toBe(before.mesh);

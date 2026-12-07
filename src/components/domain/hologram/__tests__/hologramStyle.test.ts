@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COLORS } from '../../encounter/renderer/mapColors';
+import { DOOR_STATUSES } from '../../../../types/encounterMap';
 import {
   DEFAULT_EDGE_ANGLE,
   DOOR_ALERT_STATUSES,
@@ -21,13 +22,32 @@ describe('styleFor', () => {
     expect(styleFor({ janus_type: 'ship' })).toBeNull();
   });
 
-  it('turns locked, sealed and damaged doors to hazard', () => {
+  it('turns sealed and damaged doors to hazard', () => {
     const door = { janus_type: 'door', door_id: 'd1', door_type: 'standard' };
-    for (const status of ['LOCKED', 'SEALED', 'DAMAGED'] as const) {
+    for (const status of ['SEALED', 'DAMAGED'] as const) {
       expect(styleFor(door, { d1: status })?.color).toBe(COLORS.hazard);
     }
     expect(styleFor(door, { d1: 'CLOSED' })?.color).not.toBe(COLORS.hazard);
     expect(styleFor({ ...door, door_type: 'airlock' })?.color).toBe(COLORS.amber);
+  });
+
+  it('turns a locked door amber with the alert fill and edge weight (D-08, D-R5)', () => {
+    const door = { janus_type: 'door', door_id: 'd1', door_type: 'standard' };
+    const locked = styleFor(door, { d1: 'LOCKED' });
+    expect(locked?.color).toBe(COLORS.amber);
+    expect(locked?.fill).toBe(0.35);
+    expect(locked?.edge).toBe(2.4);
+  });
+
+  it('leaves open and closed doors unchanged', () => {
+    const door = { janus_type: 'door', door_id: 'd1', door_type: 'standard' };
+    const closed = styleFor(door, { d1: 'CLOSED' });
+    const open = styleFor(door, { d1: 'OPEN' });
+    expect(closed?.color).toBe('#7aa5a5');
+    expect(closed?.fill).toBe(0.25);
+    expect(open?.color).toBe('#7aa5a5');
+    expect(open?.fill).toBe(0.08);
+    expect(closed?.edge).toBe(1.8);
   });
 });
 
@@ -60,8 +80,9 @@ describe('fog of war', () => {
 });
 
 describe('DOOR_ALERT_STATUSES', () => {
-  it('holds exactly LOCKED, SEALED and DAMAGED (D-05, D-07)', () => {
-    expect([...DOOR_ALERT_STATUSES].sort()).toEqual(['DAMAGED', 'LOCKED', 'SEALED']);
+  it('holds exactly DAMAGED and SEALED; LOCKED is amber, not an alert status (D-08, D-R5)', () => {
+    expect([...DOOR_ALERT_STATUSES].sort().join(',')).toBe('DAMAGED,SEALED');
+    for (const status of DOOR_ALERT_STATUSES) expect(DOOR_STATUSES).toContain(status);
   });
 });
 
