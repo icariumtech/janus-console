@@ -2,13 +2,18 @@
  * overlayModel — what each viewer may see of POIs, vents and detail lines (Phase 39 plan 04).
  * This is the fog contract for the overlays (VIEW-03, VIEW-05, DET-04, T-39-09), tested without WebGL.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DetailEntry, PoiData, VentPath } from '@/types/encounterMap';
 import type { EncounterOverlayInput } from '../overlayInput';
 import { buildOverlayModel, type OverlayModel, type OverlayState } from '../overlayModel';
 
 const PLAYER = { kind: 'player' } as const;
 const GM = { kind: 'gm' } as const;
+
+beforeEach(() => {
+  // partitionDetails warns on a dangling room; keep the run quiet (individual tests assert the count).
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -69,7 +74,6 @@ describe('POIs', () => {
 
 describe('detail lines', () => {
   it('player: exterior is always present, interior only for a present room, a dangling room entry is absent', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const model = buildOverlayModel(input(), PLAYER, state());
     expect(groupKeys(model)).toBe('exterior:false,bridge:false');
     expect(groupEntryIds(model, null)).toBe('ext');
@@ -80,7 +84,7 @@ describe('detail lines', () => {
   });
 
   it('GM: every room group is present with hidden rooms ghost, the dangling entry shows as exterior, one warning', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn');
     const model = buildOverlayModel(input(), GM, state());
     expect(groupKeys(model)).toBe('exterior:false,bridge:false,vault:true');
     expect(groupEntryIds(model, null)).toBe('ext,dangling');
@@ -90,7 +94,6 @@ describe('detail lines', () => {
 
 describe('presentRoomIds', () => {
   it('overrides roomVisibility for a player: a mid-hide room keeps its items, a room outside the set has none', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const model = buildOverlayModel(input(), PLAYER, state({ presentRoomIds: new Set(['vault']) }));
     expect(poiIds(model)).toBe('p-vault');
     expect(groupKeys(model)).toBe('exterior:false,vault:false');
@@ -98,7 +101,6 @@ describe('presentRoomIds', () => {
   });
 
   it('does not change what the GM sees', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const model = buildOverlayModel(input(), GM, state({ presentRoomIds: new Set(['bridge']) }));
     expect(ghosts(model)).toBe('p-bridge:false,p-vault:true,p-unknown:false');
   });
@@ -128,7 +130,6 @@ describe('vents', () => {
 
 describe('purity', () => {
   it('never mutates its input', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const source = input();
     const before = JSON.stringify(source);
     buildOverlayModel(source, PLAYER, state({ ventsVisible: true }));
@@ -137,7 +138,7 @@ describe('purity', () => {
   });
 
   it('an empty overlay gives an empty model without warnings', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn');
     const empty: EncounterOverlayInput = { deckId: '', rooms: [], details: [], vents: [], poi: [] };
     for (const viewer of [PLAYER, GM]) {
       const model = buildOverlayModel(empty, viewer, state({ ventsVisible: true }));
