@@ -94,3 +94,39 @@ describe('createSelectionStore', () => {
     error.mockRestore();
   });
 });
+
+describe('createSelectionStore rooms (plan 17, T-39-41)', () => {
+  it('accepts a room selection with roomsAllowed, and a room, a door and a poi replace each other one at a time', () => {
+    const store = createSelectionStore({ doorsAllowed: true, roomsAllowed: true });
+    store.select({ kind: 'room', id: 'r1' });
+    expect(store.getSnapshot().selection).toEqual({ kind: 'room', id: 'r1' });
+    store.select({ kind: 'door', id: 'd1' });
+    expect(store.getSnapshot().selection).toEqual({ kind: 'door', id: 'd1' });
+    store.select({ kind: 'room', id: 'r2' });
+    expect(store.getSnapshot().selection).toEqual({ kind: 'room', id: 'r2' });
+    store.select({ kind: 'poi', id: 'p1' });
+    expect(store.getSnapshot().selection).toEqual({ kind: 'poi', id: 'p1' });
+    store.select({ kind: 'room', id: 'r1' });
+    store.select(null);
+    expect(store.getSnapshot().selection).toBeNull();
+  });
+
+  it('ignores a room selection when roomsAllowed is omitted or false while door and poi behaviour is unchanged', () => {
+    for (const store of [
+      createSelectionStore({ doorsAllowed: true }),
+      createSelectionStore({ doorsAllowed: true, roomsAllowed: false }),
+    ]) {
+      const listener = vi.fn();
+      store.subscribe(listener);
+      store.select({ kind: 'room', id: 'r1' });
+      expect(store.getSnapshot().selection).toBeNull();
+      expect(listener).not.toHaveBeenCalled();
+      store.select({ kind: 'door', id: 'd1' });
+      expect(store.getSnapshot().selection).toEqual({ kind: 'door', id: 'd1' });
+      store.select({ kind: 'room', id: 'r1' });
+      expect(store.getSnapshot().selection).toEqual({ kind: 'door', id: 'd1' });
+      store.select({ kind: 'poi', id: 'p1' });
+      expect(store.getSnapshot().selection).toEqual({ kind: 'poi', id: 'p1' });
+    }
+  });
+});

@@ -19,6 +19,8 @@ vi.mock('@react-three/fiber', () => ({
 }));
 
 import { ScenePicker, projectToScreen, type PickableAnchor, type ScenePick } from '../ScenePicker';
+import type { RoomPickInput } from '../roomPick';
+import { ROOM_T } from '../../scene/contract';
 
 let mounted: { root: Root }[] = [];
 
@@ -61,8 +63,25 @@ function fire(type: string, init: { x: number; y: number; t: number; button?: nu
 
 type Pick = ScenePick | null;
 
-async function mountPicker(opts: { doors?: PickableAnchor[]; pois?: PickableAnchor[]; allowDoorPick: boolean }) {
+/** Reposition the module-level camera to look down at the floor from a pose; mountPicker restores the default. */
+function pointCameraDown(position: [number, number, number] = [0, 12, 6]) {
+  const cam = state.camera;
+  cam.position.set(...position);
+  cam.lookAt(0, 0, 0);
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld(true);
+}
+
+async function mountPicker(opts: {
+  doors?: PickableAnchor[];
+  pois?: PickableAnchor[];
+  allowDoorPick: boolean;
+  allowRoomPick?: boolean;
+  roomPick?: RoomPickInput | null;
+  cameraDown?: [number, number, number] | true;
+}) {
   pointCamera();
+  if (opts.cameraDown) pointCameraDown(opts.cameraDown === true ? undefined : opts.cameraDown);
   const picks: Pick[] = [];
   const rootObj = new THREE.Group();
   rootObj.updateMatrixWorld(true);
@@ -77,6 +96,8 @@ async function mountPicker(opts: { doors?: PickableAnchor[]; pois?: PickableAnch
         doors={opts.doors ?? []}
         pois={opts.pois ?? []}
         allowDoorPick={opts.allowDoorPick}
+        allowRoomPick={opts.allowRoomPick}
+        roomPick={opts.roomPick}
         onPick={(p) => picks.push(p)}
       />,
     ),
@@ -214,5 +235,175 @@ describe('ScenePicker listeners', () => {
     mounted = [];
     tap(s.x, s.y, 8000);
     expect(picks).toHaveLength(0);
+  });
+});
+
+// -- Rooms (plan 17, U-01, U-03, T-39-41) ------------------------------------------------------------------
+
+const ROOMS: RoomPickInput = {
+  rooms: [{ id: 'r1', name: 'Room One', rects: [{ x: -3, y: -3, w: 6, h: 6 }] }],
+  centre: { cx: 0, cy: 0 },
+  groundY: ROOM_T,
+};
+
+/** Screen point of a ship-root ground point on the room slab plane, with the camera looking down. */
+const floorScreen = (x: number, z: number) => screenOf([x, ROOM_T, z]);
+
+describe('ScenePicker rooms: priority (Test 8)', () => {
+  it('a door within 22 px wins over the room under it, a poi likewise, and a room is reported only when neither is hit', async () => {
+    const door = await mountPicker({
+      doors: [{ id: 'd1', position: [0, ROOM_T, 0] }],
+      allowDoorPick: true,
+      allowRoomPick: true,
+      roomPick: ROOMS,
+      cameraDown: true,
+    });
+    const d = floorScreen(0, 0);
+    tap(d.x + 4, d.y);
+    expect(door.picks[0]?.kind).toBe('door');
+    const away = floorScreen(2, 2);
+    tap(away.x, away.y, 3000);
+    expect(door.picks[1]?.kind).toBe('room');
+    expect(door.picks[1]?.id).toBe('r1');
+
+    const poi = await mountPicker({
+      pois: [{ id: 'p1', position: [0, ROOM_T, 0] }],
+      allowDoorPick: false,
+      allowRoomPick: true,
+      roomPick: ROOMS,
+      cameraDown: true,
+    });
+    tap(d.x, d.y + 3, 6000);
+    expect(poi.picks[0]?.kind).toBe('poi');
+    tap(away.x, away.y, 9000);
+    expect(poi.picks[1]?.kind).toBe('room');
+  });
+});
+
+describe('ScenePicker rooms: player and fail closed (Test 9)', () => {
+  it('reports null for a tap over a room when allowRoomPick is false or roomPick is null', async () => {
+    const off = await mountPicker({ allowDoorPick: false, allowRoomPick: false, roomPick: ROOMS, cameraDown: true });
+    const s = floorScreen(1, 1);
+    tap(s.x, s.y);
+    expect(off.picks).toEqual([null]);
+
+    const none = await mountPicker({ allowDoorPick: false, allowRoomPick: true, roomPick: null, cameraDown: true });
+    tap(s.x, s.y, 3000);
+    expect(none.picks).toEqual([null]);
+
+    const omitted = await mountPicker({ allowDoorPick: false, roomPick: ROOMS, cameraDown: true });
+    tap(s.x, s.y, 6000);
+    expect(omitted.picks).toEqual([null]);
+  });
+});
+
+describe('ScenePicker rooms: gestures (Test 10)', () => {
+  it('a drag of 20 px or a press of 300 ms or more over a room reports nothing', async () => {
+    const { picks } = await mountPicker({ allowDoorPick: false, allowRoomPick: true, roomPick: ROOMS, cameraDown: true });
+    const s = floorScreen(1, 1);
+    fire('pointerdown', { x: s.x, y: s.y, t: 100 });
+    fire('pointerup', { x: s.x + 20, y: s.y, t: 200 });
+    fire('pointerdown', { x: s.x, y: s.y, t: 1000 });
+    fire('pointerup', { x: s.x, y: s.y, t: 1300 });
+    expect(picks).toHaveLength(0);
+  });
+
+  it('a press that included a second pointer never picks a room, and the next single tap does', async () => {
+    const { picks } = await mountPicker({ allowDoorPick: false, allowRoomPick: true, roomPick: ROOMS, cameraDown: true });
+    const s = floorScreen(1, 1);
+    fire('pointerdown', { x: s.x, y: s.y, t: 100 });
+    fire('pointerdown', { x: s.x + 80, y: s.y, t: 120, isPrimary: false });
+    fire('pointerup', { x: s.x, y: s.y, t: 180 });
+    expect(picks.some((p) => p?.kind === 'room')).toBe(false);
+    expect(picks).toEqual([null]);
+
+    tap(s.x, s.y, 5000);
+    expect(picks[1]?.kind).toBe('room');
+  });
+
+  it('a gesture press over a door still picks the door', async () => {
+    const { picks } = await mountPicker({
+      doors: [{ id: 'd1', position: [0, ROOM_T, 0] }],
+      allowDoorPick: true,
+      allowRoomPick: true,
+      roomPick: ROOMS,
+      cameraDown: true,
+    });
+    const d = floorScreen(0, 0);
+    fire('pointerdown', { x: d.x, y: d.y, t: 100 });
+    fire('pointerdown', { x: d.x + 80, y: d.y, t: 120, isPrimary: false });
+    fire('pointerup', { x: d.x, y: d.y, t: 180 });
+    expect(picks[0]?.kind).toBe('door');
+  });
+
+  it('pointer-cancel clears the gesture mark', async () => {
+    const { picks } = await mountPicker({ allowDoorPick: false, allowRoomPick: true, roomPick: ROOMS, cameraDown: true });
+    const s = floorScreen(1, 1);
+    fire('pointerdown', { x: s.x, y: s.y, t: 100 });
+    fire('pointerdown', { x: s.x + 80, y: s.y, t: 120, isPrimary: false });
+    fire('pointercancel', { x: s.x, y: s.y, t: 130 });
+    tap(s.x, s.y, 4000);
+    expect(picks).toHaveLength(1);
+    expect(picks[0]?.kind).toBe('room');
+  });
+});
+
+describe('ScenePicker rooms: right-click (Test 11)', () => {
+  it('a right-button tap over a room with no door near it reports the room and prevents the browser menu', async () => {
+    const { picks } = await mountPicker({ allowDoorPick: true, allowRoomPick: true, roomPick: ROOMS, cameraDown: true });
+    const s = floorScreen(1, 1);
+    fire('pointerdown', { x: s.x, y: s.y, t: 100, button: 2 });
+    const ev = fire('contextmenu', { x: s.x + 2, y: s.y, t: 120, button: 2 });
+    expect(ev.defaultPrevented).toBe(true);
+    expect(picks).toHaveLength(1);
+    expect(picks[0]?.kind).toBe('room');
+    expect(picks[0]?.id).toBe('r1');
+  });
+
+  it('a door near the right-click wins over the room', async () => {
+    const { picks } = await mountPicker({
+      doors: [{ id: 'd1', position: [0, ROOM_T, 0] }],
+      allowDoorPick: true,
+      allowRoomPick: true,
+      roomPick: ROOMS,
+      cameraDown: true,
+    });
+    const d = floorScreen(0, 0);
+    fire('pointerdown', { x: d.x, y: d.y, t: 100, button: 2 });
+    fire('contextmenu', { x: d.x + 2, y: d.y, t: 120, button: 2 });
+    expect(picks[0]?.kind).toBe('door');
+  });
+
+  it('a right-drag of more than 10 px reports nothing, and with allowRoomPick false the menu is still prevented', async () => {
+    const drag = await mountPicker({ allowDoorPick: true, allowRoomPick: true, roomPick: ROOMS, cameraDown: true });
+    const s = floorScreen(1, 1);
+    fire('pointerdown', { x: s.x + 40, y: s.y, t: 100, button: 2 });
+    const ev1 = fire('contextmenu', { x: s.x, y: s.y, t: 900, button: 2 });
+    expect(ev1.defaultPrevented).toBe(true);
+    expect(drag.picks).toHaveLength(0);
+
+    const off = await mountPicker({ allowDoorPick: true, allowRoomPick: false, roomPick: ROOMS, cameraDown: true });
+    fire('pointerdown', { x: s.x, y: s.y, t: 100, button: 2 });
+    const ev2 = fire('contextmenu', { x: s.x, y: s.y, t: 110, button: 2 });
+    expect(ev2.defaultPrevented).toBe(true);
+    expect(off.picks).toHaveLength(0);
+  });
+});
+
+describe('ScenePicker rooms: orbit (Test 12)', () => {
+  it('a tap on the pixel of a room projected centre reports that room under a perspective camera', async () => {
+    const { picks } = await mountPicker({
+      allowDoorPick: false,
+      allowRoomPick: true,
+      roomPick: ROOMS,
+      cameraDown: [6, 9, 9],
+    });
+    const s = floorScreen(0, 0);
+    tap(s.x, s.y);
+    expect(picks[0]?.kind).toBe('room');
+    expect(picks[0]?.id).toBe('r1');
+    const outside = floorScreen(5, 5);
+    tap(outside.x, outside.y, 3000);
+    expect(picks[1]).toBeNull();
   });
 });
