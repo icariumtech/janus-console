@@ -201,11 +201,9 @@ Plans:
   3. Door status (LOCKED, DAMAGED, ...) is shown on every door, and the GM can change it from the 3D view with players seeing the change
   4. POIs show in revealed rooms and tapping one opens its popup; vents are a GM-toggled layer that players see only while the GM has revealed it
   5. On a phone or tablet the view pans and zooms by touch, labels are readable at phone size, and it stays smooth on a mid-range phone
-**Plans:** 16/16 plans executed
+**Plans:** 16/17 plans executed
 
 Plans:
-- [x] 39-16-PLAN.md
-
 **Wave 1**
 - [x] 39-01-PLAN.md — Tracer: wire projection and rotation to a mode-keyed camera rig and ship yaw on the active deck, player path only; camera limits and per-mode actions
 - [x] 39-02-PLAN.md — Server withholding of hidden-room POIs and hidden vents from the player payload, schema-encounters doc, PARITY.md seed
@@ -215,6 +213,7 @@ Plans:
 - [x] 39-06-PLAN.md — Pure interaction maths: tap and pick, twist, label overlap, floating card placement
 
 **Wave 2** *(blocked on Wave 1 completion)*
+- [x] 39-16-PLAN.md
 - [x] 39-07-PLAN.md — Merged geometry content builder, node geometry cache and the 150 draw-call budget test on demeter deck_a
 - [x] 39-08-PLAN.md — Twist gesture, local look-around with RESET VIEW, and the phone profile of HologramCanvas (coarse DPR, demand loop, degrade ladder)
 - [x] 39-11-PLAN.md — Touch-sized DOM UI: POI card, door status menu and view controls (bespoke chrome, approved exception; shared overlay button styles)
@@ -230,6 +229,9 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [x] 39-13-PLAN.md — GM console wiring (door menu, VENTS, rotate, camera), GM tests, PARITY finalised, full suite and device checks
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 39-17-PLAN.md — GM selects a room in 3D and confirms reveal/hide in a card (gap closure, VIEW-03); PARITY row 32
 
 **UI hint**: yes
 **Reuses**: The `ShipHologram`/`ShipHologramView` renderer and the `encounter_hologram` toggle become the flagged renderer switch (2D stays the default until Phase 47). `scheduleReveal.ts` for reveal timing, `doorVisibility.ts` and `roomGeometry.ts` for rules, the unchanged wire fields (`encounter_projection`, rotation, room visibility) and SSE channels, so an authored `default_view` keeps applying on location change.
