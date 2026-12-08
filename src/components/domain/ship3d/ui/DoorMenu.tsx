@@ -85,8 +85,8 @@ export function DoorMenu({ doorId, currentStatus, anchor, viewport, onSelect, on
       role="menu"
       style={{
         position: 'absolute',
-        left: `${placement.x}px`,
-        top: `${placement.y}px`,
+        left: `${Math.round(placement.x)}px`,
+        top: `${Math.round(placement.y)}px`,
         minWidth: `${DOOR_MENU_MIN_WIDTH_PX}px`,
         boxSizing: 'border-box',
         display: 'flex',

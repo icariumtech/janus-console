@@ -108,8 +108,8 @@ export function PoiCard({ poi, anchor, viewport, onClose }: PoiCardProps) {
       data-poi-card
       style={{
         position: 'absolute',
-        left: `${placement.x}px`,
-        top: `${placement.y}px`,
+        left: `${Math.round(placement.x)}px`,
+        top: `${Math.round(placement.y)}px`,
         width: `${POI_CARD_WIDTH_PX}px`,
         maxHeight: `${maxHeight}px`,
         boxSizing: 'border-box',

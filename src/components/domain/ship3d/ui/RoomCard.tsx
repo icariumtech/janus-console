@@ -117,8 +117,8 @@ export function RoomCard({ roomId, name, visible, anchor, viewport, onToggle, on
       role="dialog"
       style={{
         position: 'absolute',
-        left: `${placement.x}px`,
-        top: `${placement.y}px`,
+        left: `${Math.round(placement.x)}px`,
+        top: `${Math.round(placement.y)}px`,
         minWidth: `${ROOM_CARD_MIN_WIDTH_PX}px`,
         maxWidth: '260px',
         boxSizing: 'border-box',
