@@ -49,3 +49,19 @@ The gate passes only when no row is `pending`, `pending-user-decision` or `pendi
 | 29 | LOCKED door is amber in the 2D map | The glb hologram and the generated ship both draw LOCKED amber | The shared style table changes, so the Phase 38 glb hologram turns LOCKED amber too (D-08, D-R5). Proven by `hologramStyle.test.ts` and `buildParts.test.ts` (39-04). | Phase 39 | deviation-accepted |
 | 30 | Stacked decks (Phase 38 view) | Ghost decks above and below the active deck | Not built in Phase 39; the stacked all-decks view returns as ghost decks in Phase 40 (D-R3). | Phase 40 | pending-later-phase |
 | 31 | A single camera in 2D | Top-down orthographic and perspective orbit share one CameraControls rig keyed on mode | The orthographic to perspective CameraControls swap was never verified in a real browser: 39-01 SUMMARY records the result as unrecorded, with the fallback of remounting the rig with `key={mode}`. Needs the browser check in 39-13 SUMMARY. | Phase 39 | pending |
+
+## glb ship parity (Phase 44 gate)
+
+Ships with a `model.glb` (cronus, somnus, demeter, patrol_gunboat as of 2026-12-08) still use the older glb hologram path, so none of the Phase 39 encounter behaviour applies to them yet. Phase 44 must make a glb ship behave exactly like a generated one, with rooms, doors and fog from the YAML and only the hull, engines and outlines from the glb. This list is a plain checklist, not part of the numbered table above, so it does not change the Phase 47 row counts. Every Phase that adds an encounter behaviour in 3D adds a line here. Phase 44 does not close until each line is proven against a glb fixture by a named test or a recorded browser check.
+
+Baseline recorded 2026-12-08: the YAML of cronus, somnus, demeter and patrol_gunboat was run through the generated scene builder with no model.glb. Every deck built with no fault, drew 11 to 21 draw calls (budget 150), and dropped no door except demeter deck_b `corridor_2_b_door_0` (one warning). So the YAML side of those ships is ready, and the open work is the glb hull.
+
+- [ ] Active deck only, other decks not drawn (Phase 39, VIEW-01)
+- [ ] Top-down and orbit camera modes, 90 degree rotation, same rest pose (VIEW-01, VIEW-02)
+- [ ] Room reveal rise and hide fall, GM dim ghosts, players get no node for hidden rooms (VIEW-03)
+- [ ] The glb hull follows the same reveal and deck rules (no hull showing hidden rooms to players, no whole-ship hull over the active deck)
+- [ ] Door icons and the GM door status menu; players have no write path (VIEW-04)
+- [ ] POI cards in revealed rooms and the GM vents layer (VIEW-05)
+- [ ] GM room select-then-confirm card (plan 39-17) and the player no-write-path rule
+- [ ] Phone draw-call budget and the degrade ladder still hold with a glb hull (VIEW-08)
+- [ ] Door ids, room ids and fog rules still come from the YAML only; the glb carries no fog data

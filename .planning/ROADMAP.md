@@ -301,6 +301,7 @@ Plans:
   3. After `deckplan.yaml` geometry changes without a re-export, the GM sees a stale-model warning; re-exporting clears it
   4. The GM can upload a `.glb` or `.blend` for a ship; oversized files and wrong file types are rejected, the file lands in `data/ships/<slug>/`, and the `.blend` cannot be fetched from the public data URL
   5. `.glb` files are served gzip-compressed, visibly smaller on the wire than the raw file
+  6. Every Phase 39 encounter behaviour works on a ship with a `model.glb`: active deck only, top-down and orbit, room reveal and hide animation, GM room select-then-confirm card, door status menu, POI cards, vents layer, and the player no-write-path rule. The Phase 39 tests run against a glb fixture as well as a generated one, and every row in the PARITY.md "glb ship parity" list is checked off
 **Plans**: TBD
 **UI hint**: yes
 **Reuses**: Prototype: `ShipHologram`'s extras walking becomes a `glbAdapter` that emits the Phase 38 contract nodes, plus the `model:` field, `.glb` serving, the location-cache fingerprint, and `hologramStyle`/`holoMaterial` as the one styling path.
