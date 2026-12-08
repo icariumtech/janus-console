@@ -25,6 +25,7 @@ export function chamferEdgeStyle(color: string, background: string): {
   backgroundSize: string;
   backgroundPosition: string;
   backgroundRepeat: string;
+  backgroundOrigin: string;
 } {
   const line = (angle: number) =>
     `linear-gradient(${angle}deg, transparent 8.4px, ${color} 8.4px, ${color} 10px, transparent 10px)`;
@@ -34,6 +35,8 @@ export function chamferEdgeStyle(color: string, background: string): {
     backgroundSize: '12px 12px, 12px 12px',
     backgroundPosition: 'top left, bottom right',
     backgroundRepeat: 'no-repeat, no-repeat',
+    // Anchor to the border box so the lines sit on the outer edge, not 1 px inside it.
+    backgroundOrigin: 'border-box, border-box',
   };
 }
 
