@@ -34,9 +34,9 @@
 
 - [ ] **VIEW-01**: GM can switch the camera between top-down and orbit; player displays follow
 - [ ] **VIEW-02**: GM can rotate the view in 90° steps; players follow
-- [ ] **VIEW-03**: Rooms reveal and hide with the existing reveal timing; players never see hidden rooms, the GM sees them dimmed
+- [x] **VIEW-03**: Rooms reveal and hide with the existing reveal timing; players never see hidden rooms, the GM sees them dimmed
 - [ ] **VIEW-04**: Door status is shown and the GM can change it from the 3D view
-- [ ] **VIEW-05**: POIs are shown in revealed rooms and POI popups work; vents are a GM-toggled layer that players see only while the GM has revealed it (Phase 39 D-R1)
+- [x] **VIEW-05**: POIs are shown in revealed rooms and POI popups work; vents are a GM-toggled layer that players see only while the GM has revealed it (Phase 39 D-R1)
 - [ ] **VIEW-06**: Ladder/elevator shafts are shown as 3D columns between decks
 - [ ] **VIEW-07**: GM can switch decks; other decks are shown as ghosts (transition style decided in phase discussion)
 - [ ] **VIEW-08**: Works on phones and tablets: touch pan/zoom, readable at phone size, smooth on a mid-range phone
@@ -120,9 +120,9 @@
 | DET-04 | Phase 39 | Pending |
 | VIEW-01 | Phase 39 | Pending |
 | VIEW-02 | Phase 39 | Pending |
-| VIEW-03 | Phase 39 | Pending |
+| VIEW-03 | Phase 39 | Complete |
 | VIEW-04 | Phase 39 | Pending |
-| VIEW-05 | Phase 39 | Pending |
+| VIEW-05 | Phase 39 | Complete |
 | VIEW-06 | Phase 40 | Pending |
 | VIEW-07 | Phase 40 | Pending |
 | VIEW-08 | Phase 39 | Pending |

@@ -4,17 +4,17 @@ milestone: v4.0
 milestone_name: 3D Ships & Encounters
 current_phase: 39
 current_phase_name: 3D Encounter View (Camera, Fog, Doors, POIs)
-status: executing
-stopped_at: Phase 38 complete, ready to plan Phase 39
-last_updated: "2026-12-08T15:56:10.629Z"
-last_activity: 2026-12-06
-last_activity_desc: Phase 38 complete, transitioned to Phase 39
-state_head: febfef1ea358d61ce173bc4577da196dd28ccb04
+status: verifying
+stopped_at: Completed 39-16-PLAN.md
+last_updated: "2026-12-08T16:08:54.965Z"
+last_activity: 2026-12-08
+last_activity_desc: Phase 39 execution started
+state_head: 21f27ffff9a4061747184a563d23c7c150ae3987
 progress:
   total_phases: 11
   completed_phases: 2
   total_plans: 46
-  completed_plans: 45
+  completed_plans: 46
   percent: 18
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-02)
 
 **Core value:** Give the GM a single tool that enhances the tabletop experience with atmospheric digital interfaces without interrupting gameplay flow.
-**Current focus:** Phase 38 — Scene Contract and 3D Generation
+**Current focus:** Phase 39 — 3D Encounter View (Camera, Fog, Doors, POIs)
 
 ## Current Position
 
-Phase: 39 (3D Encounter View (Camera, Fog, Doors, POIs)) — READY TO EXECUTE
-Plan: Not started
-Status: Ready to execute
-Last activity: 2026-12-06 — Phase 38 complete, transitioned to Phase 39
+Phase: 39 (3D Encounter View (Camera, Fog, Doors, POIs)) — EXECUTING
+Plan: 16 of 16
+Status: Phase complete — ready for verification
+Last activity: 2026-12-08 — Phase 39 execution started
 
 Progress: [██░░░░░░░░] 18% (1/11 phases)
 
@@ -153,11 +153,11 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 ## Session Continuity
 
-**Resume file:** .planning/phases/39-3d-encounter-view-camera-fog-doors-pois/39-UI-SPEC.md
+**Resume file:** None
 
-Last session: 2026-12-06T21:33:55.505Z
-Stopped at: Phase 38 complete, ready to plan Phase 39
-Next step: /gsd-verify-work 38 (phase 38 verifier; WebGL human checks listed in 38-13-SUMMARY.md)
+Last session: 2026-12-08T16:08:54.669Z
+Stopped at: Completed 39-16-PLAN.md
+Next step: re-run /gsd-verify-work 39 (gap G-1 closed by 39-16; PARITY rows 17-21 and browser/device human items still open)
 
 ## Performance Metrics
 
@@ -247,6 +247,7 @@ Next step: /gsd-verify-work 38 (phase 38 verifier; WebGL human checks listed in 
 | Phase 38 P14 | 6 min | 2 tasks | 8 files |
 | Phase 38 P15 | 3 min | 3 tasks | 9 files |
 | Phase 38 P16 | 4 min | 2 tasks | 5 files |
+| Phase 39 P16 | 25 min | 3 tasks | 6 files |
 
 ## Operator Next Steps
 
@@ -362,6 +363,7 @@ Next step: /gsd-verify-work 38 (phase 38 verifier; WebGL human checks listed in 
 - [Phase 38]: Plan 14: show3D requires hasCentre and drawable; a glb map needs neither, a fault counts as drawable, and a deck map with no centre or an empty player model stays on the 2D map
 - [Phase 38]: [38-15] A non-finite deck rotation travels as the string NaN, Infinity or -Infinity (never null or 0), so every client still refuses the deckplan
 - [Phase 38]: 38-16: room accent joins the model key (nodeGeometryKeyPart); fault gate fails closed via failClosed, GM detail lines stay fail-soft
+- [Phase 39]: 39-16: ship-deck POIs follow the owner rule (withheld while the map belongs to the campaign ship or its owner is unknown; kept while it belongs to another location, accepted risk T-39-38); ship-deck vents follow encounter_vents_visible alone, like the active deck; AR-39-01, T-39-38, T-39-39 user-approved 2026-12-07
 
 ### Blockers
 

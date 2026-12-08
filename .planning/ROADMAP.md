@@ -201,9 +201,11 @@ Plans:
   3. Door status (LOCKED, DAMAGED, ...) is shown on every door, and the GM can change it from the 3D view with players seeing the change
   4. POIs show in revealed rooms and tapping one opens its popup; vents are a GM-toggled layer that players see only while the GM has revealed it
   5. On a phone or tablet the view pans and zooms by touch, labels are readable at phone size, and it stays smooth on a mid-range phone
-**Plans:** 15/15 plans executed
+**Plans:** 16/16 plans executed
 
 Plans:
+- [x] 39-16-PLAN.md
+
 **Wave 1**
 - [x] 39-01-PLAN.md — Tracer: wire projection and rotation to a mode-keyed camera rig and ship yaw on the active deck, player path only; camera limits and per-mode actions
 - [x] 39-02-PLAN.md — Server withholding of hidden-room POIs and hidden vents from the player payload, schema-encounters doc, PARITY.md seed
@@ -351,7 +353,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 30. AI Map Editing MCP Tools | (ad-interim) | 3/3 | ✓ Complete | 2026-06-06 |
 | 37. Fixed-Position Doors | v4.0 | 14/14 | Complete    | 2026-12-02 |
 | 38. Scene Contract and 3D Generation | v4.0 | 16/16 | Complete    | 2026-12-06 |
-| 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 15/15 | In Progress | - |
+| 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 16/16 | In Progress | - |
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 0/TBD | Not started | - |
 | 41. Map Surfaces on 3D | v4.0 | 0/TBD | Not started | - |
 | 42. Editor Preview on 3D | v4.0 | 0/TBD | Not started | - |
