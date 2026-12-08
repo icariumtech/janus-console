@@ -477,7 +477,9 @@ While it is false the player encounter payload omits `current_deck.vents` entire
 | `label` | string | no | Display name shown in the GM right-click menu |
 
 **Pitfall:** the GM listing and the public `GET /api/encounter-map/<location_slug>/` endpoint still return `vents`
-regardless of `encounter_vents_visible` (accepted risk AR-35-01); only the player SSE payload withholds them.
+regardless of `encounter_vents_visible` (accepted risk AR-35-01, extended as AR-39-01, user-approved 2026-12-07): the GM
+console reads that endpoint for its dim vent ghosts, so gating it needs login gating or a viewer-aware variant. Only the
+player SSE payload withholds vents, on the active deck and on the `ship_deck_*` fields alike.
 
 **SVG layer:** `Vents` sublayer within each deck layer (multi-deck) or top-level
 `Vents` layer (single-deck). Each path = one vent; `inkscape:label` → label + id.

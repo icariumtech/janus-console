@@ -439,6 +439,28 @@ class ApiEncounterMapDataShaftPinTests(_ShaftListingCase):
             [p for p in player['location_data']['map']['current_deck']['poi'] if p.get('shaft') == 'L'], [])
 
 
+class ApiEncounterMapDataVentPinTests(_ShaftListingCase):
+    """
+    Characterization pin for accepted risk AR-39-01 (threat T-39-37, user-approved 2026-12-07): the public GM
+    read path `api_encounter_map_data` is deliberately NOT gated for vents, so the GM tactical map keeps its dim
+    vent ghosts. Only the player payload withholds them. Gating this endpoint means revisiting AR-39-01.
+    """
+    URL_NAME = 'encounter_map_data'
+    GM_SESSION = False
+
+    def test_vents_are_still_returned_while_hidden_but_withheld_from_the_player_payload(self):
+        vents = [{'id': 'vent_1', 'points': [{'x': 1, 'y': 1}, {'x': 2, 'y': 1}]}]
+        plan = _shaft_deckplan([_shaft_room('lo_room')], [_shaft_room('up_room')])
+        plan['decks'][0]['vents'] = copy.deepcopy(vents)
+        data = self._get(plan)
+        self.assertEqual(data['current_deck']['vents'], vents)
+        player = PayloadBuilder(self.loader).build({
+            'view_type': 'ENCOUNTER', 'location_slug': self.SLUG, 'encounter_deck_id': 'lo',
+            'encounter_room_visibility': {}, 'encounter_vents_visible': False,
+        })
+        self.assertNotIn('vents', player['location_data']['map']['current_deck'])
+
+
 # ----------------------------------------------------------------------
 # Quick 261206-hrm (review IN-03): the all-decks listing requires a GM login
 # ----------------------------------------------------------------------
