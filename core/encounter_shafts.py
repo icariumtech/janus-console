@@ -23,10 +23,11 @@ decides which shaft stops reach a player (D-13):
 - `withhold_hidden_shaft_pois` removes shaft-bearing POIs of hidden rooms from the
   ACTIVE deck, so a hidden stop is absent from `location_data.map.current_deck` altogether
   (that withholding is NOT relaxed; only the geometry travels, in `hidden_shaft_stops`).
-- `withhold_ship_deck_shaft_pois` applies the same removal to the ship-deck fields
-  (`ship_deck_data`, `ship_deck_all_decks`), which ride in every payload whatever the
-  view type, per request and without touching the cached ship deck (T-36-20). BRIDGE
-  ship maps draw no shafts (Phase 35 D-21), so a hidden end has nothing to draw there.
+- `withhold_ship_deck_fog` applies the same removal, and the room-level removal of every
+  other POI of a hidden room, to the ship-deck fields (`ship_deck_data`, `ship_deck_all_decks`),
+  which ride in every payload whatever the view type, per request and without touching the
+  cached ship deck (T-36-20, Phase 39 G-1). BRIDGE ship maps draw no shafts (Phase 35 D-21),
+  so a hidden end has nothing to draw there.
 
 Ship-deck owner rule (a user amendment under D-13, user-approved 2026-11-22). The room
 visibility map is ONE flat dict keyed by room id with no location key; `api_switch_view`
@@ -44,9 +45,11 @@ GM keeps a ship room hidden during an encounter on the ship, a shaft POI in that
 absent from the BRIDGE ship map data until the room is revealed. `location_data.map`
 keeps the literal rule with no owner exception.
 
-Only shaft-bearing POIs are withheld. A POI without `shaft` in a hidden room still
-reaches players exactly as before: that exposure belongs to Phase 35 D-17 and stays
-deferred, neither widened nor narrowed here.
+Every POI of a hidden room is withheld on the active deck (Phase 39 D-R4,
+`withhold_hidden_room_pois`) and on the ship-deck fields (Phase 39 G-1, same owner rule), shaft
+stops through the shaft filter here and every other POI through its room-level sibling in
+`core.encounter_utils`. While the map provably belongs to another location the ship-deck fields
+keep the ship's POIs (user-approved accepted risk T-39-38, extending AR-36-03).
 
 `validate_shafts` is the canonical rule set (D-01 to D-04, D-15): it groups the stops of
 one location by their explicit `shaft` id, decides the kind from the icon alone, checks
@@ -65,7 +68,7 @@ import math
 
 from core.encounter_utils import (
     ADJACENT_DECK_RADIUS, _valid_decks, colliding_room_ids, is_room_hidden, normalize_deck_poi,
-    select_adjacent_decks,
+    select_adjacent_decks, withhold_hidden_room_pois,
 )
 
 logger = logging.getLogger(__name__)
@@ -202,7 +205,8 @@ def withhold_hidden_shaft_pois(deck, visibility: dict):
     unchanged when `deck` is not a dict or `visibility` is not a non-empty dict;
     otherwise a NEW shallow copy in which only the touched lists and rooms are new
     objects. A `room` or `id` that is not a string is never treated as hidden. POIs
-    without `shaft` are never touched (Phase 35 D-17 stays deferred).
+    without `shaft` are never touched here: `withhold_hidden_room_pois` in
+    `core.encounter_utils` removes the remaining POIs of a hidden room (Phase 39 D-R4).
     """
     if not isinstance(deck, dict) or not isinstance(visibility, dict) or not visibility:
         return deck
@@ -256,29 +260,37 @@ def ship_deck_visibility(state, ship_slug, visibility) -> dict:
     return visibility
 
 
-def withhold_ship_deck_shaft_pois(ship_deck, visibility: dict):
+def _map_ship_deck(ship_deck, transform):
     """
-    The cached ship-deck mapping with hidden-room shaft stops removed from both fields.
-
-    Returns `ship_deck` unchanged when it is not a dict or `visibility` is not a non-empty
-    dict; otherwise a NEW shallow copy in which `ship_deck_data.current_deck` and every
-    deck of `ship_deck_all_decks` pass through `withhold_hidden_shaft_pois`. Never mutates
-    its input (the cache keeps the unfiltered deck) and never raises.
+    A NEW shallow copy of `ship_deck` with `transform` applied to `ship_deck_data.current_deck` and to every
+    deck of `ship_deck_all_decks`; the input unchanged when it is not a dict, and a non-dict data or
+    all-decks entry left as it is. Never mutates its input.
     """
-    if not isinstance(ship_deck, dict) or not isinstance(visibility, dict) or not visibility:
+    if not isinstance(ship_deck, dict):
         return ship_deck
     result = dict(ship_deck)
     data = ship_deck.get('ship_deck_data')
     if isinstance(data, dict):
-        result['ship_deck_data'] = {
-            **data, 'current_deck': withhold_hidden_shaft_pois(data.get('current_deck'), visibility),
-        }
+        result['ship_deck_data'] = {**data, 'current_deck': transform(data.get('current_deck'))}
     all_decks = ship_deck.get('ship_deck_all_decks')
     if isinstance(all_decks, dict):
-        result['ship_deck_all_decks'] = {
-            key: withhold_hidden_shaft_pois(deck, visibility) for key, deck in all_decks.items()
-        }
+        result['ship_deck_all_decks'] = {key: transform(deck) for key, deck in all_decks.items()}
     return result
+
+
+def withhold_ship_deck_fog(ship_deck, visibility: dict):
+    """
+    The cached ship-deck mapping with every hidden-room POI removed from both fields (Phase 39 G-1, D-R4, T-39-34).
+
+    Maps, over `ship_deck_data.current_deck` and every deck of `ship_deck_all_decks`, the shaft filter
+    (`withhold_hidden_shaft_pois`, first, so the T-36-20 guarantee never depends on the room-level helper) and
+    then `withhold_hidden_room_pois`. `visibility` is the owner-ruled map the caller computed
+    (`ship_deck_visibility`); both filters leave a deck untouched for an empty or non-dict map, so there is no
+    early return here. Returns `ship_deck` unchanged when it is not a dict; never mutates its input (the cache
+    keeps the unfiltered deck) and never raises.
+    """
+    return _map_ship_deck(
+        ship_deck, lambda deck: withhold_hidden_room_pois(withhold_hidden_shaft_pois(deck, visibility), visibility))
 
 
 # --- Phase 36 plan 02 (D-01 to D-04, D-15): the canonical rule set ---------------------------------

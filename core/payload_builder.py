@@ -20,8 +20,7 @@ from core import encounter_state
 from core.wire_json import wire_non_finite
 from core.encounter_shafts import (
     attach_ghost_shaft_pois, hidden_active_shaft_stops, player_shaft_sizes, shaft_continuations,
-    ship_deck_visibility, withhold_hidden_shaft_pois,
-    withhold_ship_deck_shaft_pois,
+    ship_deck_visibility, withhold_hidden_shaft_pois, withhold_ship_deck_fog,
 )
 from core.ship_scene import grid_center_for, model_settings_for_player
 
@@ -159,13 +158,14 @@ class PayloadBuilder:
         if ship_deck:
             # Phase 36 D-13, T-36-20: the ship-deck fields ride in every payload, so a shaft stop in
             # a hidden room is withheld here too, per request (the cache keeps the unfiltered deck).
+            # Phase 39 G-1, D-R4, T-39-34: every other POI of a hidden room is withheld the same way.
             # The flat visibility map applies only when it belongs to the ship or its owner is
             # unknown (owner rule, user-approved amendment under D-13): shared room ids such as
             # `bridge` must not hide the ship's own stops during an encounter elsewhere.
             visibility = state.get('encounter_room_visibility') or {}
             ship_slug = self._get_ship_slug() if visibility else ''
             response.update(
-                withhold_ship_deck_shaft_pois(ship_deck, ship_deck_visibility(state, ship_slug, visibility))
+                withhold_ship_deck_fog(ship_deck, ship_deck_visibility(state, ship_slug, visibility))
             )
 
         return response
