@@ -22,6 +22,8 @@ export const DOOR_MENU_ROW_HEIGHT_PX = 44;
 const TITLE_HEIGHT_PX = 28;
 const MENU_PADDING_PX = 8;
 const ROW_GAP_PX = 4;
+/** Extra bottom padding keeps the last button clear of the chamfered bottom-right corner. */
+const MENU_BOTTOM_EXTRA_PX = 8;
 
 /** Menu height from its rows, used before the first measure. */
 const FALLBACK_SIZE: Size = {
@@ -30,7 +32,8 @@ const FALLBACK_SIZE: Size = {
     TITLE_HEIGHT_PX +
     DOOR_STATUSES.length * DOOR_MENU_ROW_HEIGHT_PX +
     DOOR_STATUSES.length * ROW_GAP_PX +
-    MENU_PADDING_PX * 2,
+    MENU_PADDING_PX * 2 +
+    MENU_BOTTOM_EXTRA_PX,
 };
 
 /** Rendered colour of a door in `status`, the same source the scene uses. */
@@ -89,7 +92,7 @@ export function DoorMenu({ doorId, currentStatus, anchor, viewport, onSelect, on
         display: 'flex',
         flexDirection: 'column',
         gap: `${ROW_GAP_PX}px`,
-        padding: `${MENU_PADDING_PX}px`,
+        padding: `${MENU_PADDING_PX}px ${MENU_PADDING_PX}px ${MENU_PADDING_PX + MENU_BOTTOM_EXTRA_PX}px`,
         ...chamferEdgeStyle('#4a6b6b', '#0f1515'),
         border: '1px solid #4a6b6b',
         clipPath: CHAMFER_CLIP_PATH,

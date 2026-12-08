@@ -23,10 +23,12 @@ import { CHAMFER_CLIP_PATH, chamferEdgeStyle, FLOATING_FONT_FAMILY, useMeasuredS
 export const ROOM_CARD_MIN_WIDTH_PX = 160;
 export const ROOM_CARD_BUTTON_HEIGHT_PX = 44;
 const CARD_PADDING_PX = 8;
+/** Extra bottom padding keeps the confirm button clear of the chamfered bottom-right corner. */
+const CARD_BOTTOM_EXTRA_PX = 8;
 const CARD_GAP_PX = 4;
 
 /** Size assumed before the first measure. */
-const FALLBACK_SIZE: Size = { width: ROOM_CARD_MIN_WIDTH_PX, height: 120 };
+const FALLBACK_SIZE: Size = { width: ROOM_CARD_MIN_WIDTH_PX, height: 128 };
 
 const NAME_STYLE: CSSProperties = {
   color: COLORS.textPrimary,
@@ -123,7 +125,7 @@ export function RoomCard({ roomId, name, visible, anchor, viewport, onToggle, on
         display: 'flex',
         flexDirection: 'column',
         gap: `${CARD_GAP_PX}px`,
-        padding: `${CARD_PADDING_PX}px`,
+        padding: `${CARD_PADDING_PX}px ${CARD_PADDING_PX}px ${CARD_PADDING_PX + CARD_BOTTOM_EXTRA_PX}px`,
         ...chamferEdgeStyle('#4a6b6b', '#0f1515'),
         border: '1px solid #4a6b6b',
         clipPath: CHAMFER_CLIP_PATH,

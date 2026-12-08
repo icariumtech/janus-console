@@ -28,7 +28,7 @@ export function chamferEdgeStyle(color: string, background: string): {
   backgroundOrigin: string;
 } {
   const line = (angle: number) =>
-    `linear-gradient(${angle}deg, transparent 8.4px, ${color} 8.4px, ${color} 10px, transparent 10px)`;
+    `linear-gradient(${angle}deg, transparent 8.5px, ${color} 8.5px, ${color} 9.5px, transparent 9.5px)`;
   return {
     backgroundColor: background,
     backgroundImage: `${line(135)}, ${line(315)}`,
