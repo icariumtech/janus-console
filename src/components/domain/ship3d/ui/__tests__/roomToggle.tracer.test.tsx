@@ -24,6 +24,7 @@ vi.mock('@react-three/fiber', () => ({
 
 import { ScenePicker, projectToScreen, type ScenePick } from '../ScenePicker';
 import { EncounterOverlayUi } from '../EncounterOverlayUi';
+import { RoomCard } from '../RoomCard';
 import { createSelectionStore, type SelectionStore } from '../selectionStore';
 import { ROOM_T, gridToWorld, type Centre } from '../../scene/contract';
 
@@ -113,7 +114,7 @@ async function mount(opts: MountOpts = {}) {
   const store: SelectionStore = createSelectionStore({
     doorsAllowed: false,
     roomsAllowed: opts.roomsAllowed ?? true,
-  } as Parameters<typeof createSelectionStore>[0]);
+  });
   const onRoomToggle = vi.fn();
   const rootObj = new THREE.Group();
   rootObj.updateMatrixWorld(true);
@@ -267,7 +268,7 @@ describe('room toggle tracer: select, then confirm', () => {
   it('Test 6: the store, the overlay and the picker each refuse the room path without their GM flag', async () => {
     // Store without roomsAllowed ignores a room selection.
     const closed = createSelectionStore({ doorsAllowed: true });
-    closed.select({ kind: 'room', id: 'open' } as never);
+    closed.select({ kind: 'room', id: 'open' });
     expect(closed.getSnapshot().selection).toBeNull();
 
     // A store that allows it but no onRoomToggle prop: no card.
@@ -288,5 +289,19 @@ describe('room toggle tracer: select, then confirm', () => {
     expect(off.store.getSnapshot().selection).toBeNull();
     expect(card()).toBeNull();
     expect(off.onRoomToggle).not.toHaveBeenCalled();
+  });
+
+  it('Test 6b: RoomCard mounted without onToggle renders nothing', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    mounted.push({ root, container });
+    await act(async () => {
+      root.render(
+        <RoomCard roomId="open" name="Open Bay" visible anchor={{ x: 100, y: 100 }} viewport={{ width: 800, height: 600 }} onClose={() => {}} />,
+      );
+    });
+    expect(container.querySelector('[data-room-card]')).toBeNull();
+    expect(container.innerHTML).toBe('');
   });
 });

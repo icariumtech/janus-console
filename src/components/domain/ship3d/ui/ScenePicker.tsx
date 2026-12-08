@@ -1,13 +1,17 @@
 /**
- * ScenePicker - screen-space tap picking of door and POI anchors for the 3D encounter view
- * (Phase 39 plan 14, D-09, D-12; UI-SPEC "Tap versus drag"; Pitfall 18; T-39-31).
+ * ScenePicker - screen-space tap picking of door and POI anchors, and of rooms, for the 3D encounter view
+ * (Phase 39 plan 14, D-09, D-12; UI-SPEC "Tap versus drag"; Pitfall 18; T-39-31; plan 17, U-01, U-03, T-39-41).
  *
  * R3F child: it renders nothing. Door and POI anchors are projected to CSS px and the nearest one within
  * PICK_RADIUS_PX of a tap wins, so picking adds no proxy mesh, no ray test and no draw call to the budget.
+ * A room is picked only when no door or POI is hit: the tap point is turned into a ground point on the room
+ * slab plane and tested against the room footprints (analytic, roomPick.ts), so rooms add no mesh either.
  *
  * - A drag never picks: only a pointer-up that passes isTap (under 10 px and 300 ms) reports anything.
  * - Door anchors take part only when `allowDoorPick` is true. The player surface passes false, so a player
  *   display can never select a door (read-only players, T-39-31).
+ * - Rooms take part only when `allowRoomPick` is true and `roomPick` is supplied. A player surface gives
+ *   neither, so a player display can never select a room (read-only players, T-39-41).
  * - A tap that lands on nothing reports null so an open card closes.
  * - The canvas has no browser menu: contextmenu is always default-prevented. It picks a door only when the
  *   right button barely moved since its pointer-down, so a right-drag pan on Windows (where contextmenu
@@ -20,6 +24,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { PICK_RADIUS_PX, isTap, pickNearest, type PointerSample } from '../camera/gestures';
+import { groundPointAt, roomAtGrid, type RoomPickInput } from './roomPick';
 
 export interface PickableAnchor {
   id: string;
@@ -28,7 +33,7 @@ export interface PickableAnchor {
 }
 
 export interface ScenePick {
-  kind: 'door' | 'poi';
+  kind: 'door' | 'poi' | 'room';
   id: string;
   /** Projected anchor in CSS px relative to the canvas element. */
   screen: { x: number; y: number };
@@ -40,6 +45,10 @@ export interface ScenePickerProps {
   doors: readonly PickableAnchor[];
   pois: readonly PickableAnchor[];
   allowDoorPick: boolean;
+  /** GM only: false (the default) means a tap never selects a room. */
+  allowRoomPick?: boolean;
+  /** Room footprints and the slab plane to pick against; null or absent means no room pick. */
+  roomPick?: RoomPickInput | null;
   onPick(pick: ScenePick | null): void;
 }
 
@@ -111,6 +120,18 @@ export function ScenePicker(props: ScenePickerProps) {
 
     const toPick = (t: Target): ScenePick => ({ kind: t.kind, id: t.anchorId, screen: { x: t.x, y: t.y } });
 
+    /** The room whose floor lies under a screen point, or null (also when room picking is off). */
+    const roomAt = (point: { x: number; y: number }): ScenePick | null => {
+      const { root, allowRoomPick, roomPick } = latest.current;
+      if (!allowRoomPick || !roomPick) return null;
+      camera.updateMatrixWorld();
+      const ground = groundPointAt(point, camera, size, root.current, roomPick.groundY);
+      if (!ground) return null;
+      // The inverse of gridToWorld: grid x = world X + cx, grid y = world Z + cy.
+      const id = roomAtGrid(roomPick.rooms, ground.x + roomPick.centre.cx, ground.z + roomPick.centre.cy);
+      return id === null ? null : { kind: 'room', id, screen: { x: point.x, y: point.y } };
+    };
+
     const onDown = (e: Event) => {
       const pe = e as PointerEvent;
       if (pe.isPrimary === false) return;
@@ -128,7 +149,8 @@ export function ScenePicker(props: ScenePickerProps) {
       const up = sample(pe);
       if (!isTap(down, up)) return;
       const hit = pickNearest(targetsFor({ doors: true, pois: true }), up, PICK_RADIUS_PX);
-      latest.current.onPick(hit ? toPick(hit) : null);
+      // Door and POI picks keep priority; a room is picked only when none is hit (U-03).
+      latest.current.onPick(hit ? toPick(hit) : roomAt(up));
     };
 
     const onCancel = () => downByButton.clear();

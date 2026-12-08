@@ -1,6 +1,7 @@
 /**
- * selectionStore - one external store for the encounter view's selected POI or door, the selected anchor's
- * screen position and the pose-divergence flag (Phase 39 plan 15, VIEW-04, VIEW-05, T-39-32).
+ * selectionStore - one external store for the encounter view's selected POI, door or room, the selected
+ * anchor's screen position and the pose-divergence flag (Phase 39 plan 15, VIEW-04, VIEW-05, T-39-32; plan 17
+ * adds the GM-only room selection, T-39-41).
  *
  * No React in here. The store keeps everything that changes with a tap outside the Canvas children, so
  * opening or closing a POI card never re-renders them and the bloom pass is not rebuilt (Phase 38
@@ -8,7 +9,7 @@
  * object replaced only on a real change.
  */
 
-export type Selection = { kind: 'poi' | 'door'; id: string } | null;
+export type Selection = { kind: 'poi' | 'door' | 'room'; id: string } | null;
 
 export interface AnchorScreen {
   x: number;
@@ -38,9 +39,15 @@ export interface SelectionStoreOptions {
    * picker's allowDoorPick (T-39-32).
    */
   doorsAllowed: boolean;
+  /**
+   * True only on the GM surface: a room selection is then accepted. Omitted or false (fail closed) on a
+   * player display, where a room selection is ignored, the second line of defence behind the picker's
+   * allowRoomPick (T-39-41).
+   */
+  roomsAllowed?: boolean;
 }
 
-export function createSelectionStore({ doorsAllowed }: SelectionStoreOptions): SelectionStore {
+export function createSelectionStore({ doorsAllowed, roomsAllowed = false }: SelectionStoreOptions): SelectionStore {
   let snapshot: StoreSnapshot = { selection: null, anchor: null, diverged: false };
   const listeners = new Set<() => void>();
 
@@ -66,6 +73,7 @@ export function createSelectionStore({ doorsAllowed }: SelectionStoreOptions): S
     },
     select(selection) {
       if (selection?.kind === 'door' && !doorsAllowed) return;
+      if (selection?.kind === 'room' && !roomsAllowed) return;
       const current = snapshot.selection;
       if (current === selection) return;
       if (current && selection && current.kind === selection.kind && current.id === selection.id) return;

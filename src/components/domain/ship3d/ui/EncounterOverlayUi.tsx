@@ -6,6 +6,7 @@
  * tap changes this DOM and never re-renders the Canvas children (the bloom pass is not rebuilt).
  * It mounts only what its callbacks allow: a player surface passes none of the GM callbacks and gets
  * RESET VIEW (when the pose diverged), the POI card and the empty state, nothing that writes world state.
+ * The room card (plan 17) is the same: it mounts only for a supplied onRoomToggle.
  *
  * The container has pointer-events none so the canvas keeps its touches; the controls, card and menu set
  * pointer-events auto themselves. Authored strings render as React text children only.
@@ -14,12 +15,13 @@
  * builders is assignable and this module imports neither.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
-import type { DoorStatus, PoiData } from '@/types/encounterMap';
+import type { DoorStatus, PoiData, RoomVisibilityState } from '@/types/encounterMap';
 import type { RotateDelta, ViewProjection } from '@/components/domain/encounter/geometry/viewOrientation';
 import type { Size } from '../camera/floatingPlacement';
 import { FLOATING_FONT_FAMILY } from './floatingChrome';
 import { DoorMenu } from './DoorMenu';
 import { PoiCard } from './PoiCard';
+import { RoomCard } from './RoomCard';
 import { ViewControls } from './ViewControls';
 import type { SelectionStore } from './selectionStore';
 
@@ -31,6 +33,11 @@ export interface PoiLookup {
 export interface DoorLookup {
   id: string;
   status: DoorStatus;
+}
+
+export interface RoomLookup {
+  id: string;
+  name: string;
 }
 
 export const EMPTY_HEADING = 'NO SCHEMATIC REVEALED';
@@ -52,6 +59,12 @@ export interface EncounterOverlayUiProps {
   onVentsToggle?: (next: boolean) => void;
   onProjectionChange?: (projection: ViewProjection) => void;
   onRotate?: (delta: RotateDelta) => void;
+  /** GM only: the room card exists only for a supplied callback (T-39-41). Players pass none. */
+  onRoomToggle?: (roomId: string, visible: boolean) => void;
+  /** Rooms the card can show (GM only); a player surface passes an empty list. */
+  rooms?: readonly RoomLookup[];
+  /** Live room visibility; a room is revealed unless its entry is false. */
+  roomVisibility?: RoomVisibilityState;
 }
 
 const CONTAINER_STYLE: CSSProperties = {
@@ -123,6 +136,9 @@ export function EncounterOverlayUi({
   onVentsToggle,
   onProjectionChange,
   onRotate,
+  onRoomToggle,
+  rooms,
+  roomVisibility,
 }: EncounterOverlayUiProps) {
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -142,6 +158,8 @@ export function EncounterOverlayUi({
   const poi = selection?.kind === 'poi' ? poiAnchors.find((p) => p.id === selection.id)?.poi : undefined;
   const doorId = selection?.kind === 'door' ? selection.id : undefined;
   const doorCurrent = doorId !== undefined ? (doorStatus?.[doorId] ?? doors.find((d) => d.id === doorId)?.status) : undefined;
+  const roomId = selection?.kind === 'room' ? selection.id : undefined;
+  const room = roomId !== undefined ? rooms?.find((r) => r.id === roomId) : undefined;
   const point = anchor && anchor.visible ? { x: anchor.x, y: anchor.y } : null;
 
   return (
@@ -165,6 +183,19 @@ export function EncounterOverlayUi({
           anchor={point}
           viewport={viewport}
           onSelect={onDoorStatusChange ? (status) => onDoorStatusChange(doorId, status) : undefined}
+          onClose={close}
+        />
+      )}
+
+      {room && onRoomToggle && point && (
+        <RoomCard
+          key={room.id}
+          roomId={room.id}
+          name={room.name}
+          visible={roomVisibility?.[room.id] !== false}
+          anchor={point}
+          viewport={viewport}
+          onToggle={() => onRoomToggle(room.id, roomVisibility?.[room.id] === false)}
           onClose={close}
         />
       )}
