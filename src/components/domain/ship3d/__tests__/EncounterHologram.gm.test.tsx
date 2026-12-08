@@ -15,10 +15,14 @@ import { gmOverlayInput } from '../scene/overlayInput';
 import { buildOverlayModel } from '../scene/overlayModel';
 import { playerSceneInput, type SceneInput } from '../scene/sceneInput';
 import { EncounterHologram, type EncounterHologramProps } from '../EncounterHologram';
+import { sceneFloorY } from '../scene/activeDeck';
+import { ROOM_T } from '../scene/contract';
+import { roomAnchors } from '../ui/roomPick';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const h = vi.hoisted(() => ({
   sceneRenders: 0,
+  uiRenders: 0,
   scene: null as any,
   canvas: null as any,
   overlays: null as any,
@@ -100,6 +104,7 @@ vi.mock('../ui/AnchorTracker', () => ({
 vi.mock('../ui/EncounterOverlayUi', () => ({
   EncounterOverlayUi: (props: any) => {
     h.ui = props;
+    h.uiRenders += 1;
     return <div data-testid="overlay-ui" data-empty={String(props.emptyState)} data-vents={String(!!props.ventsVisible)} data-projection={props.projection} />;
   },
 }));
@@ -145,6 +150,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   h.sceneRenders = 0;
+  h.uiRenders = 0;
   h.drawn = new Set();
   h.doors = [];
   h.pois = [];
@@ -270,5 +276,61 @@ describe('EncounterHologram GM: ghosts through the real overlay model (Test 3)',
     const model = buildOverlayModel(overlay!, { kind: 'gm' }, { roomVisibility: { vault: false }, ventsVisible: true });
     expect(model.vents?.ghost).toBe(false);
     expect(model.pois).toHaveLength(2);
+  });
+});
+
+describe('EncounterHologram GM: the room pick (plan 17, U-01, U-02, U-03)', () => {
+  it('Test 1: with isGM and onRoomToggle the picker, the store, the tracker and the overlay get the room path', async () => {
+    const onRoomToggle = vi.fn();
+    const input = playerInput();
+    const hiddenId = input.decks[0].rooms[0].id;
+    const props = propsFor(input, { isGM: true, onRoomToggle, roomVisibility: { [hiddenId]: false } });
+    await mount(props);
+
+    expect(h.picker.allowRoomPick).toBe(true);
+    expect(h.picker.roomPick.rooms).toBe(props.rooms);
+    expect(h.picker.roomPick.centre).toEqual(props.model.centre);
+    expect(h.picker.roomPick.groundY).toBeCloseTo(sceneFloorY(props.model) + ROOM_T, 9);
+
+    expect(h.ui.onRoomToggle).toBe(onRoomToggle);
+    expect(h.ui.rooms.map((r: { id: string }) => r.id)).toEqual(props.rooms.map((r) => r.id));
+    expect(h.ui.roomVisibility).toEqual({ [hiddenId]: false });
+
+    await act(async () => h.ui.store.select({ kind: 'room', id: hiddenId }));
+    expect(h.ui.store.getSnapshot().selection).toEqual({ kind: 'room', id: hiddenId });
+    const floorOf = new Map<string, number>();
+    for (const node of props.model.nodes) if (node.kind === 'room') floorOf.set(node.id, node.floorY);
+    const expected = roomAnchors(props.rooms, props.model.centre!, (id) => floorOf.get(id) ?? sceneFloorY(props.model)).find((a) => a.id === hiddenId)!;
+    expect(h.tracker.selected).toEqual({ id: expected.id, position: expected.position });
+  });
+
+  it('Test 2: isGM without onRoomToggle gets no room pick, no room data and a store that refuses a room, the door path unchanged', async () => {
+    const onDoorStatusChange = vi.fn();
+    await mount(propsFor(playerInput(), { isGM: true, onDoorStatusChange }));
+    expect(h.picker.allowRoomPick).toBe(false);
+    expect(h.picker.roomPick).toBeNull();
+    expect(h.picker.allowDoorPick).toBe(true);
+    expect(h.ui.onRoomToggle).toBeUndefined();
+    expect(h.ui.rooms).toEqual([]);
+    await act(async () => h.ui.store.select({ kind: 'room', id: 'r' }));
+    expect(h.ui.store.getSnapshot().selection).toBeNull();
+  });
+
+  it('Test 4: identical props leave the canvas content alone, and a new onRoomToggle re-renders the hologram once without the canvas', async () => {
+    const first = vi.fn();
+    const input = playerInput();
+    const props = propsFor(input, { isGM: true, onRoomToggle: first });
+    const { rerender } = await mount(props);
+    const scene = h.sceneRenders;
+    const ui = h.uiRenders;
+    await rerender({ ...propsFor(input, { isGM: true, onRoomToggle: first }) });
+    expect(h.sceneRenders).toBe(scene);
+    expect(h.uiRenders).toBe(ui);
+
+    const second = vi.fn();
+    await rerender({ ...propsFor(input, { isGM: true, onRoomToggle: second }) });
+    expect(h.ui.onRoomToggle).toBe(second);
+    expect(h.uiRenders).toBe(ui + 1);
+    expect(h.sceneRenders).toBe(scene);
   });
 });

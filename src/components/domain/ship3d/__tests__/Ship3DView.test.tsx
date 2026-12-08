@@ -69,7 +69,7 @@ vi.mock('../EncounterHologram', () => ({
       data-is-gm={String(props.isGM)}
       data-current-deck={props.currentDeckId}
       data-map={props.mapIdentity}
-      data-callbacks={['onDoorStatusChange', 'onVentsToggle', 'onProjectionChange', 'onRotate']
+      data-callbacks={['onDoorStatusChange', 'onVentsToggle', 'onProjectionChange', 'onRotate', 'onRoomToggle']
         .filter((name) => (props as unknown as Record<string, unknown>)[name] !== undefined)
         .join(',')}
     />
@@ -378,9 +378,19 @@ describe('Ship3DView: the encounter surface (Phase 39 plans 01 and 12)', () => {
     const gm = await mount({
       input: playerInput(),
       isGM: true,
-      encounter: surface({ onDoorStatusChange: noop, onVentsToggle: noop, onProjectionChange: noop, onRotate: noop }),
+      encounter: surface({ onDoorStatusChange: noop, onVentsToggle: noop, onProjectionChange: noop, onRotate: noop, onRoomToggle: noop }),
     });
-    expect(hologram(gm)?.getAttribute('data-callbacks')).toBe('onDoorStatusChange,onVentsToggle,onProjectionChange,onRotate');
+    expect(hologram(gm)?.getAttribute('data-callbacks')).toBe('onDoorStatusChange,onVentsToggle,onProjectionChange,onRotate,onRoomToggle');
+  });
+
+  it('forwards onRoomToggle to the hologram only when the surface carries it (plan 17, U-02)', async () => {
+    const noop = () => {};
+    const withIt = await mount({ input: playerInput(), isGM: true, encounter: surface({ onRoomToggle: noop }) });
+    expect(hologram(withIt)?.getAttribute('data-callbacks')).toBe('onRoomToggle');
+    const without = await mount({ input: playerInput(), isGM: true, encounter: surface({ onDoorStatusChange: noop }) });
+    expect(hologram(without)?.getAttribute('data-callbacks')).toBe('onDoorStatusChange');
+    const player = await mount({ input: playerInput(), encounter: surface() });
+    expect(hologram(player)?.getAttribute('data-callbacks')).toBe('');
   });
 
   it('keeps the fault gate first: a faulty deckplan shows the fault screen and no hologram (T-38-21)', async () => {

@@ -230,7 +230,7 @@ describe('EncounterHologram: a player surface has no write path (Test 2, T-39-26
     await mount(propsFor(playerInput()));
     expect(h.picker.allowDoorPick).toBe(false);
     expect(h.picker.doors).toEqual([]);
-    for (const name of ['onDoorStatusChange', 'onVentsToggle', 'onProjectionChange', 'onRotate']) {
+    for (const name of ['onDoorStatusChange', 'onVentsToggle', 'onProjectionChange', 'onRotate', 'onRoomToggle']) {
       expect(h.ui[name]).toBeUndefined();
     }
   });
@@ -259,6 +259,29 @@ describe('EncounterHologram: a player surface has no write path (Test 2, T-39-26
     expect(h.ui.onRotate).toBe(onRotate);
     await act(async () => h.ui.store.select({ kind: 'door', id: 'door-a' }));
     expect(h.ui.store.getSnapshot().selection).toEqual({ kind: 'door', id: 'door-a' });
+  });
+});
+
+describe('EncounterHologram: a player surface has no room write path (plan 17, T-39-41, T-39-45)', () => {
+  it('gives the picker no room pick and no room data, the overlay no callback and an empty room list, and the store refuses a room', async () => {
+    await mount(propsFor(playerInput()));
+    expect(h.picker.allowRoomPick).toBe(false);
+    expect(h.picker.roomPick).toBeNull();
+    expect(h.ui.onRoomToggle).toBeUndefined();
+    expect(h.ui.rooms).toEqual([]);
+    await act(async () => h.ui.store.select({ kind: 'room', id: 'any-room' }));
+    expect(h.ui.store.getSnapshot().selection).toBeNull();
+  });
+
+  it('ignores a stray onRoomToggle on a surface whose isGM is false (the isGM gate)', async () => {
+    const stray = vi.fn();
+    await mount(propsFor(playerInput(), { isGM: false, onRoomToggle: stray }));
+    expect(h.picker.allowRoomPick).toBe(false);
+    expect(h.picker.roomPick).toBeNull();
+    expect(h.ui.onRoomToggle).toBeUndefined();
+    expect(h.ui.rooms).toEqual([]);
+    await act(async () => h.ui.store.select({ kind: 'room', id: 'any-room' }));
+    expect(h.ui.store.getSnapshot().selection).toBeNull();
   });
 });
 
