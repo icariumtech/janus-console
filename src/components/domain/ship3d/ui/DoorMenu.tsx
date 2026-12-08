@@ -15,7 +15,8 @@ import { useEffect, useRef } from 'react';
 import { DOOR_STATUSES, type DoorStatus } from '@/types/encounterMap';
 import { styleFor } from '@/components/domain/hologram/hologramStyle';
 import { placeFloating, type Point, type Size } from '../camera/floatingPlacement';
-import { CHAMFER_CLIP_PATH, chamferEdgeStyle, FLOATING_FONT_FAMILY, useMeasuredSize } from './floatingChrome';
+import { ChamferEdges } from './ChamferEdges';
+import { CHAMFER_CLIP_PATH, FLOATING_FONT_FAMILY, useMeasuredSize } from './floatingChrome';
 
 export const DOOR_MENU_MIN_WIDTH_PX = 160;
 export const DOOR_MENU_ROW_HEIGHT_PX = 44;
@@ -93,7 +94,7 @@ export function DoorMenu({ doorId, currentStatus, anchor, viewport, onSelect, on
         flexDirection: 'column',
         gap: `${ROW_GAP_PX}px`,
         padding: `${MENU_PADDING_PX}px ${MENU_PADDING_PX}px ${MENU_PADDING_PX + MENU_BOTTOM_EXTRA_PX}px`,
-        ...chamferEdgeStyle('#4a6b6b', '#0f1515'),
+        background: '#0f1515',
         border: '1px solid #4a6b6b',
         clipPath: CHAMFER_CLIP_PATH,
         fontFamily: FLOATING_FONT_FAMILY,
@@ -102,6 +103,7 @@ export function DoorMenu({ doorId, currentStatus, anchor, viewport, onSelect, on
         zIndex: 100,
       }}
     >
+      <ChamferEdges color="#4a6b6b" />
       <div
         style={{
           color: '#7ab8b8',

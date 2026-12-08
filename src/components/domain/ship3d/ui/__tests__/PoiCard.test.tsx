@@ -167,7 +167,7 @@ describe('PoiCard', () => {
     const c = await mount(POI);
     const card = q(c, '[data-poi-card]');
     expect(card.style.fontFamily).toContain('Cascadia Code');
-    for (const el of [card, ...Array.from(card.querySelectorAll<HTMLElement>('*'))]) {
+    for (const el of [card, ...Array.from(card.querySelectorAll<HTMLElement>('*:not([data-chamfer-edge]):not([data-chamfer-edge] *)'))]) {
       const size = parseFloat(getComputedStyle(el).fontSize);
       expect(size).toBeGreaterThanOrEqual(12);
     }

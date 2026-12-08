@@ -18,7 +18,8 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { COLORS } from '@/components/domain/encounter/renderer/mapColors';
 import { placeFloating, type Point, type Size } from '../camera/floatingPlacement';
-import { CHAMFER_CLIP_PATH, chamferEdgeStyle, FLOATING_FONT_FAMILY, useMeasuredSize } from './floatingChrome';
+import { ChamferEdges } from './ChamferEdges';
+import { CHAMFER_CLIP_PATH, FLOATING_FONT_FAMILY, useMeasuredSize } from './floatingChrome';
 
 export const ROOM_CARD_MIN_WIDTH_PX = 160;
 export const ROOM_CARD_BUTTON_HEIGHT_PX = 44;
@@ -126,7 +127,7 @@ export function RoomCard({ roomId, name, visible, anchor, viewport, onToggle, on
         flexDirection: 'column',
         gap: `${CARD_GAP_PX}px`,
         padding: `${CARD_PADDING_PX}px ${CARD_PADDING_PX}px ${CARD_PADDING_PX + CARD_BOTTOM_EXTRA_PX}px`,
-        ...chamferEdgeStyle('#4a6b6b', '#0f1515'),
+        background: '#0f1515',
         border: '1px solid #4a6b6b',
         clipPath: CHAMFER_CLIP_PATH,
         fontFamily: FLOATING_FONT_FAMILY,
@@ -135,6 +136,7 @@ export function RoomCard({ roomId, name, visible, anchor, viewport, onToggle, on
         zIndex: 100,
       }}
     >
+      <ChamferEdges color="#4a6b6b" />
       <div data-room-name style={NAME_STYLE}>
         {name.trim() === '' ? roomId : name}
       </div>

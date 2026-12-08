@@ -258,7 +258,7 @@ describe('room toggle tracer: select, then confirm', () => {
     expect(c.style.fontFamily).toContain('Cascadia Code');
     expect(c.style.clipPath).toContain('polygon');
     expect(toggleButton()!.style.minHeight).toBe('44px');
-    for (const el of [c, ...Array.from(c.querySelectorAll<HTMLElement>('*'))]) {
+    for (const el of [c, ...Array.from(c.querySelectorAll<HTMLElement>('*:not([data-chamfer-edge]):not([data-chamfer-edge] *)'))]) {
       expect(parseFloat(getComputedStyle(el).fontSize)).toBeGreaterThanOrEqual(12);
     }
     expect(c.textContent).toContain('<img src=x onerror=alert(1)>');
