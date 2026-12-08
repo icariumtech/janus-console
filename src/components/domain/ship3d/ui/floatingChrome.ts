@@ -16,6 +16,28 @@ export const CHAMFER_CLIP_PATH =
   'polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px)';
 
 /**
+ * Draws the two chamfer diagonals (top-left, bottom-right) that clip-path cuts out of the 1 px
+ * border. Spread into a card's style next to `background`/`clipPath`; `color` matches its border.
+ */
+export function chamferEdgeStyle(color: string, background: string): {
+  backgroundColor: string;
+  backgroundImage: string;
+  backgroundSize: string;
+  backgroundPosition: string;
+  backgroundRepeat: string;
+} {
+  const line = (angle: number) =>
+    `linear-gradient(${angle}deg, transparent 8.4px, ${color} 8.4px, ${color} 10px, transparent 10px)`;
+  return {
+    backgroundColor: background,
+    backgroundImage: `${line(135)}, ${line(315)}`,
+    backgroundSize: '12px 12px, 12px 12px',
+    backgroundPosition: 'top left, bottom right',
+    backgroundRepeat: 'no-repeat, no-repeat',
+  };
+}
+
+/**
  * Measured border-box size of the element behind `ref`, or `fallback` until the
  * first non-empty measure (and in environments with no layout).
  */

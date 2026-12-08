@@ -179,6 +179,6 @@ describe('PoiCard', () => {
     expect(card.style.clipPath).toContain('polygon');
     expect(card.style.borderWidth || card.style.border).toMatch(/1px/);
     expect(card.style.borderStyle).toBe('solid');
-    expect(card.style.background || card.style.backgroundColor).toBe(norm('rgba(10, 10, 10, 0.97)'));
+    expect(card.style.backgroundColor).toBe(norm('rgba(10, 10, 10, 0.97)'));
   });
 });

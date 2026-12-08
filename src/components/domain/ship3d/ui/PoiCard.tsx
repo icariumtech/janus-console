@@ -14,7 +14,7 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import type { PoiData } from '@/types/encounterMap';
 import { COLORS } from '@/components/domain/encounter/renderer/mapColors';
 import { anchorVisible, placeFloating, type Point, type Size } from '../camera/floatingPlacement';
-import { CHAMFER_CLIP_PATH, FLOATING_FONT_FAMILY, useMeasuredSize } from './floatingChrome';
+import { CHAMFER_CLIP_PATH, chamferEdgeStyle, FLOATING_FONT_FAMILY, useMeasuredSize } from './floatingChrome';
 
 /** Card width, inside the UI-SPEC 240 to 280 range. */
 export const POI_CARD_WIDTH_PX = 260;
@@ -117,7 +117,7 @@ export function PoiCard({ poi, anchor, viewport, onClose }: PoiCardProps) {
         flexDirection: 'column',
         gap: '4px',
         padding: '8px 16px',
-        background: 'rgba(10, 10, 10, 0.97)',
+        ...chamferEdgeStyle(borderColor, 'rgba(10, 10, 10, 0.97)'),
         border: `1px solid ${borderColor}`,
         clipPath: CHAMFER_CLIP_PATH,
         fontFamily: FLOATING_FONT_FAMILY,
