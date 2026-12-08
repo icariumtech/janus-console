@@ -201,7 +201,7 @@ Plans:
   3. Door status (LOCKED, DAMAGED, ...) is shown on every door, and the GM can change it from the 3D view with players seeing the change
   4. POIs show in revealed rooms and tapping one opens its popup; vents are a GM-toggled layer that players see only while the GM has revealed it
   5. On a phone or tablet the view pans and zooms by touch, labels are readable at phone size, and it stays smooth on a mid-range phone
-**Plans:** 16/17 plans executed
+**Plans:** 17/17 plans executed
 
 Plans:
 **Wave 1**
@@ -231,7 +231,7 @@ Plans:
 - [x] 39-13-PLAN.md — GM console wiring (door menu, VENTS, rotate, camera), GM tests, PARITY finalised, full suite and device checks
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 39-17-PLAN.md — GM selects a room in 3D and confirms reveal/hide in a card (gap closure, VIEW-03); PARITY row 32
+- [x] 39-17-PLAN.md — GM selects a room in 3D and confirms reveal/hide in a card (gap closure, VIEW-03); PARITY row 32
 
 **UI hint**: yes
 **Reuses**: The `ShipHologram`/`ShipHologramView` renderer and the `encounter_hologram` toggle become the flagged renderer switch (2D stays the default until Phase 47). `scheduleReveal.ts` for reveal timing, `doorVisibility.ts` and `roomGeometry.ts` for rules, the unchanged wire fields (`encounter_projection`, rotation, room visibility) and SSE channels, so an authored `default_view` keeps applying on location change.
@@ -356,7 +356,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 30. AI Map Editing MCP Tools | (ad-interim) | 3/3 | ✓ Complete | 2026-06-06 |
 | 37. Fixed-Position Doors | v4.0 | 14/14 | Complete    | 2026-12-02 |
 | 38. Scene Contract and 3D Generation | v4.0 | 16/16 | Complete    | 2026-12-06 |
-| 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 16/16 | In Progress | - |
+| 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 17/17 | In Progress | - |
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 0/TBD | Not started | - |
 | 41. Map Surfaces on 3D | v4.0 | 0/TBD | Not started | - |
 | 42. Editor Preview on 3D | v4.0 | 0/TBD | Not started | - |

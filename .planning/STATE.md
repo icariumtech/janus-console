@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: 3D Ships & Encounters
 current_phase: 39
-current_phase_name: 3D Encounter View (Camera, Fog, Doors, POIs)
-status: executing
-stopped_at: Completed 39-16-PLAN.md
-last_updated: "2026-12-08T16:41:01.373Z"
+current_phase_name: 3D encounter view camera fog doors pois
+status: verifying
+stopped_at: Completed 39-17-PLAN.md (human browser check on the Morrigan pending)
+last_updated: "2026-12-08T16:57:55.031Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 39 execution started
-state_head: 0c817bdd543ad6255c95db83d57a546a83ffbd63
+state_head: 7e60083487aeaf0e992f038d8a6221d7a7cb11b7
 progress:
   total_phases: 11
   completed_phases: 2
   total_plans: 47
-  completed_plans: 46
+  completed_plans: 47
   percent: 18
 ---
 
@@ -25,13 +25,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-02)
 
 **Core value:** Give the GM a single tool that enhances the tabletop experience with atmospheric digital interfaces without interrupting gameplay flow.
-**Current focus:** Phase 39 — 3D Encounter View (Camera, Fog, Doors, POIs)
+**Current focus:** Phase 39 — 3D encounter view camera fog doors pois
 
 ## Current Position
 
-Phase: 39 (3D Encounter View (Camera, Fog, Doors, POIs)) — READY TO EXECUTE
-Plan: 16 of 16
-Status: Ready to execute
+Phase: 39 (3D encounter view camera fog doors pois) — EXECUTING
+Plan: 17 of 17
+Status: Phase complete — ready for verification
 Last activity: 2026-12-08 — Phase 39 execution started
 
 Progress: [██░░░░░░░░] 18% (1/11 phases)
@@ -155,9 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-08T16:08:54.669Z
-Stopped at: Completed 39-16-PLAN.md
-Next step: re-run /gsd-verify-work 39 (gap G-1 closed by 39-16; PARITY rows 17-21 and browser/device human items still open)
+Last session: 2026-12-08T16:57:54.720Z
+Stopped at: Completed 39-17-PLAN.md (human browser check on the Morrigan pending)
+Next step: re-run /gsd-verify-work 39 (gap G-1 closed by 39-16; GM room select-then-confirm built by 39-17, its real-browser check on the Morrigan is open; PARITY rows 17-21 and browser/device human items still open)
 
 ## Performance Metrics
 
@@ -248,6 +248,7 @@ Next step: re-run /gsd-verify-work 39 (gap G-1 closed by 39-16; PARITY rows 17-2
 | Phase 38 P15 | 3 min | 3 tasks | 9 files |
 | Phase 38 P16 | 4 min | 2 tasks | 5 files |
 | Phase 39 P16 | 25 min | 3 tasks | 6 files |
+| Phase 39 P17 | 11min | 4 tasks | 18 files |
 
 ## Operator Next Steps
 
@@ -364,6 +365,7 @@ Next step: re-run /gsd-verify-work 39 (gap G-1 closed by 39-16; PARITY rows 17-2
 - [Phase 38]: [38-15] A non-finite deck rotation travels as the string NaN, Infinity or -Infinity (never null or 0), so every client still refuses the deckplan
 - [Phase 38]: 38-16: room accent joins the model key (nodeGeometryKeyPart); fault gate fails closed via failClosed, GM detail lines stay fail-soft
 - [Phase 39]: 39-16: ship-deck POIs follow the owner rule (withheld while the map belongs to the campaign ship or its owner is unknown; kept while it belongs to another location, accepted risk T-39-38); ship-deck vents follow encounter_vents_visible alone, like the active deck; AR-39-01, T-39-38, T-39-39 user-approved 2026-12-07
+- [Phase 39]: 39-17: room picking is analytic (camera ray to slab plane to grid, smallest overlapping floor area wins); the room write path is gated on roomsAllowed = isGM and a callback at five layers; no server or schema change
 
 ### Blockers
 
