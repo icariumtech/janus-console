@@ -13,6 +13,8 @@
  * - Rooms take part only when `allowRoomPick` is true and `roomPick` is supplied. A player surface gives
  *   neither, so a player display can never select a room (read-only players, T-39-41).
  * - A tap that lands on nothing reports null so an open card closes.
+ * - A press during which a second pointer went down (pinch, twist, two-finger pan) never resolves to a room;
+ *   door and POI picking and the null report are unchanged (U-03).
  * - The canvas has no browser menu: contextmenu is always default-prevented. It picks a door only when the
  *   right button barely moved since its pointer-down, so a right-drag pan on Windows (where contextmenu
  *   fires on release) does not open the door menu (Pitfall 18).
@@ -94,6 +96,9 @@ export function ScenePicker(props: ScenePickerProps) {
   useEffect(() => {
     const el = gl.domElement;
     const downByButton = new Map<number, PointerSample>();
+    // True once a second pointer went down during the tracked primary press: a pinch, twist or two-finger pan
+    // that must never resolve to a room (U-03). Cleared by the next primary pointer-down and by pointer-cancel.
+    let gesturePress = false;
 
     const sample = (e: MouseEvent): PointerSample => {
       const rect = el.getBoundingClientRect();
@@ -134,7 +139,11 @@ export function ScenePicker(props: ScenePickerProps) {
 
     const onDown = (e: Event) => {
       const pe = e as PointerEvent;
-      if (pe.isPrimary === false) return;
+      if (pe.isPrimary === false) {
+        if (downByButton.size > 0) gesturePress = true;
+        return;
+      }
+      gesturePress = false;
       downByButton.set(pe.button ?? 0, sample(pe));
     };
 
@@ -150,21 +159,26 @@ export function ScenePicker(props: ScenePickerProps) {
       if (!isTap(down, up)) return;
       const hit = pickNearest(targetsFor({ doors: true, pois: true }), up, PICK_RADIUS_PX);
       // Door and POI picks keep priority; a room is picked only when none is hit (U-03).
-      latest.current.onPick(hit ? toPick(hit) : roomAt(up));
+      latest.current.onPick(hit ? toPick(hit) : gesturePress ? null : roomAt(up));
     };
 
-    const onCancel = () => downByButton.clear();
+    const onCancel = () => {
+      downByButton.clear();
+      gesturePress = false;
+    };
 
     const onContextMenu = (e: Event) => {
       const me = e as MouseEvent;
       me.preventDefault();
-      if (!latest.current.allowDoorPick) return;
+      if (!latest.current.allowDoorPick && !latest.current.allowRoomPick) return;
       const here = sample(me);
       const down = downByButton.get(2) ?? downByButton.get(0);
       // Movement only: contextmenu fires on release on Windows, so elapsed time says nothing about a drag.
       if (down && !isTap(down, { ...here, t: down.t })) return;
       const hit = pickNearest(targetsFor({ doors: true, pois: false }), here, PICK_RADIUS_PX);
-      if (hit) latest.current.onPick(toPick(hit));
+      // A door near the pointer wins; otherwise a right-click selects the room under it (never during a gesture).
+      const pick = hit ? toPick(hit) : gesturePress ? null : roomAt(here);
+      if (pick) latest.current.onPick(pick);
     };
 
     el.addEventListener('pointerdown', onDown);
