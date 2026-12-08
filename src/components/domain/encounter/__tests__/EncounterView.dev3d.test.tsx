@@ -335,7 +335,7 @@ describe('player EncounterView 3D surface', () => {
       for (const isGM of [false, true]) {
         const found = surface(await mount({ dev3d: true, isGM }))[0];
         const keys = (found.getAttribute('data-encounter-keys') ?? '').split(',');
-        for (const name of ['onDoorStatusChange', 'onVentsToggle', 'onProjectionChange', 'onRotate']) {
+        for (const name of ['onDoorStatusChange', 'onVentsToggle', 'onProjectionChange', 'onRotate', 'onRoomToggle']) {
           expect(keys).not.toContain(name);
         }
       }
