@@ -390,6 +390,37 @@ describe('ScenePicker rooms: right-click (Test 11)', () => {
   });
 });
 
+describe('ScenePicker rooms: WR-01 tap point and WR-02 right-drag order', () => {
+  it('a room pick carries the tapped floor point in ship-root space', async () => {
+    const { picks } = await mountPicker({ allowDoorPick: true, allowRoomPick: true, roomPick: ROOMS, cameraDown: true });
+    const s = floorScreen(1, 1);
+    tap(s.x, s.y);
+    expect(picks[0]?.kind).toBe('room');
+    const [px, py, pz] = picks[0]!.point!;
+    expect(px).toBeCloseTo(1, 1);
+    expect(pz).toBeCloseTo(1, 1);
+    expect(py).toBeGreaterThan(ROOM_T);
+  });
+
+  it('a right-drag whose contextmenu fires after pointerup (Windows order) reports nothing', async () => {
+    const { picks } = await mountPicker({ allowDoorPick: true, allowRoomPick: true, roomPick: ROOMS, cameraDown: true });
+    const s = floorScreen(1, 1);
+    fire('pointerdown', { x: s.x + 40, y: s.y, t: 100, button: 2 });
+    fire('pointerup', { x: s.x, y: s.y, t: 900, button: 2 });
+    fire('contextmenu', { x: s.x, y: s.y, t: 905, button: 2 });
+    expect(picks).toHaveLength(0);
+  });
+
+  it('a right-click whose contextmenu fires after pointerup still picks the room', async () => {
+    const { picks } = await mountPicker({ allowDoorPick: true, allowRoomPick: true, roomPick: ROOMS, cameraDown: true });
+    const s = floorScreen(1, 1);
+    fire('pointerdown', { x: s.x, y: s.y, t: 100, button: 2 });
+    fire('pointerup', { x: s.x, y: s.y, t: 120, button: 2 });
+    fire('contextmenu', { x: s.x, y: s.y, t: 125, button: 2 });
+    expect(picks[0]?.kind).toBe('room');
+  });
+});
+
 describe('ScenePicker rooms: orbit (Test 12)', () => {
   it('a tap on the pixel of a room projected centre reports that room under a perspective camera', async () => {
     const { picks } = await mountPicker({

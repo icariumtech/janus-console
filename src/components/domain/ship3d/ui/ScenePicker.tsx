@@ -39,6 +39,8 @@ export interface ScenePick {
   id: string;
   /** Projected anchor in CSS px relative to the canvas element. */
   screen: { x: number; y: number };
+  /** Room only: the tapped floor point in ship-root space, where the room card anchors. */
+  point?: [number, number, number];
 }
 
 export interface ScenePickerProps {
@@ -56,6 +58,9 @@ export interface ScenePickerProps {
 
 /** A point further outside the clip volume than this (20 percent) is treated as not on screen. */
 const CLIP_MARGIN = 1.2;
+
+/** Lift above the room slab so the card anchor never sits inside the floor. */
+const ROOM_CARD_LIFT = 0.02;
 
 const scratch = new THREE.Vector3();
 
@@ -134,7 +139,14 @@ export function ScenePicker(props: ScenePickerProps) {
       if (!ground) return null;
       // The inverse of gridToWorld: grid x = world X + cx, grid y = world Z + cy.
       const id = roomAtGrid(roomPick.rooms, ground.x + roomPick.centre.cx, ground.z + roomPick.centre.cy);
-      return id === null ? null : { kind: 'room', id, screen: { x: point.x, y: point.y } };
+      return id === null
+        ? null
+        : {
+            kind: 'room',
+            id,
+            screen: { x: point.x, y: point.y },
+            point: [ground.x, roomPick.groundY + ROOM_CARD_LIFT, ground.z],
+          };
     };
 
     const onDown = (e: Event) => {
@@ -152,9 +164,11 @@ export function ScenePicker(props: ScenePickerProps) {
       if (pe.isPrimary === false) return;
       const button = pe.button ?? 0;
       const down = downByButton.get(button);
+      // A right-button release is handled by contextmenu, never as a primary pick. Its down sample stays
+      // until contextmenu has read it: on Windows contextmenu fires after pointerup (WR-02).
+      if (button !== 0) return;
       downByButton.delete(button);
-      // A right-button release is handled by contextmenu, never as a primary pick.
-      if (button !== 0 || !down) return;
+      if (!down) return;
       const up = sample(pe);
       if (!isTap(down, up)) return;
       const hit = pickNearest(targetsFor({ doors: true, pois: true }), up, PICK_RADIUS_PX);
@@ -173,6 +187,7 @@ export function ScenePicker(props: ScenePickerProps) {
       if (!latest.current.allowDoorPick && !latest.current.allowRoomPick) return;
       const here = sample(me);
       const down = downByButton.get(2) ?? downByButton.get(0);
+      downByButton.delete(2);
       // Movement only: contextmenu fires on release on Windows, so elapsed time says nothing about a drag.
       if (down && !isTap(down, { ...here, t: down.t })) return;
       const hit = pickNearest(targetsFor({ doors: true, pois: false }), here, PICK_RADIUS_PX);

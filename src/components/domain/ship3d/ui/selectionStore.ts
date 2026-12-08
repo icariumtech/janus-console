@@ -9,7 +9,15 @@
  * object replaced only on a real change.
  */
 
-export type Selection = { kind: 'poi' | 'door' | 'room'; id: string } | null;
+export type Selection = {
+  kind: 'poi' | 'door' | 'room';
+  id: string;
+  /**
+   * Room only: the tapped point on the room floor in ship-root space. The card anchors here, not at the room's
+   * label point, which can be far from the tap (and off screen) on a large room.
+   */
+  point?: [number, number, number];
+} | null;
 
 export interface AnchorScreen {
   x: number;
@@ -47,6 +55,13 @@ export interface SelectionStoreOptions {
   roomsAllowed?: boolean;
 }
 
+type Point3 = [number, number, number];
+
+function samePoint(a: Point3 | undefined, b: Point3 | undefined): boolean {
+  if (a === b) return true;
+  return !!a && !!b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+}
+
 export function createSelectionStore({ doorsAllowed, roomsAllowed = false }: SelectionStoreOptions): SelectionStore {
   let snapshot: StoreSnapshot = { selection: null, anchor: null, diverged: false };
   const listeners = new Set<() => void>();
@@ -76,7 +91,15 @@ export function createSelectionStore({ doorsAllowed, roomsAllowed = false }: Sel
       if (selection?.kind === 'room' && !roomsAllowed) return;
       const current = snapshot.selection;
       if (current === selection) return;
-      if (current && selection && current.kind === selection.kind && current.id === selection.id) return;
+      if (
+        current &&
+        selection &&
+        current.kind === selection.kind &&
+        current.id === selection.id &&
+        samePoint(current.point, selection.point)
+      ) {
+        return;
+      }
       // A new selection starts without an anchor: the old one belongs to the previous target.
       commit({ ...snapshot, selection, anchor: null });
     },

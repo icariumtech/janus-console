@@ -129,4 +129,16 @@ describe('createSelectionStore rooms (plan 17, T-39-41)', () => {
       expect(store.getSnapshot().selection).toEqual({ kind: 'poi', id: 'p1' });
     }
   });
+
+  it('a room selected again at a different tap point replaces the selection; the same point does not notify', () => {
+    const store = createSelectionStore({ doorsAllowed: false, roomsAllowed: true });
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.select({ kind: 'room', id: 'r1', point: [1, 0, 1] });
+    store.select({ kind: 'room', id: 'r1', point: [1, 0, 1] });
+    expect(listener).toHaveBeenCalledTimes(1);
+    store.select({ kind: 'room', id: 'r1', point: [2, 0, 3] });
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(store.getSnapshot().selection?.point).toEqual([2, 0, 3]);
+  });
 });

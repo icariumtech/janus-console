@@ -169,9 +169,12 @@ function TrackedSelection({ root, doors, rooms, store, lookups }: TrackedSelecti
     if (!selection) return null;
     const list: readonly PickableAnchor[] = selection.kind === 'poi' ? pois : selection.kind === 'door' ? doors : rooms;
     const found = list.find((anchor) => anchor.id === selection.id);
-    return found ? { id: found.id, position: found.position } : null;
+    if (!found) return null;
+    // A room card anchors at the tapped point when there is one, else at the room's label point.
+    return { id: found.id, position: selection.kind === 'room' && selection.point ? selection.point : found.position };
   }, [selection, pois, doors, rooms]);
-  return <AnchorTracker root={root} selected={selected} store={store} />;
+  // A room card is dismissed when the view turns (ship rotation or camera orbit), not followed.
+  return <AnchorTracker root={root} selected={selected} store={store} dismissOnViewChange={selection?.kind === 'room'} />;
 }
 
 interface SceneLayersProps {
@@ -217,7 +220,8 @@ function SceneLayers({
 
   const onPoiAnchors = useCallback((anchors: PoiAnchor[]) => lookups.setPois(anchors), [lookups]);
   const onPick = useCallback(
-    (pick: ScenePick | null) => store.select(pick ? { kind: pick.kind, id: pick.id } : null),
+    (pick: ScenePick | null) =>
+      store.select(pick ? { kind: pick.kind, id: pick.id, ...(pick.point ? { point: pick.point } : {}) } : null),
     [store],
   );
 
@@ -472,6 +476,11 @@ export const EncounterHologram = memo(function EncounterHologram({
   useEffect(() => {
     store.select(null);
   }, [deckId, store]);
+
+  // The room card does not survive a projection change or a ship rotation.
+  useEffect(() => {
+    if (store.getSnapshot().selection?.kind === 'room') store.select(null);
+  }, [mode, yawDeg, store]);
 
   const onPoseDiverged = useCallback((diverged: boolean) => store.setDiverged(diverged), [store]);
 
