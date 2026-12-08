@@ -539,6 +539,8 @@ export function EncounterView({
               // Withheld by the mutation gate until the shown bundle is the active location (T-34-28).
               onDoorStatusChange: mapMutationProps.onDoorStatusChange,
               onVentsToggle: mapMutationProps.onVentsToggle,
+              // The existing handleRoomToggle, withheld by the same gate: a toggle can never target a stale map.
+              onRoomToggle: mapMutationProps.onRoomToggle,
               onProjectionChange: viewControl.onProjectionChange,
               onRotate: viewControl.onRotate,
             }}
