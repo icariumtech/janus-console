@@ -53,6 +53,8 @@ export interface EncounterSurface {
   onVentsToggle?: (next: boolean) => void;
   onProjectionChange?: (projection: ViewProjection) => void;
   onRotate?: (delta: RotateDelta) => void;
+  /** GM-only: reveal or hide a room. The room pick and its card exist only for the callback supplied (U-02). */
+  onRoomToggle?: (roomId: string, visible: boolean) => void;
 }
 
 export interface Ship3DViewProps {
@@ -185,6 +187,7 @@ export function Ship3DView({ input, modelUrl, roomVisibility, doorStatus, curren
         onVentsToggle={encounter.onVentsToggle}
         onProjectionChange={encounter.onProjectionChange}
         onRotate={encounter.onRotate}
+        onRoomToggle={encounter.onRoomToggle}
       />
     );
   }

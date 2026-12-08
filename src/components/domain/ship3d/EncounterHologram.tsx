@@ -19,6 +19,11 @@
  * anchors and `allowDoorPick` false, and the overlay UI mounts a control only for a callback it is given, so with
  * none of the GM callbacks there is no door menu, VENTS, rotate or camera button (D-02, D-14, T-39-26). The GM
  * console (plan 13) passes the callbacks.
+ *
+ * The room pick (plan 17, T-39-41) has five lines of defence, all keyed on `roomsAllowed` (isGM and an
+ * onRoomToggle callback): the picker gets `allowRoomPick` and its room data only then, the store accepts a room
+ * selection only then, the card anchors are built only then, and the overlay gets the room list, the live
+ * visibility and the callback only then. A stray callback on an isGM false surface is never honoured.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
@@ -36,16 +41,18 @@ import { EncounterScene, type SceneContext } from './EncounterScene';
 import { CameraRig, type CameraRigHandle } from './camera/CameraRig';
 import { cameraModeFor, rotatedExtent } from './camera/cameraModes';
 import { sceneExtent, sceneFloorY } from './scene/activeDeck';
+import { ROOM_T } from './scene/contract';
 import type { DoorAnchor } from './scene/buildEncounterContent';
 import type { SceneModel } from './scene/buildSceneModel';
 import type { DoorStatus } from './scene/contract';
 import type { PoiAnchor } from './scene/overlayContent';
 import { overlayContentKey, type EncounterOverlayInput } from './scene/overlayInput';
 import { AnchorTracker } from './ui/AnchorTracker';
-import { EncounterOverlayUi } from './ui/EncounterOverlayUi';
+import { EncounterOverlayUi, type RoomLookup } from './ui/EncounterOverlayUi';
 import { RoomLabelLayer } from './ui/RoomLabelLayer';
-import { ScenePicker, type ScenePick } from './ui/ScenePicker';
+import { ScenePicker, type PickableAnchor, type ScenePick } from './ui/ScenePicker';
 import { roomLabelAnchors } from './ui/labelAnchors';
+import { roomAnchors, type RoomPickInput } from './ui/roomPick';
 import { createSelectionStore, type SelectionStore } from './ui/selectionStore';
 
 export interface EncounterHologramProps {
@@ -70,11 +77,18 @@ export interface EncounterHologramProps {
   onVentsToggle?: (next: boolean) => void;
   onProjectionChange?: (projection: ViewProjection) => void;
   onRotate?: (delta: RotateDelta) => void;
+  /**
+   * GM-only: reveal or hide a room. The room pick and its card exist only with this callback on an isGM
+   * surface; a player passes none (U-02, T-39-41).
+   */
+  onRoomToggle?: (roomId: string, visible: boolean) => void;
 }
 
 const NO_VISIBILITY: RoomVisibilityState = {};
 const NO_DOOR_STATUS: DoorStatusState = {};
 const NO_DOORS: readonly DoorAnchor[] = [];
+const NO_ROOM_ANCHORS: readonly PickableAnchor[] = [];
+const NO_ROOM_LOOKUPS: readonly RoomLookup[] = [];
 
 function sameRecord(a?: Record<string, unknown>, b?: Record<string, unknown>): boolean {
   if (a === b) return true;
@@ -138,6 +152,8 @@ function createAnchorLookups(): AnchorLookups {
 interface TrackedSelectionProps {
   root: RefObject<THREE.Object3D | null>;
   doors: readonly DoorAnchor[];
+  /** Card anchors of the selectable rooms; empty on a player surface. */
+  rooms: readonly PickableAnchor[];
   store: SelectionStore;
   lookups: AnchorLookups;
 }
@@ -146,14 +162,15 @@ interface TrackedSelectionProps {
  * The only canvas leaf that follows the selection: it re-renders on a selection change (never on an anchor move,
  * the store keeps the selection reference) and hands the selected anchor to the tracker.
  */
-function TrackedSelection({ root, doors, store, lookups }: TrackedSelectionProps) {
+function TrackedSelection({ root, doors, rooms, store, lookups }: TrackedSelectionProps) {
   const selection = useSyncExternalStore(store.subscribe, () => store.getSnapshot().selection);
   const pois = useSyncExternalStore(lookups.subscribe, lookups.getPois);
   const selected = useMemo(() => {
     if (!selection) return null;
-    const found = (selection.kind === 'poi' ? pois : doors).find((anchor) => anchor.id === selection.id);
+    const list: readonly PickableAnchor[] = selection.kind === 'poi' ? pois : selection.kind === 'door' ? doors : rooms;
+    const found = list.find((anchor) => anchor.id === selection.id);
     return found ? { id: found.id, position: found.position } : null;
-  }, [selection, pois, doors]);
+  }, [selection, pois, doors, rooms]);
   return <AnchorTracker root={root} selected={selected} store={store} />;
 }
 
@@ -170,6 +187,7 @@ interface SceneLayersProps {
   store: SelectionStore;
   lookups: AnchorLookups;
   allowDoorPick: boolean;
+  allowRoomPick: boolean;
 }
 
 /** Everything drawn inside the yaw group beside the scene content: overlays, picker, labels and the tracker. */
@@ -186,6 +204,7 @@ function SceneLayers({
   store,
   lookups,
   allowDoorPick,
+  allowRoomPick,
 }: SceneLayersProps) {
   const { drawnRoomIds, doors, root } = ctx;
   const centre = model.centre;
@@ -202,16 +221,31 @@ function SceneLayers({
     [store],
   );
 
+  // One per-room floor map for the labels and the room card anchors.
+  const floorOf = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const node of model.nodes) if (node.kind === 'room') map.set(node.id, node.floorY);
+    return map;
+  }, [model]);
+
   const labels = useMemo(() => {
     if (!centre) return [];
-    const floorOf = new Map<string, number>();
-    for (const node of model.nodes) if (node.kind === 'room') floorOf.set(node.id, node.floorY);
     return roomLabelAnchors(rooms, centre, (roomId) => floorOf.get(roomId) ?? floorY, {
       // A player labels only the rooms that are drawn; the GM labels every room, hidden ones as ghosts.
       presentRoomIds: viewer === 'player' ? drawnRoomIds : null,
       roomVisibility,
     });
-  }, [centre, model, rooms, floorY, viewer, drawnRoomIds, roomVisibility]);
+  }, [centre, floorOf, rooms, floorY, viewer, drawnRoomIds, roomVisibility]);
+
+  // A player surface gets no room data at all: a room tap cannot even be a candidate (T-39-41, T-39-45).
+  const roomPick = useMemo<RoomPickInput | null>(
+    () => (allowRoomPick && centre ? { rooms, centre, groundY: floorY + ROOM_T } : null),
+    [allowRoomPick, centre, rooms, floorY],
+  );
+  const roomCardAnchors = useMemo(
+    () => (allowRoomPick && centre ? roomAnchors(rooms, centre, (roomId) => floorOf.get(roomId) ?? floorY) : NO_ROOM_ANCHORS),
+    [allowRoomPick, centre, rooms, floorOf, floorY],
+  );
 
   if (!centre) return null;
   return (
@@ -229,9 +263,17 @@ function SceneLayers({
         onPoiAnchors={onPoiAnchors}
       />
       {/* A player surface gets no door anchors at all: a door tap cannot even be a candidate (T-39-26). */}
-      <ScenePicker root={root} doors={allowDoorPick ? doors : NO_DOORS} pois={pois} allowDoorPick={allowDoorPick} onPick={onPick} />
+      <ScenePicker
+        root={root}
+        doors={allowDoorPick ? doors : NO_DOORS}
+        pois={pois}
+        allowDoorPick={allowDoorPick}
+        allowRoomPick={allowRoomPick}
+        roomPick={roomPick}
+        onPick={onPick}
+      />
       <RoomLabelLayer root={root} labels={labels} />
-      <TrackedSelection root={root} doors={doors} store={store} lookups={lookups} />
+      <TrackedSelection root={root} doors={doors} rooms={roomCardAnchors} store={store} lookups={lookups} />
     </>
   );
 }
@@ -251,6 +293,7 @@ interface EncounterCanvasContentProps {
   store: SelectionStore;
   lookups: AnchorLookups;
   allowDoorPick: boolean;
+  allowRoomPick: boolean;
 }
 
 function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCanvasContentProps): boolean {
@@ -267,6 +310,7 @@ function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCan
     prev.store === next.store &&
     prev.lookups === next.lookups &&
     prev.allowDoorPick === next.allowDoorPick &&
+    prev.allowRoomPick === next.allowRoomPick &&
     overlayContentKey(prev.overlay) === overlayContentKey(next.overlay) &&
     sameRecord(prev.roomVisibility, next.roomVisibility) &&
     sameRecord(prev.doorStatus, next.doorStatus)
@@ -292,6 +336,7 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
   store,
   lookups,
   allowDoorPick,
+  allowRoomPick,
 }: EncounterCanvasContentProps) {
   return (
     <EncounterScene
@@ -318,6 +363,7 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
           store={store}
           lookups={lookups}
           allowDoorPick={allowDoorPick}
+          allowRoomPick={allowRoomPick}
         />
       )}
     </EncounterScene>
@@ -340,6 +386,10 @@ interface OverlayHostProps {
   onVentsToggle?: (next: boolean) => void;
   onProjectionChange?: (projection: ViewProjection) => void;
   onRotate?: (delta: RotateDelta) => void;
+  /** GM only: present only on a roomsAllowed surface, together with the room list and the live visibility. */
+  onRoomToggle?: (roomId: string, visible: boolean) => void;
+  rooms: readonly RoomLookup[];
+  roomVisibility?: RoomVisibilityState;
 }
 
 /** Reads the lookups from their store, so a POI rebuild re-renders this DOM and never the canvas children. */
@@ -376,6 +426,7 @@ function sameHologram(prev: EncounterHologramProps, next: EncounterHologramProps
     prev.onVentsToggle === next.onVentsToggle &&
     prev.onProjectionChange === next.onProjectionChange &&
     prev.onRotate === next.onRotate &&
+    prev.onRoomToggle === next.onRoomToggle &&
     overlayContentKey(prev.overlay) === overlayContentKey(next.overlay) &&
     roomsKeyOf(prev.rooms) === roomsKeyOf(next.rooms) &&
     sameRecord(prev.roomVisibility, next.roomVisibility) &&
@@ -401,6 +452,7 @@ export const EncounterHologram = memo(function EncounterHologram({
   onVentsToggle,
   onProjectionChange,
   onRotate,
+  onRoomToggle,
 }: EncounterHologramProps) {
   const mode = cameraModeFor(orientation.projection);
   const yawDeg = orientation.rotationOffset;
@@ -408,7 +460,11 @@ export const EncounterHologram = memo(function EncounterHologram({
   // Doors can be selected (and the door menu mounted) only when the surface can change their status.
   const doorsAllowed = onDoorStatusChange !== undefined;
 
-  const store = useMemo(() => createSelectionStore({ doorsAllowed }), [doorsAllowed]);
+  // Rooms can be selected (and the room card mounted) only on a GM surface that can change their visibility. The
+  // isGM term is a second line of defence: a stray callback on a player surface is never honoured (T-39-41).
+  const roomsAllowed = isGM && onRoomToggle !== undefined;
+
+  const store = useMemo(() => createSelectionStore({ doorsAllowed, roomsAllowed }), [doorsAllowed, roomsAllowed]);
   const lookups = useMemo(createAnchorLookups, []);
   const rigRef = useRef<CameraRigHandle | null>(null);
 
@@ -437,6 +493,12 @@ export const EncounterHologram = memo(function EncounterHologram({
     () => rooms,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [roomsKey],
+  );
+
+  // What the room card can name: ids and names only, and nothing at all unless rooms are allowed (T-39-45).
+  const overlayRooms = useMemo<readonly RoomLookup[]>(
+    () => (roomsAllowed ? stableRooms.map((room) => ({ id: room.id, name: room.name })) : NO_ROOM_LOOKUPS),
+    [roomsAllowed, stableRooms],
   );
 
   // Zero revealed rooms for a player: the empty canvas plus the empty state (UI-SPEC).
@@ -472,6 +534,9 @@ export const EncounterHologram = memo(function EncounterHologram({
           onVentsToggle={onVentsToggle}
           onProjectionChange={onProjectionChange}
           onRotate={onRotate}
+          onRoomToggle={roomsAllowed ? onRoomToggle : undefined}
+          rooms={overlayRooms}
+          roomVisibility={roomsAllowed ? (roomVisibility ?? NO_VISIBILITY) : undefined}
         />
       }
     >
@@ -490,6 +555,7 @@ export const EncounterHologram = memo(function EncounterHologram({
         store={store}
         lookups={lookups}
         allowDoorPick={doorsAllowed}
+        allowRoomPick={roomsAllowed}
       />
     </HologramCanvas>
   );
