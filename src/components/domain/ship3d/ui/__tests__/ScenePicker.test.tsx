@@ -18,7 +18,7 @@ vi.mock('@react-three/fiber', () => ({
   useThree: (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state),
 }));
 
-import { ScenePicker, projectToScreen, type PickableAnchor } from '../ScenePicker';
+import { ScenePicker, projectToScreen, type PickableAnchor, type ScenePick } from '../ScenePicker';
 
 let mounted: { root: Root }[] = [];
 
@@ -59,7 +59,7 @@ function fire(type: string, init: { x: number; y: number; t: number; button?: nu
   return ev;
 }
 
-type Pick = { kind: 'door' | 'poi'; id: string; screen: { x: number; y: number } } | null;
+type Pick = ScenePick | null;
 
 async function mountPicker(opts: { doors?: PickableAnchor[]; pois?: PickableAnchor[]; allowDoorPick: boolean }) {
   pointCamera();
