@@ -14,13 +14,12 @@ from typing import Any
 from django.conf import settings
 from core.encounter_utils import (
     build_adjacent_decks, build_deck_hulls, normalize_deck_poi, wire_colliding_room_ids,
-    withhold_hidden_room_pois, withhold_hidden_vents,
 )
 from core import encounter_state
 from core.wire_json import wire_non_finite
 from core.encounter_shafts import (
     attach_ghost_shaft_pois, hidden_active_shaft_stops, player_shaft_sizes, shaft_continuations,
-    ship_deck_visibility, withhold_hidden_shaft_pois, withhold_ship_deck_fog,
+    ship_deck_visibility, withhold_player_deck_fog, withhold_ship_deck_fog,
 )
 from core.ship_scene import grid_center_for, model_settings_for_player
 
@@ -159,13 +158,16 @@ class PayloadBuilder:
             # Phase 36 D-13, T-36-20: the ship-deck fields ride in every payload, so a shaft stop in
             # a hidden room is withheld here too, per request (the cache keeps the unfiltered deck).
             # Phase 39 G-1, D-R4, T-39-34: every other POI of a hidden room is withheld the same way.
+            # Phase 39 D-R1, D-10, T-39-35: vents ride only while `encounter_vents_visible` is true, the
+            # same single flag as the active deck (no owner dependency), so both paths agree.
             # The flat visibility map applies only when it belongs to the ship or its owner is
             # unknown (owner rule, user-approved amendment under D-13): shared room ids such as
             # `bridge` must not hide the ship's own stops during an encounter elsewhere.
             visibility = state.get('encounter_room_visibility') or {}
             ship_slug = self._get_ship_slug() if visibility else ''
             response.update(
-                withhold_ship_deck_fog(ship_deck, ship_deck_visibility(state, ship_slug, visibility))
+                withhold_ship_deck_fog(
+                    ship_deck, ship_deck_visibility(state, ship_slug, visibility), state.get('encounter_vents_visible'))
             )
 
         return response
@@ -233,13 +235,8 @@ class PayloadBuilder:
                 # Phase 39 D-R1, D-R4, T-39-03, T-39-04: every POI of a hidden room is withheld too, and
                 # `vents` ride only while the GM has revealed them (`encounter_vents_visible`).
                 'current_deck': wire_non_finite(
-                    withhold_hidden_vents(
-                        withhold_hidden_room_pois(
-                            withhold_hidden_shaft_pois(normalize_deck_poi(current_deck), visibility),
-                            visibility,
-                        ),
-                        state.get('encounter_vents_visible'),
-                    )
+                    withhold_player_deck_fog(
+                        normalize_deck_poi(current_deck), visibility, state.get('encounter_vents_visible'))
                 ),
                 'current_deck_id': current_deck_id,
             }
