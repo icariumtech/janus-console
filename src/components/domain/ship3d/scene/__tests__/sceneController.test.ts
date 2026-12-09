@@ -421,4 +421,178 @@ describe('sceneController', () => {
     for (const part of content.plateParts) expect(reachable.has(part.mesh)).toBe(true);
     controller.dispose();
   });
+
+  describe('retained doors (plan 39-18, G-39-6, T-39-48)', () => {
+    const withDoor = () => modelOf([room('a', 0), room('vault', 20), door('dv', 21, 'CLOSED', 'vault')], 'with');
+    const without = () => modelOf([room('a', 0)], 'without');
+    const doorBuckets = (controller: SceneController) => {
+      let count = 0;
+      controller.content()?.root.traverse((o) => {
+        if (o.userData?.janus_bucket === 'door') count += 1;
+      });
+      return count;
+    };
+
+    it('Test G: the door of a hiding room stays through the pending delay and the fall and goes with the floor', () => {
+      const controller = createSceneController();
+      const listener = vi.fn();
+      controller.subscribe(listener);
+      controller.setInputs(inputs(withDoor()));
+      controller.tick(0);
+      expect(controller.doors().map((d) => d.id)).toEqual(['dv']);
+      const heard = listener.mock.calls.length;
+
+      let rebuilds = 0;
+      const tick = (ms: number) => {
+        const result = controller.tick(ms);
+        if (result.contentChanged) rebuilds += 1;
+        return result;
+      };
+      controller.setInputs(inputs(without(), { entries: new Map([['vault', entry('hiding', 0)]]) }));
+      tick(1000);
+      expect(controller.doors().map((d) => d.id)).toEqual(['dv']);
+      expect(doorBuckets(controller)).toBe(1);
+      tick(1100);
+      expect(controller.doors().map((d) => d.id)).toEqual(['dv']);
+      expect(doorBuckets(controller)).toBe(1);
+      rebuilds = 0;
+      tick(1300);
+      tick(1350);
+      expect(controller.doors().map((d) => d.id)).toEqual(['dv']);
+      expect(rebuilds).toBe(0);
+
+      tick(1450);
+      expect(rebuilds).toBe(1);
+      expect(controller.drawnRoomIds().has('vault')).toBe(false);
+      expect(controller.doors()).toEqual([]);
+      expect(doorBuckets(controller)).toBe(0);
+      // One notification for the end of the fall (drawn set and door anchors change together); the hide itself is silent.
+      expect(listener.mock.calls.length - heard).toBe(1);
+      controller.setInputs(inputs(without()));
+      tick(1600);
+      expect(controller.doors()).toEqual([]);
+      controller.dispose();
+    });
+
+    it('Test G: the GM and reduced motion drop the door at once', () => {
+      for (const over of [{ viewer: 'gm' as const }, { reducedMotion: true }]) {
+        const controller = createSceneController();
+        controller.setInputs(inputs(withDoor(), over));
+        controller.tick(0);
+        expect(controller.doors().map((d) => d.id)).toEqual(['dv']);
+        controller.setInputs(inputs(without(), { ...over, entries: new Map([['vault', entry('hiding', 0)]]) }));
+        controller.tick(1000);
+        expect(controller.doors()).toEqual([]);
+        expect(doorBuckets(controller)).toBe(0);
+        controller.dispose();
+      }
+    });
+
+    it('Test H: a door shared with a room that stays revealed remains in the model and is reported once', () => {
+      const controller = createSceneController();
+      const shared = door('dv', 21, 'CLOSED', 'a,vault');
+      controller.setInputs(inputs(modelOf([room('a', 0), room('vault', 20), shared], 'with')));
+      controller.tick(0);
+      // The player model keeps the door for the revealed room a (it lists only that room).
+      const stays = { ...shared, userData: { ...shared.userData, rooms: 'a' } };
+      controller.setInputs(inputs(modelOf([room('a', 0), stays], 'without'), { entries: new Map([['vault', entry('hiding', 0)]]) }));
+      controller.tick(1000);
+      controller.tick(1100);
+      expect(controller.doors().map((d) => d.id)).toEqual(['dv']);
+      expect(doorBuckets(controller)).toBe(1);
+      controller.tick(1450);
+      expect(controller.doors().map((d) => d.id)).toEqual(['dv']);
+      controller.dispose();
+    });
+
+    it('Test H: a door between two rooms hiding with different delays stays until the later fall is over', () => {
+      const controller = createSceneController();
+      const between = door('dv', 26, 'CLOSED', 'vault,lab');
+      controller.setInputs(inputs(modelOf([room('a', 0), room('vault', 20), room('lab', 30), between], 'with')));
+      controller.tick(0);
+      controller.setInputs(
+        inputs(modelOf([room('a', 0)], 'without'), {
+          entries: new Map([
+            ['vault', entry('hiding', 0)],
+            ['lab', entry('hiding', 125)],
+          ]),
+        }),
+      );
+      controller.tick(1000);
+      controller.tick(1100);
+      controller.tick(1450); // vault is over, lab (delay 125) is still falling
+      expect(controller.drawnRoomIds().has('vault')).toBe(false);
+      expect(controller.drawnRoomIds().has('lab')).toBe(true);
+      expect(controller.doors().map((d) => d.id)).toEqual(['dv']);
+      expect(doorBuckets(controller)).toBe(1);
+      controller.tick(1500);
+      expect(controller.doors().map((d) => d.id)).toEqual(['dv']);
+      controller.tick(1550);
+      expect(controller.drawnRoomIds().has('lab')).toBe(false);
+      expect(controller.doors()).toEqual([]);
+      expect(doorBuckets(controller)).toBe(0);
+      controller.dispose();
+    });
+
+    it('Test I: a door that was never drawn is never retained, and nothing of a retained door outlives the fall', () => {
+      const controller = createSceneController();
+      // The vault and its door were hidden before the first model: nothing to remember.
+      controller.setInputs(inputs(without(), { entries: new Map([['vault', entry('hiding', 0)]]) }));
+      controller.tick(1000);
+      controller.tick(1100);
+      expect(controller.doors()).toEqual([]);
+      expect(doorBuckets(controller)).toBe(0);
+      controller.dispose();
+
+      const second = createSceneController();
+      second.setInputs(inputs(withDoor()));
+      second.tick(0);
+      second.setInputs(inputs(without(), { entries: new Map([['vault', entry('hiding', 0)]]) }));
+      second.tick(1000);
+      second.tick(1100);
+      expect(verticesInBand(second, 20.5, 21.5)).toBeGreaterThan(0);
+      second.tick(1450);
+      expect(verticesInBand(second, ...VAULT_BAND)).toBe(0);
+      expect(second.doors()).toEqual([]);
+      second.dispose();
+    });
+
+    it('Test I: dispose with a retained door in the content releases every geometry and material once', () => {
+      const disposals = trackDisposals();
+      const controller = createSceneController();
+      controller.setInputs(inputs(withDoor()));
+      controller.tick(0);
+      controller.setInputs(inputs(without(), { entries: new Map([['vault', entry('hiding', 0)]]) }));
+      controller.tick(1000);
+      controller.tick(1100);
+      expect(controller.doors()).toHaveLength(1);
+      controller.dispose();
+      expect(disposals.geometries.size).toBeGreaterThan(0);
+      expect(Math.max(...disposals.geometries.values())).toBe(1);
+      expect(Math.max(...disposals.materials.values())).toBe(1);
+    });
+
+    it('Test I: only the doors of rooms that are retained now are offered (a door whose fall ended is not)', () => {
+      const cache = createNodeGeometryCache();
+      const prune = vi.spyOn(cache, 'prune');
+      const controller = createSceneController({ cache });
+      const d1 = door('d1', 21, 'CLOSED', 'v1');
+      const d2 = door('d2', 31, 'CLOSED', 'v2');
+      controller.setInputs(inputs(modelOf([room('a', 0), room('v1', 20), room('v2', 30), d1, d2], 'all')));
+      controller.tick(0);
+      controller.setInputs(inputs(modelOf([room('a', 0), room('v2', 30), d2], 'no-v1'), { entries: new Map([['v1', entry('hiding', 0)]]) }));
+      controller.tick(1000);
+      controller.tick(1450); // the v1 fall is over; d1 is still remembered (v1 is in the grace window)
+      expect(controller.doors().map((d) => d.id)).toEqual(['d2']);
+
+      controller.setInputs(inputs(modelOf([room('a', 0)], 'no-v2'), { entries: new Map([['v2', entry('hiding', 0)]]) }));
+      controller.tick(1500);
+      controller.tick(1600);
+      expect(controller.doors().map((d) => d.id)).toEqual(['d2']);
+      const live = prune.mock.calls[prune.mock.calls.length - 1][0];
+      expect(live.has(cache.keyOf(d2, CENTRE, WALL_HEIGHT))).toBe(true);
+      expect(live.has(cache.keyOf(d1, CENTRE, WALL_HEIGHT))).toBe(false);
+      controller.dispose();
+    });
+  });
 });

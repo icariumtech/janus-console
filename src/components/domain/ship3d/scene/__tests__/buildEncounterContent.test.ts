@@ -296,6 +296,76 @@ describe('door anchors (Test 7)', () => {
   });
 });
 
+describe('retainedDoors (Test F, plan 39-18, T-39-48, D-12)', () => {
+  const visible = [room('a', 0)];
+  const retainedVault = room('vault', 20);
+  const dv = door('dv', 21, 'CLOSED', 'vault');
+  const mid = new Map([['vault', hiding(0.5)]]);
+
+  it('draws one bar and one anchor with the live status while a retained room of the door is animating', () => {
+    const content = build(visible, {
+      retainedRooms: [retainedVault],
+      retainedDoors: [dv],
+      animating: mid,
+      doorStatus: { dv: 'LOCKED' },
+    });
+    expect(content.doors.map((d) => d.id)).toEqual(['dv']);
+    expect(content.doors[0].status).toBe('LOCKED');
+    expect(content.doors[0].roomIds).toEqual(['vault']);
+    expect(bucketsOf(content, 'door')).toHaveLength(1);
+    expect(content.stats.doors).toBe(1);
+  });
+
+  it('does not draw the door when the retained room has no animating entry or its progress is 0', () => {
+    const noEntry = build(visible, { retainedRooms: [retainedVault], retainedDoors: [dv] });
+    expect(noEntry.doors).toEqual([]);
+    expect(bucketsOf(noEntry, 'door')).toHaveLength(0);
+    const finished = build(visible, {
+      retainedRooms: [retainedVault],
+      retainedDoors: [dv],
+      animating: new Map([['vault', hiding(0)]]),
+    });
+    expect(finished.doors).toEqual([]);
+    expect(bucketsOf(finished, 'door')).toHaveLength(0);
+  });
+
+  it('does not draw the door when none of its rooms is a retained room', () => {
+    const content = build(visible, {
+      retainedRooms: [retainedVault],
+      retainedDoors: [door('dx', 4, 'CLOSED', 'a,other')],
+      animating: mid,
+    });
+    expect(content.doors).toEqual([]);
+    expect(bucketsOf(content, 'door')).toHaveLength(0);
+  });
+
+  it('does not draw the door twice when it is also a door node of the model', () => {
+    const content = build([...visible, door('dv', 21, 'CLOSED', 'vault,a')], {
+      retainedRooms: [retainedVault],
+      retainedDoors: [dv],
+      animating: mid,
+    });
+    expect(content.doors.map((d) => d.id)).toEqual(['dv']);
+    expect(content.stats.doors).toBe(1);
+  });
+
+  it('never draws a retained door for the GM', () => {
+    const content = build(visible, { viewer: 'gm', retainedRooms: [retainedVault], retainedDoors: [dv], animating: mid });
+    expect(content.doors).toEqual([]);
+    expect(bucketsOf(content, 'door')).toHaveLength(0);
+  });
+
+  it('adds no door bucket: the bar merges into the bucket the door style already had (no extra draw call)', () => {
+    const base = [...visible, door('d1', 4, 'CLOSED', 'a,b')];
+    const without = build(base, { retainedRooms: [retainedVault], animating: mid });
+    const withRetained = build(base, { retainedRooms: [retainedVault], retainedDoors: [dv], animating: mid });
+    expect(bucketsOf(without, 'door')).toHaveLength(1);
+    expect(bucketsOf(withRetained, 'door')).toHaveLength(bucketsOf(without, 'door').length);
+    expect(withRetained.doors.map((d) => d.id).sort()).toEqual(['d1', 'dv']);
+    expect(withRetained.root.children.length).toBe(without.root.children.length);
+  });
+});
+
 describe('plates and hull (Test 8)', () => {
   it('turns every deck plate and hull node into a generated part', () => {
     const content = build([room('a', 0), ...plateAndHull()]);

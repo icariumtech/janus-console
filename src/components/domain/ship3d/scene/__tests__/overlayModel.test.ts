@@ -5,7 +5,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DetailEntry, PoiData, VentPath } from '@/types/encounterMap';
 import type { EncounterOverlayInput } from '../overlayInput';
-import { buildOverlayModel, type OverlayModel, type OverlayState } from '../overlayModel';
+import {
+  buildOverlayModel,
+  createOverlayRetention,
+  drawnHiddenRoomIds,
+  type OverlayModel,
+  type OverlayState,
+} from '../overlayModel';
 
 const PLAYER = { kind: 'player' } as const;
 const GM = { kind: 'gm' } as const;
@@ -147,5 +153,151 @@ describe('purity', () => {
       expect(model.vents).toBeNull();
     }
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('retention of a hiding room (plan 39-18, G-39-6, T-39-47)', () => {
+  const BOTH = new Set(['bridge', 'vault']);
+  const BRIDGE_ONLY = new Set(['bridge']);
+  const SCOPE = { viewer: 'player' as const, deckId: 'main' };
+
+  /** The model of a player who sees both rooms. */
+  const before = () => buildOverlayModel(input(), PLAYER, { roomVisibility: {}, presentRoomIds: BOTH, ventsVisible: false });
+
+  /** The model right after the GM hid the vault: the server withheld its POI, the vault is still drawn. */
+  function after(opts: { keepLine?: boolean; drawn?: ReadonlySet<string>; ventsVisible?: boolean } = {}): OverlayModel {
+    const next = input();
+    next.poi = next.poi.filter((p) => p.room !== 'vault');
+    if (opts.keepLine === false) next.details = next.details.filter((d) => d.room !== 'vault');
+    return buildOverlayModel(next, PLAYER, {
+      roomVisibility: { vault: false },
+      presentRoomIds: opts.drawn ?? BOTH,
+      ventsVisible: opts.ventsVisible ?? false,
+    });
+  }
+
+  const hidden = { vault: false } as const;
+
+  it('drawnHiddenRoomIds lists only rooms that are drawn and explicitly hidden', () => {
+    expect([...drawnHiddenRoomIds(BOTH, { vault: false })]).toEqual(['vault']);
+    expect([...drawnHiddenRoomIds(BRIDGE_ONLY, { vault: false })]).toEqual([]);
+    expect([...drawnHiddenRoomIds(BOTH, {})]).toEqual([]);
+    expect([...drawnHiddenRoomIds(BOTH, { vault: true })]).toEqual([]);
+  });
+
+  it('Test A: a hiding room keeps its POI and its detail group, and a group already in the base is not doubled', () => {
+    const retention = createOverlayRetention();
+    retention.apply(before(), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: {} });
+
+    const withoutLine = retention.apply(after({ keepLine: false }), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: hidden });
+    expect(poiIds(withoutLine)).toBe('p-bridge,p-vault');
+    expect(groupKeys(withoutLine)).toBe('exterior:false,bridge:false,vault:false');
+    expect(groupEntryIds(withoutLine, 'vault')).toBe('in-vault');
+
+    const retention2 = createOverlayRetention();
+    retention2.apply(before(), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: {} });
+    const withLine = retention2.apply(after(), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: hidden });
+    expect(withLine.detailGroups.filter((g) => g.roomId === 'vault')).toHaveLength(1);
+    expect(poiIds(withLine)).toBe('p-bridge,p-vault');
+  });
+
+  it('Test B: the items drop in the apply call where the room leaves the drawn set and never come back', () => {
+    const retention = createOverlayRetention();
+    retention.apply(before(), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: {} });
+    retention.apply(after(), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: hidden });
+
+    const over = retention.apply(after({ drawn: BRIDGE_ONLY, keepLine: false }), {
+      ...SCOPE,
+      drawnRoomIds: BRIDGE_ONLY,
+      roomVisibility: hidden,
+    });
+    expect(poiIds(over)).toBe('p-bridge');
+    expect(groupKeys(over)).toBe('exterior:false,bridge:false');
+
+    // A later call that lists the room as drawn and hidden again has nothing to bring back.
+    const again = retention.apply(after({ keepLine: false }), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: hidden });
+    expect(poiIds(again)).toBe('p-bridge');
+    expect(groupKeys(again)).toBe('exterior:false,bridge:false');
+  });
+
+  it('Test C: a recompute during the same fall keeps the items, and a cascade drops each room at its own end', () => {
+    /** The base as the server and the controller make it: withheld vault POI, presence from the drawn set. */
+    const baseFor = (drawn: ReadonlySet<string>, visibility: Record<string, boolean>): OverlayModel => {
+      const next = input();
+      next.poi = next.poi.filter((p) => visibility[p.room as string] !== false);
+      return buildOverlayModel(next, PLAYER, { roomVisibility: visibility, presentRoomIds: drawn, ventsVisible: false });
+    };
+    const retention = createOverlayRetention();
+    retention.apply(before(), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: {} });
+
+    // Both rooms hide in a cascade. The vault is drawn through the whole window, the bridge ends first.
+    const both = { vault: false, bridge: false };
+    const first = retention.apply(baseFor(BOTH, both), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: both });
+    expect(poiIds(first)).toBe('p-bridge,p-vault');
+    const afterBridge = new Set(['vault']);
+    const second = retention.apply(baseFor(afterBridge, both), { ...SCOPE, drawnRoomIds: afterBridge, roomVisibility: both });
+    expect(poiIds(second)).toBe('p-vault');
+    // A plain recompute of the same fall keeps the vault item.
+    const third = retention.apply(baseFor(afterBridge, both), { ...SCOPE, drawnRoomIds: afterBridge, roomVisibility: both });
+    expect(poiIds(third)).toBe('p-vault');
+    const none = new Set<string>();
+    const done = retention.apply(baseFor(none, both), { ...SCOPE, drawnRoomIds: none, roomVisibility: both });
+    expect(poiIds(done)).toBe('');
+    expect(done.detailGroups.filter((g) => g.roomId !== null)).toEqual([]);
+  });
+
+  it('Test D: nothing is retained for a never-seen room, an undrawn room, the GM, another deck or after reset (T-39-47)', () => {
+    // Never in a previous model: hidden and drawn, but there is nothing to keep.
+    const fresh = createOverlayRetention();
+    expect(poiIds(fresh.apply(after(), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: hidden }))).toBe('p-bridge');
+
+    // Hidden but not in the drawn set (fall over, or reduced motion which never lists it).
+    const undrawn = createOverlayRetention();
+    undrawn.apply(before(), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: {} });
+    expect(poiIds(undrawn.apply(after({ drawn: BRIDGE_ONLY }), { ...SCOPE, drawnRoomIds: BRIDGE_ONLY, roomVisibility: hidden }))).toBe(
+      'p-bridge',
+    );
+
+    // GM: base back unchanged even with a non-empty hiding set.
+    const gm = createOverlayRetention();
+    const gmBase = buildOverlayModel(input(), GM, { roomVisibility: hidden, ventsVisible: false });
+    gm.apply(gmBase, { viewer: 'gm', deckId: 'main', drawnRoomIds: BOTH, roomVisibility: hidden });
+    expect(gm.apply(gmBase, { viewer: 'gm', deckId: 'main', drawnRoomIds: BOTH, roomVisibility: hidden })).toBe(gmBase);
+
+    // A different deck id retains nothing.
+    const deck = createOverlayRetention();
+    deck.apply(before(), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: {} });
+    expect(poiIds(deck.apply(after(), { ...SCOPE, deckId: 'other', drawnRoomIds: BOTH, roomVisibility: hidden }))).toBe('p-bridge');
+
+    // reset() retains nothing.
+    const reset = createOverlayRetention();
+    reset.apply(before(), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: {} });
+    reset.reset();
+    expect(poiIds(reset.apply(after(), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: hidden }))).toBe('p-bridge');
+  });
+
+  it('Test E: vents are the base vents in every case, nothing is mutated, and no hiding room returns the base itself', () => {
+    const retention = createOverlayRetention();
+    retention.apply(before(), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: {} });
+
+    for (const ventsVisible of [false, true]) {
+      const base = after({ ventsVisible });
+      const baseSnapshot = JSON.stringify(base);
+      const result = retention.apply(base, { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: hidden });
+      expect(result.vents).toBe(base.vents);
+      expect(result.vents === null).toBe(!ventsVisible);
+      expect(JSON.stringify(base)).toBe(baseSnapshot);
+      expect(result).not.toBe(base);
+    }
+
+    const prior = before();
+    const priorSnapshot = JSON.stringify(prior);
+    const r2 = createOverlayRetention();
+    expect(r2.apply(prior, { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: {} })).toBe(prior);
+    r2.apply(after(), { ...SCOPE, drawnRoomIds: BOTH, roomVisibility: hidden });
+    expect(JSON.stringify(prior)).toBe(priorSnapshot);
+
+    const settled = after({ drawn: BRIDGE_ONLY });
+    expect(r2.apply(settled, { ...SCOPE, drawnRoomIds: BRIDGE_ONLY, roomVisibility: hidden })).toBe(settled);
   });
 });
