@@ -58,7 +58,7 @@ blocked: 0
 - gap_id: G-39-6
   truth: "On hide, a room's doors, POIs, vents and detail lines stay visible until the wall/floor fall animation ends, then switch off (PARITY row 19)"
   status: resolved
-  resolved_by: 39-18-PLAN
+  resolved_by: 39-18-PLAN.md
   resolved_at: 2026-12-09
   reason: "User reported: when hiding the room I would like the POI and doors to hide after the wall animation is done, so when the floor disappears"
   severity: minor
@@ -80,7 +80,7 @@ blocked: 0
 - gap_id: G-39-7
   truth: "While a hiding room's overlays are retained, doors/POIs/detail lines stay aligned with the retained floor until the fall ends"
   status: resolved
-  resolved_by: 39-18-PLAN
+  resolved_by: 39-18-PLAN.md
   resolved_at: 2026-12-09
   reason: "User reported: map shifts when hiding the last room; POI icons shift below the floor (they still disappear with the floor correctly)"
   severity: major
