@@ -201,7 +201,7 @@ Plans:
   3. Door status (LOCKED, DAMAGED, ...) is shown on every door, and the GM can change it from the 3D view with players seeing the change
   4. POIs show in revealed rooms and tapping one opens its popup; vents are a GM-toggled layer that players see only while the GM has revealed it
   5. On a phone or tablet the view pans and zooms by touch, labels are readable at phone size, and it stays smooth on a mid-range phone
-**Plans:** 17/17 plans executed
+**Plans:** 17/18 plans executed
 
 Plans:
 **Wave 1**
@@ -232,6 +232,9 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [x] 39-17-PLAN.md — GM selects a room in 3D and confirms reveal/hide in a card (gap closure, VIEW-03); PARITY row 32
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 39-18-PLAN.md — A hiding room keeps its doors, POIs and detail lines until its fall ends (gap closure G-39-6, VIEW-03/04/05, DET-04); PARITY row 19
 
 **UI hint**: yes
 **Reuses**: The `ShipHologram`/`ShipHologramView` renderer and the `encounter_hologram` toggle become the flagged renderer switch (2D stays the default until Phase 47). `scheduleReveal.ts` for reveal timing, `doorVisibility.ts` and `roomGeometry.ts` for rules, the unchanged wire fields (`encounter_projection`, rotation, room visibility) and SSE channels, so an authored `default_view` keeps applying on location change.
