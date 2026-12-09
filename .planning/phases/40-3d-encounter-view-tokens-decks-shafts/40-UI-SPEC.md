@@ -1,7 +1,8 @@
 ---
 phase: "40"
 slug: "3d-encounter-view-tokens-decks-shafts"
-status: draft
+status: approved
+reviewed_at: 2026-12-09
 shadcn_initialized: false
 preset: none
 created: "2026-12-09"
@@ -106,7 +107,7 @@ Rules:
 | Dominant (60%) | `#000000` | 3D canvas background (Phase 38 `HologramCanvas`) |
 | Secondary (30%) | `#142020` fills, `#4a6b6b` structure lines | Deck floor and hull fills; room walls and outlines in teal; shaft column fill |
 | Accent (10%) | `#8b7355` and `#c9a050` | `#8b7355`: LOCKED door stroke and icon, objective POI border, player token disc. `#c9a050`: active state of the camera and rotate buttons |
-| Destructive | `#8b5555` (`COLORS.hazard`) | REMOVE TOKEN (confirm state only) and the target outline of an invalid drop. Hazard hue also for SEALED and DAMAGED doors (Phase 39) |
+| Destructive | `#8b5555` (`COLORS.hazard`) | REMOVE TOKEN row text on first tap, the CONFIRM REMOVE fill, and the target outline of an invalid drop. Hazard hue also for SEALED and DAMAGED doors (Phase 39) |
 
 **Accent reserved for** (amended list, Open Item 2):
 1. LOCKED door stroke and padlock icon (Phase 39).
