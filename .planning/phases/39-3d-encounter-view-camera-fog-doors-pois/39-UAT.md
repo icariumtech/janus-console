@@ -39,12 +39,16 @@ result: issue
 reported: "19: when hiding the room I would like the POIs and doors to hide after the wall animation is done, so when the floor disappears. 21: not sure what you mean ... player terminal no longer shows deck level in 2D or 3D, GM console deck dropdown is always visible, which is fine. Otherwise everything else passes (17, 18, 20 accepted)."
 severity: minor
 
+### 7. Run the 39-18 browser check on the Morrigan (hide retention)
+expected: Build, hard refresh (Ctrl+Shift+R), dev 3D on, /terminal/ beside the GM console. Hide a room with a door and a POI; hide two neighbouring rooms in a cascade including the door between them; hide a room whose door joins a room that stays revealed; repeat with reduced motion; toggle VENTS. Doors, POIs and detail lines leave in the same frame as the floor; a shared door leaves with the later room; vents never flicker and follow the VENTS toggle only (confirm the W-5 narrowing: vents are not room-gated). A blink at the very start of a hide is the known row 3 lag; report it.
+result: [pending]
+
 ## Summary
 
-total: 6
+total: 7
 passed: 5
 issues: 1
-pending: 0
+pending: 1
 skipped: 0
 blocked: 0
 
