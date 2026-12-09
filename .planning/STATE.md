@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: 3D Ships & Encounters
-current_phase: 39
-current_phase_name: 3D encounter view camera fog doors pois
-status: verifying
-stopped_at: Completed 39-17-PLAN.md (human browser check on the Morrigan pending)
-last_updated: "2026-12-08T16:57:55.031Z"
-last_activity: 2026-12-08
-last_activity_desc: Phase 39 execution started
-state_head: 7e60083487aeaf0e992f038d8a6221d7a7cb11b7
+current_phase: 40
+current_phase_name: 3D Encounter View (Tokens, Decks, Shafts)
+status: planning
+stopped_at: Phase 39 complete, ready to plan Phase 40
+last_updated: "2026-12-09T22:39:35.135Z"
+last_activity: 2026-12-09
+last_activity_desc: Phase 39 complete, transitioned to Phase 40
+state_head: 2927962e757189c39376538b902be71b346dce8a
 progress:
   total_phases: 11
-  completed_phases: 2
-  total_plans: 47
-  completed_plans: 47
-  percent: 18
+  completed_phases: 3
+  total_plans: 48
+  completed_plans: 48
+  percent: 27
 ---
 
 # Project State
@@ -29,12 +29,12 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 
 ## Current Position
 
-Phase: 39 (3D encounter view camera fog doors pois) — EXECUTING
-Plan: 17 of 17
-Status: Phase complete — ready for verification
-Last activity: 2026-12-08 — Phase 39 execution started
+Phase: 40 — 3D Encounter View (Tokens, Decks, Shafts)
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-09 — Phase 39 complete, transitioned to Phase 40
 
-Progress: [██░░░░░░░░] 18% (1/11 phases)
+Progress: [███░░░░░░░] 27% (1/11 phases)
 
 
 ## v1.0 Milestone Archive
@@ -156,7 +156,7 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 **Resume file:** None
 
 Last session: 2026-12-08T16:57:54.720Z
-Stopped at: Completed 39-17-PLAN.md (human browser check on the Morrigan pending)
+Stopped at: Phase 39 complete, ready to plan Phase 40
 Next step: re-run /gsd-verify-work 39 (gap G-1 closed by 39-16; GM room select-then-confirm built by 39-17, its real-browser check on the Morrigan is open; PARITY rows 17-21 and browser/device human items still open)
 
 ## Performance Metrics

@@ -80,7 +80,7 @@ See `.planning/milestones/v3.0-ROADMAP.md` for full phase details.
 
 - [x] **Phase 37: Fixed-Position Doors** - Every door gets an explicit id and a fixed position; `along` doors are converted and rejected from then on (completed 2026-12-02)
 - [x] **Phase 38: Scene Contract and 3D Generation** - Any deckplan without a model renders as a stacked 3D ship (floors, doors, default hull from hull polygons) generated in the browser (completed 2026-12-06)
-- [ ] **Phase 39: 3D Encounter View (Camera, Fog, Doors, POIs)** - Players and GM see the active deck in 3D with camera modes, room reveal, door status, vents and POIs, behind a flag
+- [x] **Phase 39: 3D Encounter View (Camera, Fog, Doors, POIs)** - Players and GM see the active deck in 3D with camera modes, room reveal, door status, vents and POIs, behind a flag (completed 2026-12-09)
 - [ ] **Phase 40: 3D Encounter View (Tokens, Decks, Shafts)** - Token placement and movement, deck switching with ghost decks, shaft columns and reconnect restore in 3D
 - [ ] **Phase 41: Map Surfaces on 3D** - The BRIDGE ship map, STATUS tab and GM map preview move to 3D without exhausting WebGL contexts
 - [ ] **Phase 42: Editor Preview on 3D** - The deckplan editor previews in 3D top-down; POI drag/add and new door drag stay surgical YAML edits
@@ -201,7 +201,7 @@ Plans:
   3. Door status (LOCKED, DAMAGED, ...) is shown on every door, and the GM can change it from the 3D view with players seeing the change
   4. POIs show in revealed rooms and tapping one opens its popup; vents are a GM-toggled layer that players see only while the GM has revealed it
   5. On a phone or tablet the view pans and zooms by touch, labels are readable at phone size, and it stays smooth on a mid-range phone
-**Plans:** 17/18 plans executed
+**Plans:** 18/18 plans complete
 
 Plans:
 **Wave 1**
@@ -234,7 +234,7 @@ Plans:
 - [x] 39-17-PLAN.md — GM selects a room in 3D and confirms reveal/hide in a card (gap closure, VIEW-03); PARITY row 32
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 39-18-PLAN.md — A hiding room keeps its doors, POIs and detail lines until its fall ends (gap closure G-39-6, VIEW-03/04/05, DET-04); PARITY row 19
+- [x] 39-18-PLAN.md — A hiding room keeps its doors, POIs and detail lines until its fall ends (gap closure G-39-6, VIEW-03/04/05, DET-04); PARITY row 19
 
 **UI hint**: yes
 **Reuses**: The `ShipHologram`/`ShipHologramView` renderer and the `encounter_hologram` toggle become the flagged renderer switch (2D stays the default until Phase 47). `scheduleReveal.ts` for reveal timing, `doorVisibility.ts` and `roomGeometry.ts` for rules, the unchanged wire fields (`encounter_projection`, rotation, room visibility) and SSE channels, so an authored `default_view` keeps applying on location change.
@@ -359,7 +359,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 30. AI Map Editing MCP Tools | (ad-interim) | 3/3 | ✓ Complete | 2026-06-06 |
 | 37. Fixed-Position Doors | v4.0 | 14/14 | Complete    | 2026-12-02 |
 | 38. Scene Contract and 3D Generation | v4.0 | 16/16 | Complete    | 2026-12-06 |
-| 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 17/17 | In Progress | - |
+| 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 18/18 | Complete    | 2026-12-09 |
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 0/TBD | Not started | - |
 | 41. Map Surfaces on 3D | v4.0 | 0/TBD | Not started | - |
 | 42. Editor Preview on 3D | v4.0 | 0/TBD | Not started | - |

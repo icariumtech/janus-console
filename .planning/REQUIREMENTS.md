@@ -28,18 +28,18 @@
 - [ ] **GEN-03**: A ship with `hull_profile` in `model.yaml` gets a hard-surface hull and nacelles built by the Blender pipeline (the browser does not build profile hulls; decided in Phase 38 discussion)
 - [x] **GEN-04**: A map without a hull profile gets a default hull from its hull polygons
 - [ ] **GEN-05**: Generated maps and Blender-built ships look and behave the same (one styling, fog and deck-dimming path)
-- [ ] **DET-04**: Blueprint detail linework is drawn as flat lines on the floors and revealed with its room
+- [x] **DET-04**: Blueprint detail linework is drawn as flat lines on the floors and revealed with its room
 
 ### 3D encounter view
 
-- [ ] **VIEW-01**: GM can switch the camera between top-down and orbit; player displays follow
-- [ ] **VIEW-02**: GM can rotate the view in 90° steps; players follow
+- [x] **VIEW-01**: GM can switch the camera between top-down and orbit; player displays follow
+- [x] **VIEW-02**: GM can rotate the view in 90° steps; players follow
 - [x] **VIEW-03**: Rooms reveal and hide with the existing reveal timing; players never see hidden rooms, the GM sees them dimmed
-- [ ] **VIEW-04**: Door status is shown and the GM can change it from the 3D view
+- [x] **VIEW-04**: Door status is shown and the GM can change it from the 3D view
 - [x] **VIEW-05**: POIs are shown in revealed rooms and POI popups work; vents are a GM-toggled layer that players see only while the GM has revealed it (Phase 39 D-R1)
 - [ ] **VIEW-06**: Ladder/elevator shafts are shown as 3D columns between decks
 - [ ] **VIEW-07**: GM can switch decks; other decks are shown as ghosts (transition style decided in phase discussion)
-- [ ] **VIEW-08**: Works on phones and tablets: touch pan/zoom, readable at phone size, smooth on a mid-range phone
+- [x] **VIEW-08**: Works on phones and tablets: touch pan/zoom, readable at phone size, smooth on a mid-range phone
 - [ ] **VIEW-09**: A player display that reconnects comes back to the same deck, camera mode and reveal state
 - [ ] **TOKN-08**: GM can place, select and move tokens in 3D and players see moves live (interaction model decided in phase discussion)
 - [ ] **TOKN-09**: Token status indicators and the token popup work in 3D
@@ -117,15 +117,15 @@
 | GEN-03 | Phase 43 | Pending |
 | GEN-04 | Phase 38 | Complete |
 | GEN-05 | Phase 44 | Pending |
-| DET-04 | Phase 39 | Pending |
-| VIEW-01 | Phase 39 | Pending |
-| VIEW-02 | Phase 39 | Pending |
+| DET-04 | Phase 39 | Complete |
+| VIEW-01 | Phase 39 | Complete |
+| VIEW-02 | Phase 39 | Complete |
 | VIEW-03 | Phase 39 | Complete |
-| VIEW-04 | Phase 39 | Pending |
+| VIEW-04 | Phase 39 | Complete |
 | VIEW-05 | Phase 39 | Complete |
 | VIEW-06 | Phase 40 | Pending |
 | VIEW-07 | Phase 40 | Pending |
-| VIEW-08 | Phase 39 | Pending |
+| VIEW-08 | Phase 39 | Complete |
 | VIEW-09 | Phase 40 | Pending |
 | TOKN-08 | Phase 40 | Pending |
 | TOKN-09 | Phase 40 | Pending |
