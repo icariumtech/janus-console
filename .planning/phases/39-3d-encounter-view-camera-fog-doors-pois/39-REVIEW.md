@@ -1,112 +1,70 @@
 ---
 phase: 39-3d-encounter-view-camera-fog-doors-pois
-reviewed: 2026-12-08T00:00:00Z
-depth: standard
-files_reviewed: 11
+reviewed: 2026-12-09T00:00:00Z
+depth: quick
+files_reviewed: 4
 files_reviewed_list:
-  - src/components/domain/ship3d/EncounterHologram.tsx
-  - src/components/domain/ship3d/Ship3DView.tsx
-  - src/components/domain/ship3d/ui/ChamferEdges.tsx
-  - src/components/domain/ship3d/ui/DoorMenu.tsx
-  - src/components/domain/ship3d/ui/EncounterOverlayUi.tsx
-  - src/components/domain/ship3d/ui/PoiCard.tsx
-  - src/components/domain/ship3d/ui/RoomCard.tsx
-  - src/components/domain/ship3d/ui/ScenePicker.tsx
-  - src/components/domain/ship3d/ui/roomPick.ts
-  - src/components/domain/ship3d/ui/selectionStore.ts
-  - src/components/gm/views/EncounterView.tsx
+  - src/components/domain/ship3d/EncounterOverlays.tsx
+  - src/components/domain/ship3d/scene/buildEncounterContent.ts
+  - src/components/domain/ship3d/scene/overlayModel.ts
+  - src/components/domain/ship3d/scene/sceneController.ts
 findings:
   critical: 0
-  warning: 2
-  info: 3
-  total: 5
+  warning: 1
+  info: 2
+  total: 3
 status: issues_found
 ---
 
-# Phase 39 (plan 39-17): Code Review Report
+# Phase 39: Code Review Report (incremental, plan 39-18 hide retention)
 
-**Reviewed:** 2026-12-08
-**Depth:** standard
-**Files Reviewed:** 11 (tests skimmed for obvious problems only)
+**Reviewed:** 2026-12-09
+**Depth:** quick (pattern scan plus a read of the diff since f8d3935)
+**Files Reviewed:** 4
 **Status:** issues_found
 
 ## Summary
 
-Reviewed `git diff f88879f..HEAD` for the GM room select-then-confirm work. The stated invariants hold.
+This is an incremental review of the plan 39-18 changes. They add `createOverlayRetention` (overlayModel.ts), retained door nodes (sceneController.ts and buildEncounterContent.ts) and the wiring in EncounterOverlays.tsx.
 
-- **Player write path:** none. `roomsAllowed = isGM && onRoomToggle !== undefined` gates the picker data, the store, the card anchors, the overlay props and the card itself. `RoomCard` renders nothing without `onToggle`. `selectionStore.select` ignores a room selection unless `roomsAllowed`.
-- **Priority and gestures:** door and POI picks win. Room picking goes through `isTap` plus the second-pointer `gesturePress` mark.
-- **Mutation gate:** `onRoomToggle` comes from `mapMutationProps`, so the `bundleIsCurrent` gate is respected.
-- **Toggle argument:** `onRoomToggle(id, vis === false)` is correctly the negation of the revealed state.
-- **Pick maths:** `groundPointAt` is sound. It unprojects the near and far points, moves them into root space, and checks `t` in [0, 1].
-- **Authored text:** the room name renders as a React text child. There is no HTML injection path.
-- **Test files:** no `.only`, `.skip` or `console.log` in the added tests.
-- **Necessity:** `necessity-review.md` was not loaded for this pass, so no necessity assessment was made and `necessity:` is omitted.
+The pattern scan found no hardcoded secrets, dangerous functions, debug artifacts, empty catch blocks or `as any`. The only grep hit was a plain comment in buildEncounterContent.ts, which is not a finding.
 
-No blockers. There are two behavioural warnings: a card that can vanish the instant it opens, and a right-click guard that does not work for the event order on Windows.
+I also traced these paths by hand:
+
+- **Retention across GM/player and deck switches:** the GM branch clears stored state and a deck change resets it.
+- **Idempotence of `apply` for equal inputs:** repeated calls give the same result, so a double-invoked memo does not change the output.
+- **Fog safety of retained items:** retained POIs and detail groups come only from the last returned model, never from new wire data. A fog leak is therefore not possible.
+- **Retained doors:** they are offered only while a retained room is drawn in the same build. `lastDoors` is pruned consistently with `lastKnown`.
+- **Door `userData.rooms`:** it is filtered to revealed rooms for a player in buildSceneModel.ts:259, so the retained-door room test is consistent with the model.
+
+I found no correctness or security defects. One robustness warning and two minor items follow.
 
 ## Warnings
 
-### WR-01: Room card anchors at the room's label point, so selecting a large room can close the card immediately
+### WR-01: Stateful retention mutated inside `useMemo` (render-phase side effect)
 
-**File:** `src/components/domain/ship3d/ui/roomPick.ts:169-182`, `src/components/domain/ship3d/EncounterHologram.tsx:129-132` and `:166-173`, `src/components/domain/ship3d/ui/EncounterOverlayUi.tsx:150-153`
-**Issue:** The tap can land anywhere on a room's floor, but the card anchor is the room's label point (`roomLabelGrid`, the bounding-box centre for rect rooms).
+**File:** `src/components/domain/ship3d/EncounterOverlays.tsx:76-95`
+**Issue:** `retention.apply` updates `stored` and `storedDeckId` inside a `useMemo` callback, so a render pass mutates a ref-held object. React treats `useMemo` as a performance hint and may re-run it, discard its cache, or evaluate it in a render that never commits (concurrent rendering, StrictMode double invoke).
 
-- The overlay runs `if (anchorGone) store.select(null)` and `AnchorTracker` marks an anchor not visible when its projection is outside the canvas.
-- When the GM is zoomed in or panned on a large room (cargo bay, hangar), the room floor under the cursor is on screen but the label point is not.
-- The pick then selects the room, the anchor reports `visible: false`, and the selection is cleared on the next frame. From the GM's side the click does nothing.
-- Such a room can only be selected once its centre is on screen. The same applies to an orbit view where the label point is behind a wall or off-screen.
-- The pick already has the tap point (`ScenePick.screen`), which is guaranteed on screen. It is unused for the room kind.
-- The summary mentions only the concave-room label-outside-floor case, not this one.
-
-**Fix:** Anchor the room card at the tap's ground point, not at the label point. For example, carry the picked ground point in the selection (or a side channel on the store) and have `TrackedSelection` track a position built from it. At minimum, fall back to the tap's screen point when the label anchor projects off-screen, and skip the `anchorGone` auto-close for the first frame of a fresh room selection. Add a test with a large room whose centre projects outside the canvas.
-
-### WR-02: Right-click movement guard is a no-op when contextmenu fires after pointerup, so a right-drag pan can open the room card
-
-**File:** `src/components/domain/ship3d/ui/ScenePicker.tsx:150-157` and `:170-182`
-**Issue:** `onUp` deletes the pending down sample for the released button (`downByButton.delete(button)`) before it returns for `button !== 0`. `onContextMenu` then reads `downByButton.get(2) ?? downByButton.get(0)`.
-
-- On platforms where `contextmenu` fires on release, after `pointerup` (the Windows order the file's own comment cites), that entry is already gone.
-- `down` is then `undefined`, so `if (down && !isTap(...)) return;` is skipped and the "right-drag does not pick" guard (Pitfall 18) never applies.
-- The ScenePicker tests dispatch `pointerdown` then `contextmenu` with no `pointerup` in between, so they cannot catch this.
-- It was already a latent problem for doors. This plan widens it: a right-drag camera pan on Windows previously opened a door menu only if it ended near a door. It now selects, and opens a card for, whatever room is under the release point, which is almost always one.
-- The project is developed under WSL, so a Windows browser is the likely test environment.
-
-**Fix:** Keep the right-button sample until the contextmenu path has consumed it. For example, in `onUp` do not delete the button-2 entry (delete it in `onContextMenu` and on the next `onDown`), or stash the last released right-button sample with a short expiry. Add a test that dispatches `pointerdown(button 2)`, `pointermove`/`pointerup` 40 px away, then `contextmenu`, and expects no pick.
+The comment correctly argues that `apply` is idempotent for equal inputs, and I confirmed that. The idempotence does not hold across different inputs, though. A discarded render that carried newer inputs can advance `stored`. Examples are a room leaving the drawn set, which resets `stored` to `base`, or a deck switch. A later committed render with older inputs would then retain from, or lose, the wrong snapshot. In that case a POI or detail group could be dropped one frame early or kept one frame late during a hide. The effect is cosmetic, not a fog leak. The `eslint-disable react-hooks/exhaustive-deps` on the dependency list also hides the dependency on `overlay`. It is reachable only through `contentKey`.
+**Fix:** Keep the pure derivation in the memo and move the retention bookkeeping into a commit-phase step. For example, compute `base` in the memo, run `retention.apply` in an effect that stores the result in state, or key the retention strictly on committed inputs. A smaller change is to leave the design as is and note in the file header that the retention must stay idempotent and monotonic. Add a test that applies newer inputs and then older ones.
 
 ## Info
 
-### IN-01: Pick plane is a single floor Y, but card anchors honour a per-room floor
+### IN-01: Room-id parsing of `userData.rooms` is duplicated three times
 
-**File:** `src/components/domain/ship3d/EncounterHologram.tsx:125-132`, `src/components/domain/ship3d/ui/roomPick.ts:24-29`
-**Issue:** `roomPick.groundY` is `sceneFloorY(model) + ROOM_T`, taken from the first room or deck-plate node. `roomAnchors` and the labels use `floorOf.get(roomId) ?? floorY`, which allows a different floor per room. If a drawn model ever holds rooms at more than one floorY (stacked decks in the GM listing), the card anchors sit on the correct slab but the pick intersects only the first deck's plane. A tap on a room at another height then picks the wrong room or none, and the hit point is parallax-shifted in orbit. This is correct today if the active deck is always a single floor.
-**Fix:** Either document and assert in `roomPick` that all pickable rooms share one floor, or resolve per-floor planes (try each distinct floorY, nearest to the camera first).
+**File:** `src/components/domain/ship3d/scene/buildEncounterContent.ts:308` and `:335`; `src/components/domain/ship3d/scene/sceneController.ts:100-102`
+**Issue:** `(userData.rooms ?? '').split(',').filter(Boolean)` now exists in three places. The new `roomsOf` helper in sceneController.ts is not reused by buildEncounterContent.ts. If the encoding of `rooms` changes in buildSceneModel.ts:252, the copies can drift apart.
+**Fix:** Export one helper, for example `doorRoomIds(door: SceneDoorNode): string[]`, from buildSceneModel.ts. Use it in all three places.
 
-### IN-02: `roomAnchors` is not as defensive as `roomAtGrid` and runs during render
+### IN-02: A retained room with no style still counts as "drawn" for door retention
 
-**File:** `src/components/domain/ship3d/ui/roomPick.ts:169-182`
-**Issue:** `roomAtGrid` and `footprintOf` guard malformed rooms (non-finite numbers, non-array fields). `roomAnchors` calls `roomLabelGrid` unguarded, in a `useMemo` during render. `roomLabelGrid` does `Math.min(...rects.map(r => r.x))`, which throws on a `null` rect entry and returns NaN for non-finite values. A bad YAML room would then throw out of `SceneLayers` (taking the 3D surface down) or yield a NaN anchor that never projects, so the card silently never shows for that room. The file header says "Nothing here throws".
-**Fix:** Skip rooms where `footprintOf(room)` is null, and wrap `roomLabelGrid` in a try/finite check:
-
-```ts
-const f = footprintOf(room);
-if (!f) continue;
-const grid = roomLabelGrid(room);
-if (!Number.isFinite(grid.gx) || !Number.isFinite(grid.gy)) continue;
-```
-
-### IN-03: Repeated hard-coded chrome colours and a dialog with no accessible name
-
-**File:** `src/components/domain/ship3d/ui/RoomCard.tsx:46-68` and `:115-139`, `src/components/domain/ship3d/ui/DoorMenu.tsx:106`, `src/components/domain/ship3d/ui/ChamferEdges.tsx`
-**Issue:**
-- `#4a6b6b`, `#7ab8b8` and `#0f1515` are repeated as literals across `RoomCard`, `DoorMenu` and the `ChamferEdges` call sites, with the border colour passed in separately from the `border` style. They can drift, so the chamfer line and the border can end up different colours.
-- `RoomCard` has `role="dialog"` with no `aria-label` or `aria-labelledby`.
-- `ChamferEdges` adds two `<svg>` children to the `role="menu"` DoorMenu. They are `aria-hidden`, so this is harmless to screen readers, but it does add non-`menuitem` children to a menu.
-
-**Fix:** Export the shared colours and a `FLOATING_BORDER_COLOR` from `floatingChrome.ts` and use them in all three. Add `aria-label={name || roomId}` (or `aria-labelledby` pointing at `data-room-name`) to the room dialog.
+**File:** `src/components/domain/ship3d/scene/buildEncounterContent.ts:200-204`
+**Issue:** `drawnRetainedRoomIds.add(node.id)` runs before the `if (!style) continue;` check. A retained room that has no resolvable style is not actually drawn, but its doors are still retained and drawn. This is an edge case, because rooms normally always resolve a style, but the guard does not match its comment ("retained rooms that are drawn in this build").
+**Fix:** Move `if (retained) drawnRetainedRoomIds.add(node.id);` to after the `style` null check.
 
 ---
 
-_Reviewed: 2026-12-08_
+_Reviewed: 2026-12-09_
 _Reviewer: Claude (gsd-code-reviewer)_
-_Depth: standard_
+_Depth: quick_
