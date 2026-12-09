@@ -55,5 +55,17 @@ blocked: 0
   reason: "User reported: when hiding the room I would like the POI and doors to hide after the wall animation is done, so when the floor disappears"
   severity: minor
   test: 6
-  artifacts: []
-  missing: []
+  root_cause: "sceneController retains the hiding room's PREVIOUS floor/wall node for the 400 ms fall (revealState.ts, D-06), but EncounterOverlays.tsx builds doors/POIs/vents/detail lines from the CURRENT overlay model only (overlayModel.ts); a hidden room is absent from the player payload (fog), so its overlays vanish on the first frame instead of at the end of the fall"
+  artifacts:
+    - path: "src/components/domain/ship3d/EncounterOverlays.tsx"
+      issue: "overlays rebuilt from current model, no retention for hiding rooms"
+    - path: "src/components/domain/ship3d/scene/overlayModel.ts"
+      issue: "no notion of hiding-room retention"
+    - path: "src/components/domain/ship3d/scene/revealState.ts"
+      issue: "hidingRoomIds already gives the retention window to reuse"
+  missing:
+    - "Retain the previous overlays (doors, POIs, vents, detail lines) of a room while it is in hidingRoomIds, and drop them when its fall ends (not one frame longer, T-39-12)"
+    - "Player fog contract preserved: retained items come only from the previous already-seen model, never from new wire data"
+    - "Update PARITY row 19 to done/deviation-resolved"
+  debug_session: ""
+  user_confirmed: "2026-12-09: row 21 accepted; vents left unchanged (not room-gated, D-R1) — plan covers doors, POIs and detail lines"
