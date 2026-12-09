@@ -73,6 +73,11 @@ export interface BuildEncounterOptions {
   roomVisibility?: RoomVisibilityState;
   /** Previous nodes of rooms that are hiding right now (player only); drawn only while `animating` has them. */
   retainedRooms?: SceneRoomNode[];
+  /**
+   * Previous door nodes of hiding rooms (player only). A door is drawn only while one of its rooms is a retained room
+   * drawn in this same build and the door is not already a door node of the model (plan 39-18, T-39-48).
+   */
+  retainedDoors?: SceneDoorNode[];
   /** Rooms with a reveal or hide entry and their eased progress (player only; the GM never animates). */
   animating?: ReadonlyMap<string, { anim: RevealAnim; progress: number }>;
   wallHeight?: number;
@@ -191,9 +196,12 @@ export function buildEncounterContent(model: SceneModel, options: BuildEncounter
 
   // (2) Settled rooms into style buckets; transient rooms into their own meshes.
   const roomBuckets = new Map<string, RoomBucket>();
+  /** Retained rooms that are drawn in this build: the only rooms whose doors may be retained too. */
+  const drawnRetainedRoomIds = new Set<string>();
   for (const { node, retained } of rooms) {
     const mode = player ? playerMode(node, retained, options.animating?.get(node.id)) : 'settled';
     if (mode === 'skip') continue;
+    if (retained) drawnRetainedRoomIds.add(node.id);
     const style = styleFor(node.userData);
     if (!style) continue;
     const dim = nodeDim({ revealed: node.revealed, otherDeck: otherDeckOf(node.userData.deck_id) });
@@ -282,12 +290,28 @@ export function buildEncounterContent(model: SceneModel, options: BuildEncounter
     stats.buckets += 1;
   }
 
-  // (3) Doors: bucketed by their resolved style, which carries the status colour. A door switches with its model
-  // presence instantly; only floor and walls animate.
+  // (3) Doors: bucketed by their resolved style, which carries the status colour. A model door switches with its
+  // model presence; for a player, a retained door of a hiding room is drawn as well, but only while one of its rooms
+  // is a retained room drawn in this build, so it leaves with the end of that room's fall (T-39-48, D-12: it merges
+  // into the same bucket as any door of its style).
   const doorBuckets = new Map<string, DoorBucket>();
+  const doorNodes: SceneDoorNode[] = [];
+  const doorIds = new Set<string>();
   for (const node of model.nodes) {
     if (node.kind !== 'door') continue;
-    const door: SceneDoorNode = node;
+    doorIds.add(node.id);
+    doorNodes.push(node);
+  }
+  if (player && drawnRetainedRoomIds.size > 0) {
+    for (const node of options.retainedDoors ?? []) {
+      if (doorIds.has(node.id)) continue;
+      const roomIds = (node.userData.rooms ?? '').split(',').filter(Boolean);
+      if (!roomIds.some((id) => drawnRetainedRoomIds.has(id))) continue;
+      doorIds.add(node.id);
+      doorNodes.push(node);
+    }
+  }
+  for (const door of doorNodes) {
     if (player && !door.revealed) continue;
     const status = options.doorStatus?.[door.id] ?? door.status;
     const style = styleFor(door.userData, { [door.id]: status });

@@ -6,6 +6,11 @@
  * returns and never decide visibility themselves (T-39-09). A player never receives an item for a hidden
  * room; the GM receives it flagged `ghost`. Pure and deterministic: no React, no three.js, the input is
  * never mutated. Doors stay in `buildSceneModel`; POIs are floor decals, so nothing here knows about icons.
+ *
+ * Retention (plan 39-18, G-39-6): `createOverlayRetention` is the only place that holds an item past its room's
+ * presence in the wire payload. The server withholds a hidden room's POIs at once, but the room's floor and walls
+ * still fall for a moment, so a player's POIs and detail groups of a room that is drawn while hidden are kept from
+ * the previously returned model (never from new wire data) and dropped the frame the room leaves the drawn set.
  */
 import type { DetailEntry, PoiData, RoomVisibilityState, VentPath } from '@/types/encounterMap';
 import { partitionDetails } from '../../encounter/details/detailNormalizer';
@@ -89,4 +94,85 @@ export function buildOverlayModel(input: EncounterOverlayInput, viewer: OverlayV
   }
 
   return { detailGroups, vents, pois };
+}
+
+/**
+ * Rooms that are drawn although their visibility is explicitly false: a room mid-fall (the controller's drawn set
+ * keeps a hiding room until its floor is gone). A room never listed as drawn is never returned.
+ */
+export function drawnHiddenRoomIds(
+  drawnRoomIds: ReadonlySet<string>,
+  roomVisibility: RoomVisibilityState,
+): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const id of drawnRoomIds) if (roomVisibility[id] === false) ids.add(id);
+  return ids;
+}
+
+export interface OverlayRetentionScope {
+  viewer: 'player' | 'gm';
+  deckId: string;
+  drawnRoomIds: ReadonlySet<string>;
+  roomVisibility: RoomVisibilityState;
+}
+
+export interface OverlayRetention {
+  /** The base model plus the previous items of rooms that are mid-fall; the result is remembered for the next call. */
+  apply(base: OverlayModel, scope: OverlayRetentionScope): OverlayModel;
+  reset(): void;
+}
+
+/**
+ * A stateful, pure-data helper (no React, no three.js). Items come only from the model it last returned, which
+ * `buildOverlayModel` already built under player fog (T-39-47). It retains for the player viewer only, only on the
+ * same deck, and only for a room in the drawn set whose visibility is false; an item that left never returns.
+ * Vents are a layer of their own (D-R1) and are always the base's. Neither input is mutated.
+ */
+export function createOverlayRetention(): OverlayRetention {
+  let stored: OverlayModel | null = null;
+  let storedDeckId: string | null = null;
+
+  return {
+    apply(base, scope) {
+      if (scope.viewer === 'gm') {
+        stored = null;
+        storedDeckId = null;
+        return base;
+      }
+      if (storedDeckId !== scope.deckId) stored = null;
+      storedDeckId = scope.deckId;
+
+      const hiding = drawnHiddenRoomIds(scope.drawnRoomIds, scope.roomVisibility);
+      if (hiding.size === 0 || !stored) {
+        stored = base;
+        return base;
+      }
+
+      const poiIds = new Set(base.pois.map((item) => item.poi.id));
+      const pois = [...base.pois];
+      for (const item of stored.pois) {
+        if (typeof item.poi.room === 'string' && hiding.has(item.poi.room) && !poiIds.has(item.poi.id)) {
+          poiIds.add(item.poi.id);
+          pois.push(item);
+        }
+      }
+      const groupRooms = new Set(base.detailGroups.map((group) => group.roomId));
+      const detailGroups = [...base.detailGroups];
+      for (const group of stored.detailGroups) {
+        if (group.roomId !== null && hiding.has(group.roomId) && !groupRooms.has(group.roomId)) {
+          groupRooms.add(group.roomId);
+          detailGroups.push(group);
+        }
+      }
+
+      const result: OverlayModel = { detailGroups, vents: base.vents, pois };
+      stored = result;
+      return result;
+    },
+
+    reset() {
+      stored = null;
+      storedDeckId = null;
+    },
+  };
 }

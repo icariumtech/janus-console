@@ -6,14 +6,15 @@
  * so fog is decided there and never here: a player's model follows exactly the rooms that are drawn (a room still
  * growing counts, a pending reveal does not) and the GM's follows `roomVisibility` with ghosts. This component only
  * decides when to rebuild, keeps the icon sprites at 16 CSS px for the viewport pixel ratio, and releases GPU
- * resources. Doors, details, vents and POIs switch with their room instantly; only floors and walls animate.
+ * resources. A player's doors, details and POIs leave with the end of their room's fall (retention, plan 39-18);
+ * vents stay a layer of their own (D-R1) and follow the GM's switch alone.
  *
  * The scene fields arrive as props that match `SceneContext` structurally (this file does not import the scene
  * component): the composition (plan 12) passes the context fields in. Must be rendered inside a <Canvas>.
  *
  * Content is built in an effect, not a memo, so disposal in the cleanup is safe under double-invoked effects.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useThree } from '@react-three/fiber';
 import type { DoorStatusState, RoomVisibilityState } from '@/types/encounterMap';
 import type { DoorAnchor } from './scene/buildEncounterContent';
@@ -21,7 +22,7 @@ import { DOOR_STATUSES, type Centre, type DoorStatus } from './scene/contract';
 import { createIconProvider, type IconProvider } from './scene/iconTextures';
 import { buildOverlayContent, type OverlayContent, type PoiAnchor } from './scene/overlayContent';
 import { overlayContentKey, type EncounterOverlayInput } from './scene/overlayInput';
-import { buildOverlayModel } from './scene/overlayModel';
+import { buildOverlayModel, createOverlayRetention, type OverlayRetention } from './scene/overlayModel';
 
 export interface EncounterOverlaysProps {
   overlay: EncounterOverlayInput | null;
@@ -70,16 +71,24 @@ export function EncounterOverlays({
   }, [invalidate]);
 
   // What this viewer may see: a player's items follow the drawn rooms, the GM's follow roomVisibility ghosts.
+  // A hiding room keeps its POIs and detail groups until its fall ends. `apply` is idempotent for equal inputs, so a
+  // double-invoked memo is harmless.
+  const retentionRef = useRef<OverlayRetention | null>(null);
+  if (!retentionRef.current) retentionRef.current = createOverlayRetention();
   const contentKey = overlayContentKey(overlay);
-  const model = useMemo(
-    () =>
-      overlay
-        ? buildOverlayModel(
-            overlay,
-            { kind: viewer },
-            { roomVisibility, presentRoomIds: viewer === 'player' ? drawnRoomIds : undefined, ventsVisible },
-          )
-        : null,
+  const model = useMemo(() => {
+    const retention = retentionRef.current!;
+    if (!overlay) {
+      retention.reset();
+      return null;
+    }
+    const base = buildOverlayModel(
+      overlay,
+      { kind: viewer },
+      { roomVisibility, presentRoomIds: viewer === 'player' ? drawnRoomIds : undefined, ventsVisible },
+    );
+    return retention.apply(base, { viewer, deckId: overlay.deckId, drawnRoomIds, roomVisibility });
+  },
     // The content key stands for the overlay payload: the model is rebuilt when content changes, not per poll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [contentKey, viewer, roomVisibility, drawnRoomIds, ventsVisible],
