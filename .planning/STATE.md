@@ -6,10 +6,10 @@ current_phase: 40
 current_phase_name: 3D Encounter View (Tokens, Decks, Shafts)
 status: planning
 stopped_at: Phase 39 complete, ready to plan Phase 40
-last_updated: "2026-12-09T22:39:35.135Z"
+last_updated: "2026-12-09T23:05:01.693Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 39 complete, transitioned to Phase 40
-state_head: 2927962e757189c39376538b902be71b346dce8a
+state_head: b1f4d84ad70dd6f4a69099bbe03029f399cc1938
 progress:
   total_phases: 11
   completed_phases: 3
@@ -153,9 +153,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 ## Session Continuity
 
-**Resume file:** None
+**Resume file:** .planning/phases/40-3d-encounter-view-tokens-decks-shafts/40-CONTEXT.md
 
-Last session: 2026-12-08T16:57:54.720Z
+Last session: 2026-12-09T23:05:01.188Z
 Stopped at: Phase 39 complete, ready to plan Phase 40
 Next step: re-run /gsd-verify-work 39 (gap G-1 closed by 39-16; GM room select-then-confirm built by 39-17, its real-browser check on the Morrigan is open; PARITY rows 17-21 and browser/device human items still open)
 
