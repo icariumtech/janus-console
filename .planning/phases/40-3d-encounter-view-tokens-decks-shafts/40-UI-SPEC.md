@@ -20,6 +20,8 @@ created: "2026-12-09"
 3. **Token pick priority and tap rule (Default).** Tokens pick ahead of doors, POIs and rooms. Token drag starts at the 2D threshold of 5 CSS px, not the Phase 39 tap rule of 10 px. Open Items 6 and 7.
 4. **Shaft stubs replace full shaft columns (Locked, D-11, D-12).** The Phase 39 accent rule and the 2D ladder colour both change for shafts (see Shafts).
 
+**Amendment to D-11 (user decision, 2026-12-09).** Players see a shaft stub's target deck name only when the target is in their `adjacent_decks` payload. Otherwise a player sees `UP` or `DOWN`. The GM always sees the name. This amends D-11 for players only. No server change; `T-36-06` stays. `40-CONTEXT.md` is not edited. Open Item 1 is resolved.
+
 ---
 
 ## Design System
@@ -83,14 +85,16 @@ Phase 39 scale: exactly three sizes and two weights. No text under 12 CSS px in 
 
 | Role | Size | Weight | Line Height | Used for |
 |------|------|--------|-------------|----------|
-| Label | 12px | 400 | 1.2 | Shaft stub label, shaft and token hint lines, room labels, overlay button text |
-| Label (bold) | 12px | 700 | 1.2 | Token initial letter on the disc, and the REMOVE confirm line (Label weight 700 is the same size with the Heading weight) |
-| Body | 14px | 400 | 1.5 | Token card status list and the GM status rows, door menu rows |
+| Label | 12px | 400 | 1.2 | Non-card canvas labels only: shaft stub label, shaft and token hint lines, the GM empty-state line, room labels, overlay button text, the top-left caption |
+| Label (bold) | 12px | 700 | 1.2 | Token initial letter on the disc (DOM label on the disc, not card text) |
+| Body | 14px | 400 | 1.5 | Token card type line and status list, the GM status rows, door menu rows |
+| Body (bold) | 14px | 700 | 1.5 | Token card REMOVE TOKEN and CONFIRM REMOVE rows |
 | Heading | 16px | 700 | 1.2 | Token card name |
 
 Rules:
-- Uppercase for stub labels, status names, buttons, the placement hint and the door menu. Letter-spacing 1px.
-- Token name and type are the only mixed-case text (name) and uppercase (type).
+- Token card text is 14 CSS px or larger (D-07). 12px is for non-card labels only.
+- Uppercase for stub labels, status names, buttons, the placement hint, the GM empty-state line, the door menu and the token card type line. Letter-spacing 1px.
+- Token name is the only mixed-case text. Token type is uppercase.
 - Weight 700 may render synthetically (Phase 39).
 
 ---
@@ -161,14 +165,14 @@ Every status has a distinct shape, so no two are told apart by colour alone (Pha
 | Token card status rows (GM and player) | `WOUNDED`, `DEAD`, `PANICKED`, `STUNNED` (existing `STATUS_OPTIONS`, `TokenPopup.tsx:36-40`) |
 | Token card remove (GM), first tap | `REMOVE TOKEN` (new; 2D label is `REMOVE`) |
 | Token card remove (GM), second tap | `CONFIRM REMOVE`. Reverts to `REMOVE TOKEN` after 3 s with no second tap. New copy (destructive guard) |
-| Token card type line | The token type in uppercase: `PLAYER`, `NPC`, `CREATURE`, `OBJECT` |
-| Shaft stub label | Target deck name rule (see Shafts), or `UP` or `DOWN` when no name is shown |
+| Token card type line | The token type in uppercase, Body (14px): `PLAYER`, `NPC`, `CREATURE`, `OBJECT` |
+| Shaft stub label | GM: the target deck name, always (name rule, see Shafts). Player: the name only when the target is in `adjacent_decks`, otherwise `UP` or `DOWN` (user decision 2026-12-09, D-11 amendment) |
 | Shaft stub title (GM tap target) | `Jump to {full deck name}`, or `Jump to deck above` / `Jump to deck below` when the name is unknown |
 | Deck switch | No copy. The GM uses the existing deck dropdown |
 | Token move or place refused by the server | The GM console's existing error message (`messageApi.error`, as the place path already uses `Failed to place token`). No 3D copy |
 | Token dropped outside a room (invalid drop) | No copy. Silent snap-back (the 2D console warning is not user-facing) |
 | Empty state, player, zero visible tokens | No copy. Tokens are optional; NO SCHEMATIC REVEALED (Phase 39) covers zero revealed rooms |
-| Empty state, GM, zero tokens | No copy |
+| Empty state, GM, zero tokens on the active deck | `NO TOKENS ON THIS DECK. ADD ONE FROM THE TOKEN PALETTE`. Label (12px, uppercase, `#7ab8b8`), bottom-centre in the placement hint slot (16 px from the bottom edge). Shown only with zero GM tokens on the active deck and placement not armed (the armed hint replaces it). Player displays never show it. New copy (Open Item 13) |
 | Reset control | RESET VIEW (existing, Phase 39) |
 | Destructive confirmation | REMOVE TOKEN, then CONFIRM REMOVE, as above |
 
@@ -244,11 +248,11 @@ Phase 39 modes, gestures, limits and rotation rules apply unchanged, with these 
 - **Chrome:** 12px chamfer, 1 px border in the type colour, background `rgba(10, 10, 10, 0.97)`, padding 8px vertical and 16px horizontal. Cascadia Code.
 - **Content order:**
   1. Name: Heading (16px bold). Wraps to 2 lines, then ellipsis.
-  2. Type: Label (12px, uppercase, `#7ab8b8`).
+  2. Type: Body (14px, uppercase, `#7ab8b8`).
   3. Status list: Body (14px). One line per active status, in `#7ab8b8`. `NO STATUS` when none.
 - **GM controls:**
   - Four status rows, 44 px high, in the 2D `STATUS_OPTIONS` order (WOUNDED, DEAD, PANICKED, STUNNED). An active row fills with its status colour and dark `#0a0a0a` text. A tap toggles the status through the existing status-update call.
-  - A REMOVE TOKEN row, 44 px, hazard text. The first tap changes it to CONFIRM REMOVE (filled `#8b5555`, dark text). The second tap removes the token. With no second tap it reverts after 3 s. This is a deliberate departure from the 2D immediate remove (Open Item 5).
+  - A REMOVE TOKEN row, 44 px, Body (bold, 14 px), hazard text. The first tap changes it to CONFIRM REMOVE (filled `#8b5555`, dark text). The second tap removes the token. With no second tap it reverts after 3 s. This is a deliberate departure from the 2D immediate remove (Open Item 5).
 - **Player card:** name, type and status only. No controls, no REMOVE. Read-only, per CLAUDE.md.
 - **Closing:** one card open at a time (shared with the Phase 39 POI card via `selectionStore`). A tap on empty space, Escape, or the token leaving the viewport closes it.
 
@@ -291,7 +295,7 @@ Direction is encoded by the column shape and the chevron together, so it reads w
 
 - **Text:** the target deck name when the rule below shows it, otherwise `UP` or `DOWN`.
 - **Name rule (Default):** take the target deck's `name`, cut at the first ` - ` (so `Deck B - Main Deck` becomes `Deck B`), uppercase, and cap at **12 characters** with an ellipsis. The full name goes in the stub title.
-- **Player visibility of the name (Default, Open Item 1):** players see the target name only when the target deck is in their `adjacent_decks` payload, which already carries deck names. For a continuation beyond that window, the server sends only `{shaft, direction}` and withholds the target (`core/payload_builder.py`, `T-36-06`). Players then see `UP` or `DOWN`. The GM always sees the name.
+- **Player visibility of the name (user decision 2026-12-09, D-11 amendment, Open Item 1 resolved):** players see the target name only when the target deck is in their `adjacent_decks` payload, which already carries deck names. For a continuation beyond that window, the server sends only `{shaft, direction}` and withholds the target (`core/payload_builder.py`, `T-36-06`). Players then see `UP` or `DOWN`. The GM always sees the name.
 - **Typography:** Label (12px), uppercase, `#7ab8b8`, 4 px above the marker.
 - **Overlap:** the Phase 39 label overlap rule. Labels are placed y-ascending and a label that overlaps a kept one is hidden.
 
@@ -350,11 +354,11 @@ Phase 39 rules apply unchanged: `frameloop="demand"`, `dpr={[1, 1.5]}` on coarse
 
 > State coverage for shape-rooted UI. Empty-state and error-state copy live in `## Copywriting Contract` above; this section references those rows rather than restating them.
 
-Applicable state considerations resolved: 12 covered, 2 backstop, 1 unresolved
+Applicable state considerations resolved: 14 covered, 3 backstop, 0 unresolved
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
-| empty | Token layer, GM, zero tokens on the active deck | ✅ covered | Nothing drawn; no copy. The palette is the entry point (Copywriting: Empty state, GM) |
+| empty | Token layer, GM, zero tokens on the active deck | ✅ covered | Nothing drawn in 3D. The bottom-centre line `NO TOKENS ON THIS DECK. ADD ONE FROM THE TOKEN PALETTE` points at the palette (Copywriting: Empty state, GM) |
 | empty | Token layer, player, zero visible tokens | ✅ covered | Nothing drawn; NO SCHEMATIC REVEALED covers zero revealed rooms (Phase 39) |
 | partial | Tokens in some revealed rooms | ✅ covered | Players get nodes only for tokens in revealed rooms; the rest fade out with their room (Fog) |
 | zero-one-many | Shaft stubs on the active deck: 0, 1, many | ✅ covered | 0 draws nothing; 1 and many each draw a stub; labels obey the Phase 39 overlap rule |
@@ -370,7 +374,7 @@ Applicable state considerations resolved: 12 covered, 2 backstop, 1 unresolved
 | populated | Active deck with tokens, doors, POIs, stubs and a two-deck fade | 🧪 backstop | Draw-call count is a unit test; frame rate is a device test (Verification Notes) |
 | empty | Reconnect with no stored pose | ✅ covered | Shared pose from the wire, no restore copy |
 | backstop | Orbit legibility of flat discs near 80 degrees | 🧪 backstop | Screen-facing glyphs and the 44 px proxy; checked on the GM device (Verification Notes) |
-| partial | Shaft stub target name for a player beyond `adjacent_decks` | ⚠ unresolved | Planner treats as an assumption: the stub shows `UP` or `DOWN`, not the name (Open Item 1) |
+| partial | Shaft stub target name for a player beyond `adjacent_decks` | ✅ covered | The stub shows `UP` or `DOWN`, not the name. User decision 2026-12-09 (Shafts; Open Item 1) |
 
 ---
 
@@ -383,12 +387,12 @@ Phase 40 adds these rows. Row 30 is updated and row 14 stays as Phase 39 left it
 | 30 | Stacked decks (Phase 38 view), ghosts above and below | No ghost decks; only the selected deck is drawn | D-10, user decision 2026-12-09 (no ghosts). Update PARITY row 30 to `deviation-accepted` | deviation-accepted (to update) |
 | 33 | 2D token drag (`TokenLayer`): 5 px threshold, room-only drop, snap back, view-change cancel | GM drag on the active floor, cell snap, room-only drop, snap back, camera locked during the drag | Ground-plane raycast (D-01); 44 px proxy; same drop and cancel rules | pending |
 | 34 | 2D token status indicators (`TokenStatusOverlay`): dot, X, dashed ring, dot | Same four statuses as screen-facing glyphs in the same slots | Shapes kept distinct for colour-blind legibility (D-07); PANICKED ring is teal, DEAD X is centred and not drawn across the disc | pending |
-| 35 | 2D token popup (`TokenPopup`): name, type, status toggles, REMOVE | Floating card with the same controls at 14 px, 44 px rows | REMOVE needs a second tap (CONFIRM REMOVE); text is 14 px where 2D is 9 to 11 px | pending |
+| 35 | 2D token popup (`TokenPopup`): name, type, status toggles, REMOVE | Floating card with the same controls; all card text 14 px or larger (name 16 px; type, status and REMOVE rows 14 px), 44 px rows | REMOVE needs a second tap (CONFIRM REMOVE); card text is 14 px or larger where 2D is 9 to 11 px | pending |
 | 36 | 2D token fog (`isTokenVisible`, fade with room) | Players: no node for hidden-room tokens; fade 400 ms with the room; GM dims to 0.22 | None | pending |
 | 37 | 2D token placement: palette then click a cell (`TokenPalette`) | Armed palette, tap a room cell, CANCEL PLACE | No palette drag (D-04); placement hint copy is new | pending |
 | 38 | 2D deck switch (`GhostDeckLayer`, `useDeckStackMotion`, 0.7 s slide) | 400 ms crossfade of the selected deck only, reduced-motion cut | Slide replaced by crossfade (D-09); no ghosts (D-10) | pending |
 | 39 | 2D shaft columns between stacked decks (`ShaftLayer`; ladder amber-bright, elevator teal) | Stub column with direction and target name on the active deck; GM tap jumps | Stubs, not full columns (D-11, D-12); both kinds teal (accent reserved) | pending |
-| 40 | Shaft target identity (2D shows the full column to its target deck) | Players see the target name only inside `adjacent_decks`; otherwise UP or DOWN | Server withholds continuation targets (`T-36-06`) | pending-user-decision (Open Item 1) |
+| 40 | Shaft target identity (2D shows the full column to its target deck) | Players see the target name only inside `adjacent_decks`; otherwise UP or DOWN | Server withholds continuation targets (`T-36-06`), which stays. User accepted the UP or DOWN label for players (D-11 amendment, user decision 2026-12-09) | deviation-accepted (user decision 2026-12-09; Open Item 1) |
 | 41 | 2D reload (no local-pose persistence) | Same deck, projection, rotation and reveal from wire; local pose from `sessionStorage` when it matches | Local pose persistence is 3D-only (D-14) | pending |
 
 **glb ship parity (Phase 44 gate):** add these lines to the checklist in `PARITY.md`. Each stays unchecked until a Phase 44 fixture test or browser check proves it.
@@ -411,7 +415,7 @@ Phase 40 adds these rows. Row 30 is updated and row 14 stays as Phase 39 left it
   - Player name visibility: the name is shown only when the target is in `adjacent_decks`.
   - The local-pose staleness rule: all four wire values must match, and a malformed entry is discarded.
   - Draw-call counts for tokens, stubs and the two-deck peak (Phase 38 `nodeCount` style).
-  - Computed-style checks: 12px and 14px minimums, 44px targets.
+  - Computed-style checks: token card text 14px minimum (name 16px), other 3D labels 12px minimum, 44px targets.
 - **Real-browser checks (not unit-testable):**
   - Drag on a touch device: the camera stays still and the disc follows the cell snap.
   - Orbit legibility at 80 degrees polar (Open Item 15).
@@ -426,7 +430,7 @@ Phase 40 adds these rows. Row 30 is updated and row 14 stays as Phase 39 left it
 
 Each item gives the Default the plans use. The user has not yet accepted these; confirm or change them before the plans lock, or during UAT. Items marked *Locked* are CONTEXT decisions and are listed only for traceability.
 
-1. **Player shaft target names (D-11 vs `T-36-06`).** D-11 asks for the target deck's name on every stub, but the server withholds continuation targets from players (`{shaft, direction}` only). Default: players see the name only when the target is in `adjacent_decks`, else `UP` or `DOWN`. The alternative is a server change that sends the target name for continuations, which reverses the `T-36-06` intent.
+1. **Player shaft target names (D-11 vs `T-36-06`). Resolved.** User decision, 2026-12-09: players see the target deck name only when the target is in `adjacent_decks`, otherwise `UP` or `DOWN`. The GM always sees the name. No server change; `T-36-06` stays. This amends D-11 for players (see the amendment under Amendments). The alternative, a server change that sends continuation target names, is rejected.
 2. **Accent list amendment.** Default: the player token disc joins the reserved accent list (item 4), because D-06 keeps the existing amber token colour. Confirm, or ask for a different player token colour (this changes a locked D-06 colour).
 3. **Shaft colour.** Default: both kinds teal (`#7ab8b8`), not the 2D ladder amber-bright, because amber is reserved. Ladder and elevator are not told apart on the stub. Confirm.
 4. **PANICKED ring colour.** Default: teal, not the 2D amber, to keep amber reserved. Confirm.
@@ -438,7 +442,7 @@ Each item gives the Default the plans use. The user has not yet accepted these; 
 10. **Token image cap.** Default: at most 8 distinct token images per deck, with the rest falling back to the type colour. This is a planner budget choice. Confirm.
 11. **Placement arming.** Default: placement disarms after one token. CANCEL PLACE is always available while armed. Confirm.
 12. **Deck name rule.** Default: cut at ` - `, uppercase, 12 characters. Real names such as `Deck B - Main Deck` and `Deck A - Cryo Deck` become `DECK B` and `DECK A`. Confirm with the GM.
-13. **New copy.** `NO STATUS`, `CONFIRM REMOVE`, `CANCEL PLACE`, `TAP A ROOM TO PLACE {NAME}`, and `REMOVE TOKEN`. The 2D palette hint is not reused. Confirm the wording.
+13. **New copy.** `NO STATUS`, `CONFIRM REMOVE`, `CANCEL PLACE`, `TAP A ROOM TO PLACE {NAME}`, `REMOVE TOKEN`, and the GM empty-state line `NO TOKENS ON THIS DECK. ADD ONE FROM THE TOKEN PALETTE`. The 2D palette hint is not reused. Confirm the wording.
 14. **Active status row contrast.** Dark `#0a0a0a` text on the status colour is about 3.3 to 3.7:1. This is inherited from the Phase 39 door menu. Default: keep and check in UAT, or change the active row to a border treatment.
 15. **Flat-disc legibility at 80 degrees.** A known D-06 weakness. Default: no design change. The UAT check on the GM device decides whether the 3D standee path (deferred, Phase 40 CONTEXT) is needed.
 16. **Tokens without a room.** 2D shows a token with an empty `room_id` to players. Default: the 3D view keeps the same rule. Confirm, since it is an existing behaviour.
