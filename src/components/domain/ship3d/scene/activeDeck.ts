@@ -30,11 +30,14 @@ export function narrowToActiveDeck(input: SceneInput, deckId: string | undefined
 
 /** World Y of the drawn deck's floor: the first room or deck plate node, 0 when the model draws neither. */
 export function sceneFloorY(model: SceneModel): number {
+  if (model.frame && model.frame.outlines.length > 0) return model.frame.floorY;
   const node = model.nodes.find((n) => n.kind === 'room' || n.kind === 'deck_floor');
   return node ? node.floorY : 0;
 }
 
 function outlinesOf(model: SceneModel): Outline[] {
+  // The reveal-independent frame first (every room, hull): fog must not move the camera. Fall back to the drawn nodes.
+  if (model.frame && model.frame.outlines.length > 0) return model.frame.outlines;
   const outlines: Outline[] = [];
   for (const node of model.nodes) {
     if (node.kind === 'room') outlines.push(...roomOutlines({ id: node.id, geometry: node.geometry }, quietLog));

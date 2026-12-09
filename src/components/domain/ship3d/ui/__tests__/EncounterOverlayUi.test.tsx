@@ -44,7 +44,6 @@ async function mount(store: SelectionStore, props: Partial<Props> = {}) {
         store={store}
         poiAnchors={[{ id: 'p1', poi: POI }]}
         doors={[{ id: 'd1', status: 'CLOSED' }]}
-        emptyState={false}
         projection="iso"
         onReset={() => {}}
         {...props}
@@ -166,31 +165,6 @@ describe('EncounterOverlayUi POI card', () => {
       store.setAnchorScreen({ x: 200, y: 300, visible: true });
     });
     expect(c.querySelector('[data-poi-card]')).toBe(null);
-  });
-});
-
-describe('EncounterOverlayUi empty state', () => {
-  it('renders the heading and body at 16 and 14 px when emptyState is true', async () => {
-    const c = await mount(createSelectionStore({ doorsAllowed: false }), { emptyState: true });
-    const status = c.querySelector('[role="status"]') as HTMLElement;
-    expect(status).not.toBe(null);
-    const heading = status.querySelector('[data-empty-heading]') as HTMLElement;
-    const body = status.querySelector('[data-empty-body]') as HTMLElement;
-    expect(heading.textContent).toBe('NO SCHEMATIC REVEALED');
-    expect(body.textContent).toBe('The GM has not revealed any rooms on this deck yet.');
-    expect(getComputedStyle(heading).fontSize).toBe('16px');
-    expect(getComputedStyle(heading).fontWeight).toBe('700');
-    expect(getComputedStyle(body).fontSize).toBe('14px');
-    expect(getComputedStyle(status).fontFamily).toContain('Cascadia Code');
-    for (const el of [status, heading, body]) {
-      expect(parseFloat(getComputedStyle(el).fontSize)).toBeGreaterThanOrEqual(12);
-    }
-  });
-
-  it('renders neither line when emptyState is false', async () => {
-    const c = await mount(createSelectionStore({ doorsAllowed: false }));
-    expect(c.querySelector('[role="status"]')).toBe(null);
-    expect(c.textContent).not.toContain('NO SCHEMATIC REVEALED');
   });
 });
 

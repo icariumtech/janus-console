@@ -5,7 +5,7 @@
  * It goes in HologramCanvas's overlay slot and reads the selection store with useSyncExternalStore, so a
  * tap changes this DOM and never re-renders the Canvas children (the bloom pass is not rebuilt).
  * It mounts only what its callbacks allow: a player surface passes none of the GM callbacks and gets
- * RESET VIEW (when the pose diverged), the POI card and the empty state, nothing that writes world state.
+ * RESET VIEW (when the pose diverged), the POI card nothing that writes world state.
  * The room card (plan 17) is the same: it mounts only for a supplied onRoomToggle.
  *
  * The container has pointer-events none so the canvas keeps its touches; the controls, card and menu set
@@ -18,7 +18,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import type { DoorStatus, PoiData, RoomVisibilityState } from '@/types/encounterMap';
 import type { RotateDelta, ViewProjection } from '@/components/domain/encounter/geometry/viewOrientation';
 import type { Size } from '../camera/floatingPlacement';
-import { FLOATING_FONT_FAMILY } from './floatingChrome';
 import { DoorMenu } from './DoorMenu';
 import { PoiCard } from './PoiCard';
 import { RoomCard } from './RoomCard';
@@ -40,17 +39,12 @@ export interface RoomLookup {
   name: string;
 }
 
-export const EMPTY_HEADING = 'NO SCHEMATIC REVEALED';
-export const EMPTY_BODY = 'The GM has not revealed any rooms on this deck yet.';
-
 export interface EncounterOverlayUiProps {
   store: SelectionStore;
   poiAnchors: readonly PoiLookup[];
   doors: readonly DoorLookup[];
   /** Live door statuses by door id; wins over the status in `doors`. */
   doorStatus?: Readonly<Record<string, DoorStatus>>;
-  /** Player with zero revealed rooms on a deck that has rooms. */
-  emptyState: boolean;
   projection: ViewProjection;
   ventsVisible?: boolean;
   onReset: () => void;
@@ -72,35 +66,6 @@ const CONTAINER_STYLE: CSSProperties = {
   inset: 0,
   pointerEvents: 'none',
   overflow: 'hidden',
-};
-
-const EMPTY_STYLE: CSSProperties = {
-  position: 'absolute',
-  left: '50%',
-  top: '50%',
-  transform: 'translate(-50%, -50%)',
-  maxWidth: 'min(90%, 480px)',
-  textAlign: 'center',
-  fontFamily: FLOATING_FONT_FAMILY,
-  fontSize: '14px',
-  pointerEvents: 'none',
-};
-
-const EMPTY_HEADING_STYLE: CSSProperties = {
-  color: '#4a6b6b',
-  fontSize: '16px',
-  fontWeight: 700,
-  lineHeight: 1.2,
-  textTransform: 'uppercase',
-  letterSpacing: '1px',
-};
-
-const EMPTY_BODY_STYLE: CSSProperties = {
-  color: '#7ab8b8',
-  fontSize: '14px',
-  fontWeight: 400,
-  lineHeight: 1.5,
-  marginTop: '8px',
 };
 
 /** Size of the overlay container, falling back to the window where there is no layout (tests). */
@@ -128,7 +93,6 @@ export function EncounterOverlayUi({
   poiAnchors,
   doors,
   doorStatus,
-  emptyState,
   projection,
   ventsVisible = false,
   onReset,
@@ -198,17 +162,6 @@ export function EncounterOverlayUi({
           onToggle={() => onRoomToggle(room.id, roomVisibility?.[room.id] === false)}
           onClose={close}
         />
-      )}
-
-      {emptyState && (
-        <div role="status" style={EMPTY_STYLE}>
-          <div data-empty-heading style={EMPTY_HEADING_STYLE}>
-            {EMPTY_HEADING}
-          </div>
-          <div data-empty-body style={EMPTY_BODY_STYLE}>
-            {EMPTY_BODY}
-          </div>
-        </div>
       )}
     </div>
   );

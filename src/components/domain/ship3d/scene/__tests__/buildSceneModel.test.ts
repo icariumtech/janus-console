@@ -420,3 +420,20 @@ describe('the quiet option (review IN-01)', () => {
     expect(quiet.key).toBe(loud.key);
   });
 });
+
+describe('camera frame is fog independent (G-39-7)', () => {
+  const noHull = (visibility: Record<string, boolean>) =>
+    ship({ sharedHull: undefined, hullDecks: [], roomVisibility: visibility });
+
+  it('keeps the same extent and floor height whatever a player has revealed', async () => {
+    const { sceneExtent, sceneFloorY } = await import('../activeDeck');
+    const none = buildSceneModel(noHull({ bridge: false, secret_vault: false, galley: false }), PLAYER);
+    const one = buildSceneModel(noHull({ bridge: true, secret_vault: false, galley: false }), PLAYER);
+    const all = buildSceneModel(noHull({}), PLAYER);
+    expect(none.nodes).toHaveLength(0);
+    expect(sceneExtent(none)).toEqual(sceneExtent(all));
+    expect(sceneExtent(one)).toEqual(sceneExtent(all));
+    expect(sceneFloorY(none)).toBe(sceneFloorY(all));
+    expect(sceneFloorY(one)).toBe(sceneFloorY(all));
+  });
+});

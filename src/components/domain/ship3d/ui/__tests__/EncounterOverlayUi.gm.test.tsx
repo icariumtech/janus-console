@@ -36,7 +36,6 @@ async function mount(store: SelectionStore, props: Partial<Props> = {}) {
         store={store}
         poiAnchors={[]}
         doors={[{ id: 'd1', status: 'CLOSED' }]}
-        emptyState={false}
         projection="top-down"
         onReset={() => {}}
         {...props}

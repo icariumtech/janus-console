@@ -105,7 +105,7 @@ vi.mock('../ui/EncounterOverlayUi', () => ({
   EncounterOverlayUi: (props: any) => {
     h.ui = props;
     h.uiRenders += 1;
-    return <div data-testid="overlay-ui" data-empty={String(props.emptyState)} data-vents={String(!!props.ventsVisible)} data-projection={props.projection} />;
+    return <div data-testid="overlay-ui" data-vents={String(!!props.ventsVisible)} data-projection={props.projection} />;
   },
 }));
 
@@ -217,12 +217,6 @@ describe('EncounterHologram GM: the viewer is gm (Test 2)', () => {
     expect(h.scene.viewer).toBe('gm');
     expect(h.overlays.viewer).toBe('gm');
     expect(h.scene.roomVisibility).toEqual(hidden);
-  });
-
-  it('never shows the NO SCHEMATIC REVEALED empty state to the GM', async () => {
-    const hidden = Object.fromEntries(playerInput().decks[0].rooms.map((r) => [r.id, false]));
-    await mount(propsFor(playerInput(), { isGM: true, roomVisibility: hidden }));
-    expect(h.ui.emptyState).toBe(false);
   });
 
   it('labels every named room for the GM, a hidden room as a ghost', async () => {

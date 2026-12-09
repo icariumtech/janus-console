@@ -86,8 +86,7 @@ export interface Show3DEncounterArgs {
  * The encounter view's surface rule (Phase 39 plan 15, VIEW-03), additive to `show3D`.
  *
  * Same as `show3D` except that it does not need the model to hold a node: a deck with rooms and a usable
- * centre keeps the 3D surface even when nothing is revealed to the player, so the NO SCHEMATIC REVEALED empty
- * state is reachable and the last room's fall can animate. The dev switch off, the glb path and the other
+ * centre keeps the 3D surface even when nothing is revealed to the player, so the last room's fall can animate. The dev switch off, the glb path and the other
  * Phase 38 fallbacks (zero decks, no usable centre, a malformed polygon) are unchanged.
  */
 export function show3DEncounter({ dev3d, modelUrl, deckCount, hasCentre, buildable }: Show3DEncounterArgs): boolean {

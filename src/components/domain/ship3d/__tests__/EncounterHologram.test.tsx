@@ -100,7 +100,7 @@ vi.mock('../ui/AnchorTracker', () => ({
 vi.mock('../ui/EncounterOverlayUi', () => ({
   EncounterOverlayUi: (props: any) => {
     h.ui = props;
-    return <div data-testid="overlay-ui" data-empty={String(props.emptyState)} data-vents={String(!!props.ventsVisible)} data-projection={props.projection} />;
+    return <div data-testid="overlay-ui" data-vents={String(!!props.ventsVisible)} data-projection={props.projection} />;
   },
 }));
 
@@ -327,21 +327,13 @@ describe('EncounterHologram: the canvas children keep their identity (Test 3, Ph
   });
 });
 
-describe('EncounterHologram: the empty state (Test 4)', () => {
-  it('flags a model with no nodes', async () => {
+describe('EncounterHologram: nothing revealed', () => {
+  it('keeps the canvas for a model with no nodes', async () => {
     const hidden = Object.fromEntries(playerInput().decks[0].rooms.map((r) => [r.id, false]));
     const props = propsFor(playerInput(), { roomVisibility: hidden });
     expect(props.model.nodes).toHaveLength(0);
     const { container } = await mount(props);
     expect(byId(container, 'canvas')).not.toBeNull();
-    expect(h.ui.emptyState).toBe(true);
-  });
-
-  it('does not flag a model with nodes', async () => {
-    const props = propsFor(playerInput());
-    expect(props.model.nodes.length).toBeGreaterThan(0);
-    await mount(props);
-    expect(h.ui.emptyState).toBe(false);
   });
 });
 

@@ -383,7 +383,6 @@ interface OverlayHostProps {
   lookups: AnchorLookups;
   rigRef: RefObject<CameraRigHandle | null>;
   doorStatus: DoorStatusState;
-  emptyState: boolean;
   projection: ViewProjection;
   ventsVisible: boolean;
   onDoorStatusChange?: (doorId: string, status: DoorStatus) => void;
@@ -511,7 +510,6 @@ export const EncounterHologram = memo(function EncounterHologram({
   );
 
   // Zero revealed rooms for a player: the empty canvas plus the empty state (UI-SPEC).
-  const emptyState = !isGM && !model.nodes.some((node) => node.kind === 'room');
 
   return (
     <HologramCanvas
@@ -536,7 +534,6 @@ export const EncounterHologram = memo(function EncounterHologram({
           lookups={lookups}
           rigRef={rigRef}
           doorStatus={doorStatus ?? NO_DOOR_STATUS}
-          emptyState={emptyState}
           projection={orientation.projection}
           ventsVisible={ventsVisible}
           onDoorStatusChange={onDoorStatusChange}

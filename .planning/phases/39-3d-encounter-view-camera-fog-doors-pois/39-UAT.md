@@ -41,21 +41,25 @@ severity: minor
 
 ### 7. Run the 39-18 browser check on the Morrigan (hide retention)
 expected: Build, hard refresh (Ctrl+Shift+R), dev 3D on, /terminal/ beside the GM console. Hide a room with a door and a POI; hide two neighbouring rooms in a cascade including the door between them; hide a room whose door joins a room that stays revealed; repeat with reduced motion; toggle VENTS. Doors, POIs and detail lines leave in the same frame as the floor; a shared door leaves with the later room; vents never flicker and follow the VENTS toggle only (confirm the W-5 narrowing: vents are not room-gated). A blink at the very start of a hide is the known row 3 lag; report it.
-result: [pending]
+result: pass
+note: "First verdict: issue (map shifted, POIs under floor on last-room hide); fixed by fog-independent camera frame, re-verified by user."
+earlier_report: "It is kind of working but there is an issue. The map shifts when hiding the last room, when it does that the poi icons shift below the floor. They still don't disappear until the floor does correctly."
 
 ## Summary
 
 total: 7
-passed: 5
-issues: 1
-pending: 1
+passed: 7
+issues: 0
+pending: 0
 skipped: 0
 blocked: 0
 
 ## Gaps
 - gap_id: G-39-6
   truth: "On hide, a room's doors, POIs, vents and detail lines stay visible until the wall/floor fall animation ends, then switch off (PARITY row 19)"
-  status: failed
+  status: resolved
+  resolved_by: 39-18-PLAN
+  resolved_at: 2026-12-09
   reason: "User reported: when hiding the room I would like the POI and doors to hide after the wall animation is done, so when the floor disappears"
   severity: minor
   test: 6
@@ -73,3 +77,21 @@ blocked: 0
     - "Update PARITY row 19 to done/deviation-resolved"
   debug_session: ""
   user_confirmed: "2026-12-09: row 21 accepted; vents left unchanged (not room-gated, D-R1) — plan covers doors, POIs and detail lines"
+- gap_id: G-39-7
+  truth: "While a hiding room's overlays are retained, doors/POIs/detail lines stay aligned with the retained floor until the fall ends"
+  status: resolved
+  resolved_by: 39-18-PLAN
+  resolved_at: 2026-12-09
+  reason: "User reported: map shifts when hiding the last room; POI icons shift below the floor (they still disappear with the floor correctly)"
+  severity: major
+  test: 7
+  root_cause: "EncounterHologram.tsx derives floorY (sceneFloorY) and the camera extent (sceneExtent) from the CURRENT model. When the last room is hidden the player model has no room/deck_floor node, so floorY falls to 0 and the extent collapses to 1x1: the camera re-frames (map shift) and EncounterOverlays rebuilds POIs/doors/detail lines at floorY 0 while the retained floor still sits at its real height (POIs drop below the floor)"
+  artifacts:
+    - path: "src/components/domain/ship3d/scene/activeDeck.ts"
+      issue: "sceneFloorY returns 0 and sceneExtent collapses when no room/floor node is drawn"
+    - path: "src/components/domain/ship3d/EncounterHologram.tsx"
+      issue: "floorY and extent recomputed from model.key during the retained fall window"
+  missing:
+    - "Hold the last non-empty floorY and extent while any room is still hiding (retained), releasing when the fall ends"
+    - "Add a test: hide the last room, floorY and extent unchanged during the fall"
+  debug_session: ""

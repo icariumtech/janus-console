@@ -120,6 +120,13 @@ export interface SceneModel {
   /** Height of the whole deck stack: (maxLevel - lowestLevel + 1) * deckSpacing. 0 for a model with no stack. */
   stackHeight: number;
   nodes: SceneNode[];
+  /**
+   * What the camera frames: the outlines of EVERY room of the drawn decks (hidden ones too, for a player) and the
+   * hulls, plus the floor height of the first deck. Fog never changes it, so revealing or hiding a room cannot move
+   * the ship. Not part of `key`: it follows the same inputs as the nodes and only ever widens the reveal-independent
+   * footprint. Client-side framing only; nothing here is drawn.
+   */
+  frame?: { outlines: Outline[]; floorY: number };
   /** Set when a structural fault stopped the model; null otherwise. */
   fault: SceneFault | null;
   /**
@@ -209,7 +216,16 @@ export function buildSceneModel(input: SceneInput, viewer: Viewer, options: Scen
   const maxLevel = levels.length > 0 ? levels[levels.length - 1] : 0;
   const rotationDeg = sharedRotation(decks, hullDecks);
   const centre: Centre | null = settings.gridCenter ? { cx: settings.gridCenter[0], cy: settings.gridCenter[1] } : null;
-  const empty = { rotationDeg, centre, deckSpacing, lowestLevel, stackHeight: 0, nodes: [] as SceneNode[], fault: null };
+  const empty = {
+    rotationDeg,
+    centre,
+    deckSpacing,
+    lowestLevel,
+    stackHeight: 0,
+    nodes: [] as SceneNode[],
+    frame: { outlines: [] as Outline[], floorY: 0 },
+    fault: null,
+  };
 
   const fault = sceneFault(input, log);
   if (fault) return finish({ ...empty, fault });
@@ -217,10 +233,13 @@ export function buildSceneModel(input: SceneInput, viewer: Viewer, options: Scen
 
   const player = viewer.kind === 'player';
   const nodes: SceneNode[] = [];
+  const frameOutlines: Outline[] = [];
+  let frameFloorY: number | null = null;
 
   for (const deck of decks) {
     if (!finite(deck.level)) continue;
     const floorY = deckFloorY(deck.level, lowestLevel, deckSpacing);
+    frameFloorY ??= floorY;
     const plateOutlines: Outline[] = [];
 
     for (const room of Array.isArray(deck.rooms) ? deck.rooms : []) {
@@ -233,8 +252,9 @@ export function buildSceneModel(input: SceneInput, viewer: Viewer, options: Scen
       const accent = settings.accents[room.id];
       if (accent !== undefined) userData.accent = accent;
       const revealed = isRevealed(userData, roomVisibility);
-      if (player && !revealed) continue;
       const geometry = roomGeometry(room);
+      frameOutlines.push(...roomOutlines({ id: room.id, geometry }, log));
+      if (player && !revealed) continue;
       nodes.push({ kind: 'room', id: room.id, floorY, revealed, userData, geometry });
       // D-16: a player's plate is the footprint of revealed rooms only; the GM plate uses every room.
       plateOutlines.push(...roomOutlines({ id: room.id, geometry }, log));
@@ -289,6 +309,7 @@ export function buildSceneModel(input: SceneInput, viewer: Viewer, options: Scen
     const outlines = hullShellOutlines(input.sharedHull, hullDeck.hull, log);
     if (outlines.length === 0) continue;
     const { y0, y1 } = hullShellRange(hullDeck.level, levels, lowestLevel, deckSpacing);
+    frameOutlines.push(...outlines);
     nodes.push({
       kind: 'hull',
       id: `hull:${hullDeck.id}`,
@@ -302,5 +323,5 @@ export function buildSceneModel(input: SceneInput, viewer: Viewer, options: Scen
   }
 
   const stackHeight = levels.length > 0 ? (maxLevel - lowestLevel + 1) * deckSpacing : 0;
-  return finish({ ...empty, stackHeight, nodes });
+  return finish({ ...empty, stackHeight, nodes, frame: { outlines: frameOutlines, floorY: frameFloorY ?? 0 } });
 }

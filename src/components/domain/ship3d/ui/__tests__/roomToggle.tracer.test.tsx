@@ -147,7 +147,6 @@ async function mount(opts: MountOpts = {}) {
           store={store}
           poiAnchors={[]}
           doors={[]}
-          emptyState={false}
           projection="top-down"
           onReset={() => {}}
           rooms={rooms.map((r) => ({ id: r.id, name: r.name }))}
