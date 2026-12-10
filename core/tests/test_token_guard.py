@@ -105,3 +105,64 @@ class MoveTokenGuardTests(TokenGuardBase):
         self.assertEqual((self.stored('pt')['x'], self.stored('pt')['y']), (3, 3))
         self.assertEqual(self.move('pt', 4, 4, room_id='r2', client=client).status_code, 403)
         self.assertEqual((self.stored('pt')['x'], self.stored('pt')['y']), (3, 3))
+
+
+class OccupiedCellTests(TokenGuardBase):
+    def test_move_onto_occupied_cell_answers_409_for_anonymous_and_gm(self):
+        for client in (Client(), gm_client()):
+            response = self.move('pt', 5, 5, client=client)
+            self.assertEqual(response.status_code, 409)
+            self.assertIsInstance(response.json()['error'], str)
+            self.assertEqual((self.stored('pt')['x'], self.stored('pt')['y']), (2, 2))
+
+    def test_move_onto_own_cell_is_accepted(self):
+        response = self.move('pt', 2, 2)
+        self.assertEqual(response.status_code, 200)
+
+    def test_place_onto_occupied_cell_answers_409_for_gm(self):
+        response = self.post(
+            'encounter_place_token',
+            {'type': 'npc', 'name': 'Dup', 'x': 5, 'y': 5, 'room_id': 'r1'},
+            gm_client(),
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertIsInstance(response.json()['error'], str)
+        self.assertEqual(len(encounter_state.get_tokens_for_location(SLUG, DECK)), 2)
+
+
+class GmOnlyTokenWriteTests(TokenGuardBase):
+    def writes(self):
+        """The four GM-only writes as (url name, body)."""
+        return [
+            ('encounter_place_token', {'type': 'npc', 'name': 'New', 'x': 9, 'y': 9, 'room_id': 'r1'}),
+            ('encounter_update_token_status', {'token_id': 'npc1', 'status': ['dead']}),
+            ('encounter_remove_token', {'token_id': 'npc1'}),
+            ('encounter_clear_tokens', {}),
+        ]
+
+    def assert_all_refused(self, client):
+        before = encounter_state.get_tokens_for_location(SLUG, DECK)
+        for name, body in self.writes():
+            response = self.post(name, body, client)
+            self.assertEqual(response.status_code, 403, name)
+            self.assertIsInstance(response.json()['error'], str)
+        self.assertEqual(encounter_state.get_tokens_for_location(SLUG, DECK), before)
+
+    def assert_all_accepted(self, client):
+        for name, body in self.writes():
+            self.assertEqual(self.post(name, body, client).status_code, 200, name)
+
+    def test_anonymous_cannot_write_tokens(self):
+        self.assert_all_refused(Client())
+
+    def test_gm_can_write_tokens(self):
+        self.assert_all_accepted(gm_client())
+
+    def test_logged_in_user_without_staff_flag_cannot_write_tokens(self):
+        self.assert_all_refused(self.non_staff_client())
+
+    def test_user_with_staff_flag_can_write_tokens(self):
+        user = get_user_model().objects.create_user('gm2', password='pw', is_staff=True)
+        client = Client()
+        client.force_login(user)
+        self.assert_all_accepted(client)
