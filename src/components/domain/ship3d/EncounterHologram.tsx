@@ -369,6 +369,7 @@ function SceneLayers({
       />
       {tokens && (
         <TokenSceneLayer
+          root={root}
           tokens={tokens}
           centre={centre}
           floorY={floorY}

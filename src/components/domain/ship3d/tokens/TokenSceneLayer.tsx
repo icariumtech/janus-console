@@ -12,17 +12,21 @@
  * Token images load through a small cache (`createImageCache`): only a same-origin path passes
  * `isSafeTokenImageUrl`, at most eight distinct images per deck, and a failed load leaves the type colour.
  *
+ * Imageless discs (the type-colour ones, including a token whose image has not loaded yet) get their initial letter
+ * from `TokenInitialLayer`, a DOM label layer that adds no draw call (plan 10, D-06). It follows the same alphas.
+ *
  * Content is built in an effect, not a memo, so disposal in the cleanup is safe under double-invoked effects.
  * Alpha is written straight to the GPU buffers from `useFrame`; React state is never touched per frame, and the
  * demand loop is asked for a frame only while a fade runs. Must be rendered inside a <Canvas>.
  */
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { RoomVisibilityState, TokenState } from '@/types/encounterMap';
 import { prefersReducedMotion } from '../../encounter/useOrientationTransition';
 import type { Centre } from '../scene/contract';
 import { buildTokenContent, type TokenContent, type TokenContentHandle } from './tokenContent';
+import { TokenInitialLayer } from './TokenInitialLayer';
 import { createTokenFade, type TokenFade } from './tokenFade';
 import { buildGlyphContent, type GlyphContent } from './tokenGlyphContent';
 import { createImageCache, pickImageGroups, type ImageCache } from './tokenImages';
@@ -37,6 +41,8 @@ interface Built {
 }
 
 export interface TokenSceneLayerProps {
+  /** The ship root whose local space the discs live in (the initial letters are projected from it). */
+  root: RefObject<THREE.Object3D | null>;
   tokens: TokenState;
   centre: Centre;
   floorY: number;
@@ -77,7 +83,7 @@ function fadeTargets(entries: readonly TokenEntry[], roomVisibility: RoomVisibil
   return targets;
 }
 
-export function TokenSceneLayer({ tokens, centre, floorY, viewer, roomVisibility, handleRef }: TokenSceneLayerProps) {
+export function TokenSceneLayer({ root, tokens, centre, floorY, viewer, roomVisibility, handleRef }: TokenSceneLayerProps) {
   const invalidate = useThree((state) => state.invalidate);
   const dpr = useThree((state) => state.viewport.dpr);
   const [content, setContent] = useState<Built | null>(null);
@@ -89,9 +95,16 @@ export function TokenSceneLayer({ tokens, centre, floorY, viewer, roomVisibility
   const dprRef = useRef(dpr);
   dprRef.current = dpr;
   const animatingRef = useRef(false);
+  // The alpha each disc is drawn at now, read by the initial letters so they fade with their disc.
+  const alphasRef = useRef<ReadonlyMap<string, number>>(new Map());
 
   const entries = useMemo(() => drawableEntries(tokens, viewer), [tokens, viewer]);
   const targets = useMemo(() => fadeTargets(entries, roomVisibility, viewer), [entries, roomVisibility, viewer]);
+  // The discs drawn in their type colour: no image, or one that has not loaded (or has failed).
+  const imageless = useMemo(
+    () => entries.filter((entry) => !(typeof entry.token?.image_url === 'string' && images.has(entry.token.image_url))),
+    [entries, images],
+  );
   const targetsRef = useRef(targets);
   targetsRef.current = targets;
 
@@ -147,6 +160,7 @@ export function TokenSceneLayer({ tokens, centre, floorY, viewer, roomVisibility
     const sampled = fade.sample(now);
     built.discs.setAlphas(sampled.alphas);
     built.glyphs.setAlphas(sampled.alphas);
+    alphasRef.current = sampled.alphas;
     animatingRef.current = sampled.animating;
     contentRef.current = built;
     if (handleRef) handleRef.current = built.discs;
@@ -177,6 +191,7 @@ export function TokenSceneLayer({ tokens, centre, floorY, viewer, roomVisibility
     const sampled = fade.sample(now);
     contentRef.current?.discs.setAlphas(sampled.alphas);
     contentRef.current?.glyphs.setAlphas(sampled.alphas);
+    alphasRef.current = sampled.alphas;
     animatingRef.current = sampled.animating;
     invalidate();
   }, [targets, invalidate]);
@@ -186,6 +201,7 @@ export function TokenSceneLayer({ tokens, centre, floorY, viewer, roomVisibility
     const sampled = fadeRef.current!.sample(performance.now());
     contentRef.current.discs.setAlphas(sampled.alphas);
     contentRef.current.glyphs.setAlphas(sampled.alphas);
+    alphasRef.current = sampled.alphas;
     animatingRef.current = sampled.animating;
     if (sampled.animating) invalidate();
   });
@@ -195,6 +211,7 @@ export function TokenSceneLayer({ tokens, centre, floorY, viewer, roomVisibility
     <>
       <primitive object={content.discs.group} />
       <primitive object={content.glyphs.group} />
+      <TokenInitialLayer root={root} entries={imageless} centre={centre} floorY={floorY} alphasRef={alphasRef} />
     </>
   );
 }
