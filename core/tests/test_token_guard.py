@@ -90,6 +90,13 @@ class MoveTokenGuardTests(TokenGuardBase):
         self.assertEqual(self.move('nope', 1, 1).status_code, 404)
         self.assertEqual(self.move('nope', 1, 1, client=gm_client()).status_code, 404)
 
+    def test_non_string_token_id_answers_404_never_500(self):
+        for token_id in ([1], {'a': 1}, 5):
+            response = self.post(
+                'encounter_move_token', {'token_id': token_id, 'x': 1, 'y': 1, 'room_id': 'r1'}
+            )
+            self.assertEqual(response.status_code, 404, token_id)
+
     def test_logged_in_user_without_staff_flag_is_a_player(self):
         client = self.non_staff_client()
         self.assertEqual(self.move('npc1', 6, 6, client=client).status_code, 403)
