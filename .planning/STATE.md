@@ -4,17 +4,17 @@ milestone: v4.0
 milestone_name: 3D Ships & Encounters
 current_phase: 40
 current_phase_name: 3D Encounter View (Tokens, Decks, Shafts)
-status: executing
-stopped_at: Phase 39 complete, ready to plan Phase 40
-last_updated: "2026-12-10T04:29:36.004Z"
+status: verifying
+stopped_at: Completed 40-13-PLAN.md (all Phase 40 plans executed; ready for verification)
+last_updated: "2026-12-10T04:38:23.716Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 40 execution started
-state_head: 92375bfe789de9766b15b77cf1543ba7f47bf600
+state_head: eb189e08d69370dfcdd86e579831924e8d64dca2
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 61
-  completed_plans: 60
+  completed_plans: 61
   percent: 27
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 
 Phase: 40 (3D Encounter View (Tokens, Decks, Shafts)) — EXECUTING
 Plan: 13 of 13
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-09 — Phase 40 execution started
 
 Progress: [███░░░░░░░] 27% (1/11 phases)
@@ -155,9 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-10T04:29:35.625Z
-Stopped at: Completed 40-12-PLAN.md
-Next step: execute 40-13-PLAN.md (Phase 39 verify-work items remain open: re-run /gsd-verify-work 39)
+Last session: 2026-12-10T04:38:23.326Z
+Stopped at: Completed 40-13-PLAN.md
+Next step: /gsd-verify-work 40 (browser checks listed in 40-13-SUMMARY.md; Phase 39 verify-work items also remain open)
 
 ## Performance Metrics
 
@@ -261,6 +261,7 @@ Next step: execute 40-13-PLAN.md (Phase 39 verify-work items remain open: re-run
 | Phase 40 P10 | 14 min | 3 tasks | 12 files |
 | Phase 40 P11 | 14 min | 3 tasks | 20 files |
 | Phase 40 P12 | 30 min | 3 tasks | 14 files |
+| Phase 40 P13 | 13 min | 3 tasks | 5 files |
 
 ## Operator Next Steps
 
@@ -399,6 +400,8 @@ Next step: execute 40-13-PLAN.md (Phase 39 verify-work items remain open: re-run
 - [Phase 40]: 40-11: a neighbouring deck's room-less shaft stop counts for a player (the wire sends ghost stops as geometry only); stubs are tappable only for a GM viewer with a jump callback and a known target other than the drawn deck
 - [Phase 40]: 40-11: the hub draws shaft stubs only when the input's activeDeckId equals the drawn deck, and keys the input by content so a poll never rebuilds the canvas
 - [Phase 40]: 40-12: a deck switch keeps the camera (sharedKey is mode|yaw); the outgoing deck is a snapshot of the viewer's own previous render, dropped on fade end (max two decks); a change of location is a cut; stub markers carry uOpacity so they fade with their deck
+- [Phase 40]: 40-13: PARITY rows 37, 38, 42 done; 33-36, 39-41 pending until browser checks recorded; row 34 also pending for the unresolved plan 09 vs 10 disarm-on-refusal conflict
+- [Phase 40]: 40-13: TokenDragLayer slide-home test driven by a fake clock (test-only) so the full suite gate is deterministic
 
 ### Blockers
 
