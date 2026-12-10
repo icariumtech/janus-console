@@ -84,6 +84,7 @@ async function mountPicker(opts: {
   tokens?: PickableAnchor[];
   draggableIds?: ReadonlySet<string>;
   suspended?: boolean;
+  shafts?: PickableAnchor[];
 }) {
   pointCamera();
   if (opts.cameraDown) pointCameraDown(opts.cameraDown === true ? undefined : opts.cameraDown);
@@ -109,6 +110,7 @@ async function mountPicker(opts: {
         draggableIds={opts.draggableIds}
         onTokenPress={(press) => presses.push(press)}
         suspended={opts.suspended}
+        shafts={opts.shafts}
       />,
     ),
   );
@@ -644,5 +646,78 @@ describe('ScenePicker suspended (Phase 40 plan 10, D-04)', () => {
     } finally {
       parent.remove();
     }
+  });
+});
+
+describe('ScenePicker shafts (Phase 40 plan 11, D-11)', () => {
+  const ROOM: RoomPickInput = {
+    rooms: [{ id: 'r1', name: 'R1', rects: [{ x: -4, y: -4, w: 8, h: 8 }] }] as RoomPickInput['rooms'],
+    centre: { cx: 0, cy: 0 } as RoomPickInput['centre'],
+    groundY: ROOM_T,
+  };
+
+  it('a tap within 22 px of a shaft anchor reports kind shaft with the stub id', async () => {
+    const { picks } = await mountPicker({ shafts: [{ id: 'S1|up', position: [0, 0, 0] }], allowDoorPick: true });
+    const s = screenOf([0, 0, 0]);
+    tap(s.x + 6, s.y - 3);
+    expect(picks).toHaveLength(1);
+    expect(picks[0]?.kind).toBe('shaft');
+    expect(picks[0]?.id).toBe('S1|up');
+  });
+
+  it('a token, a door and a poi in range all win over a shaft', async () => {
+    const shafts = [{ id: 'S1|up', position: [0, 0, 0] as [number, number, number] }];
+    const s = screenOf([0, 0, 0]);
+    const withToken = await mountPicker({ shafts, tokens: [{ id: 't1', position: [0.1, 0, 0] }], allowDoorPick: true });
+    tap(s.x, s.y, 1000);
+    expect(withToken.picks.map((p) => p?.kind)).toEqual(['token']);
+    const withDoor = await mountPicker({ shafts, doors: [{ id: 'd1', position: [0.1, 0, 0] }], allowDoorPick: true });
+    tap(s.x, s.y, 3000);
+    expect(withDoor.picks.map((p) => p?.kind)).toEqual(['door']);
+    const withPoi = await mountPicker({ shafts, pois: [{ id: 'p1', position: [0.1, 0, 0] }], allowDoorPick: true });
+    tap(s.x, s.y, 5000);
+    expect(withPoi.picks.map((p) => p?.kind)).toEqual(['poi']);
+  });
+
+  it('a shaft wins over the room under it, and the room is picked again away from the shaft', async () => {
+    const { picks } = await mountPicker({
+      shafts: [{ id: 'S1|up', position: [0, ROOM_T, 0] }],
+      allowDoorPick: true,
+      allowRoomPick: true,
+      roomPick: ROOM,
+      cameraDown: true,
+    });
+    const at = screenOf([0, ROOM_T, 0]);
+    tap(at.x, at.y, 1000);
+    expect(picks[0]?.kind).toBe('shaft');
+    const away = screenOf([3, ROOM_T, 3]);
+    tap(away.x, away.y, 3000);
+    expect(picks[1]?.kind).toBe('room');
+  });
+
+  it('with no shaft anchors every existing case is unchanged', async () => {
+    const { picks } = await mountPicker({ pois: [{ id: 'p1', position: [0, 0, 0] }], allowDoorPick: true });
+    const s = screenOf([0, 0, 0]);
+    tap(s.x, s.y);
+    expect(picks[0]?.kind).toBe('poi');
+    const none = await mountPicker({ allowDoorPick: true });
+    tap(s.x, s.y, 4000);
+    expect(none.picks).toEqual([null]);
+  });
+
+  it('a suspended picker reports nothing for a shaft', async () => {
+    const { picks } = await mountPicker({ shafts: [{ id: 'S1|up', position: [0, 0, 0] }], allowDoorPick: true, suspended: true });
+    const s = screenOf([0, 0, 0]);
+    tap(s.x, s.y);
+    expect(picks).toEqual([]);
+  });
+
+  it('a right-click near a shaft never picks it', async () => {
+    const { picks } = await mountPicker({ shafts: [{ id: 'S1|up', position: [0, 0, 0] }], allowDoorPick: true });
+    const s = screenOf([0, 0, 0]);
+    fire('pointerdown', { x: s.x, y: s.y, t: 1000, button: 2 });
+    fire('pointerup', { x: s.x, y: s.y, t: 1050, button: 2 });
+    fire('contextmenu', { x: s.x, y: s.y, t: 1060, button: 2 });
+    expect(picks.filter((p) => p?.kind === 'shaft')).toEqual([]);
   });
 });
