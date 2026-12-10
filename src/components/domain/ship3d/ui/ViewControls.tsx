@@ -3,7 +3,7 @@
  * (Phase 39 plan 11, D-02, D-03, VIEW-01, VIEW-02, VIEW-08).
  *
  * A button exists only for the callback supplied: a player display passes none of the GM
- * callbacks and so gets at most RESET VIEW (D-03). Style values come from the shared
+ * callbacks and so gets at most RESET VIEW (D-03). The placement cancel button (Phase 40, D-04) follows VENTS with the same gap. Style values come from the shared
  * overlayButtonStyles module, the same one the 2D renderer uses, and are never restated here.
  * DOM only: this goes in the HologramCanvas overlay slot, not inside the R3F scene.
  */
@@ -41,6 +41,8 @@ interface ViewControlsProps {
   onProjectionChange?: (projection: ViewProjection) => void;
   onRotate?: (delta: RotateDelta) => void;
   onVentsToggle?: () => void;
+  /** Armed placement only (GM): a cancel button after VENTS (Phase 40 plan 07, D-04). */
+  onCancelPlace?: () => void;
   onReset?: () => void;
 }
 
@@ -51,9 +53,10 @@ export function ViewControls({
   onProjectionChange,
   onRotate,
   onVentsToggle,
+  onCancelPlace,
   onReset,
 }: ViewControlsProps) {
-  const showCluster = Boolean(onRotate || onProjectionChange || onVentsToggle);
+  const showCluster = Boolean(onRotate || onProjectionChange || onVentsToggle || onCancelPlace);
   if (!showReset && !showCluster) return null;
 
   const followNote = onRotate || onProjectionChange ? FOLLOW_NOTE : '';
@@ -153,6 +156,19 @@ export function ViewControls({
               }}
             >
               VENTS
+            </button>
+          )}
+          {onCancelPlace && (
+            <button
+              onClick={onCancelPlace}
+              title="Cancel placing the armed token"
+              style={{
+                ...TEXT_BUTTON_STYLE,
+                marginLeft: `${VENTS_GAP_PX - 8}px`,
+                color: IDLE_COLOR,
+              }}
+            >
+              CANCEL PLACE
             </button>
           )}
         </div>
