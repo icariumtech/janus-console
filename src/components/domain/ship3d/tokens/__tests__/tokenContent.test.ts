@@ -172,3 +172,159 @@ describe('buildTokenContent: the fog rule decides who is drawn', () => {
     player.dispose();
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Task 2: per-instance alpha, the layer uniform, rims and image groups
+// ---------------------------------------------------------------------------------------------------------------------
+
+function rimOf(group: THREE.Group): THREE.LineSegments[] {
+  const found: THREE.LineSegments[] = [];
+  group.traverse((o) => {
+    if ((o as THREE.LineSegments).isLineSegments) found.push(o as THREE.LineSegments);
+  });
+  return found;
+}
+
+function alphaOf(mesh: THREE.InstancedMesh, i: number): number {
+  return (mesh.geometry.getAttribute('instanceAlpha') as THREE.InstancedBufferAttribute).getX(i);
+}
+
+function typeMesh(group: THREE.Group, type: TokenType): THREE.InstancedMesh {
+  const found = meshes(group).find((m) => m.userData.tokenType === type);
+  if (!found) throw new Error(`no ${type} mesh`);
+  return found;
+}
+
+describe('buildTokenContent: per-instance alpha and the layer uniform', () => {
+  it('exposes an instanceAlpha attribute and a uOpacity uniform on a shader material', () => {
+    const { centre, floorY } = demeterDeck();
+    const content = buildTokenContent({ entries: visibleTokens({ a: token('npc', 2, 2) }, {}, 'gm'), centre, floorY });
+    const mesh = meshes(content.group)[0];
+    const material = mesh.material as THREE.ShaderMaterial;
+    expect(material.isShaderMaterial).toBe(true);
+    expect(material.uniforms.uOpacity.value).toBe(1);
+    expect(mesh.geometry.getAttribute('instanceAlpha')).toBeDefined();
+    expect(material.transparent).toBe(true);
+    content.dispose();
+  });
+
+  it('starts every instance at its dim and discards a pixel whose alpha is under 0.01', () => {
+    const { centre, floorY } = demeterDeck();
+    const entries = [
+      { id: 'a', token: token('npc', 2, 2), dim: 1 },
+      { id: 'b', token: token('npc', 3, 2), dim: 0.22 },
+    ];
+    const content = buildTokenContent({ entries, centre, floorY });
+    const mesh = typeMesh(content.group, 'npc');
+    expect(alphaOf(mesh, 0)).toBeCloseTo(1, 6);
+    expect(alphaOf(mesh, 1)).toBeCloseTo(0.22, 6);
+    const material = mesh.material as THREE.ShaderMaterial;
+    expect(material.fragmentShader).toMatch(/discard/);
+    expect(material.fragmentShader).toMatch(/0\.01/);
+    content.dispose();
+  });
+
+  it('setAlphas writes fade times dim by token id, leaves colours alone and flags the upload', () => {
+    const { centre, floorY } = demeterDeck();
+    const entries = [
+      { id: 'a', token: token('npc', 2, 2), dim: 1 },
+      { id: 'b', token: token('npc', 3, 2), dim: 0.5 },
+      { id: 'c', token: token('creature', 4, 2), dim: 1 },
+    ];
+    const content = buildTokenContent({ entries, centre, floorY });
+    const npc = typeMesh(content.group, 'npc');
+    const colourBefore = new THREE.Color();
+    npc.getColorAt(1, colourBefore);
+    const attribute = npc.geometry.getAttribute('instanceAlpha');
+    const versionBefore = attribute.version;
+
+    content.setAlphas(new Map([['a', 0.5], ['b', 0.5], ['c', 0]]));
+    expect(alphaOf(npc, 0)).toBeCloseTo(0.5, 6);
+    expect(alphaOf(npc, 1)).toBeCloseTo(0.25, 6);
+    expect(alphaOf(typeMesh(content.group, 'creature'), 0)).toBe(0);
+    expect(attribute.version).toBeGreaterThan(versionBefore);
+    const colourAfter = new THREE.Color();
+    npc.getColorAt(1, colourAfter);
+    expect(colourAfter.getHex()).toBe(colourBefore.getHex());
+    content.dispose();
+  });
+});
+
+describe('buildTokenContent: the rim', () => {
+  it('draws one rim LineSegments for any number of tokens, sharing the per-token alpha', () => {
+    const { centre, floorY } = demeterDeck();
+    const tokens: TokenState = {
+      a: token('player', 1, 1),
+      b: token('npc', 2, 1),
+      c: token('creature', 3, 1),
+      d: token('object', 4, 1),
+      e: token('npc', 5, 1),
+    };
+    const content = buildTokenContent({ entries: visibleTokens(tokens, {}, 'gm'), centre, floorY });
+    const rims = rimOf(content.group);
+    expect(rims).toHaveLength(1);
+    expect(content.drawCalls).toBe(5);
+    expect(content.drawCalls).toBeLessThanOrEqual(6);
+
+    const rim = rims[0];
+    const alpha = rim.geometry.getAttribute('aAlpha');
+    const position = rim.geometry.getAttribute('position');
+    expect(position.count).toBe(5 * 32 * 2);
+    content.setAlphas(new Map([['a', 0.4], ['b', 1], ['c', 1], ['d', 1], ['e', 1]]));
+    const perToken = 32 * 2;
+    // Tokens are laid out in id order: a first.
+    expect(alpha.getX(0)).toBeCloseTo(0.4, 6);
+    expect(alpha.getX(perToken - 1)).toBeCloseTo(0.4, 6);
+    expect(alpha.getX(perToken)).toBeCloseTo(1, 6);
+    content.dispose();
+  });
+
+  it('draws the rim just outside the disc', () => {
+    const { centre, floorY } = demeterDeck();
+    const content = buildTokenContent({ entries: visibleTokens({ a: token('npc', 3, 3) }, {}, 'gm'), centre, floorY });
+    const rim = rimOf(content.group)[0];
+    rim.geometry.computeBoundingBox();
+    const box = rim.geometry.boundingBox!;
+    expect((box.max.x - box.min.x) / 2).toBeGreaterThan(0.45);
+    expect((box.max.x - box.min.x) / 2).toBeLessThan(0.55);
+    content.dispose();
+  });
+});
+
+describe('buildTokenContent: image groups', () => {
+  it('draws tokens sharing one image as one InstancedMesh and the others in the type colour', () => {
+    const { centre, floorY } = demeterDeck();
+    const texA = new THREE.Texture();
+    const tokens: TokenState = {
+      a: token('npc', 1, 1, { image_url: '/media/a.png' }),
+      b: token('npc', 2, 1, { image_url: '/media/a.png' }),
+      c: token('npc', 3, 1, { image_url: '/media/b.png' }),
+      d: token('creature', 4, 1),
+    };
+    const images = new Map([['/media/a.png', texA]]);
+    const content = buildTokenContent({ entries: visibleTokens(tokens, {}, 'gm'), centre, floorY, images });
+    const found = meshes(content.group);
+    const imageMeshes = found.filter((m) => m.userData.janus_overlay === 'token-images');
+    expect(imageMeshes).toHaveLength(1);
+    expect(imageMeshes[0].count).toBe(2);
+    expect(((imageMeshes[0].material as THREE.ShaderMaterial).uniforms.uMap.value as THREE.Texture)).toBe(texA);
+    // c has an image url without a loaded texture, so it keeps the type colour with d's creature disc apart.
+    const npcDisc = found.find((m) => m.userData.tokenType === 'npc')!;
+    expect(npcDisc.count).toBe(1);
+    expect(content.drawCalls).toBeLessThanOrEqual(6);
+
+    content.setAlphas(new Map([['a', 0.5], ['b', 1], ['c', 1], ['d', 1]]));
+    expect(alphaOf(imageMeshes[0], 0)).toBeCloseTo(0.5, 6);
+    content.dispose();
+  });
+
+  it('does not dispose a texture it was given', () => {
+    const { centre, floorY } = demeterDeck();
+    const texture = new THREE.Texture();
+    let disposed = 0;
+    texture.addEventListener('dispose', () => (disposed += 1));
+    const entries = visibleTokens({ a: token('npc', 1, 1, { image_url: '/media/a.png' }) }, {}, 'gm');
+    buildTokenContent({ entries, centre, floorY, images: new Map([['/media/a.png', texture]]) }).dispose();
+    expect(disposed).toBe(0);
+  });
+});
