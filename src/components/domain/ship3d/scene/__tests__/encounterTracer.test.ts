@@ -10,7 +10,9 @@ import { toViewOrientation } from '../../../encounter/geometry/viewOrientation';
 import { cameraModeFor, restPoseFor } from '../../camera/cameraModes';
 import { narrowToActiveDeck, sceneExtent, sceneFloorY } from '../activeDeck';
 import { buildSceneModel, type SceneDoorNode, type SceneRoomNode } from '../buildSceneModel';
-import { shipRootRotationY } from '../contract';
+import { ROOM_T, shipRootRotationY } from '../contract';
+import { createSceneController } from '../sceneController';
+import * as THREE from 'three';
 import { buildParts, disposeParts } from '../generate/buildParts';
 import { playerSceneInput, type SceneInput } from '../sceneInput';
 
@@ -144,6 +146,81 @@ describe('encounter tracer: the drawn parts (headless stand-in for the render)',
       expect(roomParts.map((p) => p.id)).not.toContain(HIDDEN);
     } finally {
       disposeParts(parts);
+    }
+  });
+});
+
+describe('encounter tracer: the scene controller draws one deck at a time (plan 12, D-10, VIEW-07)', () => {
+  /** What a deck puts on screen: the vertex count, the mesh count and the vertical band of everything it draws. */
+  function drawn(deckId: string, input: SceneInput = twoDeckInput()) {
+    const controller = createSceneController();
+    try {
+      const model = buildSceneModel(narrowToActiveDeck(input, deckId), { kind: 'gm' }, { quiet: true });
+      controller.setInputs({ model, viewer: 'gm', entries: new Map(), reducedMotion: true });
+      controller.tick(0);
+      let vertices = 0;
+      let meshes = 0;
+      controller.group.traverse((object) => {
+        const geometry = (object as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+        const position = geometry?.getAttribute('position');
+        if (!position) return;
+        meshes += 1;
+        vertices += position.count;
+      });
+      const box = new THREE.Box3().setFromObject(controller.group);
+      return { vertices, meshes, minY: box.min.y, maxY: box.max.y, floorY: sceneFloorY(model), roomIds: model.nodes.filter((n) => n.kind === 'room').map((n) => n.id).sort() };
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  it('draws only the selected deck: its own rooms, inside its own floor band, and the two decks do not overlap', () => {
+    const base = baseInput();
+    const own = (id: string) => (id === 'main' ? base.decks[0].rooms.map((r) => r.id) : base.decks[0].rooms.map((r) => `upper_${r.id}`)).sort();
+    const main = drawn('main');
+    const upper = drawn('upper');
+    expect(main.roomIds).toEqual(own('main'));
+    expect(upper.roomIds).toEqual(own('upper'));
+    expect(upper.floorY).toBeGreaterThan(main.floorY);
+    // Each deck sits at or above its own floor and never reaches down to the other's: no stacked or ghost deck.
+    expect(main.minY).toBeGreaterThanOrEqual(main.floorY - ROOM_T - 1e-6);
+    expect(upper.minY).toBeGreaterThanOrEqual(upper.floorY - ROOM_T - 1e-6);
+    expect(main.maxY).toBeLessThan(upper.floorY + 1e-6);
+  });
+
+  it('gives each deck a bounded content: a second deck in the input adds nothing, and switching never accumulates', () => {
+    const a = drawn('main');
+    const alone = drawn('main', baseInput());
+    expect(a.meshes).toBeGreaterThan(0);
+    // The two-deck input narrowed to main draws exactly what the one-deck input draws.
+    expect(a.meshes).toBe(alone.meshes);
+    expect(a.vertices).toBe(alone.vertices);
+    // The upper deck (no doors in this fixture) never draws more than the deck below it.
+    const b = drawn('upper');
+    expect(b.meshes).toBeGreaterThan(0);
+    expect(b.meshes).toBeLessThanOrEqual(a.meshes);
+    expect(b.vertices).toBeLessThanOrEqual(a.vertices);
+    // The same deck again is identical: a switch back and forth leaves nothing behind.
+    expect(drawn('main')).toEqual(a);
+    expect(drawn('upper')).toEqual(b);
+  });
+
+  it('keeps a stub of another deck out of the active deck model and content', () => {
+    // The model is built from the narrowed input, which carries no shaft data at all: stubs reach the canvas only
+    // through the separate shaft input, derived for the active deck (shaftStubs tests).
+    const model = buildSceneModel(narrowToActiveDeck(twoDeckInput(), 'main'), PLAYER, { quiet: true });
+    expect(JSON.stringify(model)).not.toMatch(/shaft|stub/i);
+    const controller = createSceneController();
+    try {
+      controller.setInputs({ model, viewer: 'player', entries: new Map(), reducedMotion: true });
+      controller.tick(0);
+      const tags = new Set<string>();
+      controller.group.traverse((o) => {
+        if (typeof o.userData?.janus_overlay === 'string') tags.add(o.userData.janus_overlay);
+      });
+      for (const tag of tags) expect(tag).not.toMatch(/shaft|stub/);
+    } finally {
+      controller.dispose();
     }
   });
 });

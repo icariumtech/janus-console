@@ -547,3 +547,53 @@ describe('Ship3DView: its own build still logs (review IN-01)', () => {
     expect(String(warn.mock.calls[0][0])).toMatch(/dropped 1 door/);
   });
 });
+
+describe('Ship3DView: the player follows the wire deck (plan 12, D-09, D-10, VIEW-07)', () => {
+  const surface = (activeDeckId: string): NonNullable<Ship3DViewProps['encounter']> => ({
+    viewOrientation: { projection: 'top-down', rotationOffset: 0 },
+    activeDeckId,
+  });
+  const hologram = (c: HTMLElement) => byId(c, 'encounter-hologram');
+
+  async function mountLive(input: SceneInput, deckId: string) {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    mounted.push({ root, container });
+    const render = (id: string) => act(async () => root.render(<Ship3DView isGM={false} input={input} encounter={surface(id)} />));
+    await render(deckId);
+    return { container, render };
+  }
+
+  it('hands the hologram deck B and the model of deck B when the wire moves from A to B, and back', async () => {
+    const input = twoDeckInput();
+    const { container, render } = await mountLive(input, 'main');
+    const keyOf = (id: string) => buildSceneModel(narrowToActiveDeck(input, id), { kind: 'player' }, { quiet: true }).key;
+    expect(hologram(container)?.getAttribute('data-deck')).toBe('main');
+    expect(hologram(container)?.getAttribute('data-key')).toBe(keyOf('main'));
+    expect(hologram(container)?.getAttribute('data-rooms')).toBe(input.decks[0].rooms.map((r) => r.id).join(','));
+
+    await render('upper');
+    expect(hologram(container)?.getAttribute('data-deck')).toBe('upper');
+    expect(hologram(container)?.getAttribute('data-key')).toBe(keyOf('upper'));
+    expect(hologram(container)?.getAttribute('data-key')).not.toBe(keyOf('main'));
+    // Only the new deck's rooms reach the hologram: none of the old deck's.
+    const rooms = hologram(container)?.getAttribute('data-rooms')?.split(',') ?? [];
+    expect(rooms).toEqual(input.decks[1].rooms.map((r) => r.id));
+    for (const old of input.decks[0].rooms) expect(rooms).not.toContain(old.id);
+
+    await render('main');
+    expect(hologram(container)?.getAttribute('data-deck')).toBe('main');
+    expect(hologram(container)?.getAttribute('data-key')).toBe(keyOf('main'));
+  });
+
+  it('falls back to the first deck for an unknown wire deck id, never to a blank or a stacked scene', async () => {
+    const input = twoDeckInput();
+    const { container, render } = await mountLive(input, 'upper');
+    expect(hologram(container)?.getAttribute('data-deck')).toBe('upper');
+    await render('no_such_deck');
+    expect(hologram(container)?.getAttribute('data-deck')).toBe('main');
+    expect(container.querySelectorAll('[data-testid="encounter-hologram"]')).toHaveLength(1);
+    expect(hologram(container)?.getAttribute('data-rooms')).toBe(input.decks[0].rooms.map((r) => r.id).join(','));
+  });
+});

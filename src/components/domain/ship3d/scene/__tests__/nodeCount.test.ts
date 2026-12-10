@@ -13,6 +13,7 @@ import type { GridRoom, HullDef } from '@/types/encounterMap';
 import { normalizeDoorsLenient } from '@/components/domain/encounter/doors/doorNormalizer';
 import { mergeHulls } from '@/components/domain/encounter/hull/hullNormalizer';
 import { roomBBoxGrid } from '@/components/domain/encounter/geometry/roomGeometry';
+import { narrowToActiveDeck } from '../activeDeck';
 import { buildSceneModel } from '../buildSceneModel';
 import { gmSceneInput } from '../sceneInput';
 
@@ -136,5 +137,45 @@ describe.each(['demeter', 'cronus'] as const)('%s node count', (slug) => {
       expect(text, id).not.toContain(`"${id}"`);
       expect(text, id).not.toMatch(new RegExp(`(^|[",])${id}([",]|$)`));
     }
+  });
+});
+
+describe.each(['demeter', 'cronus'] as const)('%s: only the selected deck is drawn (plan 12, D-10, VIEW-07)', (slug) => {
+  const { listing, decks, shared } = load(slug);
+  const full = gmSceneInput(listing);
+
+  it('holds the nodes of the active deck only, none of an adjacent or any other deck, for every deck', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(decks.length).toBeGreaterThan(1);
+    for (const deck of decks) {
+      const model = buildSceneModel(narrowToActiveDeck(full, deck.id), { kind: 'gm' }, { quiet: true });
+      expect(model.fault).toBeNull();
+      // Every node carries the id of the deck that was asked for, and no other.
+      expect(new Set(model.nodes.map((n) => n.userData.deck_id)), deck.id).toEqual(new Set([deck.id]));
+      // The room nodes are exactly the deck's own rooms.
+      expect(model.nodes.filter((n) => n.kind === 'room').map((n) => n.id).sort(), deck.id).toEqual(deck.rooms.map((r) => r.id).sort());
+      // No room of any other deck is present, even by id.
+      const present = new Set(model.nodes.map((n) => n.id));
+      for (const other of decks.filter((d) => d.id !== deck.id)) {
+        for (const room of other.rooms) {
+          if (deck.rooms.some((r) => r.id === room.id)) continue;
+          expect(present.has(room.id), `${deck.id} must not hold ${other.id}/${room.id}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('counts exactly the single deck tally, so the other decks add no ghost nodes', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const everything = buildSceneModel(full, { kind: 'gm' }, { quiet: true }).nodes.length;
+    let sum = 0;
+    for (const deck of decks) {
+      const nodes = buildSceneModel(narrowToActiveDeck(full, deck.id), { kind: 'gm' }, { quiet: true }).nodes;
+      expect(nodes, deck.id).toHaveLength(expectedCount([deck], shared).total);
+      expect(nodes.length).toBeLessThan(everything);
+      sum += nodes.length;
+    }
+    // The decks partition the ship: one deck at a time never draws more than the whole.
+    expect(sum).toBe(everything);
   });
 });
