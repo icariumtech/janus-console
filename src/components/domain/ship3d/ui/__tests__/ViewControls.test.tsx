@@ -33,6 +33,7 @@ interface Props {
   onProjectionChange?: (p: ViewProjection) => void;
   onRotate?: (d: 90 | -90) => void;
   onVentsToggle?: () => void;
+  onCancelPlace?: () => void;
   onReset?: () => void;
 }
 
@@ -214,5 +215,31 @@ describe('ViewControls', () => {
     expect(ROTATE_BUTTON_STYLE.fontSize).toBe('18px');
     expect(ROTATE_CCW_LABEL).toBe('⟲');
     expect(ROTATE_CW_LABEL).toBe('⟳');
+  });
+});
+
+describe('ViewControls CANCEL PLACE (Phase 40 plan 07, D-04)', () => {
+  it('renders no CANCEL PLACE without its callback', async () => {
+    const c = await mount({ onVentsToggle: () => {} });
+    expect(byText(c, 'CANCEL PLACE')).toBeUndefined();
+  });
+
+  it('renders a 44px CANCEL PLACE button after VENTS with a 24px gap and calls onCancelPlace', async () => {
+    const onCancelPlace = vi.fn();
+    const c = await mount({ onVentsToggle: () => {}, onCancelPlace });
+    const labels = buttons(c).map((b) => b.textContent);
+    expect(labels.indexOf('CANCEL PLACE')).toBe(labels.indexOf('VENTS') + 1);
+    const btn = byText(c, 'CANCEL PLACE') as HTMLButtonElement;
+    expect(parseFloat(btn.style.minHeight)).toBeGreaterThanOrEqual(44);
+    expect(parseFloat(btn.style.fontSize)).toBeGreaterThanOrEqual(12);
+    // 8px flex gap plus a 16px margin is the 24px gap of the UI-SPEC.
+    expect(btn.style.marginLeft).toBe('16px');
+    await act(async () => btn.click());
+    expect(onCancelPlace).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders CANCEL PLACE on its own when it is the only callback', async () => {
+    const c = await mount({ onCancelPlace: () => {} });
+    expect(buttons(c).map((b) => b.textContent)).toEqual(['CANCEL PLACE']);
   });
 });
