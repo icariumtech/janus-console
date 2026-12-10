@@ -76,6 +76,7 @@ interface StubEncounter {
   onRotate?: (delta: number) => void;
   onRoomToggle?: (roomId: string, visible: boolean) => void;
   tokens?: StubTokenSurface;
+  shafts?: { input: { activeDeckId: string; decks: { id: string; level?: number }[]; shaftSizes?: unknown; deckNames: Record<string, string> }; onDeckJump?: (deckId: string) => void };
 }
 interface StubTokenSurface {
   tokens: unknown;
@@ -670,5 +671,67 @@ describe('GM EncounterView token surface (Phase 40 plan 09, D-04, T-34-28)', () 
     });
     expect(h.fns.switchLevel).toHaveBeenCalledTimes(1);
     expect(h.fns.switchLevel).toHaveBeenCalledWith(2, 'cronus-d2');
+  });
+});
+
+describe('GM EncounterView shaft stubs (Phase 40 plan 11, D-11, D-18, T-40-37)', () => {
+  const latest = () => h.encounters[h.encounters.length - 1] as StubEncounter;
+  const stop = (deckId: string) => ({ id: `${deckId}-ladder`, shaft: 'S1', icon: 'ladder', position: { x: 1, y: 1 }, room: `${deckId}-r1`, name: 'Ladder', type: 'objective' });
+
+  /** A two-deck listing whose decks both carry the ladder, plus the shaft sizes the bundle keeps. */
+  function shaftListing(slug: string) {
+    const decks = [
+      { ...deck(`${slug}-d1`, 1), poi: [stop(`${slug}-d1`)] },
+      { ...deck(`${slug}-d2`, 2), poi: [stop(`${slug}-d2`)] },
+    ];
+    return { ...listing(slug, decks), shaft_sizes: { S1: { w: 2, h: 2 } } };
+  }
+
+  it('Test 1: passes the GM adapter input and the deck-select call as the jump while the bundle is current', async () => {
+    h.decks.current = async (slug) => shaftListing(slug);
+    await render(activeView('cronus', { dev_3d: true }));
+    const shafts = latest().shafts;
+    expect(shafts).toBeDefined();
+    expect(shafts?.input.activeDeckId).toBe('cronus-d1');
+    expect(shafts?.input.decks.map((d) => d.id)).toEqual(['cronus-d1', 'cronus-d2']);
+    expect(shafts?.input.shaftSizes).toEqual({ S1: { w: 2, h: 2 } });
+    expect(shafts?.input.deckNames).toEqual({ 'cronus-d1': 'cronus-d1', 'cronus-d2': 'cronus-d2' });
+    expect(typeof shafts?.onDeckJump).toBe('function');
+  });
+
+  it('Test 1: a frozen bundle of the previous location never carries a jump callback', async () => {
+    h.decks.current = async (slug) => shaftListing(slug);
+    await render(activeView('cronus', { dev_3d: true }));
+    h.decks.current = () => new Promise(() => {});
+    h.map.current = () => new Promise(() => {});
+    h.encounters.length = 0;
+    await render(activeView('demeter', { dev_3d: true }));
+    expect(h.encounters.some((e) => typeof (e as StubEncounter | null)?.shafts?.onDeckJump === 'function')).toBe(false);
+  });
+
+  it('Test 2: the jump switches level once with the deck level and id, the same call as the dropdown', async () => {
+    h.decks.current = async (slug) => shaftListing(slug);
+    await render(activeView('cronus', { dev_3d: true }));
+    await act(async () => {
+      latest().shafts?.onDeckJump?.('cronus-d2');
+    });
+    expect(h.fns.switchLevel).toHaveBeenCalledTimes(1);
+    expect(h.fns.switchLevel).toHaveBeenCalledWith(2, 'cronus-d2');
+  });
+
+  it('Test 2: a jump to the deck already shown, or to an unknown deck, switches nothing', async () => {
+    h.decks.current = async (slug) => shaftListing(slug);
+    await render(activeView('cronus', { dev_3d: true }));
+    await act(async () => {
+      latest().shafts?.onDeckJump?.('cronus-d1');
+      latest().shafts?.onDeckJump?.('nope');
+    });
+    expect(h.fns.switchLevel).not.toHaveBeenCalled();
+  });
+
+  it('gives no shafts at all with the dev switch off', async () => {
+    h.decks.current = async (slug) => shaftListing(slug);
+    await render(activeView('cronus', { dev_3d: false }));
+    expect(h.encounters.some((e) => (e as StubEncounter | null)?.shafts !== undefined)).toBe(false);
   });
 });

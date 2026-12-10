@@ -38,6 +38,7 @@ vi.mock('../../ship3d/Ship3DView', () => ({
       overlay?: { deckId: string; poi: { id: string }[]; vents: unknown[] } | null;
       ventsVisible?: boolean;
       mapIdentity?: string;
+      shafts?: { input: { activeDeckId: string; decks: { id: string; poi?: unknown[] }[]; deckNames: Record<string, string>; shaftSizes?: unknown } };
     };
   }) => {
     h.encounters.push(props.encounter ?? null);
@@ -62,6 +63,11 @@ vi.mock('../../ship3d/Ship3DView', () => ({
       data-overlay-deck={props.encounter?.overlay?.deckId}
       data-overlay-poi={props.encounter?.overlay?.poi.map((p) => p.id).join(',')}
       data-overlay-vents={String(props.encounter?.overlay?.vents.length)}
+      data-shaft-decks={props.encounter?.shafts?.input.decks.map((d) => d.id).join(',')}
+      data-shaft-active={props.encounter?.shafts?.input.activeDeckId}
+      data-shaft-names={JSON.stringify(props.encounter?.shafts?.input.deckNames ?? null)}
+      data-shaft-keys={props.encounter?.shafts ? Object.keys(props.encounter.shafts).sort().join(',') : ''}
+      data-shaft-hidden={JSON.stringify(props.encounter?.shafts?.input ?? null).includes('hidden')}
       data-encounter-keys={props.encounter ? Object.keys(props.encounter).sort().join(',') : ''}
     />
     );
@@ -471,5 +477,43 @@ describe('player EncounterView 3D surface', () => {
       expect(surface(view)).toHaveLength(0);
       expect(h.builds.count).toBe(0);
     });
+  });
+});
+
+describe('player EncounterView shaft stubs (Phase 40 plan 11, D-11, D-17, T-40-35, T-40-36)', () => {
+  const withShafts = (d: Json) => {
+    d.map.current_deck.poi = [
+      { id: 'ladder-main', type: 'objective', room: 'command_center', position: { x: 5, y: 5 }, name: 'Ladder', icon: 'ladder', shaft: 'S1' },
+    ];
+    d.map.adjacent_decks = [
+      { id: 'deck_up', name: 'Upper Deck - Crew', level: 2, rooms: [], poi: [{ shaft: 'S1', icon: 'ladder', position: { x: 5, y: 5 } }] },
+    ];
+    d.map.shaft_sizes = { S1: { w: 2, h: 2 } };
+    d.map.hidden_shaft_stops = [{ shaft: 'S1', icon: 'ladder', position: { x: 9, y: 9 } }];
+  };
+
+  it('Test 3: passes the payload shaft input with no jump callback, for a player and for a GM-flagged view', async () => {
+    for (const isGM of [false, true]) {
+      const found = surface(await mount({ dev3d: true, isGM, currentDeckId: 'main', locationData: payload(withShafts) }))[0];
+      expect(found.getAttribute('data-shaft-active')).toBe('main');
+      expect(found.getAttribute('data-shaft-decks')).toBe('main,deck_up');
+      expect(found.getAttribute('data-shaft-keys')).toBe('input');
+    }
+  });
+
+  it('Test 4: names only the current and adjacent decks and never carries the hidden shaft stops', async () => {
+    const found = surface(await mount({ dev3d: true, currentDeckId: 'main', locationData: payload(withShafts) }))[0];
+    expect(JSON.parse(found.getAttribute('data-shaft-names') ?? 'null')).toEqual({ main: 'Main Level', deck_up: 'Upper Deck - Crew' });
+    expect(found.getAttribute('data-shaft-hidden')).toBe('false');
+  });
+
+  it('Test 4: a payload without shaft fields gives the current deck alone', async () => {
+    const found = surface(await mount({ dev3d: true, currentDeckId: 'main' }))[0];
+    expect(found.getAttribute('data-shaft-decks')).toBe('main');
+  });
+
+  it('gives no shafts when the payload deck is not the deck the view shows', async () => {
+    const found = surface(await mount({ dev3d: true, currentDeckId: 'elsewhere', locationData: payload(withShafts) }))[0];
+    expect(found.getAttribute('data-shaft-decks')).toBeNull();
   });
 });
