@@ -23,6 +23,7 @@ import type {
   TokenStatus,
 } from '@/types/encounterMap';
 import { toViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
+import { applyTokenMove, positionOf, revertTokenMove } from '@/components/domain/encounter/tokenMoveState';
 import { useLocationMapBundle, type LocationMapBundle } from './useLocationMapBundle';
 import { activeDeckIdOf, buildGmDeckStack } from './gmDeckStack';
 import { MapPreview } from '../MapPreview';
@@ -98,6 +99,9 @@ export function EncounterView({
   const [ventsVisible, setVentsVisible] = useState<boolean>(false);
   const [encounterTokens, setEncounterTokens] = useState<TokenState>({});
   const tokenMoveInFlight = useRef(false);
+  // Mirrors encounterTokens so a move can capture the token's previous position outside a state updater.
+  const encounterTokensRef = useRef(encounterTokens);
+  encounterTokensRef.current = encounterTokens;
   const [activePanel, setActivePanel] = useState<string | null>(null);
   const [messageApi, contextHolder] = message.useMessage();
 
@@ -319,16 +323,16 @@ export function EncounterView({
   }, [messageApi]);
 
   const handleTokenMove = useCallback(async (id: string, x: number, y: number, roomId: string) => {
-    setEncounterTokens(prev => {
-      if (!prev[id]) return prev;
-      return { ...prev, [id]: { ...prev[id], x, y, room_id: roomId } };
-    });
+    const previous = positionOf(encounterTokensRef.current, id);
+    setEncounterTokens(prev => applyTokenMove(prev, id, x, y, roomId));
     tokenMoveInFlight.current = true;
     try {
       const result = await encounterApi.moveToken(id, x, y, roomId);
       setEncounterTokens(result.tokens);
     } catch (err) {
       console.error('Error moving token:', err);
+      // Never keep an optimistic position the server did not accept (D-03).
+      setEncounterTokens(prev => revertTokenMove(prev, id, previous));
       messageApi.error('Failed to move token');
     } finally {
       tokenMoveInFlight.current = false;

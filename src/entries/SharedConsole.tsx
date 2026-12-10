@@ -20,6 +20,7 @@ import { NPCPortraitOverlay } from '@components/domain/encounter/NPCPortraitOver
 import { janusApi } from '@/services/janusApi';
 import { terminalApi } from '@/services/terminalApi';
 import { encounterApi } from '@/services/encounterApi';
+import { applyTokenMove, positionOf, revertTokenMove } from '@/components/domain/encounter/tokenMoveState';
 import { toViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
 import { useTransitionGuard } from '@hooks/useDebounce';
 import { useSSE } from '@hooks/useSSE';
@@ -170,12 +171,12 @@ function SharedConsole() {
   const tokenMoveInFlight = useRef(false);
 
   // Player token move handler — optimistic update to prevent poll snap-back
+  const encounterTokensRef = useRef(encounterTokens);
+  encounterTokensRef.current = encounterTokens;
   const handleTokenMove = useCallback(async (id: string, x: number, y: number, roomId: string) => {
     // Optimistic update: move token locally before API responds
-    setEncounterTokens(prev => {
-      if (!prev[id]) return prev;
-      return { ...prev, [id]: { ...prev[id], x, y, room_id: roomId } };
-    });
+    const previous = positionOf(encounterTokensRef.current, id);
+    setEncounterTokens(prev => applyTokenMove(prev, id, x, y, roomId));
 
     tokenMoveInFlight.current = true;
     try {
@@ -183,6 +184,8 @@ function SharedConsole() {
       setEncounterTokens(result.tokens);
     } catch (err) {
       console.error('Error moving token:', err);
+      // A refused or failed move snaps back (D-03); a player display has no message API, so log only.
+      setEncounterTokens(prev => revertTokenMove(prev, id, previous));
     } finally {
       tokenMoveInFlight.current = false;
     }
