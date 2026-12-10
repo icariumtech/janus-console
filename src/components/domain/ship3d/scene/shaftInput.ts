@@ -19,6 +19,7 @@ import { deckStackFromPayload, sanitizeShaftSizes } from '@/components/domain/en
 import type { ShaftRulesDeck } from '@/components/domain/encounter/geometry/shaftRules';
 import type { DeckWithRooms } from '@/services/encounterApi';
 import type { MultiDeckMapData, ShaftSize } from '@/types/encounterMap';
+import { geometryKey } from './geometryKey';
 import type { ShaftStubInput } from './shaftStubs';
 
 /**
@@ -134,4 +135,24 @@ export function gmShaftInput(
   } catch {
     return null;
   }
+}
+
+/**
+ * A content fingerprint of the stub input, so a memoised view re-renders only when a shaft changes (the payload
+ * is a fresh object every poll). Only what the stubs are derived from counts: deck ids, levels and names, the
+ * shaft-bearing POIs, the continuations and the sizes.
+ */
+export function shaftInputKey(input: ShaftSourceInput | null | undefined): string {
+  if (!input) return 'none';
+  return geometryKey({
+    active: input.activeDeckId,
+    decks: input.decks.map((deck) => ({
+      id: deck.id,
+      level: deck.level,
+      shafts: (Array.isArray(deck.poi) ? deck.poi : []).filter((e) => isObj(e) && e.shaft !== undefined && e.shaft !== null),
+    })),
+    continuations: input.continuations,
+    sizes: input.shaftSizes ?? null,
+    names: Object.keys(input.deckNames).map((id) => [id, input.deckNames[id]]),
+  });
 }

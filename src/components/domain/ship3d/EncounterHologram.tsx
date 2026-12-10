@@ -48,6 +48,10 @@ import type { SceneModel } from './scene/buildSceneModel';
 import type { DoorStatus } from './scene/contract';
 import type { PoiAnchor } from './scene/overlayContent';
 import { overlayContentKey, type EncounterOverlayInput } from './scene/overlayInput';
+import { jumpTargetOf, shaftPickAnchors } from './scene/shaftAnchors';
+import { shaftInputKey, type ShaftSourceInput } from './scene/shaftInput';
+import { ShaftStubLayer } from './scene/ShaftStubLayer';
+import { deriveShaftStubs, type ShaftStub } from './scene/shaftStubs';
 import { TokenDragLayer, type TokenDragLayerHandle } from './tokens/TokenDragLayer';
 import { TokenPlacementLayer } from './tokens/TokenPlacementLayer';
 import { TokenSceneLayer } from './tokens/TokenSceneLayer';
@@ -97,6 +101,12 @@ export interface EncounterHologramProps {
    * `TokenState` that changes identity when the content key changes, so an identical SSE payload never rebuilds it.
    */
   tokens?: TokenSurface;
+  /**
+   * The shaft stubs of the active deck (Phase 40 plan 11, D-11): the stub input for this viewer, and the GM-only jump
+   * callback. A tap on a stub calls `onDeckJump` with its target deck only on an isGM surface that has the
+   * callback; a player surface is given no tappable anchor and no callback, whatever its object carries (D-18, T-40-36).
+   */
+  shafts?: { input: ShaftSourceInput; onDeckJump?: (deckId: string) => void };
 }
 
 const NO_VISIBILITY: RoomVisibilityState = {};
@@ -105,6 +115,8 @@ const NO_DOORS: readonly DoorAnchor[] = [];
 const NO_ROOM_ANCHORS: readonly PickableAnchor[] = [];
 const NO_ROOM_LOOKUPS: readonly RoomLookup[] = [];
 const NO_TOKEN_ANCHORS: readonly PickableAnchor[] = [];
+const NO_SHAFT_ANCHORS: readonly PickableAnchor[] = [];
+const NO_STUBS: readonly ShaftStub[] = [];
 const NO_DISARM = () => {};
 
 /** The card anchor sits this far above the disc centre, so it never lies inside the disc (world units). */
@@ -242,6 +254,11 @@ interface SceneLayersProps {
   armed?: ArmedToken;
   onPlace?: TokenSurface['onPlace'];
   onDisarm?: TokenSurface['onDisarm'];
+  /** The drawn deck's id, so a stub that leads to it is not tappable. */
+  deckId: string;
+  /** The shaft stub input (stable by content) and the GM jump callback; the callback exists only for a GM viewer. */
+  shafts?: ShaftSourceInput;
+  onDeckJump?: (deckId: string) => void;
 }
 
 /** Everything drawn inside the yaw group beside the scene content: overlays, picker, labels and the tracker. */
@@ -267,6 +284,9 @@ function SceneLayers({
   armed,
   onPlace,
   onDisarm,
+  deckId,
+  shafts,
+  onDeckJump,
 }: SceneLayersProps) {
   const { drawnRoomIds, doors, root } = ctx;
   const centre = model.centre;
@@ -278,10 +298,30 @@ function SceneLayers({
   }, [lookups, doors]);
 
   const onPoiAnchors = useCallback((anchors: PoiAnchor[]) => lookups.setPois(anchors), [lookups]);
+
+  // The shaft stubs of this viewer (the layer derives the same set to draw). A stub is tappable only for a GM viewer
+  // with a jump callback and only when its target deck is known and is not the deck on screen (D-11, T-40-36).
+  const stubs = useMemo<readonly ShaftStub[]>(
+    () => (shafts ? deriveShaftStubs({ ...shafts, viewer, roomVisibility }) : NO_STUBS),
+    [shafts, viewer, roomVisibility],
+  );
+  const jumpOn = viewer === 'gm' && onDeckJump !== undefined;
+  const shaftAnchors = useMemo(
+    () => (jumpOn && centre ? shaftPickAnchors(stubs, deckId, centre, floorY) : NO_SHAFT_ANCHORS),
+    [jumpOn, centre, stubs, deckId, floorY],
+  );
+
   const onPick = useCallback(
-    (pick: ScenePick | null) =>
-      store.select(pick ? { kind: pick.kind, id: pick.id, ...(pick.point ? { point: pick.point } : {}) } : null),
-    [store],
+    (pick: ScenePick | null) => {
+      // A stub tap is a deck switch, never a selection: it opens no card and goes through the one deck-select call.
+      if (pick?.kind === 'shaft') {
+        const target = jumpOn ? jumpTargetOf(stubs, deckId, pick.id) : null;
+        if (target !== null) onDeckJump?.(target);
+        return;
+      }
+      store.select(pick ? { kind: pick.kind, id: pick.id, ...(pick.point ? { point: pick.point } : {}) } : null);
+    },
+    [store, jumpOn, stubs, deckId, onDeckJump],
   );
 
   // One per-room floor map for the labels and the room card anchors.
@@ -353,6 +393,9 @@ function SceneLayers({
         floorY={floorY}
         onPoiAnchors={onPoiAnchors}
       />
+      {shafts && (
+        <ShaftStubLayer input={shafts} viewer={viewer} roomVisibility={roomVisibility} centre={centre} floorY={floorY} root={root} />
+      )}
       {/* A player surface gets no door anchors at all: a door tap cannot even be a candidate (T-39-26). */}
       <ScenePicker
         root={root}
@@ -364,6 +407,7 @@ function SceneLayers({
         tokens={tokenPicking?.anchors ?? NO_TOKEN_ANCHORS}
         draggableIds={tokenPicking?.draggable}
         onTokenPress={onTokenPress}
+        shafts={shaftAnchors}
         suspended={placing}
         onPick={onPick}
       />
@@ -447,6 +491,9 @@ interface EncounterCanvasContentProps {
   armed?: ArmedToken;
   onPlace?: TokenSurface['onPlace'];
   onDisarm?: TokenSurface['onDisarm'];
+  deckId: string;
+  shafts?: ShaftSourceInput;
+  onDeckJump?: (deckId: string) => void;
 }
 
 function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCanvasContentProps): boolean {
@@ -472,6 +519,9 @@ function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCan
     prev.armed === next.armed &&
     prev.onPlace === next.onPlace &&
     prev.onDisarm === next.onDisarm &&
+    prev.deckId === next.deckId &&
+    prev.shafts === next.shafts &&
+    prev.onDeckJump === next.onDeckJump &&
     overlayContentKey(prev.overlay) === overlayContentKey(next.overlay) &&
     sameRecord(prev.roomVisibility, next.roomVisibility) &&
     sameRecord(prev.doorStatus, next.doorStatus)
@@ -506,6 +556,9 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
   armed,
   onPlace,
   onDisarm,
+  deckId,
+  shafts,
+  onDeckJump,
 }: EncounterCanvasContentProps) {
   return (
     <EncounterScene
@@ -541,6 +594,9 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
           armed={armed}
           onPlace={onPlace}
           onDisarm={onDisarm}
+          deckId={deckId}
+          shafts={shafts}
+          onDeckJump={onDeckJump}
         />
       )}
     </EncounterScene>
@@ -618,6 +674,8 @@ function sameHologram(prev: EncounterHologramProps, next: EncounterHologramProps
     prev.tokens?.onPlace === next.tokens?.onPlace &&
     prev.tokens?.onDisarm === next.tokens?.onDisarm &&
     sameArmed(prev.tokens?.armed, next.tokens?.armed) &&
+    prev.shafts?.onDeckJump === next.shafts?.onDeckJump &&
+    shaftInputKey(prev.shafts?.input) === shaftInputKey(next.shafts?.input) &&
     (prev.tokens === undefined) === (next.tokens === undefined) &&
     tokenContentKey(prev.tokens?.tokens) === tokenContentKey(next.tokens?.tokens) &&
     overlayContentKey(prev.overlay) === overlayContentKey(next.overlay) &&
@@ -647,6 +705,7 @@ export const EncounterHologram = memo(function EncounterHologram({
   onRotate,
   onRoomToggle,
   tokens,
+  shafts,
 }: EncounterHologramProps) {
   const mode = cameraModeFor(orientation.projection);
   const yawDeg = orientation.rotationOffset;
@@ -756,6 +815,17 @@ export const EncounterHologram = memo(function EncounterHologram({
       ? EMPTY_DECK_LINE
       : null;
 
+  // The shaft stub input as one stable value: a poll that carries identical shafts keeps the same object, so the
+  // memoised canvas subtree is not re-rendered (D-15). An input built for another deck than the one drawn is
+  // stale and draws nothing. The jump callback exists for a GM viewer only (D-18, T-40-36).
+  const shaftKey = shafts && shafts.input.activeDeckId === deckId ? shaftInputKey(shafts.input) : null;
+  const stableShafts = useMemo<ShaftSourceInput | undefined>(
+    () => (shaftKey !== null && shafts ? shafts.input : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shaftKey],
+  );
+  const onDeckJump = isGM && stableShafts ? shafts?.onDeckJump : undefined;
+
   // Zero revealed rooms for a player: the empty canvas plus the empty state (UI-SPEC).
 
   return (
@@ -823,6 +893,9 @@ export const EncounterHologram = memo(function EncounterHologram({
         armed={stableArmed}
         onPlace={stableArmed ? tokens?.onPlace : undefined}
         onDisarm={stableArmed ? onDisarm : undefined}
+        deckId={deckId}
+        shafts={stableShafts}
+        onDeckJump={onDeckJump}
       />
     </HologramCanvas>
   );

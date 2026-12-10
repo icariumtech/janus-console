@@ -30,6 +30,7 @@ import { narrowToActiveDeck } from './scene/activeDeck';
 import { buildSceneModel, type SceneModel } from './scene/buildSceneModel';
 import type { DoorStatus } from './scene/contract';
 import type { EncounterOverlayInput } from './scene/overlayInput';
+import type { ShaftSourceInput } from './scene/shaftInput';
 import { sceneFaultDetails } from './scene/sceneFault';
 import type { SceneInput } from './scene/sceneInput';
 import type { TokenSurface } from './tokens/tokenSurface';
@@ -58,6 +59,11 @@ export interface EncounterSurface {
   onRoomToggle?: (roomId: string, visible: boolean) => void;
   /** The tokens of the active deck and their callbacks (Phase 40). Absent: no token layer. */
   tokens?: TokenSurface;
+  /**
+   * The shaft stubs of the active deck (Phase 40 plan 11, D-11): the stub input for this viewer and, on the GM
+   * console only, the callback a stub tap calls with its target deck. A player surface passes no callback.
+   */
+  shafts?: { input: ShaftSourceInput; onDeckJump?: (deckId: string) => void };
 }
 
 export interface Ship3DViewProps {
@@ -192,6 +198,7 @@ export function Ship3DView({ input, modelUrl, roomVisibility, doorStatus, curren
         onRotate={encounter.onRotate}
         onRoomToggle={encounter.onRoomToggle}
         tokens={encounter.tokens}
+        shafts={encounter.shafts}
       />
     );
   }

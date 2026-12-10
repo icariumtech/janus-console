@@ -120,7 +120,7 @@ async function mount(opts: MountOpts = {}) {
   rootObj.updateMatrixWorld(true);
   const ref = { current: rootObj as THREE.Object3D | null };
   const onPick = (p: ScenePick | null) => {
-    store.select(p ? { kind: p.kind, id: p.id } : null);
+    store.select(p && p.kind !== 'shaft' ? { kind: p.kind, id: p.id } : null);
     if (p?.kind === 'room') {
       const s = screenOfRoom(rooms, p.id);
       store.setAnchorScreen({ x: s.x, y: s.y, visible: true });

@@ -13,6 +13,8 @@
  * - Rooms take part only when `allowRoomPick` is true and `roomPick` is supplied. A player surface gives
  *   neither, so a player display can never select a room (read-only players, T-39-41).
  * - A tap that lands on nothing reports null so an open card closes.
+ * - Shaft stubs (Phase 40 plan 11, D-11): anchors at the column tops are picked on a primary tap after tokens, doors
+ *   and POIs and before rooms; a right-click never picks one.
  * - Tokens (Phase 40 plan 08, D-01): token anchors are picked first, ahead of doors, POIs and rooms (UI-SPEC Open
  *   Item 6). A press on a DRAGGABLE token is claimed in the capture phase on the canvas parent, so the hub can
  *   lock the camera controls before camera-controls sees the same pointer-down; the matching release then
@@ -42,7 +44,7 @@ export interface PickableAnchor {
 }
 
 export interface ScenePick {
-  kind: 'door' | 'poi' | 'room' | 'token';
+  kind: 'door' | 'poi' | 'room' | 'token' | 'shaft';
   id: string;
   /** Projected anchor in CSS px relative to the canvas element. */
   screen: { x: number; y: number };
@@ -69,6 +71,12 @@ export interface ScenePickerProps {
    * the press) so the hub can take the drag lock. The picker then reports nothing for that press.
    */
   onTokenPress?(press: TokenPress): void;
+  /**
+   * The tappable shaft stubs (Phase 40 plan 11, D-11), one anchor at each column top. Picked after tokens, doors
+   * and POIs and before rooms. The hub passes them on a GM surface with a jump callback only; absent or empty
+   * means a tap never reports a shaft.
+   */
+  shafts?: readonly PickableAnchor[];
   /** Placement is armed: report nothing and claim nothing (default false). */
   suspended?: boolean;
   onPick(pick: ScenePick | null): void;
@@ -112,7 +120,7 @@ interface Target {
   id: string;
   x: number;
   y: number;
-  kind: 'door' | 'poi' | 'token';
+  kind: 'door' | 'poi' | 'token' | 'shaft';
   anchorId: string;
 }
 
@@ -141,12 +149,12 @@ export function ScenePicker(props: ScenePickerProps) {
     // during it is ignored.
     let ownedPointerId: number | null = null;
 
-    const targetsFor = (kinds: { doors: boolean; pois: boolean; tokens?: boolean | 'draggable' }): Target[] => {
-      const { root, doors, pois, allowDoorPick, tokens = NO_ANCHORS, draggableIds } = latest.current;
+    const targetsFor = (kinds: { doors: boolean; pois: boolean; tokens?: boolean | 'draggable'; shafts?: boolean }): Target[] => {
+      const { root, doors, pois, allowDoorPick, tokens = NO_ANCHORS, draggableIds, shafts = NO_ANCHORS } = latest.current;
       camera.updateMatrixWorld();
       root.current?.updateWorldMatrix(true, false);
       const out: Target[] = [];
-      const add = (list: readonly PickableAnchor[], kind: 'door' | 'poi' | 'token') => {
+      const add = (list: readonly PickableAnchor[], kind: 'door' | 'poi' | 'token' | 'shaft') => {
         for (const a of list) {
           const world = new THREE.Vector3(...a.position);
           root.current?.localToWorld(world);
@@ -158,6 +166,7 @@ export function ScenePicker(props: ScenePickerProps) {
       if (kinds.pois) add(pois, 'poi');
       if (kinds.tokens === 'draggable') add(tokens.filter((a) => draggableIds?.has(a.id)), 'token');
       else if (kinds.tokens) add(tokens, 'token');
+      if (kinds.shafts) add(shafts, 'shaft');
       return out;
     };
 
@@ -242,8 +251,9 @@ export function ScenePicker(props: ScenePickerProps) {
         return;
       }
       const hit = pickNearest(targetsFor({ doors: true, pois: true }), up, PICK_RADIUS_PX);
-      // Door and POI picks keep priority; a room is picked only when none is hit (U-03).
-      latest.current.onPick(hit ? toPick(hit) : gesturePress ? null : roomAt(up));
+      // Door and POI picks keep priority; a shaft stub comes next, and a room only when none is hit (U-03).
+      const shaftHit = hit ? null : pickNearest(targetsFor({ doors: false, pois: false, shafts: true }), up, PICK_RADIUS_PX);
+      latest.current.onPick(hit ? toPick(hit) : shaftHit ? toPick(shaftHit) : gesturePress ? null : roomAt(up));
     };
 
     const onCancel = (e: Event) => {
