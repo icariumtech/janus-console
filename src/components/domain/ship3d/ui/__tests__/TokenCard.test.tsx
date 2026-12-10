@@ -127,6 +127,7 @@ describe('TokenCard sizes', () => {
     expect(card.style.width).toBe('260px');
     expect(card.style.maxHeight).toBe('280px');
     expect(card.style.overflowY).toBe('auto');
+    expect(card.style.overflowX).toBe('hidden');
     expect(card.style.fontFamily).toContain('Cascadia Code');
     const all = [...rows(c), removeRow(c)!];
     expect(all.length).toBe(5);

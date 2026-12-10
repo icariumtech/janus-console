@@ -160,7 +160,12 @@ export function TokenCard({ model, anchor, viewport, onToggleStatus, onRemove, o
         top: `${Math.round(placement.y)}px`,
         width: `${TOKEN_CARD_WIDTH_PX}px`,
         maxHeight: `${maxHeight}px`,
+        // The chamfer SVGs sit 1px outside the padding box; without overflow-x hidden that spill adds a
+        // scrollbar (white corner square, hover highlight). Thin teal scrollbar for tall cards only.
+        overflowX: 'hidden',
         overflowY: 'auto',
+        scrollbarWidth: 'thin',
+        scrollbarColor: '#4a6b6b transparent',
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
