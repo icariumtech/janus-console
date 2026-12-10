@@ -155,6 +155,24 @@ describe('player fog (Test 4)', () => {
   });
 });
 
+describe('player ghost stops from the wire (plan 11)', () => {
+  // The server sends a neighbouring deck's stops as geometry only (shaft, icon, position): no room key. They are
+  // already fog-judged server-side, so a room-less stop on a NON-active deck still decides direction for a player.
+  const ghostStop = { shaft: 'S1', icon: 'ladder', position: { x: 5, y: 5 } };
+
+  it('gives a player the stub when the neighbouring stop carries no room key', () => {
+    const decks = [LOWER, deck('deck_b', 2, [ghostStop])];
+    const stubs = derive({ viewer: 'player', decks });
+    expect(stubs).toHaveLength(1);
+    expect(stubs[0]).toMatchObject({ direction: 'up', targetDeckId: 'deck_b', roomId: 'a1' });
+  });
+
+  it('still removes a room-less stop of the ACTIVE deck for a player', () => {
+    const decks = [deck('deck_a', 1, [ghostStop]), UPPER];
+    expect(derive({ viewer: 'player', decks })).toEqual([]);
+  });
+});
+
 describe('GM fog (Test 5)', () => {
   it('draws every stop and dims one in a hidden room to 0.22', () => {
     const decks = [
