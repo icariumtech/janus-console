@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import {
   ROTATE_DURATION_MS,
   createYawTween,
+  easeInOutCubic,
   normalizeDeg,
   retargetYawTween,
   sampleYawTween,
@@ -107,6 +108,14 @@ describe('yaw tween', () => {
     const copy = { ...base };
     retargetYawTween(base, 100, 90);
     expect(base).toEqual(copy);
+  });
+});
+
+describe('easeInOutCubic', () => {
+  it('is exported and gives 0 at 0, exactly 0.5 at 0.5 and 1 at 1 (shared with the deck crossfade)', () => {
+    expect(easeInOutCubic(0)).toBe(0);
+    expect(easeInOutCubic(0.5)).toBe(0.5);
+    expect(easeInOutCubic(1)).toBe(1);
   });
 });
 
