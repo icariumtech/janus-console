@@ -40,6 +40,7 @@ const h = vi.hoisted(() => ({
   dragLayerRenders: 0,
   press: vi.fn(),
   placementLayer: null as any,
+  shaftLayer: null as any,
 }));
 
 vi.mock('../../hologram/HologramCanvas', () => ({
@@ -103,6 +104,12 @@ vi.mock('../tokens/TokenDragLayer', () => ({
     return null;
   }),
 }));
+vi.mock('../scene/ShaftStubLayer', () => ({
+  ShaftStubLayer: (props: any) => {
+    h.shaftLayer = props;
+    return null;
+  },
+}));
 vi.mock('../tokens/TokenPlacementLayer', () => ({
   TokenPlacementLayer: (props: any) => {
     h.placementLayer = props;
@@ -144,6 +151,22 @@ function playerInput(edit: (data: any) => void = () => {}): SceneInput {
   return playerSceneInput({ slug: 'base_alpha', name: 'Base Alpha', type: 'base', ...fixture(edit) });
 }
 
+
+/** A two-deck shaft input for the fixture's active deck `main`: one ladder up to `deck_up`. */
+function shaftSource(extra: Record<string, unknown> = {}): any {
+  const stop = (room?: string) => ({ id: 'S1-stop', shaft: 'S1', icon: 'ladder', position: { x: 5, y: 5 }, name: 'Ladder', type: 'objective', ...(room ? { room } : {}) });
+  return {
+    activeDeckId: 'main',
+    decks: [
+      { id: 'main', level: 1, poi: [stop('command_center')] },
+      { id: 'deck_up', level: 2, poi: [{ shaft: 'S1', icon: 'ladder', position: { x: 5, y: 5 } }] },
+    ],
+    continuations: [],
+    deckNames: { main: 'Main Deck', deck_up: 'Upper Deck - Crew' },
+    ...extra,
+  };
+}
+
 const ORIENTATION = { projection: 'top-down', rotationOffset: 0 } as const;
 
 /** Props for a player surface, built the way Ship3DView builds them. */
@@ -181,6 +204,7 @@ beforeEach(() => {
   h.dragLayerRenders = 0;
   h.press.mockClear();
   h.placementLayer = null;
+  h.shaftLayer = null;
   h.rig = null;
   h.drawn = new Set();
   h.doors = [];
@@ -680,5 +704,43 @@ describe('EncounterHologram: armed placement is GM only (Phase 40 plan 10, D-04,
     await mount(propsFor(playerInput(), { tokens: { tokens: {}, onMove: vi.fn() } }));
     expect(h.ui.emptyLine ?? null).toBeNull();
     expect(EMPTY_DECK_LINE).toBeTruthy();
+  });
+});
+
+describe('EncounterHologram: shaft stubs on a player surface (Phase 40 plan 11, D-11, D-17, T-40-36)', () => {
+  it('mounts the stub layer with the input, the viewer and the visibility, and gives the picker no shaft anchor', async () => {
+    const input = shaftSource();
+    await mount(propsFor(playerInput(), { shafts: { input } }));
+    expect(h.shaftLayer).not.toBeNull();
+    expect(h.shaftLayer.input).toBe(input);
+    expect(h.shaftLayer.viewer).toBe('player');
+    expect(h.picker.shafts ?? []).toEqual([]);
+  });
+
+  it('mounts no layer without shafts, and none for an input of another deck', async () => {
+    await mount(propsFor(playerInput()));
+    expect(h.shaftLayer).toBeNull();
+    await mount(propsFor(playerInput(), { shafts: { input: shaftSource({ activeDeckId: 'elsewhere' }) } }));
+    expect(h.shaftLayer).toBeNull();
+  });
+
+  it('drops a stray jump callback: a shaft pick does nothing on a player surface and no anchor exists', async () => {
+    const onDeckJump = vi.fn();
+    await mount(propsFor(playerInput(), { isGM: false, shafts: { input: shaftSource(), onDeckJump } }));
+    expect(h.picker.shafts ?? []).toEqual([]);
+    await act(async () => h.picker.onPick({ kind: 'shaft', id: 'S1|up', screen: { x: 0, y: 0 } }));
+    expect(onDeckJump).not.toHaveBeenCalled();
+    expect(h.ui.store.getSnapshot().selection).toBeNull();
+  });
+
+  it('keeps the same canvas content for an equal input in a fresh object (no bloom rebuild per poll)', async () => {
+    const { rerender } = await mount(propsFor(playerInput(), { shafts: { input: shaftSource() } }));
+    const renders = h.sceneRenders;
+    const first = h.shaftLayer.input;
+    await rerender(propsFor(playerInput(), { shafts: { input: shaftSource() } }));
+    expect(h.sceneRenders).toBe(renders);
+    expect(h.shaftLayer.input).toBe(first);
+    await rerender(propsFor(playerInput(), { shafts: { input: shaftSource({ shaftSizes: { S1: { w: 2, h: 2 } } }) } }));
+    expect(h.sceneRenders).toBeGreaterThan(renders);
   });
 });

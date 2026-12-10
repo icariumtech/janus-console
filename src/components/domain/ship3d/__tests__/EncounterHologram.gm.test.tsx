@@ -39,6 +39,7 @@ const h = vi.hoisted(() => ({
   dragLayer: null as any,
   press: vi.fn(),
   placementLayer: null as any,
+  shaftLayer: null as any,
   placementRenders: 0,
 }));
 
@@ -96,6 +97,12 @@ vi.mock('../tokens/TokenDragLayer', () => ({
     return null;
   }),
 }));
+vi.mock('../scene/ShaftStubLayer', () => ({
+  ShaftStubLayer: (props: any) => {
+    h.shaftLayer = props;
+    return null;
+  },
+}));
 vi.mock('../tokens/TokenPlacementLayer', () => ({
   TokenPlacementLayer: (props: any) => {
     h.placementLayer = props;
@@ -139,6 +146,22 @@ function playerInput(edit: (data: any) => void = () => {}): SceneInput {
   return playerSceneInput({ slug: 'base_alpha', name: 'Base Alpha', type: 'base', ...fixture(edit) });
 }
 
+
+/** A two-deck shaft input for the fixture's active deck `main`: one ladder up to `deck_up`. */
+function shaftSource(extra: Record<string, unknown> = {}): any {
+  const stop = (room?: string) => ({ id: 'S1-stop', shaft: 'S1', icon: 'ladder', position: { x: 5, y: 5 }, name: 'Ladder', type: 'objective', ...(room ? { room } : {}) });
+  return {
+    activeDeckId: 'main',
+    decks: [
+      { id: 'main', level: 1, poi: [stop('command_center')] },
+      { id: 'deck_up', level: 2, poi: [{ shaft: 'S1', icon: 'ladder', position: { x: 5, y: 5 } }] },
+    ],
+    continuations: [],
+    deckNames: { main: 'Main Deck', deck_up: 'Upper Deck - Crew' },
+    ...extra,
+  };
+}
+
 const ORIENTATION = { projection: 'top-down', rotationOffset: 0 } as const;
 
 /** Props for a player surface, built the way Ship3DView builds them. */
@@ -172,6 +195,7 @@ beforeEach(() => {
   h.sceneRenders = 0;
   h.uiRenders = 0;
   h.placementLayer = null;
+  h.shaftLayer = null;
   h.placementRenders = 0;
   h.drawn = new Set();
   h.doors = [];
@@ -479,5 +503,48 @@ describe('EncounterHologram GM: armed placement (Phase 40 plan 10, D-04, D-16, D
   it('shows no empty-state line while a token is armed on an empty deck', async () => {
     await mount(propsFor(playerInput(), { isGM: true, tokens: { tokens: {}, armed: ARMED, onPlace: vi.fn(), onDisarm: vi.fn() } }));
     expect(h.ui.emptyLine ?? null).toBeNull();
+  });
+});
+
+describe('EncounterHologram GM: shaft stubs and the deck jump (Phase 40 plan 11, D-11, D-18, T-40-36, T-40-37)', () => {
+  it('gives the picker one anchor per tappable stub and jumps to the target deck on a shaft pick', async () => {
+    const onDeckJump = vi.fn();
+    await mount(propsFor(playerInput(), { isGM: true, shafts: { input: shaftSource(), onDeckJump } }));
+    expect(h.shaftLayer.viewer).toBe('gm');
+    expect(h.picker.shafts.map((a: { id: string }) => a.id)).toEqual(['S1|up']);
+    await act(async () => h.picker.onPick({ kind: 'shaft', id: 'S1|up', screen: { x: 1, y: 1 } }));
+    expect(onDeckJump).toHaveBeenCalledTimes(1);
+    expect(onDeckJump).toHaveBeenCalledWith('deck_up');
+    // A shaft tap selects nothing: no card opens.
+    expect(h.ui.store.getSnapshot().selection).toBeNull();
+  });
+
+  it('gives no anchor and no jump without the callback (a frozen bundle), though the stubs are still drawn', async () => {
+    await mount(propsFor(playerInput(), { isGM: true, shafts: { input: shaftSource() } }));
+    expect(h.shaftLayer).not.toBeNull();
+    expect(h.picker.shafts ?? []).toEqual([]);
+    await act(async () => h.picker.onPick({ kind: 'shaft', id: 'S1|up', screen: { x: 1, y: 1 } }));
+    expect(h.ui.store.getSnapshot().selection).toBeNull();
+  });
+
+  it('gives no anchor for a stub with no target, and a pick of an unknown id jumps nowhere', async () => {
+    const onDeckJump = vi.fn();
+    const noTarget = shaftSource({ decks: [{ id: 'main', level: 1, poi: [{ id: 's', shaft: 'S1', icon: 'ladder', position: { x: 5, y: 5 }, room: 'command_center' }] }], continuations: [{ shaft: 'S1', direction: 'up' }] });
+    await mount(propsFor(playerInput(), { isGM: true, shafts: { input: noTarget, onDeckJump } }));
+    expect(h.picker.shafts ?? []).toEqual([]);
+    await act(async () => h.picker.onPick({ kind: 'shaft', id: 'S1|up', screen: { x: 1, y: 1 } }));
+    await act(async () => h.picker.onPick({ kind: 'shaft', id: 'nope', screen: { x: 1, y: 1 } }));
+    expect(onDeckJump).not.toHaveBeenCalled();
+  });
+
+  it('the jump callback is part of the memo: a new callback reaches the picker pick', async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const input = shaftSource();
+    const { rerender } = await mount(propsFor(playerInput(), { isGM: true, shafts: { input, onDeckJump: first } }));
+    await rerender(propsFor(playerInput(), { isGM: true, shafts: { input: shaftSource(), onDeckJump: second } }));
+    await act(async () => h.picker.onPick({ kind: 'shaft', id: 'S1|up', screen: { x: 1, y: 1 } }));
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith('deck_up');
   });
 });

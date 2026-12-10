@@ -55,10 +55,13 @@ vi.mock('../EncounterHologram', () => ({
     currentDeckId?: string;
     mapIdentity?: string;
     tokens?: { tokens: Record<string, unknown> };
+    shafts?: { input: { activeDeckId: string }; onDeckJump?: (deckId: string) => void };
   }) => (
     <div
       data-testid="encounter-hologram"
       data-tokens={props.tokens ? Object.keys(props.tokens.tokens).join(',') : ''}
+      data-shafts={props.shafts ? props.shafts.input.activeDeckId : ''}
+      data-jump={String(props.shafts?.onDeckJump !== undefined)}
       data-key={props.model.key}
       data-nodes={String(props.model.nodes.length)}
       data-rooms={props.rooms.map((r) => r.id).join(',')}
@@ -401,6 +404,18 @@ describe('Ship3DView: the encounter surface (Phase 39 plans 01 and 12)', () => {
     expect(hologram(withTokens)?.getAttribute('data-tokens')).toBe('a');
     const without = await mount({ input: playerInput(), encounter: surface() });
     expect(hologram(without)?.getAttribute('data-tokens')).toBe('');
+  });
+
+  it('forwards the surface shafts, and the jump callback only when the surface carries it (Phase 40 plan 11)', async () => {
+    const source = { activeDeckId: DECK_ID, decks: [], continuations: [], deckNames: {} };
+    const withJump = await mount({ input: playerInput(), isGM: true, encounter: surface({ shafts: { input: source, onDeckJump: () => {} } }) });
+    expect(hologram(withJump)?.getAttribute('data-shafts')).toBe(DECK_ID);
+    expect(hologram(withJump)?.getAttribute('data-jump')).toBe('true');
+    const noJump = await mount({ input: playerInput(), encounter: surface({ shafts: { input: source } }) });
+    expect(hologram(noJump)?.getAttribute('data-shafts')).toBe(DECK_ID);
+    expect(hologram(noJump)?.getAttribute('data-jump')).toBe('false');
+    const without = await mount({ input: playerInput(), encounter: surface() });
+    expect(hologram(without)?.getAttribute('data-shafts')).toBe('');
   });
 
   it('keeps the fault gate first: a faulty deckplan shows the fault screen and no hologram (T-38-21)', async () => {
