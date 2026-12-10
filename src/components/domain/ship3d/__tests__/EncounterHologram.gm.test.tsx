@@ -35,6 +35,8 @@ const h = vi.hoisted(() => ({
   drawn: new Set<string>(),
   doors: [] as any[],
   pois: [] as any[],
+  dragLayer: null as any,
+  press: vi.fn(),
 }));
 
 vi.mock('../../hologram/HologramCanvas', () => ({
@@ -82,6 +84,14 @@ vi.mock('../EncounterOverlays', () => ({
     }, [onPoiAnchors]);
     return null;
   },
+}));
+vi.mock('../tokens/TokenSceneLayer', () => ({ TokenSceneLayer: () => null }));
+vi.mock('../tokens/TokenDragLayer', () => ({
+  TokenDragLayer: forwardRef<{ press: (...args: unknown[]) => void }, any>(function TokenDragLayer(props, ref) {
+    h.dragLayer = props;
+    useImperativeHandle(ref, () => ({ press: h.press }));
+    return null;
+  }),
 }));
 vi.mock('../ui/ScenePicker', () => ({
   ScenePicker: (props: any) => {
@@ -326,5 +336,33 @@ describe('EncounterHologram GM: the room pick (plan 17, U-01, U-02, U-03)', () =
     expect(h.ui.onRoomToggle).toBe(second);
     expect(h.uiRenders).toBe(ui + 1);
     expect(h.sceneRenders).toBe(scene);
+  });
+});
+
+describe('EncounterHologram GM: dragging tokens (Phase 40 plan 08, D-16)', () => {
+  const TOKENS = {
+    a: { type: 'npc', x: 2, y: 3, name: 'Ash', status: [], image_url: '', room_id: 'command_center' },
+    p: { type: 'player', x: 3, y: 3, name: 'Pat', status: [], image_url: '', room_id: 'command_center' },
+    c: { type: 'creature', x: 4, y: 3, name: 'Xen', status: ['hidden'], image_url: '', room_id: 'command_center' },
+  } as const;
+
+  it('a GM surface with a move callback can drag every visible token, a hidden one included', async () => {
+    const onMove = vi.fn();
+    await mount(propsFor(playerInput(), { isGM: true, tokens: { tokens: { ...TOKENS } as any, onMove } }));
+    expect(h.picker.tokens.map((t: { id: string }) => t.id).sort()).toEqual(['a', 'c', 'p']);
+    expect([...h.picker.draggableIds].sort()).toEqual(['a', 'c', 'p']);
+    expect(h.dragLayer.onMove).toBe(onMove);
+    expect(h.dragLayer.viewer).toBe('gm');
+  });
+
+  it('a GM surface without a move callback has no drag', async () => {
+    await mount(propsFor(playerInput(), { isGM: true, tokens: { tokens: { ...TOKENS } as any } }));
+    expect(h.picker.draggableIds.size).toBe(0);
+  });
+
+  it('a token tap selects it on a GM surface', async () => {
+    await mount(propsFor(playerInput(), { isGM: true, tokens: { tokens: { ...TOKENS } as any, onMove: vi.fn() } }));
+    await act(async () => h.dragLayer.onTap('a'));
+    expect(h.ui.store.getSnapshot().selection).toEqual({ kind: 'token', id: 'a' });
   });
 });

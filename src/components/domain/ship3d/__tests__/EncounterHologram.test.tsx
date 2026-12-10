@@ -13,6 +13,7 @@ import type { TokenState } from '@/types/encounterMap';
 import { rotatedExtent } from '../camera/cameraModes';
 import { narrowToActiveDeck, sceneExtent, sceneFloorY } from '../scene/activeDeck';
 import { buildSceneModel } from '../scene/buildSceneModel';
+import { ROOM_T } from '../scene/contract';
 import { playerOverlayInput } from '../scene/overlayInput';
 import { playerSceneInput, type SceneInput } from '../scene/sceneInput';
 import { EncounterHologram, type EncounterHologramProps } from '../EncounterHologram';
@@ -34,6 +35,9 @@ const h = vi.hoisted(() => ({
   pois: [] as any[],
   tokenLayer: null as any,
   tokenLayerRenders: 0,
+  dragLayer: null as any,
+  dragLayerRenders: 0,
+  press: vi.fn(),
 }));
 
 vi.mock('../../hologram/HologramCanvas', () => ({
@@ -88,6 +92,14 @@ vi.mock('../tokens/TokenSceneLayer', () => ({
     h.tokenLayerRenders += 1;
     return null;
   },
+}));
+vi.mock('../tokens/TokenDragLayer', () => ({
+  TokenDragLayer: forwardRef<{ press: (...args: unknown[]) => void }, any>(function TokenDragLayer(props, ref) {
+    h.dragLayer = props;
+    h.dragLayerRenders += 1;
+    useImperativeHandle(ref, () => ({ press: h.press }));
+    return null;
+  }),
 }));
 vi.mock('../ui/ScenePicker', () => ({
   ScenePicker: (props: any) => {
@@ -157,6 +169,10 @@ beforeEach(() => {
   h.sceneRenders = 0;
   h.tokenLayer = null;
   h.tokenLayerRenders = 0;
+  h.dragLayer = null;
+  h.dragLayerRenders = 0;
+  h.press.mockClear();
+  h.rig = null;
   h.drawn = new Set();
   h.doors = [];
   h.pois = [];
@@ -443,5 +459,135 @@ describe('EncounterHologram: the token layer (Phase 40 plan 06, D-15)', () => {
     await rerender(propsFor(input, { tokens: { tokens: { a: { ...TOKENS.a, x: 5 } } } }));
     expect(h.tokenLayer.tokens).not.toBe(first);
     expect(h.tokenLayer.tokens.a.x).toBe(5);
+  });
+});
+
+describe('EncounterHologram: dragging tokens (Phase 40 plan 08, D-01, D-05, D-16)', () => {
+  const TOKENS: TokenState = {
+    a: { type: 'npc', x: 2, y: 3, name: 'Ash', status: [], image_url: '', room_id: 'command_center' },
+    p: { type: 'player', x: 3, y: 3, name: 'Pat', status: [], image_url: '', room_id: 'command_center' },
+  };
+
+  it('gives the rig and the drag layer the same drag lock', async () => {
+    await mount(propsFor(playerInput(), { tokens: { tokens: { ...TOKENS }, onMove: vi.fn() } }));
+    expect(h.rig.dragLock).toBeDefined();
+    expect(h.dragLayer.dragLock).toBe(h.rig.dragLock);
+    expect(typeof h.rig.dragLock.lock).toBe('function');
+  });
+
+  it('gives a player surface with a move callback anchors for the visible tokens and only the player token as draggable', async () => {
+    await mount(propsFor(playerInput(), { tokens: { tokens: { ...TOKENS }, onMove: vi.fn() } }));
+    expect(h.picker.tokens.map((t: { id: string }) => t.id).sort()).toEqual(['a', 'p']);
+    expect([...h.picker.draggableIds]).toEqual(['p']);
+  });
+
+  it('puts each anchor at the disc centre, just above the room slab', async () => {
+    const props = propsFor(playerInput(), { tokens: { tokens: { ...TOKENS }, onMove: vi.fn() } });
+    await mount(props);
+    const anchor = h.picker.tokens.find((t: { id: string }) => t.id === 'a');
+    const centre = props.model.centre!;
+    expect(anchor.position[0]).toBeCloseTo(2.5 - centre.cx, 6);
+    expect(anchor.position[1]).toBeCloseTo(sceneFloorY(props.model) + ROOM_T + 0.02, 6);
+    expect(anchor.position[2]).toBeCloseTo(3.5 - centre.cy, 6);
+  });
+
+  it('a player surface with tokens but no move callback has an empty draggable set (no drag at all)', async () => {
+    await mount(propsFor(playerInput(), { tokens: { tokens: { ...TOKENS } } }));
+    expect(h.picker.tokens).toHaveLength(2);
+    expect(h.picker.draggableIds.size).toBe(0);
+  });
+
+  it('gives a surface with no tokens no anchors and no drag layer', async () => {
+    await mount(propsFor(playerInput()));
+    expect(h.picker.tokens).toEqual([]);
+    expect(h.picker.draggableIds).toBeUndefined();
+    expect(h.dragLayer).toBeNull();
+  });
+
+  it('does not offer a token in a hidden room to a player', async () => {
+    await mount(
+      propsFor(playerInput(), { roomVisibility: { command_center: false }, tokens: { tokens: { ...TOKENS }, onMove: vi.fn() } }),
+    );
+    expect(h.picker.tokens).toEqual([]);
+    expect(h.picker.draggableIds.size).toBe(0);
+  });
+
+  it('turns a press from the picker into a press on the drag layer', async () => {
+    await mount(propsFor(playerInput(), { tokens: { tokens: { ...TOKENS }, onMove: vi.fn() } }));
+    const sample = { x: 1, y: 2, t: 3 };
+    h.picker.onTokenPress({ id: 'p', pointerId: 4, sample });
+    expect(h.press).toHaveBeenCalledWith('p', 4, sample);
+  });
+
+  it('a token tap selects it for a player (read-only), a token pick does the same, and a drag start closes it', async () => {
+    await mount(propsFor(playerInput(), { tokens: { tokens: { ...TOKENS }, onMove: vi.fn() } }));
+    const store = h.ui.store;
+    await act(async () => h.dragLayer.onTap('p'));
+    expect(store.getSnapshot().selection).toEqual({ kind: 'token', id: 'p' });
+    await act(async () => h.dragLayer.onDragStart());
+    expect(store.getSnapshot().selection).toBeNull();
+    await act(async () => h.picker.onPick({ kind: 'token', id: 'a', screen: { x: 1, y: 2 } }));
+    expect(store.getSnapshot().selection).toEqual({ kind: 'token', id: 'a' });
+  });
+
+  it('refuses a token selection on a surface with no tokens (fail closed)', async () => {
+    await mount(propsFor(playerInput()));
+    await act(async () => h.ui.store.select({ kind: 'token', id: 'a' }));
+    expect(h.ui.store.getSnapshot().selection).toBeNull();
+  });
+
+  it('does not re-render the canvas for an identical payload and the same callback, and does when one token moves', async () => {
+    const onMove = vi.fn();
+    const input = playerInput();
+    const { rerender } = await mount(propsFor(input, { tokens: { tokens: { ...TOKENS }, onMove } }));
+    const renders = h.sceneRenders;
+    const dragRenders = h.dragLayerRenders;
+    await rerender(propsFor(input, { tokens: { tokens: JSON.parse(JSON.stringify(TOKENS)), onMove } }));
+    expect(h.sceneRenders).toBe(renders);
+    expect(h.dragLayerRenders).toBe(dragRenders);
+
+    await rerender(propsFor(input, { tokens: { tokens: { ...TOKENS, a: { ...TOKENS.a, x: 6 } }, onMove } }));
+    expect(h.sceneRenders).toBeGreaterThan(renders);
+    expect(h.dragLayer.tokens.a.x).toBe(6);
+  });
+
+  it('hands the drag layer the surface move callback unchanged, and a changed callback replaces it', async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const input = playerInput();
+    const { rerender } = await mount(propsFor(input, { tokens: { tokens: { ...TOKENS }, onMove: first } }));
+    expect(h.dragLayer.onMove).toBe(first);
+    await rerender(propsFor(input, { tokens: { tokens: { ...TOKENS }, onMove: second } }));
+    expect(h.dragLayer.onMove).toBe(second);
+  });
+
+  it('never passes the GM token callbacks to the drag layer or the layer content', async () => {
+    const gmOnly = { onPlace: vi.fn(), onRemove: vi.fn(), onStatusToggle: vi.fn(), onDisarm: vi.fn() };
+    await mount(propsFor(playerInput(), { tokens: { tokens: { ...TOKENS }, onMove: vi.fn(), ...gmOnly } }));
+    for (const name of Object.keys(gmOnly)) {
+      expect(h.dragLayer[name]).toBeUndefined();
+      expect(h.tokenLayer[name]).toBeUndefined();
+      expect(h.ui[name]).toBeUndefined();
+    }
+  });
+
+  it('changes the view key for a new deck id, projection or rotation offset', async () => {
+    const input = playerInput();
+    const tokens = { tokens: { ...TOKENS }, onMove: vi.fn() };
+    const { rerender } = await mount(propsFor(input, { tokens }));
+    const keys = new Set<string>([h.dragLayer.viewKey]);
+    await rerender(propsFor(input, { tokens, deckId: 'other-deck' }));
+    keys.add(h.dragLayer.viewKey);
+    await rerender(propsFor(input, { tokens, orientation: { projection: 'iso', rotationOffset: 0 } }));
+    keys.add(h.dragLayer.viewKey);
+    await rerender(propsFor(input, { tokens, orientation: { projection: 'iso', rotationOffset: 90 } }));
+    keys.add(h.dragLayer.viewKey);
+    expect(keys.size).toBe(4);
+  });
+
+  it('gives the token layer the shared content handle', async () => {
+    await mount(propsFor(playerInput(), { tokens: { tokens: { ...TOKENS }, onMove: vi.fn() } }));
+    expect(h.tokenLayer.handleRef).toBeDefined();
+    expect(h.dragLayer.handleRef).toBe(h.tokenLayer.handleRef);
   });
 });
