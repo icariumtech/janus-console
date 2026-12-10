@@ -6,15 +6,15 @@ current_phase: 40
 current_phase_name: 3D Encounter View (Tokens, Decks, Shafts)
 status: executing
 stopped_at: Phase 39 complete, ready to plan Phase 40
-last_updated: "2026-12-10T03:49:47.599Z"
+last_updated: "2026-12-10T03:55:18.212Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 40 execution started
-state_head: 97690903638c0397f222557f13392c1a40c6c207
+state_head: 720e1d21f78c4d43176c93e27d9907f9bd16cfb9
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 61
-  completed_plans: 56
+  completed_plans: 57
   percent: 27
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 40 (3D Encounter View (Tokens, Decks, Shafts)) — EXECUTING
-Plan: 9 of 13
+Plan: 10 of 13
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 40 execution started
 
@@ -155,9 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-10T03:49:47.239Z
-Stopped at: Completed 40-08-PLAN.md
-Next step: execute 40-09-PLAN.md (Phase 39 verify-work items remain open: re-run /gsd-verify-work 39)
+Last session: 2026-12-10T03:55:17.854Z
+Stopped at: Completed 40-09-PLAN.md
+Next step: execute 40-10-PLAN.md (Phase 39 verify-work items remain open: re-run /gsd-verify-work 39)
 
 ## Performance Metrics
 
@@ -257,6 +257,7 @@ Next step: execute 40-09-PLAN.md (Phase 39 verify-work items remain open: re-run
 | Phase 40 P06 | 11 min | 3 tasks | 13 files |
 | Phase 40 P07 | 4 min | 3 tasks | 10 files |
 | Phase 40 P08 | 10 min | 3 tasks | 14 files |
+| Phase 40 P09 | 8 min | 3 tasks | 11 files |
 
 ## Operator Next Steps
 
@@ -389,6 +390,7 @@ Next step: execute 40-09-PLAN.md (Phase 39 verify-work items remain open: re-run
 - [Phase 40]: 40-07: TokenCard takes an optional viewport prop (default window) because placeFloating needs it; the component owns the 3 s remove-confirm timer, the card model stays clock-free
 - [Phase 40]: 40-08: the token drag lock is a synchronous store; CameraRig sets controls.enabled from the lock's own notification (not React state) so camera-controls is off before it reads the press
 - [Phase 40]: 40-08: a drop on a token's own cell is a refusal (no onMove, ghost slides home); the hub compares the surface onMove by identity, so surfaces must pass a stable callback
+- [Phase 40]: 40-09: token move handlers capture the previous position from a ref and revert on failure; a successful 3D placement disarms, a failed one keeps the token armed; the player surface is built as {tokens,onMove} only
 
 ### Blockers
 
