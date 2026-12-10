@@ -6,15 +6,15 @@ current_phase: 40
 current_phase_name: 3D Encounter View (Tokens, Decks, Shafts)
 status: executing
 stopped_at: Phase 39 complete, ready to plan Phase 40
-last_updated: "2026-12-10T04:03:59.686Z"
+last_updated: "2026-12-10T04:20:10.025Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 40 execution started
-state_head: df736a264aa25927dd8526199be0d50c47dff300
+state_head: 00074253277645a3028ef12feb0e4f4d7e3dbd16
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 61
-  completed_plans: 58
+  completed_plans: 59
   percent: 27
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 40 (3D Encounter View (Tokens, Decks, Shafts)) — EXECUTING
-Plan: 11 of 13
+Plan: 12 of 13
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 40 execution started
 
@@ -155,7 +155,7 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-10T04:03:59.320Z
+Last session: 2026-12-10T04:20:09.654Z
 Stopped at: Completed 40-10-PLAN.md
 Next step: execute 40-11-PLAN.md (Phase 39 verify-work items remain open: re-run /gsd-verify-work 39)
 
@@ -259,6 +259,7 @@ Next step: execute 40-11-PLAN.md (Phase 39 verify-work items remain open: re-run
 | Phase 40 P08 | 10 min | 3 tasks | 14 files |
 | Phase 40 P09 | 8 min | 3 tasks | 11 files |
 | Phase 40 P10 | 14 min | 3 tasks | 12 files |
+| Phase 40 P11 | 14 min | 3 tasks | 20 files |
 
 ## Operator Next Steps
 
@@ -394,6 +395,8 @@ Next step: execute 40-11-PLAN.md (Phase 39 verify-work items remain open: re-run
 - [Phase 40]: 40-09: token move handlers capture the previous position from a ref and revert on failure; a successful 3D placement disarms, a failed one keeps the token armed; the player surface is built as {tokens,onMove} only
 - [Phase 40]: 40-10: placement is on only for isGM with an armed token and onPlace; the layer disarms right after onPlace (a server refusal does not keep the token armed, flagged for plan 13)
 - [Phase 40]: 40-10: initial letters are DOM labels (drei Html) shown at 24 CSS px or more, fading with the disc alpha read from a ref kept by TokenSceneLayer
+- [Phase 40]: 40-11: a neighbouring deck's room-less shaft stop counts for a player (the wire sends ghost stops as geometry only); stubs are tappable only for a GM viewer with a jump callback and a known target other than the drawn deck
+- [Phase 40]: 40-11: the hub draws shaft stubs only when the input's activeDeckId equals the drawn deck, and keys the input by content so a poll never rebuilds the canvas
 
 ### Blockers
 
