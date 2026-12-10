@@ -41,8 +41,8 @@
 - [ ] **VIEW-07**: GM can switch decks; the old deck crossfades to the new one over about 0.4 s with the camera pose kept, only the selected deck is drawn and no ghost decks appear (Phase 40 D-09, D-10, user decision 2026-12-09)
 - [x] **VIEW-08**: Works on phones and tablets: touch pan/zoom, readable at phone size, smooth on a mid-range phone
 - [ ] **VIEW-09**: A player display that reconnects comes back to the same deck, camera mode and reveal state
-- [ ] **TOKN-08**: GM can place, select and move tokens in 3D and players see moves live (interaction model decided in phase discussion)
-- [ ] **TOKN-09**: Token status indicators and the token popup work in 3D
+- [x] **TOKN-08**: GM can place, select and move tokens in 3D and players see moves live (interaction model decided in phase discussion)
+- [x] **TOKN-09**: Token status indicators and the token popup work in 3D
 
 ### Every map surface on 3D
 
@@ -127,8 +127,8 @@
 | VIEW-07 | Phase 40 | Pending |
 | VIEW-08 | Phase 39 | Complete |
 | VIEW-09 | Phase 40 | Pending |
-| TOKN-08 | Phase 40 | Pending |
-| TOKN-09 | Phase 40 | Pending |
+| TOKN-08 | Phase 40 | Complete |
+| TOKN-09 | Phase 40 | Complete |
 | SURF-01 | Phase 41 | Pending |
 | SURF-02 | Phase 41 | Pending |
 | SURF-03 | Phase 41 | Pending |

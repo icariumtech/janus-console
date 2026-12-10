@@ -6,15 +6,15 @@ current_phase: 40
 current_phase_name: 3D Encounter View (Tokens, Decks, Shafts)
 status: executing
 stopped_at: Phase 39 complete, ready to plan Phase 40
-last_updated: "2026-12-10T03:23:06.978Z"
+last_updated: "2026-12-10T03:33:49.745Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 40 execution started
-state_head: 2e396fe1592c8ad3c9e90df543fef3b98490bb91
+state_head: dbf45cf80d701655d3bdf4e9092d2c447a3b66fc
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 61
-  completed_plans: 53
+  completed_plans: 54
   percent: 27
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 40 (3D Encounter View (Tokens, Decks, Shafts)) — EXECUTING
-Plan: 6 of 13
+Plan: 7 of 13
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 40 execution started
 
@@ -155,9 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-10T03:23:06.636Z
-Stopped at: Completed 40-05-PLAN.md
-Next step: execute 40-06-PLAN.md (Phase 39 verify-work items remain open: re-run /gsd-verify-work 39)
+Last session: 2026-12-10T03:33:49.392Z
+Stopped at: Completed 40-06-PLAN.md
+Next step: execute 40-07-PLAN.md (Phase 39 verify-work items remain open: re-run /gsd-verify-work 39)
 
 ## Performance Metrics
 
@@ -254,6 +254,7 @@ Next step: execute 40-06-PLAN.md (Phase 39 verify-work items remain open: re-run
 | Phase 40 P03 | 2 min | 3 tasks | 7 files |
 | Phase 40 P04 | 6 min | 3 tasks | 6 files |
 | Phase 40 P05 | 6 min | 3 tasks | 8 files |
+| Phase 40 P06 | 11 min | 3 tasks | 13 files |
 
 ## Operator Next Steps
 
@@ -380,6 +381,8 @@ Next step: execute 40-06-PLAN.md (Phase 39 verify-work items remain open: re-run
 - [Phase 40]: 40-04: a player's shaft POIs in a hidden room or with no room id are removed before validateShafts, so a hidden neighbouring stop decides neither shaft validity nor stub direction
 - [Phase 40]: 40-04: stub teal #7ab8b8 is a local constant (COLORS.tealBright is #5a7a7a); a dimmed GM stub is dimmed through per-instance and per-vertex colour, the marker shader uses per-point alpha
 - [Phase 40]: 40-05: deckCrossfade shares easeInOutCubic from rotationTween; pose key janus.ship3d.pose.<slug> with exact-key JSON {v:1, wire, pose}; shaft stub marker shader has no uOpacity so applyFade cannot fade it (flag for plan 12)
+- [Phase 40]: 40-06: a player's token content holds every non-hidden-status token and the fog sets only the fade target (0 hidden room), the GM 0.22 dim travels in the target; a room toggle never rebuilds content
+- [Phase 40]: 40-06: token image urls pass only as a single-slash same-origin path (no //, /\, control chars, schemes), eight distinct per deck; glyph points are drawn analytically in the shader, PANICKED ring is 1 px (WebGL line width)
 
 ### Blockers
 
