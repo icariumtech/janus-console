@@ -27,6 +27,7 @@ import { applyTokenMove, positionOf, revertTokenMove } from '@/components/domain
 import { useLocationMapBundle, type LocationMapBundle } from './useLocationMapBundle';
 import { activeDeckIdOf, buildGmDeckStack } from './gmDeckStack';
 import { MapPreview } from '../MapPreview';
+import type { TokenSurface, ArmedToken } from '@/components/domain/ship3d/tokens/tokenSurface';
 import { Ship3DView } from '@/components/domain/ship3d/Ship3DView';
 import { gmSceneInput } from '@/components/domain/ship3d/scene/sceneInput';
 import { narrowToActiveDeck } from '@/components/domain/ship3d/scene/activeDeck';
@@ -99,6 +100,8 @@ export function EncounterView({
   const [ventsVisible, setVentsVisible] = useState<boolean>(false);
   const [encounterTokens, setEncounterTokens] = useState<TokenState>({});
   const tokenMoveInFlight = useRef(false);
+  // The palette token armed for 3D placement (D-04). Lifted here so the surface and the palette share it.
+  const [armed, setArmed] = useState<ArmedToken | null>(null);
   // Mirrors encounterTokens so a move can capture the token's previous position outside a state updater.
   const encounterTokensRef = useRef(encounterTokens);
   encounterTokensRef.current = encounterTokens;
@@ -125,6 +128,11 @@ export function EncounterView({
     if (!locationSlug) {
       setActivePanel('locations');
     }
+  }, [locationSlug]);
+
+  // An armed token belongs to the location it was armed in.
+  useEffect(() => {
+    setArmed(null);
   }, [locationSlug]);
 
   // Map, manifest (hull) and room visibility for the active location load together and are
@@ -315,6 +323,8 @@ export function EncounterView({
     try {
       const result = await encounterApi.placeToken(type, name, x, y, imageUrl, roomId);
       setEncounterTokens(result.tokens);
+      // One armed token places one token (D-04); a failed placement keeps it armed.
+      setArmed(null);
       messageApi.success(`Placed token: ${name}`);
     } catch (err) {
       console.error('Error placing token:', err);
@@ -385,6 +395,13 @@ export function EncounterView({
   const closePanel = useCallback(() => {
     setActivePanel(null);
   }, []);
+
+  // Arming closes the palette slide-out so the map is visible for the tap (D-04); disarming leaves it open.
+  const handleArmTemplate = useCallback((template: ArmedToken | null) => {
+    setArmed(template);
+    if (template) setActivePanel(prev => (prev === 'tokens' ? null : prev));
+  }, []);
+  const handleDisarm = useCallback(() => setArmed(null), []);
 
   const handleSetShipLocation = useCallback(async (slug: string) => {
     try {
@@ -475,6 +492,29 @@ export function EncounterView({
       handleVentsToggle,
     ],
   );
+  // The token surface of the 3D view. Every callback comes from the mutation gate, so a frozen bundle of the
+  // previous location gets no write path (T-34-28, RESEARCH Pitfall 7). The callbacks are stable, so the surface
+  // only changes with the tokens or the armed template.
+  const tokenSurface = useMemo<TokenSurface>(
+    () => ({
+      tokens: shownMapInputs.encounterTokens,
+      onMove: mapMutationProps.onTokenMove,
+      onPlace: mapMutationProps.onTokenPlace,
+      onRemove: mapMutationProps.onTokenRemove,
+      onStatusToggle: mapMutationProps.onTokenStatusToggle,
+      armed,
+      onDisarm: handleDisarm,
+    }),
+    [
+      shownMapInputs.encounterTokens,
+      mapMutationProps.onTokenMove,
+      mapMutationProps.onTokenPlace,
+      mapMutationProps.onTokenRemove,
+      mapMutationProps.onTokenStatusToggle,
+      armed,
+      handleDisarm,
+    ],
+  );
   const viewControl = useMemo(
     () =>
       bundleIsCurrent
@@ -547,6 +587,7 @@ export function EncounterView({
               onRoomToggle: mapMutationProps.onRoomToggle,
               onProjectionChange: viewControl.onProjectionChange,
               onRotate: viewControl.onRotate,
+              tokens: tokenSurface,
             }}
           />
         ) : currentDeckMapData ? (
@@ -621,6 +662,8 @@ export function EncounterView({
               onTokensChange={setEncounterTokens}
               mapData={currentDeckMapData}
               roomVisibility={roomVisibility}
+              armedTemplate={armed}
+              onArmTemplate={handleArmTemplate}
             />
           )}
         </SlideOutPanel>

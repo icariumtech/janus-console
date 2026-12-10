@@ -21,6 +21,7 @@ import { narrowToActiveDeck } from '../ship3d/scene/activeDeck';
 import { playerOverlayInput } from '../ship3d/scene/overlayInput';
 import { playerSceneInput } from '../ship3d/scene/sceneInput';
 import { buildableOf, deckCountOf, hasCentreOf, show3DEncounter } from '../ship3d/surfaceChoice';
+import type { TokenSurface } from '../ship3d/tokens/tokenSurface';
 import { DEFAULT_VIEW_ORIENTATION, type ViewOrientation } from './geometry/viewOrientation';
 import type { StarMapData } from '../../../types/starMap';
 import type { RoomVisibilityState, DoorStatusState, TokenState, TokenStatus } from '../../../types/encounterMap';
@@ -199,6 +200,16 @@ export function EncounterView({
     return null;
   }, [viewMode, locationSlug]);
 
+  // The token surface of the 3D view (D-05, D-16). A player gets the live tokens and a move callback only; the
+  // remove and status callbacks come only for a GM-flagged view. Placement and the armed token are GM-console
+  // only (D-04) and never pass through here. Memoised so an identical payload keeps the same surface.
+  const tokenSurface = useMemo<TokenSurface | undefined>(() => {
+    if (!tokens) return undefined;
+    return isGM
+      ? { tokens, onMove: onTokenMove, onRemove: onTokenRemove, onStatusToggle: onTokenStatusToggle }
+      : { tokens, onMove: onTokenMove };
+  }, [tokens, isGM, onTokenMove, onTokenRemove, onTokenStatusToggle]);
+
   // One rule for both displays (D-07, D-08, D-15). The scene input comes from the payload alone: the current deck,
   // the adjacent decks it already carries and deck_hulls for shells. Nothing is fetched and the GM adapter is
   // never used here (T-38-23).
@@ -282,6 +293,7 @@ export function EncounterView({
             overlay,
             ventsVisible: ventsVisible ?? false,
             mapIdentity: locationSlug ?? '',
+            tokens: tokenSurface,
           }}
         />
       )}
