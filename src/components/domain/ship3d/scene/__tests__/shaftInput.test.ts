@@ -45,7 +45,7 @@ function playerPayload(extra: Record<string, unknown> = {}) {
 }
 
 describe('playerShaftInput (Test 1)', () => {
-  it('reads the current and adjacent decks, continuations, sizes and adjacent names', () => {
+  it('reads the current and adjacent decks, continuations and sizes', () => {
     const input = playerShaftInput(playerPayload(), 'deck_b');
     expect(input).not.toBeNull();
     expect(input!.activeDeckId).toBe('deck_b');
@@ -53,24 +53,12 @@ describe('playerShaftInput (Test 1)', () => {
     expect(input!.decks[0].poi).toHaveLength(1);
     expect(input!.continuations).toEqual([{ shaft: 'S1', direction: 'up' }]);
     expect(input!.shaftSizes).toEqual({ S1: { w: 2, h: 3 } });
-    expect(input!.deckNames).toEqual({
-      deck_b: 'Deck B - Main Deck',
-      deck_a: 'Deck A - Lower Deck',
-      deck_c: 'Deck C - Upper Deck',
-    });
-  });
-
-  it('names no deck that is not the current deck or an adjacent one', () => {
-    const payload = playerPayload({ adjacent_decks: [ghost('deck_a', 1, 'Deck A - Lower Deck')] });
-    const input = playerShaftInput(payload, 'deck_b');
-    expect(Object.keys(input!.deckNames).sort()).toEqual(['deck_a', 'deck_b']);
-    expect(input!.deckNames).not.toHaveProperty('deck_c');
   });
 
   it('feeds the stub derivation: a real wire payload gives a stub per direction (ghost stops have no room key)', () => {
     const input = playerShaftInput(playerPayload(), 'deck_b')!;
     const stubs = deriveShaftStubs({ ...input, viewer: 'player', roomVisibility: {} });
-    expect(stubs.map((s) => `${s.direction}:${s.targetDeckId}:${s.label}`)).toEqual(['down:deck_a:DECK A', 'up:deck_c:DECK C']);
+    expect(stubs.map((s) => `${s.direction}:${s.targetDeckId}`)).toEqual(['down:deck_a', 'up:deck_c']);
     expect(stubs[0].size).toEqual({ w: 2, h: 3 });
   });
 });
@@ -99,7 +87,6 @@ describe('playerShaftInput: fog (Test 2)', () => {
     expect(input.decks.map((d) => d.id)).toEqual(['deck_b']);
     expect(input.continuations).toEqual([]);
     expect(input.shaftSizes).toBeUndefined();
-    expect(input.deckNames).toEqual({ deck_b: 'Deck B' });
   });
 });
 
@@ -139,10 +126,9 @@ describe('playerShaftInput: malformed data (Test 3)', () => {
     expect(JSON.stringify(payload)).toBe(before);
   });
 
-  it('treats a prototype-polluting deck name key as an ordinary id', () => {
+  it('treats a prototype-polluting deck id as an ordinary id', () => {
     const payload = playerPayload({ adjacent_decks: [ghost('__proto__', 1, 'Evil')] });
-    const input = playerShaftInput(payload, 'deck_b')!;
-    expect(Object.prototype.hasOwnProperty.call(input.deckNames, '__proto__')).toBe(true);
+    expect(() => playerShaftInput(payload, 'deck_b')).not.toThrow();
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 });
@@ -158,12 +144,11 @@ describe('gmShaftInput (Test 4)', () => {
     gmDeck('deck_c', 3, 'Deck C - Upper Deck', [shaftStop('S1', 'c1')]),
   ];
 
-  it('gives every unique deck with poi and level, every name, the bundle sizes and no continuations', () => {
+  it('gives every unique deck with poi and level, the bundle sizes and no continuations', () => {
     const input = gmShaftInput(decks as never, 'deck_b', { S1: { w: 2, h: 2 } });
     expect(input).not.toBeNull();
     expect(input!.activeDeckId).toBe('deck_b');
     expect(input!.decks.map((d) => `${d.id}:${d.level}:${(d.poi as unknown[]).length}`)).toEqual(['deck_a:1:1', 'deck_b:2:1', 'deck_c:3:1']);
-    expect(input!.deckNames).toEqual({ deck_a: 'Deck A - Lower Deck', deck_b: 'Deck B - Main Deck', deck_c: 'Deck C - Upper Deck' });
     expect(input!.shaftSizes).toEqual({ S1: { w: 2, h: 2 } });
     expect(input!.continuations).toEqual([]);
   });

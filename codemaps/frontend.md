@@ -257,7 +257,7 @@ No ghost decks (D-10); a shaft is a fading kind-coloured column reaching above o
   change clear it (D-13, D-14).
 - **Shafts**: `scene/shaftStubs.ts` derives stubs from `validateShafts` (fog-aware,
   never re-derives shafts), `shaftInput.ts` has the player and GM adapters,
-  `shaftStubContent.ts` draws them, `shaftAnchors.ts` gives picker and label anchors.
+  `shaftStubContent.ts` draws them, `shaftAnchors.ts` gives the picker anchors (no text labels).
   A GM tap calls `onDeckJump` (the existing deck switch); a player has no tap.
 - **Crossfade**: `scene/deckCrossfade.ts` (pure state machine, at most two decks, 400 ms),
   `fadeMaterials.ts` (`applyFade` multiplies the baked base opacity), `useDeckFade.ts`

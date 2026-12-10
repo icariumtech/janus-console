@@ -407,7 +407,7 @@ describe('Ship3DView: the encounter surface (Phase 39 plans 01 and 12)', () => {
   });
 
   it('forwards the surface shafts, and the jump callback only when the surface carries it (Phase 40 plan 11)', async () => {
-    const source = { activeDeckId: DECK_ID, decks: [], continuations: [], deckNames: {} };
+    const source = { activeDeckId: DECK_ID, decks: [], continuations: [] };
     const withJump = await mount({ input: playerInput(), isGM: true, encounter: surface({ shafts: { input: source, onDeckJump: () => {} } }) });
     expect(hologram(withJump)?.getAttribute('data-shafts')).toBe(DECK_ID);
     expect(hologram(withJump)?.getAttribute('data-jump')).toBe('true');

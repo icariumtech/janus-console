@@ -157,7 +157,6 @@ function shaftSource(extra: Record<string, unknown> = {}): any {
       { id: 'deck_up', level: 2, poi: [{ shaft: 'S1', icon: 'ladder', position: { x: 5, y: 5 } }] },
     ],
     continuations: [],
-    deckNames: { main: 'Main Deck', deck_up: 'Upper Deck - Crew' },
     ...extra,
   };
 }

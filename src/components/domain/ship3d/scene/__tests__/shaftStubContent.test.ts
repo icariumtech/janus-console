@@ -24,8 +24,6 @@ function stub(over: Partial<ShaftStub> = {}): ShaftStub {
     roomId: 'r',
     size: { w: 1, h: 1 },
     targetDeckId: 'deck_b',
-    label: 'DECK B',
-    title: 'Jump to Deck B',
     dim: 1,
     ...over,
   };

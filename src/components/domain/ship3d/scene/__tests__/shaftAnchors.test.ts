@@ -1,10 +1,10 @@
 /**
- * shaftAnchors: picker and label anchors of the shaft stubs, and which stubs a tap may use
+ * shaftAnchors: picker anchors of the shaft stubs, and which stubs a tap may use
  * (Phase 40 plan 11; D-11, T-40-36).
  */
 import { describe, expect, it } from 'vitest';
 import { ROOM_T } from '../contract';
-import { jumpableStubs, jumpTargetOf, shaftLabelAnchors, shaftPickAnchors } from '../shaftAnchors';
+import { jumpableStubs, jumpTargetOf, shaftPickAnchors } from '../shaftAnchors';
 import { STUB_REACH } from '../shaftStubContent';
 import type { ShaftStub } from '../shaftStubs';
 
@@ -19,8 +19,6 @@ function stub(over: Partial<ShaftStub> = {}): ShaftStub {
     roomId: 'r',
     size: { w: 1, h: 1 },
     targetDeckId: 'deck_b',
-    label: 'DECK B',
-    title: 'Jump to Deck B',
     dim: 1,
     ...over,
   };
@@ -52,16 +50,6 @@ describe('shaftPickAnchors', () => {
   it('gives no anchor for a non-finite position or floor', () => {
     expect(shaftPickAnchors([stub({ x: NaN })], 'deck_a', CENTRE, 0)).toEqual([]);
     expect(shaftPickAnchors([stub()], 'deck_a', CENTRE, Infinity)).toEqual([]);
-  });
-});
-
-describe('shaftLabelAnchors', () => {
-  it('gives one label per drawn stub, tappable or not, with the title and the dim', () => {
-    const labels = shaftLabelAnchors([stub(), stub({ id: 'S2|down', direction: 'down', targetDeckId: null, label: 'DOWN', title: 'Jump to deck below', dim: 0.22 })], CENTRE, 0);
-    expect(labels.map((l) => [l.id, l.text, l.title, l.dim, l.below])).toEqual([
-      ['S1|up', 'DECK B', 'Jump to Deck B', 1, false],
-      ['S2|down', 'DOWN', 'Jump to deck below', 0.22, true],
-    ]);
   });
 });
 

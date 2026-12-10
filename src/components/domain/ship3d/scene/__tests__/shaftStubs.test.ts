@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ShaftRulesDeck } from '@/components/domain/encounter/geometry/shaftRules';
 import { HIDDEN_ROOM_DIM } from '@/components/domain/hologram/hologramStyle';
-import { deriveShaftStubs, stubLabel, STUB_NAME_MAX_CHARS } from '../shaftStubs';
+import { deriveShaftStubs } from '../shaftStubs';
 
 interface StopSpec {
   shaft?: string;
@@ -26,7 +26,6 @@ function deck(id: string, level: number, poi: unknown[]): ShaftRulesDeck {
 
 const LOWER = deck('deck_a', 1, [stop({ room: 'a1' })]);
 const UPPER = deck('deck_b', 2, [stop({ room: 'b1' })]);
-const NAMES = { deck_a: 'Deck A - Lower Deck', deck_b: 'Deck B - Main Deck', deck_c: 'Deck C - Upper Deck' };
 
 type Args = Parameters<typeof deriveShaftStubs>[0];
 
@@ -36,7 +35,6 @@ function derive(overrides: Partial<Args> = {}) {
     decks: [LOWER, UPPER],
     viewer: 'gm',
     roomVisibility: {},
-    deckNames: NAMES,
     ...overrides,
   });
 }
@@ -73,17 +71,12 @@ describe('direction from a neighbouring stop (Test 1)', () => {
 });
 
 describe('continuation (Test 2)', () => {
-  it('adds an up stub with no target and the label UP', () => {
+  it('adds an up stub with no target', () => {
     const decks = [deck('deck_a', 1, [stop({ room: 'a1' })]), deck('deck_b', 2, [stop({ room: 'b1' })])];
     const stubs = derive({ activeDeckId: 'deck_b', decks, continuations: [{ shaft: 'S1', direction: 'up' }] });
     expect(stubs.map((s) => s.direction)).toEqual(['down', 'up']);
     const up = stubs.find((s) => s.direction === 'up')!;
-    expect(up).toMatchObject({ targetDeckId: null, label: 'UP', title: 'Jump to deck above', x: 5, y: 5, roomId: 'b1' });
-  });
-
-  it('stays UP even when the GM knows every deck name', () => {
-    const stubs = derive({ activeDeckId: 'deck_b', continuations: [{ shaft: 'S1', direction: 'up' }], deckNames: { ...NAMES, deck_z: 'Deck Z' } });
-    expect(stubs.find((s) => s.direction === 'up')!.label).toBe('UP');
+    expect(up).toMatchObject({ targetDeckId: null, x: 5, y: 5, roomId: 'b1' });
   });
 
   it('does not double a direction a neighbouring stop already gives', () => {
@@ -192,59 +185,6 @@ describe('GM fog (Test 5)', () => {
   });
 });
 
-describe('label and title (Test 6)', () => {
-  it('cuts at the first " - " and uppercases', () => {
-    expect(stubLabel('Deck B - Main Deck', 'up')).toBe('DECK B');
-  });
-
-  it('keeps 11 characters plus an ellipsis over the cap', () => {
-    expect(STUB_NAME_MAX_CHARS).toBe(12);
-    const label = stubLabel('abcdefghijklmnopqrst', 'up');
-    expect(label).toBe('ABCDEFGHIJK…');
-    expect(Array.from(label)).toHaveLength(12);
-    expect(stubLabel('abcdefghijkl', 'up')).toBe('ABCDEFGHIJKL');
-  });
-
-  it('gives UP or DOWN for an unknown or empty name', () => {
-    expect(stubLabel(undefined, 'up')).toBe('UP');
-    expect(stubLabel('', 'down')).toBe('DOWN');
-    expect(stubLabel('   ', 'up')).toBe('UP');
-    expect(stubLabel(' - x', 'down')).toBe('DOWN');
-  });
-
-  it('puts the full name in the title, or a direction phrase when unknown', () => {
-    const [stub] = derive();
-    expect(stub.label).toBe('DECK B');
-    expect(stub.title).toBe('Jump to Deck B - Main Deck');
-    const [unnamed] = derive({ deckNames: {} });
-    expect(unnamed.label).toBe('UP');
-    expect(unnamed.title).toBe('Jump to deck above');
-    const [below] = derive({ activeDeckId: 'deck_b', deckNames: {} });
-    expect(below.label).toBe('DOWN');
-    expect(below.title).toBe('Jump to deck below');
-  });
-});
-
-describe('name visibility (Test 7)', () => {
-  it('shows a player the name only for a deck present in deckNames', () => {
-    const decks = [LOWER, UPPER, deck('deck_c', 3, [stop({ room: 'c1' })])];
-    const adjacentOnly = { deck_b: 'Deck B - Main Deck' };
-    const stubs = derive({ viewer: 'player', activeDeckId: 'deck_a', decks, deckNames: adjacentOnly });
-    expect(stubs).toHaveLength(1);
-    expect(stubs[0].label).toBe('DECK B');
-    const hidden = derive({ viewer: 'player', activeDeckId: 'deck_b', decks, deckNames: { deck_c: 'Deck C - Upper Deck' } });
-    const down = hidden.find((s) => s.direction === 'down')!;
-    expect(down.label).toBe('DOWN');
-    expect(down.title).toBe('Jump to deck below');
-    expect(hidden.find((s) => s.direction === 'up')!.label).toBe('DECK C');
-  });
-
-  it('does not read inherited keys of deckNames', () => {
-    const [stub] = derive({ deckNames: Object.create({ deck_b: 'Inherited' }) as Record<string, string> });
-    expect(stub.label).toBe('UP');
-  });
-});
-
 describe('invalid input (Test 8)', () => {
   it('gives no stub for two stops on one deck, mixed kinds or a single stop', () => {
     const twice = [deck('deck_a', 1, [stop({ room: 'a1' }), stop({ room: 'a2' })]), UPPER];
@@ -265,7 +205,6 @@ describe('invalid input (Test 8)', () => {
       decks: [null, 5, { id: 'deck_a', level: 1, poi: 'x' }, { id: 'deck_b', poi: [null, 3, { shaft: 'S1' }] }, LOWER, UPPER] as unknown as ShaftRulesDeck[],
       continuations: [null, { shaft: 3, direction: 'sideways' }, { shaft: 'S1', direction: 'up' }] as unknown as Args['continuations'],
       shaftSizes: { S1: { w: 'big', h: Infinity }, __proto__: 4 } as unknown,
-      deckNames: null as unknown as Args['deckNames'],
       viewer: 'player' as const,
       roomVisibility: null as unknown as Args['roomVisibility'],
     };

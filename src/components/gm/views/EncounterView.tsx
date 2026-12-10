@@ -526,13 +526,17 @@ export function EncounterView({
 
   // The dev 3D surface belongs to the active location, so it is offered only while the shown bundle is that location
   // (T-38-24). The scene input is the all-decks listing: every deck with its doors and unfiltered accents (D-14).
-  const modelUrl = bundleIsCurrent ? activeView?.location_data?.model_url : undefined;
+  // Gated on the LOCATION only, not on the deck: the all-decks listing covers the whole location, and holding the
+  // surface across a deck switch keeps Ship3DView mounted, so the GM camera stays put like the player's does. The
+  // surface deck (`surfaceDeckId`) follows the displayed map, so it changes when the new deck's map arrives.
+  const bundleIsLocation = bundle !== null && bundle.slug === locationSlug;
+  const modelUrl = bundleIsLocation ? activeView?.location_data?.model_url : undefined;
   const gmInput = useMemo(
     () =>
-      bundleIsCurrent && bundle
+      bundleIsLocation && bundle
         ? gmSceneInput({ manifest: bundle.manifest ?? undefined, decks: bundle.allDecks, model_settings: bundle.modelSettings })
         : null,
-    [bundleIsCurrent, bundle],
+    [bundleIsLocation, bundle],
   );
   // Built only with the dev switch on, so live play with it off never runs scene-model code from this view (T-38-41).
   // The GM keeps hidden rooms, so this is false only for a centre-less, empty or malformed model (built once).

@@ -38,7 +38,7 @@ vi.mock('../../ship3d/Ship3DView', () => ({
       overlay?: { deckId: string; poi: { id: string }[]; vents: unknown[] } | null;
       ventsVisible?: boolean;
       mapIdentity?: string;
-      shafts?: { input: { activeDeckId: string; decks: { id: string; poi?: unknown[] }[]; deckNames: Record<string, string>; shaftSizes?: unknown } };
+      shafts?: { input: { activeDeckId: string; decks: { id: string; poi?: unknown[] }[]; shaftSizes?: unknown } };
     };
   }) => {
     h.encounters.push(props.encounter ?? null);
@@ -65,7 +65,6 @@ vi.mock('../../ship3d/Ship3DView', () => ({
       data-overlay-vents={String(props.encounter?.overlay?.vents.length)}
       data-shaft-decks={props.encounter?.shafts?.input.decks.map((d) => d.id).join(',')}
       data-shaft-active={props.encounter?.shafts?.input.activeDeckId}
-      data-shaft-names={JSON.stringify(props.encounter?.shafts?.input.deckNames ?? null)}
       data-shaft-keys={props.encounter?.shafts ? Object.keys(props.encounter.shafts).sort().join(',') : ''}
       data-shaft-hidden={JSON.stringify(props.encounter?.shafts?.input ?? null).includes('hidden')}
       data-encounter-keys={props.encounter ? Object.keys(props.encounter).sort().join(',') : ''}
@@ -501,9 +500,8 @@ describe('player EncounterView shaft stubs (Phase 40 plan 11, D-11, D-17, T-40-3
     }
   });
 
-  it('Test 4: names only the current and adjacent decks and never carries the hidden shaft stops', async () => {
+  it('Test 4: never carries the hidden shaft stops', async () => {
     const found = surface(await mount({ dev3d: true, currentDeckId: 'main', locationData: payload(withShafts) }))[0];
-    expect(JSON.parse(found.getAttribute('data-shaft-names') ?? 'null')).toEqual({ main: 'Main Level', deck_up: 'Upper Deck - Crew' });
     expect(found.getAttribute('data-shaft-hidden')).toBe('false');
   });
 

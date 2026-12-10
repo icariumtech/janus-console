@@ -76,7 +76,7 @@ interface StubEncounter {
   onRotate?: (delta: number) => void;
   onRoomToggle?: (roomId: string, visible: boolean) => void;
   tokens?: StubTokenSurface;
-  shafts?: { input: { activeDeckId: string; decks: { id: string; level?: number }[]; shaftSizes?: unknown; deckNames: Record<string, string> }; onDeckJump?: (deckId: string) => void };
+  shafts?: { input: { activeDeckId: string; decks: { id: string; level?: number }[]; shaftSizes?: unknown }; onDeckJump?: (deckId: string) => void };
 }
 interface StubTokenSurface {
   tokens: unknown;
@@ -674,6 +674,20 @@ describe('GM EncounterView token surface (Phase 40 plan 09, D-04, T-34-28)', () 
   });
 });
 
+describe('GM EncounterView deck switch keeps the 3D view mounted', () => {
+  it('does not unmount Ship3DView while the next deck map loads, so the camera is not reset', async () => {
+    await render(activeView('cronus', { dev_3d: true }));
+    const before = container.querySelector('[data-testid="ship3d"]');
+    expect(before).not.toBeNull();
+    // The next deck's map never settles during this test: the displayed bundle stays the previous deck's.
+    h.map.current = () => new Promise(() => {});
+    await render(activeView('cronus', { dev_3d: true, encounter_level: 2, encounter_deck_id: 'cronus-d2' }));
+    const during = container.querySelector('[data-testid="ship3d"]');
+    expect(during).not.toBeNull();
+    expect(during).toBe(before);
+  });
+});
+
 describe('GM EncounterView shaft stubs (Phase 40 plan 11, D-11, D-18, T-40-37)', () => {
   const latest = () => h.encounters[h.encounters.length - 1] as StubEncounter;
   const stop = (deckId: string) => ({ id: `${deckId}-ladder`, shaft: 'S1', icon: 'ladder', position: { x: 1, y: 1 }, room: `${deckId}-r1`, name: 'Ladder', type: 'objective' });
@@ -695,7 +709,6 @@ describe('GM EncounterView shaft stubs (Phase 40 plan 11, D-11, D-18, T-40-37)',
     expect(shafts?.input.activeDeckId).toBe('cronus-d1');
     expect(shafts?.input.decks.map((d) => d.id)).toEqual(['cronus-d1', 'cronus-d2']);
     expect(shafts?.input.shaftSizes).toEqual({ S1: { w: 2, h: 2 } });
-    expect(shafts?.input.deckNames).toEqual({ 'cronus-d1': 'cronus-d1', 'cronus-d2': 'cronus-d2' });
     expect(typeof shafts?.onDeckJump).toBe('function');
   });
 

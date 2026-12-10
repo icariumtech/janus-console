@@ -1,5 +1,5 @@
 /**
- * shaftAnchors: where each shaft stub sits for the picker and the labels, and which stubs a tap may use
+ * shaftAnchors: where each shaft stub sits for the picker, and which stubs a tap may use
  * (Phase 40 plan 11; VIEW-06, D-11, D-18, T-40-36).
  *
  * Pure: no React, no clock. Anchors are at the column's far end in ship-root space (above the deck for an up stub, below it for a
@@ -9,7 +9,6 @@
  * callback), not here.
  */
 import { gridToWorld, ROOM_T, type Centre } from './contract';
-import { SHAFT_KIND_COLOUR } from '@/components/domain/encounter/renderer/mapColors';
 import { STUB_REACH } from './shaftStubContent';
 import type { ShaftStub } from './shaftStubs';
 
@@ -18,18 +17,6 @@ export interface ShaftAnchor {
   id: string;
   /** Ship-root space, at the column's far end. */
   position: [number, number, number];
-}
-
-export interface ShaftLabelAnchor extends ShaftAnchor {
-  text: string;
-  /** The hover title (`Jump to <name>`). */
-  title: string;
-  /** 1, or the ghost dim of a GM stub in a hidden room. */
-  dim: number;
-  /** True for a down stub: its label hangs below the anchor instead of rising above it. */
-  below: boolean;
-  /** The kind colour of the column (ladder amber, elevator teal). */
-  colour: string;
 }
 
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
@@ -51,26 +38,6 @@ export function shaftPickAnchors(stubs: readonly ShaftStub[], activeDeckId: stri
   for (const stub of jumpableStubs(stubs, activeDeckId)) {
     const position = columnEnd(stub, centre, floorY);
     if (position) out.push({ id: stub.id, position });
-  }
-  return out;
-}
-
-/** Label anchors, one per drawn stub (a label is shown whether or not the stub is tappable). */
-export function shaftLabelAnchors(stubs: readonly ShaftStub[], centre: Centre, floorY: number): ShaftLabelAnchor[] {
-  const out: ShaftLabelAnchor[] = [];
-  for (const stub of stubs) {
-    const position = columnEnd(stub, centre, floorY);
-    if (position) {
-      out.push({
-        id: stub.id,
-        position,
-        text: stub.label,
-        title: stub.title,
-        dim: stub.dim,
-        below: stub.direction === 'down',
-        colour: SHAFT_KIND_COLOUR[stub.kind] ?? SHAFT_KIND_COLOUR.elevator,
-      });
-    }
   }
   return out;
 }

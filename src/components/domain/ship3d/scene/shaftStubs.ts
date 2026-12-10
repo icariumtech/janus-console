@@ -15,10 +15,6 @@
  * player's stops are also removed BEFORE the shaft rules run, so a hidden neighbouring stop decides neither
  * validity nor direction. The GM gets every stop, dimmed to HIDDEN_ROOM_DIM when its room is hidden.
  *
- * Names (UI-SPEC amendment to D-11): the label is the target deck name cut at the first ' - ', uppercased and
- * capped; a viewer gets a name only for a deck present in `deckNames` (a player passes the decks of its
- * `adjacent_decks` only), otherwise UP or DOWN, so the server's withheld continuation targets stay withheld.
- *
  * Robustness (T-40-13): never throws, never mutates its input.
  */
 import {
@@ -32,10 +28,6 @@ import { HIDDEN_ROOM_DIM } from '@/components/domain/hologram/hologramStyle';
 import type { RoomVisibilityState, ShaftSize } from '@/types/encounterMap';
 
 export type StubDirection = 'up' | 'down';
-
-/** The label cap in characters, ellipsis included (UI-SPEC Shafts: Label). */
-export const STUB_NAME_MAX_CHARS = 12;
-const ELLIPSIS = '…';
 
 /** One stub: a ladder or elevator stop of the active deck and the way it leads. */
 export interface ShaftStub {
@@ -52,8 +44,6 @@ export interface ShaftStub {
   size: ShaftSize;
   /** The deck the stub leads to; null for a continuation (no target is known). */
   targetDeckId: string | null;
-  label: string;
-  title: string;
   /** 1, or HIDDEN_ROOM_DIM for a GM stub whose room is hidden. */
   dim: number;
 }
@@ -66,8 +56,6 @@ export interface ShaftStubInput {
   continuations?: readonly { shaft: string; direction: StubDirection }[];
   /** The wire `shaft_sizes`, `{id: {w, h}}`. */
   shaftSizes?: unknown;
-  /** Deck id to deck name, for the decks this viewer may name. */
-  deckNames?: Readonly<Record<string, string>>;
   viewer: 'gm' | 'player';
   roomVisibility: RoomVisibilityState;
 }
@@ -82,26 +70,6 @@ function compareText(a: string, b: string): number {
 /** A room is hidden only when its visibility is explicitly false (the 2D `isRevealed` rule). */
 function isHidden(room: string | null, roomVisibility: RoomVisibilityState | null | undefined): boolean {
   return room !== null && room !== '' && !!roomVisibility && roomVisibility[room] === false;
-}
-
-/**
- * The label of a stub: the deck name cut at its first ' - ', trimmed, uppercased and capped at
- * STUB_NAME_MAX_CHARS (11 characters plus an ellipsis when longer); UP or DOWN when the name is unknown.
- */
-export function stubLabel(name: unknown, direction: StubDirection): string {
-  const fallback = direction === 'up' ? 'UP' : 'DOWN';
-  if (typeof name !== 'string') return fallback;
-  const cut = name.split(' - ')[0].trim().toUpperCase();
-  if (cut === '') return fallback;
-  const chars = Array.from(cut);
-  return chars.length > STUB_NAME_MAX_CHARS ? chars.slice(0, STUB_NAME_MAX_CHARS - 1).join('') + ELLIPSIS : cut;
-}
-
-/** The known full name of a deck: an own string entry of `deckNames`, else undefined. */
-function knownName(deckNames: ShaftStubInput['deckNames'], deckId: string | null): string | undefined {
-  if (deckId === null || !isRecord(deckNames) || !Object.prototype.hasOwnProperty.call(deckNames, deckId)) return undefined;
-  const name = deckNames[deckId];
-  return typeof name === 'string' && name.trim() !== '' ? name : undefined;
 }
 
 /**
@@ -185,7 +153,6 @@ export function deriveShaftStubs(input: ShaftStubInput): ShaftStub[] {
       for (const direction of ['up', 'down'] as const) {
         const targetDeckId = neighbourDeck(shaft, own.level, direction);
         if (targetDeckId === null && !sides.get(shaftId)?.has(direction)) continue;
-        const name = knownName(input.deckNames, targetDeckId);
         stubs.push({
           id: `${shaftId}|${direction}`,
           shaft: shaftId,
@@ -196,8 +163,6 @@ export function deriveShaftStubs(input: ShaftStubInput): ShaftStub[] {
           roomId: own.room,
           size: { w: shaft.size.w, h: shaft.size.h },
           targetDeckId,
-          label: stubLabel(name, direction),
-          title: name !== undefined ? `Jump to ${name}` : `Jump to deck ${direction === 'up' ? 'above' : 'below'}`,
           dim: hidden ? HIDDEN_ROOM_DIM : 1,
         });
       }

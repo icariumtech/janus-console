@@ -408,7 +408,7 @@ function SceneLayers({
         onPoiAnchors={onPoiAnchors}
       />
       {shafts && (
-        <ShaftStubLayer input={shafts} viewer={viewer} roomVisibility={roomVisibility} centre={centre} floorY={floorY} root={root} />
+        <ShaftStubLayer input={shafts} viewer={viewer} roomVisibility={roomVisibility} centre={centre} floorY={floorY} />
       )}
       {/* A player surface gets no door anchors at all: a door tap cannot even be a candidate (T-39-26). */}
       <ScenePicker
