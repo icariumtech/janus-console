@@ -14,6 +14,10 @@
  * as `fade * dim`, and the material has a `uOpacity` uniform, so `applyFade` (plan 05) can fade the whole layer
  * for the deck crossfade and keep the baked per-token alpha. A pixel under 0.01 alpha is discarded.
  *
+ * Previews (plan 08): `setDragPreview`, `setPlacementPreview` and `clearPreview` show a ghost disc and a target-cell
+ * marker imperatively on the content that exists, so a drag never rebuilds anything. The objects are created on
+ * first use and hidden (not removed) when cleared: at most two extra draw calls while shown, none otherwise.
+ *
  * Space: ship-root space, the same as `buildEncounterContent` and `overlayContent`. The builder owns every
  * geometry and material and never disposes a texture it was given (the layer owns those). Nothing is pickable
  * (plan 08 adds its own hit test).
@@ -21,6 +25,7 @@
 import * as THREE from 'three';
 import type { TokenType } from '@/types/encounterMap';
 import { TOKEN_COLORS } from '@/components/domain/encounter/tokenConstants';
+import { COLORS } from '@/components/domain/encounter/renderer/mapColors';
 import { ROOM_T, type Centre } from '../scene/contract';
 import { countDrawCalls } from '../scene/drawBudget';
 import { cellCentreWorld } from './tokenDrop';
@@ -36,8 +41,21 @@ const DISC_SEGMENTS = 32;
 const RIM_SEGMENTS = 32;
 /** A pixel under this alpha is discarded in the shader. */
 const ALPHA_CUTOFF = 0.01;
-/** Draw order: tokens over the floor decals, the rim over the discs. */
-const ORDER = { disc: 8, rim: 9 } as const;
+/** Draw order: tokens over the floor decals, the rim over the discs, the preview over both. */
+const ORDER = { disc: 8, rim: 9, ghost: 10, marker: 11 } as const;
+/** The alpha of the origin disc while its token is being dragged (UI-SPEC). */
+export const ORIGIN_DIM = 0.22;
+/** Ghost opacity: full while dragging, 0.6 for a token armed for placement (UI-SPEC). */
+const GHOST_DRAG_OPACITY = 1;
+const GHOST_PLACEMENT_OPACITY = 0.6;
+/** The target-cell marker: teal inside a room, the hazard colour (dashed) outside, both at 0.8 opacity. */
+const MARKER_VALID = '#7ab8b8';
+const MARKER_INVALID = COLORS.hazard;
+const MARKER_OPACITY = 0.8;
+const MARKER_HALF = 0.5;
+const MARKER_DASHES_PER_EDGE = 4;
+/** The preview sits a hair above the discs so it never z-fights with them. */
+const PREVIEW_LIFT = 0.005;
 
 /** Token types in a fixed order, so the draw order never depends on token ids. */
 const TYPE_ORDER: readonly TokenType[] = ['player', 'npc', 'creature', 'object'];
@@ -98,9 +116,31 @@ const RIM_FRAGMENT = /* glsl */ `
   }
 `;
 
+/** A target-cell preview: where the ghost sits, whether the cell would take the drop, and the token type colour. */
+export interface TokenPreviewArgs {
+  /** The cell to show. Integers while snapped; the snap-back slide passes fractions. */
+  cell: { x: number; y: number };
+  /** True draws the marker teal and solid, false the hazard colour dashed. */
+  valid: boolean;
+  type: TokenType;
+  /** False hides the marker and keeps only the ghost (the snap-back slide); default true. */
+  showMarker?: boolean;
+}
+
+/** A drag preview also names the token being dragged, so its origin disc dims to 0.22. */
+export interface DragPreviewArgs extends TokenPreviewArgs {
+  tokenId: string;
+}
+
 export interface TokenContent {
   group: THREE.Group;
   drawCalls: number;
+  /** Ghost disc and target marker for a drag; dims the origin disc of `tokenId` to 0.22. */
+  setDragPreview(preview: DragPreviewArgs): void;
+  /** Ghost at 0.6 opacity and the marker for a token armed for placement; dims nothing. */
+  setPlacementPreview(preview: TokenPreviewArgs): void;
+  /** Hide the ghost and the marker and restore the origin alpha. Safe with nothing shown. */
+  clearPreview(): void;
   /**
    * Write each token's alpha as `alphas.get(id) * entry.dim` (a token missing from the map counts as 1) and flag
    * the buffers for upload. Colours are never touched.
@@ -126,6 +166,35 @@ interface Slot {
 }
 
 function noPick(): void {}
+
+/** What the drag layer needs of the token content that is on screen now. */
+export type TokenContentHandle = Pick<TokenContent, 'setDragPreview' | 'setPlacementPreview' | 'clearPreview'>;
+
+/** Dashes of a square outline: DASHES per edge, each covering the first 60 percent of its stretch. */
+function dashedSquare(): Float32Array {
+  const corners: [number, number][] = [
+    [-MARKER_HALF, -MARKER_HALF],
+    [MARKER_HALF, -MARKER_HALF],
+    [MARKER_HALF, MARKER_HALF],
+    [-MARKER_HALF, MARKER_HALF],
+  ];
+  const out: number[] = [];
+  for (let e = 0; e < 4; e += 1) {
+    const [ax, az] = corners[e];
+    const [bx, bz] = corners[(e + 1) % 4];
+    for (let d = 0; d < MARKER_DASHES_PER_EDGE; d += 1) {
+      const t0 = d / MARKER_DASHES_PER_EDGE;
+      const t1 = t0 + 0.6 / MARKER_DASHES_PER_EDGE;
+      out.push(ax + (bx - ax) * t0, 0, az + (bz - az) * t0, ax + (bx - ax) * t1, 0, az + (bz - az) * t1);
+    }
+  }
+  return new Float32Array(out);
+}
+
+function solidSquare(): Float32Array {
+  const h = MARKER_HALF;
+  return new Float32Array([-h, 0, -h, h, 0, -h, h, 0, -h, h, 0, h, h, 0, h, -h, 0, h, -h, 0, h, -h, 0, -h]);
+}
 
 /** A token cell must be a finite integer on both axes; anything else is skipped rather than drawn wrongly. */
 export function hasCell(entry: TokenEntry): boolean {
@@ -260,17 +329,116 @@ export function buildTokenContent(args: BuildTokenContentArgs): TokenContent {
     group.add(rim);
   }
 
+  // Per-token alpha: the fade the caller last wrote times the token's dim, with the dragged origin held at 0.22.
+  let lastAlphas: ReadonlyMap<string, number> = new Map();
+  let originId: string | null = null;
+  const alphaOf = (id: string, slot: Slot): number => {
+    const value = (lastAlphas.get(id) ?? 1) * slot.dim;
+    return id === originId ? Math.min(value, ORIGIN_DIM) : value;
+  };
+  const writeSlot = (id: string): void => {
+    const slot = slots.get(id);
+    if (!slot) return;
+    const value = alphaOf(id, slot);
+    slot.disc.attribute.setX(slot.disc.index, value);
+    if (rimAlpha) for (let v = slot.rim.start; v < slot.rim.start + slot.rim.count; v += 1) rimAlpha.setX(v, value);
+  };
+  const flushAlphas = (): void => {
+    for (const attribute of alphaAttributes) attribute.needsUpdate = true;
+    if (rimAlpha) rimAlpha.needsUpdate = true;
+  };
+  const setOrigin = (next: string | null): void => {
+    if (next === originId) return;
+    const previous = originId;
+    originId = next;
+    if (previous !== null) writeSlot(previous);
+    if (next !== null) writeSlot(next);
+    flushAlphas();
+  };
+
+  // The preview objects: built on first use, then only moved, recoloured and shown or hidden.
+  interface PreviewObjects {
+    root: THREE.Group;
+    ghost: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+    solid: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+    dashed: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  }
+  let preview: PreviewObjects | null = null;
+  const previewObjects = (): PreviewObjects => {
+    if (preview) return preview;
+    const root = new THREE.Group();
+    root.name = 'encounter-token-preview';
+    const ghostGeometry = new THREE.CircleGeometry(DISC_RADIUS, DISC_SEGMENTS).rotateX(-Math.PI / 2);
+    const ghost = new THREE.Mesh(
+      ghostGeometry,
+      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    ghost.userData = { janus_preview: 'ghost' };
+    ghost.renderOrder = ORDER.ghost;
+    const marker = (positions: Float32Array, name: string) => {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const line = new THREE.LineSegments(
+        geometry,
+        new THREE.LineBasicMaterial({ transparent: true, opacity: MARKER_OPACITY, depthWrite: false }),
+      );
+      line.userData = { janus_preview: name };
+      line.renderOrder = ORDER.marker;
+      line.frustumCulled = false;
+      return line;
+    };
+    const solid = marker(solidSquare(), 'marker-solid');
+    const dashed = marker(dashedSquare(), 'marker-dashed');
+    for (const object of [ghost, solid, dashed]) {
+      object.raycast = noPick;
+      object.visible = false;
+      geometries.add(object.geometry);
+      materials.add(object.material);
+      root.add(object);
+    }
+    group.add(root);
+    preview = { root, ghost, solid, dashed };
+    return preview;
+  };
+  const showPreview = ({ cell, valid, type, showMarker = true }: TokenPreviewArgs, ghostOpacity: number): void => {
+    if (!Number.isFinite(cell?.x) || !Number.isFinite(cell?.y)) return;
+    const objects = previewObjects();
+    const at = cellCentreWorld(cell, centre);
+    const drawType = TYPE_ORDER.includes(type) ? type : 'object';
+    objects.ghost.position.set(at.x, y, at.z);
+    objects.ghost.material.color.set(TOKEN_COLORS[drawType]);
+    objects.ghost.material.opacity = ghostOpacity;
+    objects.ghost.visible = true;
+    for (const line of [objects.solid, objects.dashed]) {
+      line.position.set(at.x, y + PREVIEW_LIFT, at.z);
+      line.material.color.set(valid ? MARKER_VALID : MARKER_INVALID);
+      line.visible = false;
+    }
+    (valid ? objects.solid : objects.dashed).visible = showMarker;
+  };
+
   return {
     group,
     drawCalls: countDrawCalls(group),
+    setDragPreview(args) {
+      showPreview(args, GHOST_DRAG_OPACITY);
+      setOrigin(slots.has(args?.tokenId) ? args.tokenId : null);
+    },
+    setPlacementPreview(args) {
+      setOrigin(null);
+      showPreview(args, GHOST_PLACEMENT_OPACITY);
+    },
+    clearPreview() {
+      setOrigin(null);
+      if (!preview) return;
+      preview.ghost.visible = false;
+      preview.solid.visible = false;
+      preview.dashed.visible = false;
+    },
     setAlphas(alphas) {
-      for (const [id, slot] of slots) {
-        const value = (alphas.get(id) ?? 1) * slot.dim;
-        slot.disc.attribute.setX(slot.disc.index, value);
-        if (rimAlpha) for (let v = slot.rim.start; v < slot.rim.start + slot.rim.count; v += 1) rimAlpha.setX(v, value);
-      }
-      for (const attribute of alphaAttributes) attribute.needsUpdate = true;
-      if (rimAlpha) rimAlpha.needsUpdate = true;
+      lastAlphas = new Map(alphas);
+      for (const id of slots.keys()) writeSlot(id);
+      flushAlphas();
     },
     dispose() {
       for (const geometry of geometries) geometry.dispose();
@@ -280,6 +448,8 @@ export function buildTokenContent(args: BuildTokenContentArgs): TokenContent {
       slots.clear();
       alphaAttributes.length = 0;
       rimAlpha = null;
+      preview = null;
+      originId = null;
       group.clear();
     },
   };

@@ -13,6 +13,10 @@
  * - Rooms take part only when `allowRoomPick` is true and `roomPick` is supplied. A player surface gives
  *   neither, so a player display can never select a room (read-only players, T-39-41).
  * - A tap that lands on nothing reports null so an open card closes.
+ * - Tokens (Phase 40 plan 08, D-01): token anchors are picked first, ahead of doors, POIs and rooms (UI-SPEC Open
+ *   Item 6). A press on a DRAGGABLE token is claimed in the capture phase on the canvas parent, so the hub can
+ *   lock the camera controls before camera-controls sees the same pointer-down; the matching release then
+ *   reports nothing (the drag layer owns the gesture) and a second pointer during it is ignored.
  * - A press during which a second pointer went down (pinch, twist, two-finger pan) never resolves to a room;
  *   door and POI picking and the null report are unchanged (U-03).
  * - The canvas has no browser menu: contextmenu is always default-prevented. It picks a door only when the
@@ -35,7 +39,7 @@ export interface PickableAnchor {
 }
 
 export interface ScenePick {
-  kind: 'door' | 'poi' | 'room';
+  kind: 'door' | 'poi' | 'room' | 'token';
   id: string;
   /** Projected anchor in CSS px relative to the canvas element. */
   screen: { x: number; y: number };
@@ -53,7 +57,23 @@ export interface ScenePickerProps {
   allowRoomPick?: boolean;
   /** Room footprints and the slab plane to pick against; null or absent means no room pick. */
   roomPick?: RoomPickInput | null;
+  /** The disc centres of the drawn tokens (Phase 40): picked ahead of every other kind. */
+  tokens?: readonly PickableAnchor[];
+  /** The token ids a press on may start a drag; absent or empty means a token can only be tapped. */
+  draggableIds?: ReadonlySet<string>;
+  /**
+   * A press on a draggable token, reported synchronously from the capture phase (before the camera controls see
+   * the press) so the hub can take the drag lock. The picker then reports nothing for that press.
+   */
+  onTokenPress?(press: TokenPress): void;
   onPick(pick: ScenePick | null): void;
+}
+
+export interface TokenPress {
+  id: string;
+  pointerId: number;
+  /** Press position in CSS px relative to the canvas, with the event time. */
+  sample: PointerSample;
 }
 
 /** A point further outside the clip volume than this (20 percent) is treated as not on screen. */
@@ -87,9 +107,11 @@ interface Target {
   id: string;
   x: number;
   y: number;
-  kind: 'door' | 'poi';
+  kind: 'door' | 'poi' | 'token';
   anchorId: string;
 }
+
+const NO_ANCHORS: readonly PickableAnchor[] = [];
 
 export function ScenePicker(props: ScenePickerProps) {
   const gl = useThree((s) => s.gl);
@@ -110,12 +132,16 @@ export function ScenePicker(props: ScenePickerProps) {
       return { x: e.clientX - rect.left, y: e.clientY - rect.top, t: e.timeStamp };
     };
 
-    const targetsFor = (kinds: { doors: boolean; pois: boolean }): Target[] => {
-      const { root, doors, pois, allowDoorPick } = latest.current;
+    // The pointer of a press the drag layer owns: its release and cancel report nothing, and a second pointer
+    // during it is ignored.
+    let ownedPointerId: number | null = null;
+
+    const targetsFor = (kinds: { doors: boolean; pois: boolean; tokens?: boolean | 'draggable' }): Target[] => {
+      const { root, doors, pois, allowDoorPick, tokens = NO_ANCHORS, draggableIds } = latest.current;
       camera.updateMatrixWorld();
       root.current?.updateWorldMatrix(true, false);
       const out: Target[] = [];
-      const add = (list: readonly PickableAnchor[], kind: 'door' | 'poi') => {
+      const add = (list: readonly PickableAnchor[], kind: 'door' | 'poi' | 'token') => {
         for (const a of list) {
           const world = new THREE.Vector3(...a.position);
           root.current?.localToWorld(world);
@@ -125,6 +151,8 @@ export function ScenePicker(props: ScenePickerProps) {
       };
       if (kinds.doors && allowDoorPick) add(doors, 'door');
       if (kinds.pois) add(pois, 'poi');
+      if (kinds.tokens === 'draggable') add(tokens.filter((a) => draggableIds?.has(a.id)), 'token');
+      else if (kinds.tokens) add(tokens, 'token');
       return out;
     };
 
@@ -149,8 +177,32 @@ export function ScenePicker(props: ScenePickerProps) {
           };
     };
 
+    /**
+     * Capture phase on the canvas parent (D-01): claim a press on a draggable token before any listener on the
+     * canvas, including camera-controls, has run. `onTokenPress` is called synchronously so the hub's drag lock
+     * is already held when the controls read this same pointer-down.
+     */
+    const onTokenDown = (e: Event) => {
+      const pe = e as PointerEvent;
+      // A new primary press means the owned one has ended without this picker seeing its release.
+      if (ownedPointerId !== null && pe.isPrimary !== false) ownedPointerId = null;
+      if (ownedPointerId !== null || pe.isPrimary === false || (pe.button ?? 0) !== 0) return;
+      const { onTokenPress, draggableIds } = latest.current;
+      if (!onTokenPress || !draggableIds || draggableIds.size === 0) return;
+      const press = sample(pe);
+      const hit = pickNearest(targetsFor({ doors: false, pois: false, tokens: 'draggable' }), press, PICK_RADIUS_PX);
+      if (!hit) return;
+      ownedPointerId = pe.pointerId;
+      onTokenPress({ id: hit.anchorId, pointerId: pe.pointerId, sample: press });
+    };
+
     const onDown = (e: Event) => {
       const pe = e as PointerEvent;
+      if (ownedPointerId !== null) {
+        // The drag layer owns this gesture: the picker neither tracks the press nor marks a second pointer.
+        if (pe.pointerId === ownedPointerId) downByButton.clear();
+        return;
+      }
       if (pe.isPrimary === false) {
         if (downByButton.size > 0) gesturePress = true;
         return;
@@ -161,6 +213,13 @@ export function ScenePicker(props: ScenePickerProps) {
 
     const onUp = (e: Event) => {
       const pe = e as PointerEvent;
+      if (ownedPointerId !== null) {
+        if (pe.pointerId === ownedPointerId) {
+          ownedPointerId = null;
+          downByButton.clear();
+        }
+        return;
+      }
       if (pe.isPrimary === false) return;
       const button = pe.button ?? 0;
       const down = downByButton.get(button);
@@ -171,12 +230,24 @@ export function ScenePicker(props: ScenePickerProps) {
       if (!down) return;
       const up = sample(pe);
       if (!isTap(down, up)) return;
+      // A token wins over every other kind within its radius (UI-SPEC Open Item 6).
+      const tokenHit = pickNearest(targetsFor({ doors: false, pois: false, tokens: true }), up, PICK_RADIUS_PX);
+      if (tokenHit) {
+        latest.current.onPick(toPick(tokenHit));
+        return;
+      }
       const hit = pickNearest(targetsFor({ doors: true, pois: true }), up, PICK_RADIUS_PX);
       // Door and POI picks keep priority; a room is picked only when none is hit (U-03).
       latest.current.onPick(hit ? toPick(hit) : gesturePress ? null : roomAt(up));
     };
 
-    const onCancel = () => {
+    const onCancel = (e: Event) => {
+      const pe = e as PointerEvent;
+      if (ownedPointerId !== null) {
+        if (pe.pointerId === ownedPointerId) ownedPointerId = null;
+        downByButton.clear();
+        return;
+      }
       downByButton.clear();
       gesturePress = false;
     };
@@ -196,11 +267,14 @@ export function ScenePicker(props: ScenePickerProps) {
       if (pick) latest.current.onPick(pick);
     };
 
+    const captureTarget = el.parentElement ?? el;
+    captureTarget.addEventListener('pointerdown', onTokenDown, true);
     el.addEventListener('pointerdown', onDown);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onCancel);
     el.addEventListener('contextmenu', onContextMenu);
     return () => {
+      captureTarget.removeEventListener('pointerdown', onTokenDown, true);
       el.removeEventListener('pointerdown', onDown);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onCancel);
