@@ -81,7 +81,7 @@ See `.planning/milestones/v3.0-ROADMAP.md` for full phase details.
 - [x] **Phase 37: Fixed-Position Doors** - Every door gets an explicit id and a fixed position; `along` doors are converted and rejected from then on (completed 2026-12-02)
 - [x] **Phase 38: Scene Contract and 3D Generation** - Any deckplan without a model renders as a stacked 3D ship (floors, doors, default hull from hull polygons) generated in the browser (completed 2026-12-06)
 - [x] **Phase 39: 3D Encounter View (Camera, Fog, Doors, POIs)** - Players and GM see the active deck in 3D with camera modes, room reveal, door status, vents and POIs, behind a flag (completed 2026-12-09)
-- [ ] **Phase 40: 3D Encounter View (Tokens, Decks, Shafts)** - Token placement and movement, deck switching with ghost decks, shaft columns and reconnect restore in 3D
+- [ ] **Phase 40: 3D Encounter View (Tokens, Decks, Shafts)** - Token placement and movement, deck switching with a crossfade (no ghost decks), shaft markers on the active deck and reconnect restore in 3D
 - [ ] **Phase 41: Map Surfaces on 3D** - The BRIDGE ship map, STATUS tab and GM map preview move to 3D without exhausting WebGL contexts
 - [ ] **Phase 42: Editor Preview on 3D** - The deckplan editor previews in 3D top-down; POI drag/add and new door drag stay surgical YAML edits
 - [ ] **Phase 43: Blender Authoring Pipeline** - Import and re-import a `ship.blend` that keeps hand-shaped hull and props; export `model.glb` and write geometry back to `deckplan.yaml`
@@ -241,19 +241,34 @@ Plans:
 **Notes**: Discussion items: whether drei `CameraControls` can swap between an orthographic top-down camera and a perspective orbit camera (unverified; fallback is keying the controls on mode); fog is client-side (decided; accepted risk AR-35-01 extends to 3D); iOS WebGL behaviour needs a device test; keep the view component independent of who owns the Canvas so Phase 41's context decision does not force a rewrite; phone budget (~150 draw calls, DPR cap 1.5 on coarse pointers, `frameloop="demand"`, `touch-action: none` on the canvas only). Start the 2D-to-3D parity checklist here; it becomes the gate in Phase 47.
 
 ### Phase 40: 3D Encounter View (Tokens, Decks, Shafts)
-**Goal**: The 3D encounter view is complete: the GM places and moves tokens, switches decks with neighbouring decks shown as ghosts, shafts connect decks, and a reconnecting player display returns to the same state.
+**Goal**: The 3D encounter view is complete: the GM places and moves tokens, switches decks with a crossfade of the selected deck only (no ghost decks), shaft markers on the active deck show where ladders and elevators lead, and a reconnecting player display returns to the same state.
 **Depends on**: Phase 39
 **Requirements**: VIEW-06, VIEW-07, VIEW-09, TOKN-08, TOKN-09
 **Success Criteria** (what must be TRUE):
   1. The GM can place, select and move tokens in 3D and players see each move live
   2. Token status indicators and the token popup work in 3D
-  3. The GM can switch decks; neighbouring decks appear as non-interactive ghosts and player displays follow the switch
-  4. Ladder and elevator shafts appear as 3D columns between decks, and a player sees only what the existing fog-aware payload reveals
+  3. The GM can switch decks with a crossfade of the old deck to the new one (camera pose kept, only the selected deck drawn, no ghost decks) and player displays follow the switch
+  4. Ladder and elevator shafts appear as shaft markers on the active deck (a stub with an up or down marker and the target deck name), and a player sees only what the existing fog-aware payload reveals
   5. A player display that reloads or reconnects comes back to the same deck, camera mode and reveal state
-**Plans**: TBD
+**Plans**: 13 plans
+
+Plans:
+- [ ] 40-01-PLAN.md — Server token guard: player move refusal, GM-only writes, occupied-cell 409 (TOKN-08)
+- [ ] 40-02-PLAN.md — Shared token constants, token visibility rules and status glyph specs (TOKN-08, TOKN-09)
+- [ ] 40-03-PLAN.md — Token drop rules, drag state machine, placement and surface contract (TOKN-08)
+- [ ] 40-04-PLAN.md — Shaft stub derivation, three-call stub content and POI decal suppression (VIEW-06)
+- [ ] 40-05-PLAN.md — Crossfade state machine, material fade and session pose store (VIEW-07, VIEW-09)
+- [ ] 40-06-PLAN.md — Tracer: tokens drawn on the 3D deck with fog fade, glyphs and images (TOKN-08, TOKN-09)
+- [ ] 40-07-PLAN.md — Token card model, selection store token kind and overlay UI (TOKN-08, TOKN-09)
+- [ ] 40-08-PLAN.md — Drag lock, token picking and the token drag layer (TOKN-08)
+- [ ] 40-09-PLAN.md — GM and player token surfaces, move revert, palette arming (TOKN-08)
+- [ ] 40-10-PLAN.md — Token card wiring, armed placement, empty-deck line and initial letters (TOKN-08, TOKN-09)
+- [ ] 40-11-PLAN.md — Shaft stub layer, labels, GM deck jump through the deck dropdown call (VIEW-06)
+- [ ] 40-12-PLAN.md — Camera kept on deck switch, two-deck crossfade, local pose restore (VIEW-07, VIEW-09)
+- [ ] 40-13-PLAN.md — Draw-call peak test, PARITY rows, codemap and browser checks (TOKN-08, TOKN-09, VIEW-06, VIEW-07, VIEW-09)
 **UI hint**: yes
 **Reuses**: The v3.0 payload fields (`adjacent_decks`, `deck_hulls`, `shaft_continuations`, `hidden_shaft_stops`), `shaftRules.ts` and the shared golden vectors, the hull-derived stack step, and the existing token placement and popup components and SSE token events.
-**Notes**: Open questions decided in this phase's discussion: (1) deck-switch style, either keep the validated 0.7 s slide look or use camera focus plus an opacity crossfade, with a reduced-motion cut either way (confirm with the GM); (2) token interaction model, drag versus click-to-move, using a ground-plane raycast with snap-to-cell, pick proxies of at least 44 px, and camera controls disabled during a drag. Carry D-21 forward (stack on the tactical map and player encounter terminal; BRIDGE ship maps stay single-deck) unless the discussion revisits it. Re-check the phone budget from Phase 39 with tokens and three decks loaded.
+**Notes**: Open questions decided in this phase's discussion: (1) deck-switch style, either keep the validated 0.7 s slide look or use camera focus plus an opacity crossfade, with a reduced-motion cut either way (confirm with the GM); (2) token interaction model, drag versus click-to-move, using a ground-plane raycast with snap-to-cell, pick proxies of at least 44 px, and camera controls disabled during a drag. Carry D-21 forward (stack on the tactical map and player encounter terminal; BRIDGE ship maps stay single-deck) unless the discussion revisits it. Re-check the phone budget from Phase 39 with tokens, shaft markers and the two-deck crossfade loaded (decided in discussion: crossfade, drag interaction, no ghost decks).
 
 ### Phase 41: Map Surfaces on 3D
 **Goal**: The BRIDGE ship map, the ship STATUS tab and the GM map preview all use the 3D view, and several 3D surfaces on one page never exhaust WebGL contexts.

@@ -37,8 +37,8 @@
 - [x] **VIEW-03**: Rooms reveal and hide with the existing reveal timing; players never see hidden rooms, the GM sees them dimmed
 - [x] **VIEW-04**: Door status is shown and the GM can change it from the 3D view
 - [x] **VIEW-05**: POIs are shown in revealed rooms and POI popups work; vents are a GM-toggled layer that players see only while the GM has revealed it (Phase 39 D-R1)
-- [ ] **VIEW-06**: Ladder/elevator shafts are shown as 3D columns between decks
-- [ ] **VIEW-07**: GM can switch decks; other decks are shown as ghosts (transition style decided in phase discussion)
+- [ ] **VIEW-06**: Ladder/elevator shafts are shown as shaft markers on the active deck (a stub column with an up or down marker and the target deck name); a player sees only the shafts the fog-aware payload reveals (Phase 40 D-11, D-12, D-17)
+- [ ] **VIEW-07**: GM can switch decks; the old deck crossfades to the new one over about 0.4 s with the camera pose kept, only the selected deck is drawn and no ghost decks appear (Phase 40 D-09, D-10, user decision 2026-12-09)
 - [x] **VIEW-08**: Works on phones and tablets: touch pan/zoom, readable at phone size, smooth on a mid-range phone
 - [ ] **VIEW-09**: A player display that reconnects comes back to the same deck, camera mode and reveal state
 - [ ] **TOKN-08**: GM can place, select and move tokens in 3D and players see moves live (interaction model decided in phase discussion)
