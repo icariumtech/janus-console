@@ -504,17 +504,19 @@ export function crossfadeOpacity(elapsedMs: number, durationMs = 400): { out: nu
 
 **If this table is empty:** not applicable; A1-A9 need confirmation or a check before the plans lock. A1, A2 and A7 can be checked in code or in a browser during execution.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Hidden-room shaft ends for players (Conflict 1).** Recommended: follow D-12 and omit them. User to confirm.
-2. **Frame on deck switch (Conflict 2).** Once `deckId` leaves `sharedKey`, does the rest pose re-frame to the new deck's extent instantly, or keep the old framing until the next GM snap? Recommended: re-frame instantly without a tween, because the footprint changes and a stale frame can leave the deck off screen.
-3. **Player token drag (Conflict 3).** Recommended: GM-only, as locked. User to confirm.
-4. **Occupancy (Conflict 4).** Recommended: enforce on drop and placement, as 2D does.
-5. **Shaft POI decals (Conflict 9).** Recommended: suppress on the 3D path.
-6. **Hidden status (Conflict 11).** Recommended: as A5.
-7. **Stub tap broadcast (UI-SPEC Open Item 8).** A GM tap on a stub switches every player's display. UI-SPEC defaults to an immediate jump. Confirm before live use.
-8. **Live pose versus reload (UI-SPEC Open Item 9).** A deck switch keeps the local look-around, while a reload after a deck change discards it (D-14 staleness). Confirm the split.
-9. **Palette mount (Conflict 10).** Confirm which GM panel mounts `TokenPalette` alongside the 3D map.
+All nine were resolved on 2026-12-09, after this research was written. Where a CONTEXT decision differs from the recommendation above, the decision wins.
+
+1. **Hidden-room shaft ends for players (Conflict 1).** RESOLVED by CONTEXT D-17 (user): players get no stub for a stop in an unrevealed room; the 2D divergence is recorded in PARITY.md.
+2. **Frame on deck switch (Conflict 2).** RESOLVED by CONTEXT D-19 (user), overriding the re-frame recommendation: the camera keeps its current pose on a deck switch; RESET VIEW re-frames on demand.
+3. **Player token drag (Conflict 3).** RESOLVED by CONTEXT D-16 (user), overriding the GM-only recommendation: players can drag their own `player`-type tokens, as in 2D; the server enforces this (plan 40-01, GM = authenticated and `is_staff`).
+4. **Occupancy (Conflict 4).** RESOLVED by CONTEXT D-20: drops and placements onto an occupied cell are refused (server 409, plan 40-01; client snap back, plan 40-03).
+5. **Shaft POI decals (Conflict 9).** RESOLVED by CONTEXT D-23: the fallback decal is suppressed on the 3D path.
+6. **Hidden status (Conflict 11).** RESOLVED by CONTEXT D-22: the GM sees the token dimmed at 0.22; players get no node.
+7. **Stub tap broadcast (UI-SPEC Open Item 8).** RESOLVED by CONTEXT D-18 (user): a GM stub tap goes through `handleDeckSelect` and every player display follows.
+8. **Live pose versus reload (UI-SPEC Open Item 9).** RESOLVED by CONTEXT D-14 and D-19: a deck switch keeps the live local pose (D-19); a reload restores the stored pose only when location, projection, rotation and deck all still match (D-14 staleness rule, plan 40-05 `poseStore`).
+9. **Palette mount (Conflict 10).** RESOLVED by plan 40-09 Task 2: the existing GM slide-out `TokenPalettePanel` mounts `TokenPalette` alongside the 3D map, with arming lifted into the GM encounter view (`armedTemplate`, `onArmTemplate`); the slide-out closes on arming so the map is visible.
 
 ## Environment Availability
 
