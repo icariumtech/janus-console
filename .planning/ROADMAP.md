@@ -253,18 +253,31 @@ Plans:
 **Plans**: 13 plans
 
 Plans:
+**Wave 1**
 - [ ] 40-01-PLAN.md — Server token guard: player move refusal, GM-only writes, occupied-cell 409 (TOKN-08)
 - [ ] 40-02-PLAN.md — Shared token constants, token visibility rules and status glyph specs (TOKN-08, TOKN-09)
 - [ ] 40-03-PLAN.md — Token drop rules, drag state machine, placement and surface contract (TOKN-08)
 - [ ] 40-04-PLAN.md — Shaft stub derivation, three-call stub content and POI decal suppression (VIEW-06)
 - [ ] 40-05-PLAN.md — Crossfade state machine, material fade and session pose store (VIEW-07, VIEW-09)
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 40-06-PLAN.md — Tracer: tokens drawn on the 3D deck with fog fade, glyphs and images (TOKN-08, TOKN-09)
 - [ ] 40-07-PLAN.md — Token card model, selection store token kind and overlay UI (TOKN-08, TOKN-09)
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 40-08-PLAN.md — Drag lock, token picking and the token drag layer (TOKN-08)
 - [ ] 40-09-PLAN.md — GM and player token surfaces, move revert, palette arming (TOKN-08)
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 40-10-PLAN.md — Token card wiring, armed placement, empty-deck line and initial letters (TOKN-08, TOKN-09)
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 40-11-PLAN.md — Shaft stub layer, labels, GM deck jump through the deck dropdown call (VIEW-06)
+
+**Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 40-12-PLAN.md — Camera kept on deck switch, two-deck crossfade, local pose restore (VIEW-07, VIEW-09)
+
+**Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 40-13-PLAN.md — Draw-call peak test, PARITY rows, codemap and browser checks (TOKN-08, TOKN-09, VIEW-06, VIEW-07, VIEW-09)
 **UI hint**: yes
 **Reuses**: The v3.0 payload fields (`adjacent_decks`, `deck_hulls`, `shaft_continuations`, `hidden_shaft_stops`), `shaftRules.ts` and the shared golden vectors, the hull-derived stack step, and the existing token placement and popup components and SSE token events.
