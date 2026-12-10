@@ -104,16 +104,25 @@ function knownName(deckNames: ShaftStubInput['deckNames'], deckId: string | null
   return typeof name === 'string' && name.trim() !== '' ? name : undefined;
 }
 
-/** A player's deck list with every shaft entry in a hidden room or with no room id removed (D-17). */
-function playerDecks(decks: readonly ShaftRulesDeck[], roomVisibility: RoomVisibilityState): ShaftRulesDeck[] {
+/**
+ * A player's deck list with every shaft entry in a hidden room or with no room id removed (D-17).
+ *
+ * One exception, from the wire: a NEIGHBOURING deck's stops reach a player as geometry only (shaft, icon and
+ * position, no `room` key, `GHOST_POI_KEYS`), already fog-judged by the server. A room-less stop on a deck other
+ * than the active one therefore stays (it decides the direction and the target); a stop that names a hidden room
+ * is still removed, and the active deck's own stop must still name a revealed room.
+ */
+function playerDecks(decks: readonly ShaftRulesDeck[], roomVisibility: RoomVisibilityState, activeDeckId: string): ShaftRulesDeck[] {
   const out: ShaftRulesDeck[] = [];
   for (const deck of decks) {
     if (!isRecord(deck) || !Array.isArray(deck.poi)) {
       out.push(deck);
       continue;
     }
+    const neighbour = deck.id !== activeDeckId;
     const poi = deck.poi.filter((entry: unknown) => {
       if (!isRecord(entry) || entry.shaft === undefined || entry.shaft === null) return true;
+      if (neighbour && !('room' in entry)) return true;
       return typeof entry.room === 'string' && entry.room !== '' && !isHidden(entry.room, roomVisibility);
     });
     out.push({ ...deck, poi });
@@ -164,7 +173,7 @@ export function deriveShaftStubs(input: ShaftStubInput): ShaftStub[] {
     const { activeDeckId, viewer, roomVisibility } = input;
     const player = viewer !== 'gm';
     const decks = Array.isArray(input.decks) ? input.decks : [];
-    const report = validateShafts(player ? playerDecks(decks, roomVisibility) : decks, sizeBlock(input.shaftSizes));
+    const report = validateShafts(player ? playerDecks(decks, roomVisibility, activeDeckId) : decks, sizeBlock(input.shaftSizes));
     const sides = continuationSides(input.continuations);
     const stubs: ShaftStub[] = [];
     for (const shaftId of Object.keys(report.shafts)) {
