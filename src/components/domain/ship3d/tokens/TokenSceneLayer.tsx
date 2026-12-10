@@ -16,13 +16,13 @@
  * Alpha is written straight to the GPU buffers from `useFrame`; React state is never touched per frame, and the
  * demand loop is asked for a frame only while a fade runs. Must be rendered inside a <Canvas>.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { RoomVisibilityState, TokenState } from '@/types/encounterMap';
 import { prefersReducedMotion } from '../../encounter/useOrientationTransition';
 import type { Centre } from '../scene/contract';
-import { buildTokenContent, type TokenContent } from './tokenContent';
+import { buildTokenContent, type TokenContent, type TokenContentHandle } from './tokenContent';
 import { createTokenFade, type TokenFade } from './tokenFade';
 import { buildGlyphContent, type GlyphContent } from './tokenGlyphContent';
 import { createImageCache, pickImageGroups, type ImageCache } from './tokenImages';
@@ -42,6 +42,11 @@ export interface TokenSceneLayerProps {
   floorY: number;
   viewer: Viewer;
   roomVisibility: RoomVisibilityState;
+  /**
+   * Kept pointing at the content on screen now, for the drag previews (plan 08). A rebuild (the normal commit and
+   * snap-back settle path) replaces it with fresh content that carries no preview.
+   */
+  handleRef?: MutableRefObject<TokenContentHandle | null>;
 }
 
 function byId(a: string, b: string): number {
@@ -72,7 +77,7 @@ function fadeTargets(entries: readonly TokenEntry[], roomVisibility: RoomVisibil
   return targets;
 }
 
-export function TokenSceneLayer({ tokens, centre, floorY, viewer, roomVisibility }: TokenSceneLayerProps) {
+export function TokenSceneLayer({ tokens, centre, floorY, viewer, roomVisibility, handleRef }: TokenSceneLayerProps) {
   const invalidate = useThree((state) => state.invalidate);
   const dpr = useThree((state) => state.viewport.dpr);
   const [content, setContent] = useState<Built | null>(null);
@@ -144,17 +149,19 @@ export function TokenSceneLayer({ tokens, centre, floorY, viewer, roomVisibility
     built.glyphs.setAlphas(sampled.alphas);
     animatingRef.current = sampled.animating;
     contentRef.current = built;
+    if (handleRef) handleRef.current = built.discs;
     setContent(built);
     invalidate();
     return () => {
       if (contentRef.current === built) contentRef.current = null;
+      if (handleRef && handleRef.current === built.discs) handleRef.current = null;
       built.discs.dispose();
       built.glyphs.dispose();
     };
     // The centre is keyed on its numbers so a parent that makes a new object each render does not rebuild; the
     // pixel ratio is applied by the effect below, so a change of it never rebuilds.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, centre.cx, centre.cy, floorY, images, invalidate]);
+  }, [entries, centre.cx, centre.cy, floorY, images, invalidate, handleRef]);
 
   // A glyph keeps its CSS px size when the pixel ratio changes.
   useEffect(() => {

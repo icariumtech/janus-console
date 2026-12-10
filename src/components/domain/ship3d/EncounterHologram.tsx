@@ -26,7 +26,7 @@
  * visibility and the callback only then. A stray callback on an isGM false surface is never honoured.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import type { RefObject } from 'react';
+import type { MutableRefObject, RefObject } from 'react';
 import type * as THREE from 'three';
 import type { DoorStatusState, GridRoom, RoomVisibilityState, TokenState } from '@/types/encounterMap';
 import { GM_HOLOGRAM_HINT, HologramCanvas } from '../hologram/HologramCanvas';
@@ -39,6 +39,7 @@ import type {
 import { EncounterOverlays } from './EncounterOverlays';
 import { EncounterScene, type SceneContext } from './EncounterScene';
 import { CameraRig, type CameraRigHandle } from './camera/CameraRig';
+import { createDragLock, type DragLock } from './camera/dragLock';
 import { cameraModeFor, rotatedExtent } from './camera/cameraModes';
 import { sceneExtent, sceneFloorY } from './scene/activeDeck';
 import { ROOM_T } from './scene/contract';
@@ -47,9 +48,13 @@ import type { SceneModel } from './scene/buildSceneModel';
 import type { DoorStatus } from './scene/contract';
 import type { PoiAnchor } from './scene/overlayContent';
 import { overlayContentKey, type EncounterOverlayInput } from './scene/overlayInput';
+import { TokenDragLayer, type TokenDragLayerHandle } from './tokens/TokenDragLayer';
 import { TokenSceneLayer } from './tokens/TokenSceneLayer';
+import { DISC_LIFT, hasCell, type TokenContentHandle } from './tokens/tokenContent';
+import { canDragToken, dragViewKey } from './tokens/tokenDrag';
+import { cellCentreWorld } from './tokens/tokenDrop';
 import type { TokenSurface } from './tokens/tokenSurface';
-import { tokenContentKey } from './tokens/tokenVisibility';
+import { tokenContentKey, visibleTokens } from './tokens/tokenVisibility';
 import { AnchorTracker } from './ui/AnchorTracker';
 import { EncounterOverlayUi, type RoomLookup } from './ui/EncounterOverlayUi';
 import { RoomLabelLayer } from './ui/RoomLabelLayer';
@@ -97,6 +102,7 @@ const NO_DOOR_STATUS: DoorStatusState = {};
 const NO_DOORS: readonly DoorAnchor[] = [];
 const NO_ROOM_ANCHORS: readonly PickableAnchor[] = [];
 const NO_ROOM_LOOKUPS: readonly RoomLookup[] = [];
+const NO_TOKEN_ANCHORS: readonly PickableAnchor[] = [];
 
 function sameRecord(a?: Record<string, unknown>, b?: Record<string, unknown>): boolean {
   if (a === b) return true;
@@ -200,6 +206,14 @@ interface SceneLayersProps {
   allowDoorPick: boolean;
   allowRoomPick: boolean;
   tokens?: TokenState;
+  /** The surface move callback; absent means no token can be dragged (D-16). */
+  onTokenMove?: TokenSurface['onMove'];
+  /** The camera lock a drag takes; the rig holds the same object. */
+  dragLock: DragLock;
+  /** Points at the token content on screen, for the drag previews. */
+  tokenHandleRef: MutableRefObject<TokenContentHandle | null>;
+  /** Changes with the camera mode, ship rotation or deck: an active drag is cancelled (D-05). */
+  viewKey: string;
 }
 
 /** Everything drawn inside the yaw group beside the scene content: overlays, picker, labels and the tracker. */
@@ -218,6 +232,10 @@ function SceneLayers({
   allowDoorPick,
   allowRoomPick,
   tokens,
+  onTokenMove,
+  dragLock,
+  tokenHandleRef,
+  viewKey,
 }: SceneLayersProps) {
   const { drawnRoomIds, doors, root } = ctx;
   const centre = model.centre;
@@ -261,6 +279,31 @@ function SceneLayers({
     [allowRoomPick, centre, rooms, floorOf, floorY],
   );
 
+  // The tokens the viewer is shown, as picker anchors at the disc centre, and the ones a press may drag. A player
+  // gets own player tokens only, and none at all without a move callback (D-16, T-40-25).
+  const tokenPicking = useMemo(() => {
+    if (!tokens || !centre) return null;
+    const anchors: PickableAnchor[] = [];
+    const draggable = new Set<string>();
+    for (const entry of visibleTokens(tokens, roomVisibility, viewer)) {
+      if (!hasCell(entry)) continue;
+      const at = cellCentreWorld({ x: entry.token.x, y: entry.token.y }, centre);
+      anchors.push({ id: entry.id, position: [at.x, floorY + ROOM_T + DISC_LIFT, at.z] });
+      if (canDragToken(entry.token, viewer, onTokenMove !== undefined)) draggable.add(entry.id);
+    }
+    return { anchors, draggable };
+  }, [tokens, centre, roomVisibility, viewer, floorY, onTokenMove]);
+
+  const dragRef = useRef<TokenDragLayerHandle | null>(null);
+  const onTokenPress = useCallback(
+    (press: { id: string; pointerId: number; sample: { x: number; y: number; t: number } }) =>
+      dragRef.current?.press(press.id, press.pointerId, press.sample),
+    [],
+  );
+  // A tap selects the token (read-only for a player, D-07); a drag closes whatever card is open (D-05).
+  const onTokenTap = useCallback((id: string) => store.select({ kind: 'token', id }), [store]);
+  const onTokenDragStart = useCallback(() => store.select(null), [store]);
+
   if (!centre) return null;
   return (
     <>
@@ -284,10 +327,38 @@ function SceneLayers({
         allowDoorPick={allowDoorPick}
         allowRoomPick={allowRoomPick}
         roomPick={roomPick}
+        tokens={tokenPicking?.anchors ?? NO_TOKEN_ANCHORS}
+        draggableIds={tokenPicking?.draggable}
+        onTokenPress={onTokenPress}
         onPick={onPick}
       />
       {tokens && (
-        <TokenSceneLayer tokens={tokens} centre={centre} floorY={floorY} viewer={viewer} roomVisibility={roomVisibility} />
+        <TokenSceneLayer
+          tokens={tokens}
+          centre={centre}
+          floorY={floorY}
+          viewer={viewer}
+          roomVisibility={roomVisibility}
+          handleRef={tokenHandleRef}
+        />
+      )}
+      {tokens && (
+        <TokenDragLayer
+          ref={dragRef}
+          root={root}
+          tokens={tokens}
+          centre={centre}
+          floorY={floorY}
+          rooms={rooms}
+          roomVisibility={roomVisibility}
+          viewer={viewer}
+          handleRef={tokenHandleRef}
+          dragLock={dragLock}
+          onMove={onTokenMove}
+          onTap={onTokenTap}
+          onDragStart={onTokenDragStart}
+          viewKey={viewKey}
+        />
       )}
       <RoomLabelLayer root={root} labels={labels} />
       <TrackedSelection root={root} doors={doors} rooms={roomCardAnchors} store={store} lookups={lookups} />
@@ -312,6 +383,10 @@ interface EncounterCanvasContentProps {
   allowDoorPick: boolean;
   allowRoomPick: boolean;
   tokens?: TokenState;
+  onTokenMove?: TokenSurface['onMove'];
+  dragLock: DragLock;
+  tokenHandleRef: MutableRefObject<TokenContentHandle | null>;
+  viewKey: string;
 }
 
 function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCanvasContentProps): boolean {
@@ -330,6 +405,10 @@ function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCan
     prev.allowDoorPick === next.allowDoorPick &&
     prev.allowRoomPick === next.allowRoomPick &&
     prev.tokens === next.tokens &&
+    prev.onTokenMove === next.onTokenMove &&
+    prev.dragLock === next.dragLock &&
+    prev.tokenHandleRef === next.tokenHandleRef &&
+    prev.viewKey === next.viewKey &&
     overlayContentKey(prev.overlay) === overlayContentKey(next.overlay) &&
     sameRecord(prev.roomVisibility, next.roomVisibility) &&
     sameRecord(prev.doorStatus, next.doorStatus)
@@ -357,6 +436,10 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
   allowDoorPick,
   allowRoomPick,
   tokens,
+  onTokenMove,
+  dragLock,
+  tokenHandleRef,
+  viewKey,
 }: EncounterCanvasContentProps) {
   return (
     <EncounterScene
@@ -385,6 +468,10 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
           allowDoorPick={allowDoorPick}
           allowRoomPick={allowRoomPick}
           tokens={tokens}
+          onTokenMove={onTokenMove}
+          dragLock={dragLock}
+          tokenHandleRef={tokenHandleRef}
+          viewKey={viewKey}
         />
       )}
     </EncounterScene>
@@ -447,6 +534,7 @@ function sameHologram(prev: EncounterHologramProps, next: EncounterHologramProps
     prev.onProjectionChange === next.onProjectionChange &&
     prev.onRotate === next.onRotate &&
     prev.onRoomToggle === next.onRoomToggle &&
+    prev.tokens?.onMove === next.tokens?.onMove &&
     (prev.tokens === undefined) === (next.tokens === undefined) &&
     tokenContentKey(prev.tokens?.tokens) === tokenContentKey(next.tokens?.tokens) &&
     overlayContentKey(prev.overlay) === overlayContentKey(next.overlay) &&
@@ -487,9 +575,19 @@ export const EncounterHologram = memo(function EncounterHologram({
   // isGM term is a second line of defence: a stray callback on a player surface is never honoured (T-39-41).
   const roomsAllowed = isGM && onRoomToggle !== undefined;
 
-  const store = useMemo(() => createSelectionStore({ doorsAllowed, roomsAllowed }), [doorsAllowed, roomsAllowed]);
+  // A token card (read-only for a player, D-07) can open only on a surface that has tokens to show.
+  const tokensAllowed = tokens !== undefined;
+
+  const store = useMemo(
+    () => createSelectionStore({ doorsAllowed, roomsAllowed, tokensAllowed }),
+    [doorsAllowed, roomsAllowed, tokensAllowed],
+  );
   const lookups = useMemo(createAnchorLookups, []);
   const rigRef = useRef<CameraRigHandle | null>(null);
+  // One lock per hologram: the drag layer takes it from a token press, the rig switches the controls off (D-01).
+  const dragLock = useMemo(createDragLock, []);
+  const tokenHandleRef = useRef<TokenContentHandle | null>(null);
+  const viewKey = dragViewKey(mode, yawDeg, deckId);
 
   // A new deck is a new selection space.
   useEffect(() => {
@@ -555,6 +653,7 @@ export const EncounterHologram = memo(function EncounterHologram({
           floorY={floorY}
           sharedKey={`${mode}|${yawDeg}|${deckId}`}
           onPoseDiverged={onPoseDiverged}
+          dragLock={dragLock}
         />
       }
       overlay={
@@ -592,6 +691,10 @@ export const EncounterHologram = memo(function EncounterHologram({
         allowDoorPick={doorsAllowed}
         allowRoomPick={roomsAllowed}
         tokens={stableTokens}
+        onTokenMove={tokens?.onMove}
+        dragLock={dragLock}
+        tokenHandleRef={tokenHandleRef}
+        viewKey={viewKey}
       />
     </HologramCanvas>
   );
