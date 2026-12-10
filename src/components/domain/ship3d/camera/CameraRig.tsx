@@ -14,7 +14,7 @@
  * camera-controls' box-fit helpers are unsupported for orthographic cameras, so the rest pose comes from
  * `cameraModes` instead.
  */
-import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { CameraControls, CameraControlsImpl } from '@react-three/drei';
@@ -31,6 +31,11 @@ import {
 } from './cameraModes';
 import { prefersReducedMotion } from '../../encounter/useOrientationTransition';
 import { useTwistGesture } from './useTwistGesture';
+import type { DragLock } from './dragLock';
+
+/** Stands in when no drag lock is given: never locked, nothing to subscribe to. */
+const NO_LOCK_SUBSCRIBE = () => () => {};
+const NEVER_LOCKED = () => false;
 
 export interface CameraRigProps {
   mode: CameraMode;
@@ -46,6 +51,11 @@ export interface CameraRigProps {
    * Called on a change only, never with the initial not-diverged state.
    */
   onPoseDiverged?: (diverged: boolean) => void;
+  /**
+   * The token drag lock (Phase 40, D-01). While it is held the controls and the twist gesture are off, so a drag
+   * never falls through to an orbit, pan, zoom or twist. Applied synchronously from the lock's own notification.
+   */
+  dragLock?: DragLock;
 }
 
 /** Imperative handle of the rig: the RESET VIEW button of the overlay UI calls `resetView`. */
@@ -61,7 +71,7 @@ const { ACTION } = CameraControlsImpl;
 export const RESET_SMOOTH_TIME_S = 0.5;
 
 export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function CameraRig(
-  { mode, extent, floorY, sharedKey, onPoseDiverged },
+  { mode, extent, floorY, sharedKey, onPoseDiverged, dragLock },
   handleRef,
 ) {
   const size = useThree((state) => state.size);
@@ -74,8 +84,29 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
     controlsRef.current = instance;
     setControls(instance);
   }, []);
+  // The token drag lock as a boolean for React (the twist hook). The controls themselves are switched below from the
+  // lock's own synchronous notification, never from this state, which only updates after the press has been seen.
+  const dragLocked = useSyncExternalStore(
+    dragLock ? dragLock.subscribe : NO_LOCK_SUBSCRIBE,
+    dragLock ? dragLock.isLocked : NEVER_LOCKED,
+  );
   // Two-finger twist yaws the view in both modes (D-04); camera-controls has no twist action of its own.
-  useTwistGesture({ controls, element: gl.domElement, enabled: true });
+  useTwistGesture({ controls, element: gl.domElement, enabled: !dragLocked });
+
+  // Lock the controls synchronously (D-01): the subscriber runs inside `lock()`, in the capture-phase press, before
+  // camera-controls reads the same pointer-down. Re-applied for the fresh controls a mode change remounts.
+  useLayoutEffect(() => {
+    if (!controls || !dragLock) return undefined;
+    const apply = () => {
+      controls.enabled = !dragLock.isLocked();
+    };
+    apply();
+    const unsubscribe = dragLock.subscribe(apply);
+    return () => {
+      unsubscribe();
+      controls.enabled = true;
+    };
+  }, [controls, dragLock]);
 
   const orthographic = useMemo(() => new THREE.OrthographicCamera(-1, 1, 1, -1, NEAR, FAR), []);
   const perspective = useMemo(() => new THREE.PerspectiveCamera(ORBIT_FOV_DEG, 1, NEAR, FAR), []);
