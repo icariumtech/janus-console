@@ -8,18 +8,33 @@
  * 0 when its room is hidden, the 0.22 dim for a GM looking at a concealed token. So a token whose room is
  * hidden fades out over 400 ms instead of vanishing, and a room toggle never rebuilds the content.
  *
+ * Status glyphs (`buildGlyphContent`) are built beside the discs from the same entries and take the same alpha.
+ * Token images load through a small cache (`createImageCache`): only a same-origin path passes
+ * `isSafeTokenImageUrl`, at most eight distinct images per deck, and a failed load leaves the type colour.
+ *
  * Content is built in an effect, not a memo, so disposal in the cleanup is safe under double-invoked effects.
  * Alpha is written straight to the GPU buffers from `useFrame`; React state is never touched per frame, and the
  * demand loop is asked for a frame only while a fade runs. Must be rendered inside a <Canvas>.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
 import type { RoomVisibilityState, TokenState } from '@/types/encounterMap';
 import { prefersReducedMotion } from '../../encounter/useOrientationTransition';
 import type { Centre } from '../scene/contract';
 import { buildTokenContent, type TokenContent } from './tokenContent';
 import { createTokenFade, type TokenFade } from './tokenFade';
+import { buildGlyphContent, type GlyphContent } from './tokenGlyphContent';
+import { createImageCache, pickImageGroups, type ImageCache } from './tokenImages';
 import { tokenVisibleTo, type TokenEntry, type Viewer } from './tokenVisibility';
+
+const NO_IMAGES: ReadonlyMap<string, THREE.Texture> = new Map();
+
+/** What the layer has built: the discs and rims, and the status glyphs beside them. */
+interface Built {
+  discs: TokenContent;
+  glyphs: GlyphContent;
+}
 
 export interface TokenSceneLayerProps {
   tokens: TokenState;
@@ -59,10 +74,15 @@ function fadeTargets(entries: readonly TokenEntry[], roomVisibility: RoomVisibil
 
 export function TokenSceneLayer({ tokens, centre, floorY, viewer, roomVisibility }: TokenSceneLayerProps) {
   const invalidate = useThree((state) => state.invalidate);
-  const [content, setContent] = useState<TokenContent | null>(null);
+  const dpr = useThree((state) => state.viewport.dpr);
+  const [content, setContent] = useState<Built | null>(null);
+  const [images, setImages] = useState<ReadonlyMap<string, THREE.Texture>>(NO_IMAGES);
+  const cacheRef = useRef<ImageCache<THREE.Texture> | null>(null);
   const fadeRef = useRef<TokenFade | null>(null);
   if (!fadeRef.current) fadeRef.current = createTokenFade();
-  const contentRef = useRef<TokenContent | null>(null);
+  const contentRef = useRef<Built | null>(null);
+  const dprRef = useRef(dpr);
+  dprRef.current = dpr;
   const animatingRef = useRef(false);
 
   const entries = useMemo(() => drawableEntries(tokens, viewer), [tokens, viewer]);
@@ -70,27 +90,77 @@ export function TokenSceneLayer({ tokens, centre, floorY, viewer, roomVisibility
   const targetsRef = useRef(targets);
   targetsRef.current = targets;
 
+  // The texture cache: one per mount, so a late load never lands in a disposed layer.
+  useEffect(() => {
+    const loader = new THREE.TextureLoader();
+    const cache: ImageCache<THREE.Texture> = createImageCache<THREE.Texture>({
+      load: (url, ok, fail) =>
+        loader.load(
+          url,
+          (texture) => {
+            texture.colorSpace = THREE.SRGBColorSpace;
+            ok(texture);
+          },
+          undefined,
+          () => fail(),
+        ),
+      dispose: (texture) => texture.dispose(),
+      onChange: () => {
+        setImages(cache.get());
+        invalidate();
+      },
+    });
+    cacheRef.current = cache;
+    return () => {
+      cacheRef.current = null;
+      cache.dispose();
+      setImages(NO_IMAGES);
+    };
+  }, [invalidate]);
+
+  // Which images this deck wants (at most eight distinct, safe urls); a change loads or drops textures.
+  const imageKey = useMemo(() => [...pickImageGroups(entries).keys()].join('\n'), [entries]);
+  useEffect(() => {
+    const cache = cacheRef.current;
+    if (!cache) return;
+    cache.sync(imageKey === '' ? [] : imageKey.split('\n'));
+    const loaded = cache.get();
+    setImages((prev) => (prev.size === 0 && loaded.size === 0 ? prev : loaded));
+  }, [imageKey]);
+
   // Build: a new token set (or ship centre) is a new content. The fade state outlives it, so a token that was
   // already shown keeps its alpha; a first-seen token snaps to its target (D-13). Alphas are written before the
   // content is mounted, so it never paints a frame at the wrong alpha.
   useEffect(() => {
-    const built = buildTokenContent({ entries, centre, floorY });
+    const built: Built = {
+      discs: buildTokenContent({ entries, centre, floorY, images }),
+      glyphs: buildGlyphContent({ entries, centre, floorY, dpr: dprRef.current }),
+    };
     const fade = fadeRef.current!;
     const now = performance.now();
     fade.retarget(targetsRef.current, now, prefersReducedMotion());
     const sampled = fade.sample(now);
-    built.setAlphas(sampled.alphas);
+    built.discs.setAlphas(sampled.alphas);
+    built.glyphs.setAlphas(sampled.alphas);
     animatingRef.current = sampled.animating;
     contentRef.current = built;
     setContent(built);
     invalidate();
     return () => {
       if (contentRef.current === built) contentRef.current = null;
-      built.dispose();
+      built.discs.dispose();
+      built.glyphs.dispose();
     };
-    // The centre is keyed on its numbers so a parent that makes a new object each render does not rebuild.
+    // The centre is keyed on its numbers so a parent that makes a new object each render does not rebuild; the
+    // pixel ratio is applied by the effect below, so a change of it never rebuilds.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, centre.cx, centre.cy, floorY, invalidate]);
+  }, [entries, centre.cx, centre.cy, floorY, images, invalidate]);
+
+  // A glyph keeps its CSS px size when the pixel ratio changes.
+  useEffect(() => {
+    content?.glyphs.setDpr(dpr);
+    invalidate();
+  }, [content, dpr, invalidate]);
 
   // Retarget: a room reveal or hide (or any change of the targets) starts the 400 ms fade.
   useEffect(() => {
@@ -98,7 +168,8 @@ export function TokenSceneLayer({ tokens, centre, floorY, viewer, roomVisibility
     const now = performance.now();
     fade.retarget(targets, now, prefersReducedMotion());
     const sampled = fade.sample(now);
-    contentRef.current?.setAlphas(sampled.alphas);
+    contentRef.current?.discs.setAlphas(sampled.alphas);
+    contentRef.current?.glyphs.setAlphas(sampled.alphas);
     animatingRef.current = sampled.animating;
     invalidate();
   }, [targets, invalidate]);
@@ -106,11 +177,17 @@ export function TokenSceneLayer({ tokens, centre, floorY, viewer, roomVisibility
   useFrame(() => {
     if (!animatingRef.current || !contentRef.current) return;
     const sampled = fadeRef.current!.sample(performance.now());
-    contentRef.current.setAlphas(sampled.alphas);
+    contentRef.current.discs.setAlphas(sampled.alphas);
+    contentRef.current.glyphs.setAlphas(sampled.alphas);
     animatingRef.current = sampled.animating;
     if (sampled.animating) invalidate();
   });
 
   if (!content) return null;
-  return <primitive object={content.group} />;
+  return (
+    <>
+      <primitive object={content.discs.group} />
+      <primitive object={content.glyphs.group} />
+    </>
+  );
 }

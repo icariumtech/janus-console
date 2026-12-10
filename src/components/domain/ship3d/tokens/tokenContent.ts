@@ -128,7 +128,7 @@ interface Slot {
 function noPick(): void {}
 
 /** A token cell must be a finite integer on both axes; anything else is skipped rather than drawn wrongly. */
-function hasCell(entry: TokenEntry): boolean {
+export function hasCell(entry: TokenEntry): boolean {
   return Number.isInteger(entry?.token?.x) && Number.isInteger(entry?.token?.y);
 }
 
