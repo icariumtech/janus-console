@@ -15,6 +15,7 @@ import { gmSceneInput } from '../../scene/sceneInput';
 import { roomAtGrid } from '../../ui/roomPick';
 import { deckById, loadShip } from '../../scene/__tests__/helpers/deckplanFixture';
 import { buildTokenContent } from '../tokenContent';
+import { buildGlyphContent } from '../tokenGlyphContent';
 import { visibleTokens } from '../tokenVisibility';
 
 interface Deck {
@@ -328,5 +329,30 @@ describe('buildTokenContent: image groups', () => {
     const entries = visibleTokens({ a: token('npc', 1, 1, { image_url: '/media/a.png' }) }, {}, 'gm');
     buildTokenContent({ entries, centre, floorY, images: new Map([['/media/a.png', texture]]) }).dispose();
     expect(disposed).toBe(0);
+  });
+});
+
+describe('the whole token layer stays within the 20 draw-call budget (T-40-19)', () => {
+  it('draws 4 types, 8 images, the rim and 4 glyph calls in 17 calls however many tokens there are', () => {
+    const { centre, floorY } = demeterDeck();
+    const tokens: TokenState = {};
+    const images = new Map<string, THREE.Texture>();
+    const types: TokenType[] = ['player', 'npc', 'creature', 'object'];
+    for (let i = 0; i < 200; i += 1) {
+      const url = i < 8 ? `/media/${i}.png` : '';
+      if (url) images.set(url, new THREE.Texture());
+      tokens[`t${String(i).padStart(3, '0')}`] = token(types[i % 4], i % 40, Math.floor(i / 40), {
+        image_url: url,
+        status: ['wounded', 'dead', 'panicked', 'stunned'],
+      });
+    }
+    const entries = visibleTokens(tokens, {}, 'gm');
+    const discs = buildTokenContent({ entries, centre, floorY, images });
+    const glyphs = buildGlyphContent({ entries, centre, floorY });
+    expect(discs.drawCalls + glyphs.drawCalls).toBeLessThanOrEqual(20);
+    expect(discs.drawCalls).toBe(4 + 8 + 1);
+    expect(glyphs.drawCalls).toBe(4);
+    discs.dispose();
+    glyphs.dispose();
   });
 });
