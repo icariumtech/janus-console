@@ -28,7 +28,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { MutableRefObject, RefObject } from 'react';
 import type * as THREE from 'three';
-import type { DoorStatusState, GridRoom, RoomVisibilityState, TokenState } from '@/types/encounterMap';
+import type { DoorStatusState, GridRoom, RoomVisibilityState, TokenData, TokenState, TokenStatus } from '@/types/encounterMap';
 import { GM_HOLOGRAM_HINT, HologramCanvas } from '../hologram/HologramCanvas';
 import type {
   RotateDelta,
@@ -54,7 +54,7 @@ import { DISC_LIFT, hasCell, type TokenContentHandle } from './tokens/tokenConte
 import { canDragToken, dragViewKey } from './tokens/tokenDrag';
 import { cellCentreWorld } from './tokens/tokenDrop';
 import type { TokenSurface } from './tokens/tokenSurface';
-import { tokenContentKey, visibleTokens } from './tokens/tokenVisibility';
+import { tokenContentKey, tokenVisibleTo, visibleTokens } from './tokens/tokenVisibility';
 import { AnchorTracker } from './ui/AnchorTracker';
 import { EncounterOverlayUi, type RoomLookup } from './ui/EncounterOverlayUi';
 import { RoomLabelLayer } from './ui/RoomLabelLayer';
@@ -103,6 +103,9 @@ const NO_DOORS: readonly DoorAnchor[] = [];
 const NO_ROOM_ANCHORS: readonly PickableAnchor[] = [];
 const NO_ROOM_LOOKUPS: readonly RoomLookup[] = [];
 const NO_TOKEN_ANCHORS: readonly PickableAnchor[] = [];
+
+/** The card anchor sits this far above the disc centre, so it never lies inside the disc (world units). */
+const TOKEN_CARD_LIFT = 0.1;
 
 function sameRecord(a?: Record<string, unknown>, b?: Record<string, unknown>): boolean {
   if (a === b) return true;
@@ -168,6 +171,8 @@ interface TrackedSelectionProps {
   doors: readonly DoorAnchor[];
   /** Card anchors of the selectable rooms; empty on a player surface. */
   rooms: readonly PickableAnchor[];
+  /** Disc-centre anchors of the tokens the viewer is shown; a card never opens for any other token (D-08). */
+  tokens: readonly PickableAnchor[];
   store: SelectionStore;
   lookups: AnchorLookups;
 }
@@ -176,17 +181,23 @@ interface TrackedSelectionProps {
  * The only canvas leaf that follows the selection: it re-renders on a selection change (never on an anchor move,
  * the store keeps the selection reference) and hands the selected anchor to the tracker.
  */
-function TrackedSelection({ root, doors, rooms, store, lookups }: TrackedSelectionProps) {
+function TrackedSelection({ root, doors, rooms, tokens, store, lookups }: TrackedSelectionProps) {
   const selection = useSyncExternalStore(store.subscribe, () => store.getSnapshot().selection);
   const pois = useSyncExternalStore(lookups.subscribe, lookups.getPois);
   const selected = useMemo(() => {
     if (!selection) return null;
-    const list: readonly PickableAnchor[] = selection.kind === 'poi' ? pois : selection.kind === 'door' ? doors : rooms;
+    const list: readonly PickableAnchor[] =
+      selection.kind === 'poi' ? pois : selection.kind === 'door' ? doors : selection.kind === 'token' ? tokens : rooms;
     const found = list.find((anchor) => anchor.id === selection.id);
     if (!found) return null;
+    // A token card anchors a little above the disc centre and follows the camera.
+    if (selection.kind === 'token') {
+      const [x, y, z] = found.position;
+      return { id: found.id, position: [x, y + TOKEN_CARD_LIFT, z] as [number, number, number] };
+    }
     // A room card anchors at the tapped point when there is one, else at the room's label point.
     return { id: found.id, position: selection.kind === 'room' && selection.point ? selection.point : found.position };
-  }, [selection, pois, doors, rooms]);
+  }, [selection, pois, doors, rooms, tokens]);
   // A room card is dismissed when the view turns (ship rotation or camera orbit), not followed.
   return <AnchorTracker root={root} selected={selected} store={store} dismissOnViewChange={selection?.kind === 'room'} />;
 }
@@ -361,7 +372,14 @@ function SceneLayers({
         />
       )}
       <RoomLabelLayer root={root} labels={labels} />
-      <TrackedSelection root={root} doors={doors} rooms={roomCardAnchors} store={store} lookups={lookups} />
+      <TrackedSelection
+        root={root}
+        doors={doors}
+        rooms={roomCardAnchors}
+        tokens={tokenPicking?.anchors ?? NO_TOKEN_ANCHORS}
+        store={store}
+        lookups={lookups}
+      />
     </>
   );
 }
@@ -497,6 +515,11 @@ interface OverlayHostProps {
   onRoomToggle?: (roomId: string, visible: boolean) => void;
   rooms: readonly RoomLookup[];
   roomVisibility?: RoomVisibilityState;
+  /** The token the viewer may open a card for; absent without tokens (Phase 40 plan 10, D-07, D-08). */
+  tokenLookup?: (id: string) => TokenData | undefined;
+  /** GM only, and only on an isGM surface: a stray callback on a player surface never reaches here (D-16). */
+  onTokenStatusToggle?: (id: string, status: TokenStatus) => void;
+  onTokenRemove?: (id: string) => void;
 }
 
 /** Reads the lookups from their store, so a POI rebuild re-renders this DOM and never the canvas children. */
@@ -535,6 +558,8 @@ function sameHologram(prev: EncounterHologramProps, next: EncounterHologramProps
     prev.onRotate === next.onRotate &&
     prev.onRoomToggle === next.onRoomToggle &&
     prev.tokens?.onMove === next.tokens?.onMove &&
+    prev.tokens?.onStatusToggle === next.tokens?.onStatusToggle &&
+    prev.tokens?.onRemove === next.tokens?.onRemove &&
     (prev.tokens === undefined) === (next.tokens === undefined) &&
     tokenContentKey(prev.tokens?.tokens) === tokenContentKey(next.tokens?.tokens) &&
     overlayContentKey(prev.overlay) === overlayContentKey(next.overlay) &&
@@ -636,6 +661,22 @@ export const EncounterHologram = memo(function EncounterHologram({
     [tokenKey],
   );
 
+  // The card lookup: a token the viewer is not shown (a hidden room, the hidden status) has no card, and an open
+  // card for one closes (D-08). Own keys only, so an id like `constructor` is never a token.
+  const tokenLookup = useMemo<((id: string) => TokenData | undefined) | undefined>(() => {
+    if (!stableTokens) return undefined;
+    return (id) => {
+      if (!Object.prototype.hasOwnProperty.call(stableTokens, id)) return undefined;
+      const token = stableTokens[id];
+      return token && tokenVisibleTo(token, roomVisibility, viewer).visible ? token : undefined;
+    };
+  }, [stableTokens, roomVisibility, viewer]);
+
+  // The card controls are GM-only: a stray status or remove callback on a player surface is never honoured (D-16).
+  // The surface callbacks pass unchanged, so the GM mutation gate stays the one gate.
+  const onTokenStatusToggle = isGM ? tokens?.onStatusToggle : undefined;
+  const onTokenRemove = isGM ? tokens?.onRemove : undefined;
+
   // Zero revealed rooms for a player: the empty canvas plus the empty state (UI-SPEC).
 
   return (
@@ -671,6 +712,9 @@ export const EncounterHologram = memo(function EncounterHologram({
           onRoomToggle={roomsAllowed ? onRoomToggle : undefined}
           rooms={overlayRooms}
           roomVisibility={roomsAllowed ? (roomVisibility ?? NO_VISIBILITY) : undefined}
+          tokenLookup={tokenLookup}
+          onTokenStatusToggle={onTokenStatusToggle}
+          onTokenRemove={onTokenRemove}
         />
       }
     >
