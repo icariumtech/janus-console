@@ -117,7 +117,7 @@ describe('TokenCard content', () => {
 });
 
 describe('TokenCard sizes', () => {
-  it('heading 16px bold, type and status 14px, rows at least 44px, 260px wide, 40% max height, Cascadia Code', async () => {
+  it('heading 16px bold, type and status 14px, rows at least 44px, 260px wide, fits its content (no max height or scroll), Cascadia Code', async () => {
     const c = await mount({ onToggleStatus: () => {}, onRemove: () => {} });
     const card = q(c, '[data-token-card]');
     expect(getComputedStyle(q(c, '[data-token-name]')).fontSize).toBe('16px');
@@ -125,9 +125,8 @@ describe('TokenCard sizes', () => {
     expect(getComputedStyle(q(c, '[data-token-type]')).fontSize).toBe('14px');
     expect(getComputedStyle(q(c, '[data-token-status-line]')).fontSize).toBe('14px');
     expect(card.style.width).toBe('260px');
-    expect(card.style.maxHeight).toBe('280px');
-    expect(card.style.overflowY).toBe('auto');
-    expect(card.style.overflowX).toBe('hidden');
+    expect(card.style.maxHeight).toBe('');
+    expect(card.style.overflowY).toBe('');
     expect(card.style.fontFamily).toContain('Cascadia Code');
     const all = [...rows(c), removeRow(c)!];
     expect(all.length).toBe(5);

@@ -27,8 +27,6 @@ import type { AnchorScreen } from './selectionStore';
 
 /** Card width, inside the UI-SPEC 240 to 280 range (same as the POI card). */
 export const TOKEN_CARD_WIDTH_PX = 260;
-/** Card max height as a share of the viewport height. */
-export const TOKEN_CARD_MAX_HEIGHT_RATIO = 0.4;
 /** Touch height of every status row and the remove row. */
 export const TOKEN_CARD_ROW_HEIGHT_PX = 44;
 /** Height assumed before the first measure. */
@@ -100,10 +98,9 @@ export interface TokenCardProps {
 export function TokenCard({ model, anchor, viewport, onToggleStatus, onRemove, onClose }: TokenCardProps) {
   const ref = useRef<HTMLDivElement>(null);
   const view: Size = viewport ?? { width: window.innerWidth, height: window.innerHeight };
-  const maxHeight = view.height * TOKEN_CARD_MAX_HEIGHT_RATIO;
   const size = useMeasuredSize(
     ref,
-    { width: TOKEN_CARD_WIDTH_PX, height: Math.min(FALLBACK_HEIGHT_PX, maxHeight) },
+    { width: TOKEN_CARD_WIDTH_PX, height: FALLBACK_HEIGHT_PX },
     [model, view.width, view.height],
   );
 
@@ -159,13 +156,8 @@ export function TokenCard({ model, anchor, viewport, onToggleStatus, onRemove, o
         left: `${Math.round(placement.x)}px`,
         top: `${Math.round(placement.y)}px`,
         width: `${TOKEN_CARD_WIDTH_PX}px`,
-        maxHeight: `${maxHeight}px`,
-        // The chamfer SVGs sit 1px outside the padding box; without overflow-x hidden that spill adds a
-        // scrollbar (white corner square, hover highlight). Thin teal scrollbar for tall cards only.
-        overflowX: 'hidden',
-        overflowY: 'auto',
-        scrollbarWidth: 'thin',
-        scrollbarColor: '#4a6b6b transparent',
+        // No max height or scrolling: the card sizes to its content (a capped, scrolling card showed a
+        // native scrollbar). placeFloating uses the measured height to keep it on screen.
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
