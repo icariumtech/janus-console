@@ -12,8 +12,8 @@ from core.encounter_utils import normalize_deck_poi
 from core.encounter_shafts import all_deck_shaft_pois, all_deck_shaft_sizes
 from core.ship_scene import model_settings_for_gm
 import core.encounter_state as enc
-from core.token_guard import is_gm_request, player_move_refusal
-from .helpers import WireJsonResponse, post_json, post_only
+from core.token_guard import cell_occupied, is_gm_request, player_move_refusal
+from .helpers import WireJsonResponse, gm_only, post_json, post_only
 
 
 @login_required
@@ -188,6 +188,7 @@ def api_encounter_set_door_status(request, data):
 
 
 @csrf_exempt
+@gm_only
 @post_json
 def api_encounter_place_token(request, data):
     """
@@ -227,6 +228,8 @@ def api_encounter_place_token(request, data):
     state = get_state()
     slug = state.get('location_slug', '')
     deck_id = state.get('encounter_deck_id', '')
+    if cell_occupied(enc.get_tokens_for_location(slug, deck_id), x, y):
+        return JsonResponse({'error': 'Cell is occupied'}, status=409)
     tokens = enc.place_token(slug, deck_id, token_id, token_data)
 
     return JsonResponse({'success': True, 'token_id': token_id, 'tokens': tokens})
@@ -256,14 +259,17 @@ def api_encounter_move_token(request, data):
     state = get_state()
     slug = state.get('location_slug', '')
     deck_id = state.get('encounter_deck_id', '')
-    if not isinstance(token_id, str):
-        # An unhashable id (list, dict) would 500 inside the state store; no token id is not a string.
+    existing = enc.get_tokens_for_location(slug, deck_id)
+    # A non-string id (an unhashable list or dict would 500 in the state store) names no token.
+    token = existing.get(token_id) if isinstance(token_id, str) else None
+    if not isinstance(token, dict):
         return JsonResponse({'error': 'Token not found'}, status=404)
-    token = enc.get_tokens_for_location(slug, deck_id).get(token_id)
-    if isinstance(token, dict) and not is_gm_request(request):
+    if not is_gm_request(request):
         refusal = player_move_refusal(token, room_id, state.get('encounter_room_visibility') or {})
         if refusal:
             return JsonResponse({'error': refusal}, status=403)
+    if cell_occupied(existing, x, y, exclude_id=token_id):
+        return JsonResponse({'error': 'Cell is occupied'}, status=409)
     try:
         tokens = enc.move_token(slug, deck_id, token_id, x, y, room_id)
     except KeyError:
@@ -275,6 +281,7 @@ def api_encounter_move_token(request, data):
 
 
 @csrf_exempt
+@gm_only
 @post_json
 def api_encounter_remove_token(request, data):
     """
@@ -300,6 +307,7 @@ def api_encounter_remove_token(request, data):
 
 
 @csrf_exempt
+@gm_only
 @post_json
 def api_encounter_update_token_status(request, data):
     """
@@ -330,6 +338,7 @@ def api_encounter_update_token_status(request, data):
 
 
 @csrf_exempt
+@gm_only
 @post_only
 def api_encounter_clear_tokens(request):
     """

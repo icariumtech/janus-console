@@ -535,6 +535,23 @@ Doors connecting corridors to other rooms are defined in the top-level `doors:` 
 
 ---
 
+## Token Write Endpoints
+
+All under `/api/gm/encounter/`, POST JSON, acting on the active location and deck. The caller role is the Django session plus the staff flag: the **GM is a logged-in user with `is_staff`** (every `createsuperuser` account has it); anything else (anonymous, or logged in without the staff flag) is a player display.
+
+| Endpoint | GM | Player display |
+|---|---|---|
+| `place-token`, `remove-token`, `update-token-status`, `clear-tokens` | allowed | 403 `{error}` before the body is read |
+| `move-token` | any token, any room (hidden rooms included, so monsters can be pre-placed) | only a `player` token into a named room the visibility map does not mark hidden; else 403 `{error}` |
+
+Answers: 200 `{success, token_id?, tokens}`; 403 `{error}` (role or room refusal); 404 (unknown or non-string `token_id`); 409 `{error}` (cell occupied). Occupancy is by exact integer `x` and `y` on the same location and deck, for every caller; moving a token onto its own cell is accepted. The server loads no deck geometry: the room id is judged against the visibility map only.
+
+**P12 - a refused move is the client's snap-back signal.** A 403 or 409 means the token did not move, so a client that moved it optimistically must revert.
+
+**P13 - a GM account without the staff flag is a player to the token endpoints.** The console looks normal, but non-player moves, place, remove, status and clear answer 403. Tick Staff status for that user in `/admin/`.
+
+---
+
 ## Tooling Note
 
 `tools/svg_to_map.py` (in the janus-console repo) generates deckplan YAML files from Inkscape SVGs.

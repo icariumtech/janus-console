@@ -12,6 +12,7 @@ import json
 from django.core.serializers.json import DjangoJSONEncoder
 from django.http import JsonResponse
 
+from core.token_guard import is_gm_request
 from core.wire_json import has_non_finite, wire_non_finite
 
 
@@ -21,6 +22,20 @@ def post_only(view_func):
     def wrapper(request, *args, **kwargs):
         if request.method != 'POST':
             return JsonResponse({'error': 'Method not allowed'}, status=405)
+        return view_func(request, *args, **kwargs)
+    return wrapper
+
+
+def gm_only(view_func):
+    """Refuse any caller that is not a GM with the standard JSON 403 response.
+
+    The role test is `core.token_guard.is_gm_request` (authenticated and `is_staff`),
+    shared with the move guard so both agree on who the GM is (T-40-45).
+    """
+    @functools.wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if not is_gm_request(request):
+            return JsonResponse({'error': 'GM login required'}, status=403)
         return view_func(request, *args, **kwargs)
     return wrapper
 
