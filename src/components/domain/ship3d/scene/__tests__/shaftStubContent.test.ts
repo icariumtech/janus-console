@@ -1,14 +1,15 @@
 /**
- * shaftStubContent — the stub columns, edges and markers in at most three draw calls (Phase 40 plan 04; VIEW-06, D-11, D-15).
+ * shaftStubContent — the shaft columns (fill and edges) in at most two draw calls: translucent glass columns in the kind
+ * colour, reaching up above the deck or down below it (Phase 40 plan 04, redesigned on UAT; VIEW-06, D-11, D-15).
  */
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { COLORS } from '@/components/domain/encounter/renderer/mapColors';
+import { SHAFT_KIND_COLOUR } from '@/components/domain/encounter/renderer/mapColors';
 import { gridToWorld, ROOM_T, type Centre } from '../contract';
 import { countDrawCalls } from '../drawBudget';
 import type { ShaftStub } from '../shaftStubs';
 import { applyFade } from '../fadeMaterials';
-import { buildShaftStubContent, SHAFT_STUB_COLOUR, STUB_HEIGHT } from '../shaftStubContent';
+import { buildShaftStubContent, STUB_REACH } from '../shaftStubContent';
 
 const CENTRE: Centre = { cx: 2, cy: 3 };
 
@@ -40,15 +41,30 @@ function tagged(group: THREE.Group, kind: string): THREE.Object3D[] {
 
 const fillOf = (group: THREE.Group) => tagged(group, 'shaft-stub-fill')[0] as THREE.InstancedMesh | undefined;
 const edgesOf = (group: THREE.Group) => tagged(group, 'shaft-stub-edges')[0] as THREE.LineSegments | undefined;
-const markersOf = (group: THREE.Group) => tagged(group, 'shaft-stub-markers')[0] as THREE.Points | undefined;
+
+/** The world-space box of instance `i` of the fill. */
+function columnBox(fill: THREE.InstancedMesh, i = 0): THREE.Box3 {
+  const matrix = new THREE.Matrix4();
+  fill.getMatrixAt(i, matrix);
+  fill.geometry.computeBoundingBox();
+  return fill.geometry.boundingBox!.clone().applyMatrix4(matrix);
+}
 
 function many(n: number): ShaftStub[] {
   return Array.from({ length: n }, (_, i) =>
-    stub({ id: `S${i}|${i % 2 ? 'up' : 'down'}`, shaft: `S${i}`, direction: i % 2 ? 'up' : 'down', x: i, y: i * 2, dim: i % 3 === 0 ? 0.22 : 1 }),
+    stub({
+      id: `S${i}|${i % 2 ? 'up' : 'down'}`,
+      shaft: `S${i}`,
+      kind: i % 3 ? 'ladder' : 'elevator',
+      direction: i % 2 ? 'up' : 'down',
+      x: i,
+      y: i * 2,
+      dim: i % 3 === 0 ? 0.22 : 1,
+    }),
   );
 }
 
-describe('empty set (Test 1)', () => {
+describe('empty set', () => {
   it('gives an empty group and zero draw calls', () => {
     const content = buildShaftStubContent({ stubs: [], centre: CENTRE, floorY: 0 });
     expect(content.group.children).toHaveLength(0);
@@ -57,141 +73,130 @@ describe('empty set (Test 1)', () => {
   });
 });
 
-describe('one up stub (Test 2)', () => {
-  it('gives an InstancedMesh of one instance, a LineSegments and a Points within 3 calls', () => {
+describe('draw calls', () => {
+  it('gives one InstancedMesh and one LineSegments for a stub, and no marker object', () => {
     const { group, drawCalls } = buildShaftStubContent({ stubs: [stub()], centre: CENTRE, floorY: 0 });
-    const fill = fillOf(group)!;
-    expect(fill).toBeInstanceOf(THREE.InstancedMesh);
-    expect(fill.count).toBe(1);
+    expect(fillOf(group)).toBeInstanceOf(THREE.InstancedMesh);
+    expect(fillOf(group)!.count).toBe(1);
     expect(edgesOf(group)).toBeInstanceOf(THREE.LineSegments);
-    expect(markersOf(group)).toBeInstanceOf(THREE.Points);
+    expect(tagged(group, 'shaft-stub-markers')).toHaveLength(0);
     expect(drawCalls).toBe(countDrawCalls(group));
-    expect(drawCalls).toBeLessThanOrEqual(3);
+    expect(drawCalls).toBe(2);
   });
 
-  it('is never pickable and carries no amber', () => {
+  it('keeps fifty mixed stubs within 2 draw calls, up and down together in one fill', () => {
+    const { group, drawCalls } = buildShaftStubContent({ stubs: many(50), centre: CENTRE, floorY: 0 });
+    expect(drawCalls).toBe(2);
+    expect(countDrawCalls(group)).toBe(2);
+    expect(fillOf(group)!.count).toBe(50);
+  });
+
+  it('is never pickable', () => {
     const { group } = buildShaftStubContent({ stubs: [stub()], centre: CENTRE, floorY: 0 });
     const [wx, wz] = gridToWorld(6, 9, CENTRE);
     const ray = new THREE.Raycaster(new THREE.Vector3(wx, 5, wz), new THREE.Vector3(0, -1, 0));
     group.updateMatrixWorld(true);
     expect(ray.intersectObject(group, true)).toEqual([]);
-    const amber = new THREE.Color(COLORS.amber).getHexString();
-    const edge = edgesOf(group)!.geometry.getAttribute('color');
-    const first = new THREE.Color(edge.getX(0), edge.getY(0), edge.getZ(0));
-    expect(first.getHexString()).not.toBe(amber);
-    expect(first.getHexString()).toBe(new THREE.Color(SHAFT_STUB_COLOUR).getHexString());
-    expect(SHAFT_STUB_COLOUR).toBe('#7ab8b8');
   });
 });
 
-describe('many stubs (Test 3)', () => {
-  it('keeps fifty mixed stubs within 3 draw calls', () => {
-    const { group, drawCalls } = buildShaftStubContent({ stubs: many(50), centre: CENTRE, floorY: 0 });
-    expect(drawCalls).toBeLessThanOrEqual(3);
-    expect(countDrawCalls(group)).toBeLessThanOrEqual(3);
-    expect(fillOf(group)!.count).toBe(25);
-    expect(markersOf(group)!.geometry.getAttribute('position').count).toBe(50);
-  });
-
-  it('adds only the objects a set needs: down-only has no fill, up-only has plain edges', () => {
-    const down = buildShaftStubContent({ stubs: [stub({ direction: 'down' })], centre: CENTRE, floorY: 0 });
-    expect(fillOf(down.group)).toBeUndefined();
-    expect(down.drawCalls).toBe(2);
-  });
-});
-
-describe('column geometry (Test 4)', () => {
-  it('puts an up column on the slab top, 0.8 high and covering its size around the stop', () => {
+describe('column geometry', () => {
+  it('puts an up column on the slab top, STUB_REACH high, covering its size around the stop', () => {
     const { group } = buildShaftStubContent({ stubs: [stub({ size: { w: 2, h: 3 } })], centre: CENTRE, floorY: 1 });
-    const fill = fillOf(group)!;
-    const matrix = new THREE.Matrix4();
-    fill.getMatrixAt(0, matrix);
-    fill.geometry.computeBoundingBox();
-    const box = fill.geometry.boundingBox!.clone().applyMatrix4(matrix);
+    const box = columnBox(fillOf(group)!);
     const [wx, wz] = gridToWorld(6, 9, CENTRE);
-    expect(STUB_HEIGHT).toBe(0.8);
+    expect(STUB_REACH).toBe(1.6);
     expect(box.min.y).toBeCloseTo(1 + ROOM_T, 5);
-    expect(box.max.y - box.min.y).toBeCloseTo(0.8, 5);
+    expect(box.max.y).toBeCloseTo(1 + ROOM_T + STUB_REACH, 5);
     expect(box.max.x - box.min.x).toBeCloseTo(2, 5);
     expect(box.max.z - box.min.z).toBeCloseTo(3, 5);
     expect((box.min.x + box.max.x) / 2).toBeCloseTo(wx, 5);
     expect((box.min.z + box.max.z) / 2).toBeCloseTo(wz, 5);
-    expect((fill.material as THREE.MeshBasicMaterial).opacity).toBeCloseTo(0.6, 5);
-    const colour = new THREE.Color();
-    fill.getColorAt(0, colour);
-    expect(colour.getHexString()).toBe(new THREE.Color(COLORS.hullFill).getHexString());
   });
 
-  it('draws a plain 12-edge box for an up stub', () => {
-    const { group } = buildShaftStubContent({ stubs: [stub()], centre: CENTRE, floorY: 0 });
+  it('runs a down column from the slab top DOWN below the deck, as a solid column rather than a dashed box', () => {
+    const { group } = buildShaftStubContent({ stubs: [stub({ direction: 'down' })], centre: CENTRE, floorY: 1 });
+    const box = columnBox(fillOf(group)!);
+    expect(box.max.y).toBeCloseTo(1 + ROOM_T, 5);
+    expect(box.min.y).toBeCloseTo(1 + ROOM_T - STUB_REACH, 5);
+    // The edges are the 12 plain edges of the box, never cut into dashes.
     expect(edgesOf(group)!.geometry.getAttribute('position').count).toBe(24);
+    const edgeBox = new THREE.Box3().setFromBufferAttribute(edgesOf(group)!.geometry.getAttribute('position') as THREE.BufferAttribute);
+    expect(edgeBox.max.y).toBeCloseTo(1 + ROOM_T, 5);
+    expect(edgeBox.min.y).toBeCloseTo(1 + ROOM_T - STUB_REACH, 5);
   });
 
-  it('draws a down stub as dashed edges with no fill instance', () => {
-    const { group } = buildShaftStubContent({ stubs: [stub({ direction: 'down' })], centre: CENTRE, floorY: 0 });
-    expect(fillOf(group)).toBeUndefined();
-    const position = edgesOf(group)!.geometry.getAttribute('position');
-    expect(position.count).toBeGreaterThan(24);
-    expect(position.count % 2).toBe(0);
-    let longest = 0;
-    for (let i = 0; i < position.count; i += 2) {
-      const a = new THREE.Vector3().fromBufferAttribute(position, i);
-      const b = new THREE.Vector3().fromBufferAttribute(position, i + 1);
-      longest = Math.max(longest, a.distanceTo(b));
+  it('draws the columns translucent, without depth test (they are seen through the slab), faded toward the far end', () => {
+    const { group } = buildShaftStubContent({ stubs: [stub()], centre: CENTRE, floorY: 0 });
+    const fill = fillOf(group)!;
+    const material = fill.material as THREE.MeshBasicMaterial;
+    expect(material.transparent).toBe(true);
+    expect(material.opacity).toBeCloseTo(0.35, 5);
+    expect(material.depthTest).toBe(false);
+    expect(material.vertexColors).toBe(true);
+    const colour = fill.geometry.getAttribute('color');
+    const position = fill.geometry.getAttribute('position');
+    let nearLevel = 0;
+    let farLevel = 1;
+    for (let i = 0; i < position.count; i++) {
+      if (position.getY(i) < 0) nearLevel = Math.max(nearLevel, colour.getX(i));
+      else farLevel = Math.min(farLevel, colour.getX(i));
     }
-    expect(longest).toBeLessThan(0.25);
-    const box = new THREE.Box3().setFromBufferAttribute(position as THREE.BufferAttribute);
-    expect(box.min.y).toBeCloseTo(ROOM_T, 5);
-    expect(box.max.y).toBeCloseTo(ROOM_T + 0.8, 5);
+    expect(nearLevel).toBe(1);
+    expect(farLevel).toBeLessThan(0.2);
   });
 
-  it('places one marker per stub at the column top, flagged up or down', () => {
-    const { group } = buildShaftStubContent({ stubs: [stub(), stub({ id: 'S1|down', direction: 'down', x: 8 })], centre: CENTRE, floorY: 0 });
-    const markers = markersOf(group)!;
-    const position = markers.geometry.getAttribute('position');
-    const dir = markers.geometry.getAttribute('aDir');
-    expect(position.count).toBe(2);
-    expect([dir.getX(0), dir.getX(1)]).toEqual([1, -1]);
-    expect(position.getY(0)).toBeGreaterThanOrEqual(ROOM_T + 0.8);
-    expect(position.getY(0)).toBeLessThan(ROOM_T + 1);
-    expect(position.getX(0)).toBeCloseTo(6 - CENTRE.cx, 5);
-    const material = markers.material as THREE.ShaderMaterial;
-    expect(material).toBeInstanceOf(THREE.ShaderMaterial);
-    expect(material.uniforms.uSize.value).toBe(16);
+  it('fades the edges of a down column toward the bottom end', () => {
+    const { group } = buildShaftStubContent({ stubs: [stub({ direction: 'down' })], centre: CENTRE, floorY: 0 });
+    const position = edgesOf(group)!.geometry.getAttribute('position');
+    const colour = edgesOf(group)!.geometry.getAttribute('color');
+    let top = 0;
+    let bottom = 1;
+    for (let i = 0; i < position.count; i++) {
+      if (position.getY(i) > ROOM_T - 1e-6) top = Math.max(top, colour.getX(i));
+      else bottom = Math.min(bottom, colour.getX(i));
+    }
+    expect(top).toBeGreaterThan(bottom);
+    expect(bottom).toBeLessThan(0.7 * top);
   });
+});
 
-  it('re-sizes the markers for a device pixel ratio and restores it', () => {
-    const content = buildShaftStubContent({ stubs: [stub()], centre: CENTRE, floorY: 0, dpr: 2 });
-    const material = markersOf(content.group)!.material as THREE.ShaderMaterial;
-    expect(material.uniforms.uSize.value).toBe(32);
-    content.setDpr(3);
-    expect(material.uniforms.uSize.value).toBe(48);
-    content.setDpr(Number.NaN);
-    expect(material.uniforms.uSize.value).toBe(16);
+describe('kind colour', () => {
+  it('draws a ladder amber and an elevator teal, the 2D shaft colours', () => {
+    const stubs = [stub({ kind: 'ladder' }), stub({ id: 'E1|up', shaft: 'E1', kind: 'elevator', x: 9 })];
+    const { group } = buildShaftStubContent({ stubs, centre: CENTRE, floorY: 0 });
+    const fill = fillOf(group)!;
+    const c = new THREE.Color();
+    fill.getColorAt(0, c);
+    expect(c.getHexString()).toBe(new THREE.Color(SHAFT_KIND_COLOUR.ladder).getHexString());
+    fill.getColorAt(1, c);
+    expect(c.getHexString()).toBe(new THREE.Color(SHAFT_KIND_COLOUR.elevator).getHexString());
+    expect(SHAFT_KIND_COLOUR.ladder).not.toBe(SHAFT_KIND_COLOUR.elevator);
+    const edge = edgesOf(group)!.geometry.getAttribute('color');
+    // The first vertex of an up column's first edge sits on the slab, at full level.
+    expect(new THREE.Color(edge.getX(0), edge.getY(0), edge.getZ(0)).getHexString()).toBe(new THREE.Color(SHAFT_KIND_COLOUR.ladder).getHexString());
   });
 });
 
 describe('deck crossfade (plan 12, D-09)', () => {
-  it('fades the whole stub group with applyFade: the marker carries a uOpacity uniform and the ghost dim stays in the vertex data', () => {
+  it('fades the whole stub group with applyFade through the material opacity and restores it', () => {
     const { group } = buildShaftStubContent({ stubs: [stub({ dim: 0.22 })], centre: CENTRE, floorY: 0 });
-    const marker = markersOf(group)!.material as THREE.ShaderMaterial;
     const fill = fillOf(group)!.material as THREE.MeshBasicMaterial;
-    expect(marker.uniforms.uOpacity.value).toBe(1);
-    expect(marker.fragmentShader).toContain('vDim * uOpacity');
+    const edges = edgesOf(group)!.material as THREE.LineBasicMaterial;
     applyFade(group, 0.5);
-    expect(marker.uniforms.uOpacity.value).toBeCloseTo(0.5, 9);
-    expect(fill.opacity).toBeCloseTo(0.3, 9);
+    expect(fill.opacity).toBeCloseTo(0.175, 9);
+    expect(edges.opacity).toBeCloseTo(0.5, 9);
     applyFade(group, 1);
-    expect(marker.uniforms.uOpacity.value).toBe(1);
-    expect(fill.opacity).toBe(0.6);
+    expect(fill.opacity).toBe(0.35);
+    expect(edges.opacity).toBe(1);
   });
 });
 
-describe('ghost dim (Test 5)', () => {
+describe('ghost dim', () => {
   it('draws a dimmed stub at 0.22 and a normal stub at 1', () => {
     const stubs = [stub({ dim: 0.22 }), stub({ id: 'S2|up', shaft: 'S2', x: 9, dim: 1 })];
     const { group } = buildShaftStubContent({ stubs, centre: CENTRE, floorY: 0 });
-    const base = new THREE.Color(COLORS.hullFill);
+    const base = new THREE.Color(SHAFT_KIND_COLOUR.ladder);
     const c = new THREE.Color();
     const fill = fillOf(group)!;
     fill.getColorAt(0, c);
@@ -199,15 +204,13 @@ describe('ghost dim (Test 5)', () => {
     fill.getColorAt(1, c);
     expect(c.r).toBeCloseTo(base.r, 5);
     const edgeColour = edgesOf(group)!.geometry.getAttribute('color');
-    const bright = new THREE.Color(SHAFT_STUB_COLOUR);
-    expect(edgeColour.getX(0)).toBeCloseTo(bright.r * 0.22, 5);
-    expect(edgeColour.getX(edgeColour.count - 1)).toBeCloseTo(bright.r, 5);
-    const dim = markersOf(group)!.geometry.getAttribute('aDim');
-    expect([dim.getX(0), dim.getX(1)]).toEqual([0.22, 1].map(Math.fround));
+    expect(edgeColour.getX(0)).toBeCloseTo(base.r * 0.22, 5);
+    // Each column has 24 edge vertices, 12 of them at the slab end; the second column starts after the first.
+    expect(edgeColour.getX(24)).toBeCloseTo(base.r, 5);
   });
 });
 
-describe('dispose (Test 6)', () => {
+describe('dispose', () => {
   it('frees every geometry and material it created and is safe to call twice', () => {
     const content = buildShaftStubContent({ stubs: many(6), centre: CENTRE, floorY: 0 });
     const geometries: THREE.BufferGeometry[] = [];
@@ -217,8 +220,8 @@ describe('dispose (Test 6)', () => {
       if (drawable.geometry) geometries.push(drawable.geometry);
       if (drawable.material) materials.push(drawable.material as THREE.Material);
     });
-    expect(geometries.length).toBe(3);
-    expect(materials.length).toBe(3);
+    expect(geometries.length).toBe(2);
+    expect(materials.length).toBe(2);
     const geometrySpies = geometries.map((g) => vi.spyOn(g, 'dispose'));
     const materialSpies = materials.map((m) => vi.spyOn(m, 'dispose'));
     content.dispose();
@@ -233,6 +236,6 @@ describe('robustness', () => {
     const stubs = [stub({ x: Number.NaN }), stub({ id: 'S2|up', shaft: 'S2', size: { w: Number.POSITIVE_INFINITY, h: 1 } }), stub({ id: 'S3|up', shaft: 'S3', x: 1 })];
     const { group, drawCalls } = buildShaftStubContent({ stubs, centre: CENTRE, floorY: 0 });
     expect(fillOf(group)!.count).toBe(1);
-    expect(drawCalls).toBeLessThanOrEqual(3);
+    expect(drawCalls).toBeLessThanOrEqual(2);
   });
 });

@@ -1,8 +1,8 @@
 /**
  * shaftStubs — the shaft stubs of the active deck (Phase 40 plan 04; VIEW-06, D-11, D-12, D-17).
  *
- * On the 3D path only the selected deck is drawn (D-10), so a shaft is a short stub column on each of its
- * stops with an up or down marker and the target deck name, never a column through other decks.
+ * On the 3D path only the selected deck is drawn (D-10), so a shaft is a fading column on each of its
+ * stops, reaching above the deck (up) or below it (down), with the target deck name, never a column through other decks.
  *
  * Pure: no React, no three.js, no clock. Shafts are NOT re-derived (D-12): `validateShafts` decides kind,
  * grouping, alignment and size, and only its drawable shafts are read. Direction comes from a neighbouring

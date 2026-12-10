@@ -38,7 +38,7 @@ import { roomAtGrid } from '../../ui/roomPick';
 /** Fixed ceilings the builders document (plan 06 and plan 04). */
 const TOKEN_CEILING = 20;
 const GLYPH_CEILING = 4;
-const STUB_CEILING = 3;
+const STUB_CEILING = 2;
 /** Floor under which a builder that draws nothing could not pass (a floor, a wall, an outline and a door at least). */
 const FLOOR = 6;
 
@@ -249,7 +249,7 @@ function loadDeck(slug: string, deck: RealDeck, options: LoadOptions): DeckLoad 
     expect(source, 'the shaft source input').not.toBeNull();
     const stubs = deriveShaftStubs({ ...(source as NonNullable<typeof source>), viewer, roomVisibility });
     stubCount = stubs.length;
-    stubContent = buildShaftStubContent({ stubs, centre, floorY, dpr: 2 });
+    stubContent = buildShaftStubContent({ stubs, centre, floorY });
     disposers.push(() => stubContent?.dispose());
   }
 
@@ -330,7 +330,7 @@ describe('the token layers do not grow with the load (Test 3)', () => {
     expect(many.tokens).toBeGreaterThanOrEqual(5); // four type meshes and one rim
   });
 
-  it('holds the glyphs to at most 4 and the stubs to at most 3 however many tokens and stubs there are', () => {
+  it('holds the glyphs to at most 4 and the stubs to at most 2 however many tokens and stubs there are', () => {
     const [largest] = twoLargest('cronus');
     for (const count of [1, 4, 12, 40]) {
       const load = loadDeck('cronus', largest, { viewer: 'gm', tokens: Math.max(count, 8), shafts: count, preview: false });

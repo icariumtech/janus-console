@@ -235,35 +235,31 @@ describe('shaft stop POIs (plan 40-04, D-23)', () => {
   const shaftPoi = (id: string, icon: string, shaft?: string): PoiData => ({ ...poi(id, icon, 4, 4, 'objective'), ...(shaft === undefined ? {} : { shaft }) });
   const item = (p: PoiData, ghost = false) => ({ poi: p, ghost });
 
-  it('draws no decal and no anchor for a ladder shaft stop, only for the ordinary POI', () => {
+  const decalCount = (content: OverlayContent) => (tagged(content, 'poi') as THREE.InstancedMesh[]).reduce((n, m) => n + m.count, 0);
+
+  it('keeps the icon decal of a ladder shaft stop but gives it no pick anchor', () => {
     const content = build({ pois: [item(shaftPoi('s1', 'ladder', 'S1')), item(poi('p1', 'a', 1, 2))] });
-    const meshes = tagged(content, 'poi') as THREE.InstancedMesh[];
-    expect(meshes).toHaveLength(1);
-    expect(meshes[0].count).toBe(1);
+    expect(decalCount(content)).toBe(2);
     expect(content.poiAnchors.map((a) => a.id)).toEqual(['p1']);
   });
 
-  it('skips an elevator stop too, but draws a ladder icon with no shaft id', () => {
+  it('does the same for an elevator stop, and a ladder icon with no shaft id keeps its anchor', () => {
     const content = build({
       pois: [item(shaftPoi('e1', 'elevator', 'E1')), item(shaftPoi('e2', 'elevator to top', 'E1')), item(shaftPoi('l1', 'ladder'))],
     });
     expect(content.poiAnchors.map((a) => a.id)).toEqual(['l1']);
-    expect((tagged(content, 'poi') as THREE.InstancedMesh[]).reduce((n, m) => n + m.count, 0)).toBe(1);
+    expect(decalCount(content)).toBe(3);
   });
 
-  it('keeps a POI that has a shaft id but a non-shaft icon, or an empty shaft id', () => {
+  it('keeps the anchor of a POI that has a shaft id but a non-shaft icon, or an empty shaft id', () => {
     const content = build({ pois: [item(shaftPoi('c1', 'a', 'S1')), item(shaftPoi('c2', 'ladder', ''))] });
     expect(content.poiAnchors.map((a) => a.id).sort()).toEqual(['c1', 'c2']);
   });
 
-  it('draws no POI object and no anchor when every POI is a shaft stop, other draws unchanged', () => {
+  it('draws a decal and no anchor when every POI is a shaft stop, a ghost stop included', () => {
     const only = build({ pois: [item(shaftPoi('s1', 'ladder', 'S1')), item(shaftPoi('s2', 'elevator', 'S2'), true)] });
-    expect(tagged(only, 'poi')).toHaveLength(0);
+    expect(decalCount(only)).toBe(2);
     expect(only.poiAnchors).toEqual([]);
-    expect(only.stats.drawCalls).toBe(0);
-    const withDoor = build({ pois: [item(shaftPoi('s1', 'ladder', 'S1'))] }, { doors: [door('d1', 'OPEN')] });
-    const doorOnly = build({}, { doors: [door('d1', 'OPEN')] });
-    expect(withDoor.stats.drawCalls).toBe(doorOnly.stats.drawCalls);
   });
 
   it('isShaftStopPoi follows the stop definition and never throws', () => {

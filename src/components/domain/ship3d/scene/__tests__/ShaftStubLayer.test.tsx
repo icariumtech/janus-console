@@ -55,8 +55,8 @@ function input(extra: Partial<ShaftSourceInput> = {}): ShaftSourceInput {
   return {
     activeDeckId: 'a',
     decks: [
-      { id: 'a', level: 1, poi: [stop('S1', 5, 5, 'a1'), stop('S2', 5, 5.2, 'a2')] },
-      { id: 'b', level: 2, poi: [stop('S1', 5, 5), stop('S2', 5, 5.2)] },
+      { id: 'a', level: 1, poi: [stop('S1', 5, 5, 'a1'), stop('S2', 5, 5.1, 'a2')] },
+      { id: 'b', level: 2, poi: [stop('S1', 5, 5), stop('S2', 5, 5.1)] },
     ],
     continuations: [],
     deckNames: { a: 'Deck A', b: 'Deck B - Main <b>x</b>' },

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { ROOM_T } from '../contract';
 import { jumpableStubs, jumpTargetOf, shaftLabelAnchors, shaftPickAnchors } from '../shaftAnchors';
-import { STUB_HEIGHT } from '../shaftStubContent';
+import { STUB_REACH } from '../shaftStubContent';
 import type { ShaftStub } from '../shaftStubs';
 
 function stub(over: Partial<ShaftStub> = {}): ShaftStub {
@@ -36,12 +36,17 @@ describe('jumpableStubs', () => {
 });
 
 describe('shaftPickAnchors', () => {
-  it('anchors a jumpable stub at its column top in ship-root space', () => {
+  it('anchors a jumpable stub at its column end in ship-root space', () => {
     const [anchor] = shaftPickAnchors([stub()], 'deck_a', CENTRE, 2);
     expect(anchor.id).toBe('S1|up');
     expect(anchor.position[0]).toBeCloseTo(2);
-    expect(anchor.position[1]).toBeCloseTo(2 + ROOM_T + STUB_HEIGHT);
+    expect(anchor.position[1]).toBeCloseTo(2 + ROOM_T + STUB_REACH);
     expect(anchor.position[2]).toBeCloseTo(4);
+  });
+
+  it('anchors a down stub below the deck', () => {
+    const [anchor] = shaftPickAnchors([stub({ direction: 'down' })], 'deck_a', CENTRE, 2);
+    expect(anchor.position[1]).toBeCloseTo(2 + ROOM_T - STUB_REACH);
   });
 
   it('gives no anchor for a non-finite position or floor', () => {
@@ -52,10 +57,10 @@ describe('shaftPickAnchors', () => {
 
 describe('shaftLabelAnchors', () => {
   it('gives one label per drawn stub, tappable or not, with the title and the dim', () => {
-    const labels = shaftLabelAnchors([stub(), stub({ id: 'S2|down', targetDeckId: null, label: 'DOWN', title: 'Jump to deck below', dim: 0.22 })], CENTRE, 0);
-    expect(labels.map((l) => [l.id, l.text, l.title, l.dim])).toEqual([
-      ['S1|up', 'DECK B', 'Jump to Deck B', 1],
-      ['S2|down', 'DOWN', 'Jump to deck below', 0.22],
+    const labels = shaftLabelAnchors([stub(), stub({ id: 'S2|down', direction: 'down', targetDeckId: null, label: 'DOWN', title: 'Jump to deck below', dim: 0.22 })], CENTRE, 0);
+    expect(labels.map((l) => [l.id, l.text, l.title, l.dim, l.below])).toEqual([
+      ['S1|up', 'DECK B', 'Jump to Deck B', 1, false],
+      ['S2|down', 'DOWN', 'Jump to deck below', 0.22, true],
     ]);
   });
 });

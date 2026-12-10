@@ -228,7 +228,7 @@ default until Phase 47. Entry point: `ship3d/Ship3DView.tsx`.
 ## 3D Encounter: tokens, shafts, decks (phase 40)
 
 The encounter hologram (`ship3d/EncounterHologram.tsx`) draws one deck at a time.
-No ghost decks (D-10); a shaft is a stub, a deck switch is a crossfade.
+No ghost decks (D-10); a shaft is a fading kind-coloured column reaching above or below the deck, a deck switch is a crossfade.
 
 - **Token prop path**: `TokenSurface` (`tokens/tokenSurface.ts`) is `encounter.tokens`
   on `EncounterSurface`, built by the GM `gm/views/EncounterView.tsx` (tokens, onMove,
@@ -267,7 +267,7 @@ No ghost decks (D-10); a shaft is a stub, a deck switch is a crossfade.
   `cell_occupied`) and the `gm_only` decorator guard the token endpoints; see
   `docs/schemas/schema-encounters.md`.
 - **Draw-call ceilings** (fixed, never grow with the count): tokens 20, glyphs 4, stubs
-  3; the phone budget of 150 is held at the worst load by
+  2; the phone budget of 150 is held at the worst load by
   `scene/__tests__/drawBudgetPhase40.test.ts` (measured peak 112 with two decks).
 - **Memo rule**: selection, drag and placement state live outside the canvas
   children props (selection store, refs, the drag lock, an external anchor store), so

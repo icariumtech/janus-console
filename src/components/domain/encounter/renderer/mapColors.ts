@@ -26,6 +26,12 @@ export const COLORS = {
   detail: '#3a5a5a',
 };
 
+// Shaft column colour by kind: ladders amber, elevators teal (Phase 36 D-09, shared by the 2D and 3D shafts)
+export const SHAFT_KIND_COLOUR = {
+  ladder: COLORS.amberBright,
+  elevator: COLORS.tealBright,
+} as const;
+
 // Connection/door type styles
 export const CONNECTION_STYLES: Record<string, { stroke: string; doorFill: string }> = {
   standard: { stroke: COLORS.pathLine, doorFill: COLORS.teal },

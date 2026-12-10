@@ -28,7 +28,7 @@ import {
   type ShaftLayerValues,
   type ShaftModel,
 } from '../geometry/shaftGeometry';
-import { COLORS, DETAIL_STROKE_WIDTH } from './mapColors';
+import { DETAIL_STROKE_WIDTH, SHAFT_KIND_COLOUR } from './mapColors';
 
 /** What the motion hook can call: write the frame for these live layer values. */
 export interface ShaftLayerHandle {
@@ -45,10 +45,7 @@ interface ShaftLayerProps {
   part?: 'below' | 'above';
 }
 
-const KIND_COLOR: Record<ShaftKind, string> = {
-  ladder: COLORS.amberBright,
-  elevator: COLORS.tealBright,
-};
+const KIND_COLOR: Record<ShaftKind, string> = SHAFT_KIND_COLOUR;
 
 /** The layer keys a model draws on (every end of every column and cap). */
 function usedLayerKeys(model: ShaftModel): string[] {

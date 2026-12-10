@@ -17,8 +17,8 @@
  * to the provider and are never disposed here. Nothing is pickable: the picker reads `poiAnchors` and the door
  * anchors (plan 14).
  *
- * Shaft stops (plan 40-04, D-23): a POI that is a ladder or elevator stop is drawn by the shaft stub instead, so it
- * gets no decal here and no pick anchor. A ladder icon with no shaft id is not a stop and keeps its decal.
+ * Shaft stops (plan 40-04, D-23): a POI that is a ladder or elevator stop keeps its icon decal (the shaft column is
+ * drawn by the shaft stub on top of it) but gets no pick anchor, so a tap goes to the stub. A ladder icon with no shaft id is not a stop and keeps its decal.
  */
 import * as THREE from 'three';
 import type { PoiData, PoiType } from '@/types/encounterMap';
@@ -166,8 +166,8 @@ export function buildOverlayContent(args: BuildOverlayArgs): OverlayContent {
     addLines(ventLinePositions(entries, centre, surfaceY), ghost ? COLORS.ventHidden : COLORS.vent, 1, 'vent', ghost, ORDER.vent);
   }
 
-  // POI decals: one InstancedMesh per (icon texture, ghost). Shaft stops are left to the stub (D-23).
-  const decalPois = overlay.pois.filter((item) => !isShaftStopPoi(item.poi));
+  // POI decals: one InstancedMesh per (icon texture, ghost). Shaft stops keep their icon; the stub owns their tap (D-23).
+  const decalPois = overlay.pois;
   if (decalPois.length > 0) {
     const plane = new THREE.PlaneGeometry(POI_SIZE, POI_SIZE).rotateX(-Math.PI / 2);
     geometries.add(plane);
@@ -202,7 +202,7 @@ export function buildOverlayContent(args: BuildOverlayArgs): OverlayContent {
           matrix.makeTranslation(wx, decalY, wz);
           mesh.setMatrixAt(i, matrix);
           mesh.setColorAt(i, colour.set(poiColour(item.poi.type)));
-          poiAnchors.push({ id: item.poi.id, position: [wx, decalY, wz], poi: item.poi, ghost });
+          if (!isShaftStopPoi(item.poi)) poiAnchors.push({ id: item.poi.id, position: [wx, decalY, wz], poi: item.poi, ghost });
         });
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

@@ -9,10 +9,8 @@
  *
  * Material classes under the deck content (grep of `ship3d/scene` and `hologram`):
  *  - ShaderMaterial from `createHoloMaterial`: fades through `uniforms.uOpacity`.
- *  - LineBasicMaterial (edges, overlay lines), MeshBasicMaterial (overlay decals, shaft stub fill) and
+ *  - LineBasicMaterial (edges, overlay lines), MeshBasicMaterial (overlay decals, shaft stub fill; its edges are a LineBasicMaterial) and
  *    PointsMaterial (door icons): fade through `opacity`.
- *  - The shaft stub marker ShaderMaterial keeps its ghost dim per vertex (`aDim`) and multiplies it by a
- *    `uOpacity` uniform (plan 12), so it fades like the rest of its deck.
  *  - A ShaderMaterial without `uOpacity` is never touched.
  *
  * Pure of React and of WebGL: it only reads and writes material properties.

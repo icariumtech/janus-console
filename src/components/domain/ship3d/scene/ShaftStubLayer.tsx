@@ -22,7 +22,7 @@ import { projectToScreen } from '../ui/ScenePicker';
 import type { Centre } from './contract';
 import { shaftLabelAnchors, type ShaftLabelAnchor } from './shaftAnchors';
 import type { ShaftSourceInput } from './shaftInput';
-import { buildShaftStubContent, SHAFT_STUB_COLOUR, STUB_MARKER_CSS_PX, type ShaftStubContent } from './shaftStubContent';
+import { buildShaftStubContent, type ShaftStubContent } from './shaftStubContent';
 import { deriveShaftStubs, type ShaftStub } from './shaftStubs';
 
 export interface ShaftStubLayerProps {
@@ -35,8 +35,8 @@ export interface ShaftStubLayerProps {
   root: RefObject<THREE.Object3D | null>;
 }
 
-/** Gap between the marker's top edge and the label's bottom edge, in CSS px (UI-SPEC Shafts: Label). */
-export const STUB_LABEL_GAP_PX = 4;
+/** Gap between the column end and the label, in CSS px (UI-SPEC Shafts: Label). */
+export const STUB_LABEL_GAP_PX = 6;
 
 const BASE_STYLE: CSSProperties = {
   position: 'absolute',
@@ -48,15 +48,12 @@ const BASE_STYLE: CSSProperties = {
   lineHeight: LABEL_LINE_HEIGHT,
   textTransform: 'uppercase',
   letterSpacing: '1px',
-  color: SHAFT_STUB_COLOUR,
   whiteSpace: 'pre',
   textAlign: 'center',
   pointerEvents: 'none',
   userSelect: 'none',
 };
 
-/** Distance from the column-top point to the label's bottom edge: half the marker plus the gap. */
-const LABEL_RISE_PX = STUB_MARKER_CSS_PX / 2 + STUB_LABEL_GAP_PX;
 
 const scratch = new THREE.Vector3();
 
@@ -87,8 +84,8 @@ function ShaftStubLabels({ root, labels }: LabelsProps) {
       const s = projectToScreen(scratch, camera, size);
       if (!s || s.x < 0 || s.y < 0 || s.x > size.width || s.y > size.height) continue;
       const box = estimateLabelSize(l.text);
-      // The overlap box is centred above the marker, where the label is drawn.
-      const centre = { x: s.x, y: s.y - LABEL_RISE_PX - box.height / 2 };
+      // The overlap box is centred above the column end (an up stub) or below it (a down stub), where the label is drawn.
+      const centre = { x: s.x, y: l.below ? s.y + STUB_LABEL_GAP_PX + box.height / 2 : s.y - STUB_LABEL_GAP_PX - box.height / 2 };
       screens.set(l.id, s);
       inputs.push({ id: l.id, x: centre.x, y: centre.y, ...box });
     }
@@ -98,7 +95,9 @@ function ShaftStubLabels({ root, labels }: LabelsProps) {
       if (!el) continue;
       const s = screens.get(l.id);
       if (s && visible.has(l.id)) {
-        el.style.transform = `translate(${s.x.toFixed(1)}px, ${(s.y - LABEL_RISE_PX).toFixed(1)}px) translate(-50%, -100%)`;
+        el.style.transform = l.below
+          ? `translate(${s.x.toFixed(1)}px, ${(s.y + STUB_LABEL_GAP_PX).toFixed(1)}px) translate(-50%, 0)`
+          : `translate(${s.x.toFixed(1)}px, ${(s.y - STUB_LABEL_GAP_PX).toFixed(1)}px) translate(-50%, -100%)`;
         el.style.display = 'block';
       } else {
         el.style.display = 'none';
@@ -124,7 +123,7 @@ function ShaftStubLabels({ root, labels }: LabelsProps) {
             if (el) els.current.set(l.id, el);
             else els.current.delete(l.id);
           }}
-          style={l.dim < 1 ? { ...BASE_STYLE, opacity: l.dim } : BASE_STYLE}
+          style={{ ...BASE_STYLE, color: l.colour, ...(l.dim < 1 ? { opacity: l.dim } : null) }}
         >
           {l.text}
         </div>
@@ -135,7 +134,6 @@ function ShaftStubLabels({ root, labels }: LabelsProps) {
 
 export function ShaftStubLayer({ input, viewer, roomVisibility, centre, floorY, root }: ShaftStubLayerProps) {
   const invalidate = useThree((s) => s.invalidate);
-  const dpr = useThree((s) => s.viewport.dpr);
 
   const stubs = useMemo<ShaftStub[]>(
     () => deriveShaftStubs({ ...input, viewer, roomVisibility }),
@@ -150,19 +148,13 @@ export function ShaftStubLayer({ input, viewer, roomVisibility, centre, floorY, 
       setContent(null);
       return;
     }
-    const built = buildShaftStubContent({ stubs, centre, floorY, dpr });
+    const built = buildShaftStubContent({ stubs, centre, floorY });
     setContent(built);
     invalidate();
     return () => built.dispose();
-    // The centre is keyed on its numbers so a parent that makes a new object each render does not rebuild; the
-    // device pixel ratio is applied below through setDpr, so a ratio change never rebuilds either.
+    // The centre is keyed on its numbers so a parent that makes a new object each render does not rebuild.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stubs, centre.cx, centre.cy, floorY, invalidate]);
-
-  useEffect(() => {
-    content?.setDpr(dpr);
-    invalidate();
-  }, [content, dpr, invalidate]);
 
   if (!content) return null;
   return (
