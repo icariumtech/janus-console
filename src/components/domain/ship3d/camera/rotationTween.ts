@@ -24,8 +24,8 @@ export interface YawTween {
   durationMs: number;
 }
 
-/** Symmetric ease in/out: exactly 0.5 at the midpoint. */
-function easeInOutCubic(t: number): number {
+/** Symmetric ease in/out: exactly 0.5 at the midpoint. Shared with the deck crossfade (Phase 40, D-09). */
+export function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
