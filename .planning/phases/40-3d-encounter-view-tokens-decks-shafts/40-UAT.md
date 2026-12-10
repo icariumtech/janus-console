@@ -70,5 +70,13 @@ blocked: 0
   reason: "User reported: white artifact in the lower right corner and when going to the bottom or right of the card a small section highlights"
   severity: cosmetic
   test: 4
-  artifacts: []  # Filled by diagnosis
-  missing: []    # Filled by diagnosis
+  root_cause: "TokenCard sets overflowY:'auto' (overflow-x then computes to auto too). The ChamferEdges br/tl SVGs are positioned at right:-1/bottom:-1 (left:-1/top:-1), spilling 1px past the padding box, which counts as scrollable overflow. The browser therefore shows a scrollbar: its white scrollbar corner is the lower-right artifact, and the track/thumb lighting up on hover near the right/bottom edge is the highlighted section. PoiCard/RoomCard do not show it because RoomCard uses overflow:hidden and PoiCard only scrolls when content exceeds max height."
+  artifacts:
+    - path: "src/components/domain/ship3d/ui/TokenCard.tsx"
+      issue: "overflowY:'auto' with no overflowX:'hidden' and no scrollbar styling; clips scrollable overflow created by ChamferEdges"
+    - path: "src/components/domain/ship3d/ui/ChamferEdges.tsx"
+      issue: "SVGs offset -1px outside the padding box create 1px scrollable overflow in any scroll-container parent"
+  missing:
+    - "Set overflowX:'hidden' on the TokenCard root (keep overflowY:'auto' for tall cards) and hide or theme the scrollbar (scrollbarWidth:'thin' + teal colour, or none)"
+    - "Add a TokenCard test asserting overflowX is hidden"
+  debug_session: ""
