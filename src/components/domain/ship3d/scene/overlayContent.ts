@@ -16,9 +16,13 @@
  * (`floorY + ROOM_T`) plus a small lift. The builder owns its geometries and materials; the icon textures belong
  * to the provider and are never disposed here. Nothing is pickable: the picker reads `poiAnchors` and the door
  * anchors (plan 14).
+ *
+ * Shaft stops (plan 40-04, D-23): a POI that is a ladder or elevator stop is drawn by the shaft stub instead, so it
+ * gets no decal here and no pick anchor. A ladder icon with no shaft id is not a stop and keeps its decal.
  */
 import * as THREE from 'three';
 import type { PoiData, PoiType } from '@/types/encounterMap';
+import { shaftKind } from '@/components/domain/encounter/geometry/shaftRules';
 import { COLORS, DETAIL_FILL_OPACITY } from '@/components/domain/encounter/renderer/mapColors';
 import { HIDDEN_ROOM_DIM } from '@/components/domain/hologram/hologramStyle';
 import type { DoorAnchor } from './buildEncounterContent';
@@ -87,6 +91,18 @@ function append(dst: number[], src: readonly number[]): void {
 
 function noPick(): void {}
 
+/**
+ * True for a shaft stop: a non-empty string shaft id on a ladder or elevator icon, the same definition the shaft
+ * rules use (D-02). Never throws; anything else is an ordinary POI.
+ */
+export function isShaftStopPoi(poi: PoiData): boolean {
+  try {
+    return typeof poi?.shaft === 'string' && poi.shaft !== '' && shaftKind(poi.icon) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function buildOverlayContent(args: BuildOverlayArgs): OverlayContent {
   const { overlay, centre, floorY, doors, ghostDoorIds, icons } = args;
   const root = new THREE.Group();
@@ -150,12 +166,13 @@ export function buildOverlayContent(args: BuildOverlayArgs): OverlayContent {
     addLines(ventLinePositions(entries, centre, surfaceY), ghost ? COLORS.ventHidden : COLORS.vent, 1, 'vent', ghost, ORDER.vent);
   }
 
-  // POI decals: one InstancedMesh per (icon texture, ghost).
-  if (overlay.pois.length > 0) {
+  // POI decals: one InstancedMesh per (icon texture, ghost). Shaft stops are left to the stub (D-23).
+  const decalPois = overlay.pois.filter((item) => !isShaftStopPoi(item.poi));
+  if (decalPois.length > 0) {
     const plane = new THREE.PlaneGeometry(POI_SIZE, POI_SIZE).rotateX(-Math.PI / 2);
     geometries.add(plane);
     const groups = new Map<boolean, Map<THREE.Texture, PoiItem[]>>();
-    for (const item of overlay.pois) {
+    for (const item of decalPois) {
       const { x, y } = item.poi.position;
       if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
       const byTexture = groups.get(item.ghost) ?? new Map<THREE.Texture, PoiItem[]>();
