@@ -591,3 +591,63 @@ describe('EncounterHologram: dragging tokens (Phase 40 plan 08, D-01, D-05, D-16
     expect(h.dragLayer.handleRef).toBe(h.tokenLayer.handleRef);
   });
 });
+
+describe('EncounterHologram: the token card (Phase 40 plan 10, D-07, D-08, D-16)', () => {
+  const TOKENS: TokenState = {
+    a: { type: 'npc', x: 2, y: 3, name: 'Ash', status: [], image_url: '', room_id: 'command_center' },
+    p: { type: 'player', x: 3, y: 3, name: 'Pat', status: [], image_url: '', room_id: 'command_center' },
+  };
+
+  it('anchors a token selection at the disc centre, lifted above the disc', async () => {
+    const props = propsFor(playerInput(), { tokens: { tokens: { ...TOKENS }, onMove: vi.fn() } });
+    await mount(props);
+    await act(async () => h.ui.store.select({ kind: 'token', id: 'a' }));
+    const centre = props.model.centre!;
+    const disc = sceneFloorY(props.model) + ROOM_T + 0.02;
+    expect(h.tracker.selected.id).toBe('a');
+    expect(h.tracker.selected.position[0]).toBeCloseTo(2.5 - centre.cx, 6);
+    expect(h.tracker.selected.position[1]).toBeGreaterThan(disc);
+    expect(h.tracker.selected.position[1]).toBeLessThan(disc + 0.5);
+    expect(h.tracker.selected.position[2]).toBeCloseTo(3.5 - centre.cy, 6);
+  });
+
+  it('has no tracked anchor for a token that is not drawn for the viewer', async () => {
+    await mount(propsFor(playerInput(), { roomVisibility: { command_center: false }, tokens: { tokens: { ...TOKENS } } }));
+    await act(async () => h.ui.store.select({ kind: 'token', id: 'a' }));
+    expect(h.tracker.selected).toBeNull();
+  });
+
+  it('gives the overlay a token lookup: the token for a visible id, nothing for an unknown id', async () => {
+    await mount(propsFor(playerInput(), { tokens: { tokens: { ...TOKENS }, onMove: vi.fn() } }));
+    expect(h.ui.tokenLookup('a')).toEqual(TOKENS.a);
+    expect(h.ui.tokenLookup('nope')).toBeUndefined();
+    expect(h.ui.tokenLookup('constructor')).toBeUndefined();
+  });
+
+  it('gives a player no token in a hidden room or with the hidden status, so the card closes (D-08)', async () => {
+    const hidden = { ...TOKENS, g: { type: 'creature', x: 5, y: 5, name: 'Xen', status: ['hidden'], image_url: '', room_id: 'other' } } as TokenState;
+    await mount(propsFor(playerInput(), { roomVisibility: { command_center: false }, tokens: { tokens: hidden } }));
+    expect(h.ui.tokenLookup('a')).toBeUndefined();
+    expect(h.ui.tokenLookup('g')).toBeUndefined();
+  });
+
+  it('gives a surface with no tokens no lookup at all', async () => {
+    await mount(propsFor(playerInput()));
+    expect(h.ui.tokenLookup).toBeUndefined();
+  });
+
+  it('a player surface with only onMove gets the lookup and no card controls (read-only card)', async () => {
+    await mount(propsFor(playerInput(), { tokens: { tokens: { ...TOKENS }, onMove: vi.fn() } }));
+    expect(typeof h.ui.tokenLookup).toBe('function');
+    expect(h.ui.onTokenStatusToggle).toBeUndefined();
+    expect(h.ui.onTokenRemove).toBeUndefined();
+  });
+
+  it('never honours stray status and remove callbacks on a player surface (D-16)', async () => {
+    const onStatusToggle = vi.fn();
+    const onRemove = vi.fn();
+    await mount(propsFor(playerInput(), { isGM: false, tokens: { tokens: { ...TOKENS }, onMove: vi.fn(), onStatusToggle, onRemove } }));
+    expect(h.ui.onTokenStatusToggle).toBeUndefined();
+    expect(h.ui.onTokenRemove).toBeUndefined();
+  });
+});

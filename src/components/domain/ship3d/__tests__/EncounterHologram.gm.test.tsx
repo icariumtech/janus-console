@@ -366,3 +366,34 @@ describe('EncounterHologram GM: dragging tokens (Phase 40 plan 08, D-16)', () =>
     expect(h.ui.store.getSnapshot().selection).toEqual({ kind: 'token', id: 'a' });
   });
 });
+
+describe('EncounterHologram GM: the token card controls (Phase 40 plan 10, D-07, D-16)', () => {
+  const TOKENS = {
+    a: { type: 'npc', x: 2, y: 3, name: 'Ash', status: [], image_url: '', room_id: 'command_center' },
+    c: { type: 'creature', x: 4, y: 3, name: 'Xen', status: ['hidden'], image_url: '', room_id: 'command_center' },
+  } as const;
+
+  it('hands the overlay the surface status and remove callbacks unchanged on a GM surface', async () => {
+    const onStatusToggle = vi.fn();
+    const onRemove = vi.fn();
+    await mount(propsFor(playerInput(), { isGM: true, tokens: { tokens: { ...TOKENS } as any, onMove: vi.fn(), onStatusToggle, onRemove } }));
+    expect(h.ui.onTokenStatusToggle).toBe(onStatusToggle);
+    expect(h.ui.onTokenRemove).toBe(onRemove);
+  });
+
+  it('gives the GM the lookup for a token in a hidden room and for a hidden-status token', async () => {
+    await mount(
+      propsFor(playerInput(), { isGM: true, roomVisibility: { command_center: false }, tokens: { tokens: { ...TOKENS } as any, onMove: vi.fn() } }),
+    );
+    expect(h.ui.tokenLookup('a')).toEqual(TOKENS.a);
+    expect(h.ui.tokenLookup('c')).toEqual(TOKENS.c);
+  });
+
+  it('a surface with isGM false never gets the controls even if its object carries them', async () => {
+    await mount(
+      propsFor(playerInput(), { isGM: false, tokens: { tokens: { ...TOKENS } as any, onStatusToggle: vi.fn(), onRemove: vi.fn() } }),
+    );
+    expect(h.ui.onTokenStatusToggle).toBeUndefined();
+    expect(h.ui.onTokenRemove).toBeUndefined();
+  });
+});
