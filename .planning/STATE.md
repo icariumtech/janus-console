@@ -6,15 +6,15 @@ current_phase: 40
 current_phase_name: 3D Encounter View (Tokens, Decks, Shafts)
 status: executing
 stopped_at: Phase 39 complete, ready to plan Phase 40
-last_updated: "2026-12-10T03:10:37.497Z"
+last_updated: "2026-12-10T03:13:34.330Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 40 execution started
-state_head: f37cf444d3ef51b39a339c8a9acdb5d0510e1151
+state_head: 2ce7c58991c2b09f287b5df7fb8a980a68d8bb58
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 61
-  completed_plans: 50
+  completed_plans: 51
   percent: 27
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 40 (3D Encounter View (Tokens, Decks, Shafts)) — EXECUTING
-Plan: 3 of 13
+Plan: 4 of 13
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 40 execution started
 
@@ -155,9 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-10T03:10:37.154Z
-Stopped at: Completed 40-02-PLAN.md
-Next step: execute 40-03-PLAN.md (Phase 39 verify-work items remain open: re-run /gsd-verify-work 39)
+Last session: 2026-12-10T03:13:33.995Z
+Stopped at: Completed 40-03-PLAN.md
+Next step: execute 40-04-PLAN.md (Phase 39 verify-work items remain open: re-run /gsd-verify-work 39)
 
 ## Performance Metrics
 
@@ -251,6 +251,7 @@ Next step: execute 40-03-PLAN.md (Phase 39 verify-work items remain open: re-run
 | Phase 39 P17 | 11min | 4 tasks | 18 files |
 | Phase 40 P01 | 5 min | 2 tasks | 6 files |
 | Phase 40 P02 | 3 min | 3 tasks | 8 files |
+| Phase 40 P03 | 2 min | 3 tasks | 7 files |
 
 ## Operator Next Steps
 
@@ -372,6 +373,8 @@ Next step: execute 40-03-PLAN.md (Phase 39 verify-work items remain open: re-run
 - [Phase 40]: Non-string token_id answers 404 in move-token; missing token 404 precedes 403 and 409 checks
 - [Phase 40]: 40-02: a room is hidden only when roomVisibility[room_id] === false; empty room_id or missing key is visible; non-array token status counts as no status
 - [Phase 40]: 40-02: PANICKED glyph teal #7ab8b8 is a local constant (COLORS.tealBright is #5a7a7a); amber stays player-disc only
+- [Phase 40]: 40-03: a ground point on the exact edge between two cells floors to the higher cell index; a non-finite point is no-ground
+- [Phase 40]: 40-03: drag starts at Euclidean distance >= 5 CSS px; a release while pending is a tap with no time limit
 
 ### Blockers
 
