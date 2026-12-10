@@ -20,7 +20,7 @@ import { TokenImageGallery } from './TokenImageGallery';
 
 const { Text } = Typography;
 
-interface TokenTemplate {
+export interface TokenTemplate {
   type: TokenType;
   name: string;
   imageUrl: string;
@@ -33,6 +33,13 @@ interface TokenPaletteProps {
   onViewUpdate: () => void;
   mapData: EncounterMapData | GridEncounterMapData | null;
   roomVisibility: RoomVisibilityState;
+  /**
+   * The template armed for 3D placement, owned by the GM view (D-04). When supplied it drives the selected
+   * highlight; absent, the palette keeps its own local selection.
+   */
+  armedTemplate?: TokenTemplate | null;
+  /** Called with the template on a tap and with null on a second tap of the armed template (Open Item 11). */
+  onArmTemplate?: (template: TokenTemplate | null) => void;
 }
 
 // Type icons
@@ -62,10 +69,14 @@ export function TokenPalette({
   tokens,
   onTokensChange,
   onViewUpdate,
+  armedTemplate,
+  onArmTemplate,
 }: TokenPaletteProps) {
   const [templates, setTemplates] = useState<TokenTemplate[]>([]);
   const [activeTab, setActiveTab] = useState<TokenType>('player');
-  const [selectedTemplate, setSelectedTemplate] = useState<TokenTemplate | null>(null);
+  const [localTemplate, setSelectedTemplate] = useState<TokenTemplate | null>(null);
+  // The armed template wins when the GM view supplies one.
+  const selectedTemplate = armedTemplate !== undefined ? armedTemplate : localTemplate;
   const [customName, setCustomName] = useState('');
   const [customType, setCustomType] = useState<TokenType>('npc');
   const [customImageUrl, setCustomImageUrl] = useState('');
@@ -111,8 +122,17 @@ export function TokenPalette({
   }, [messageApi, preloadImage]);
 
   const handleTemplateClick = useCallback((template: TokenTemplate) => {
-    setSelectedTemplate(template);
-  }, []);
+    if (!onArmTemplate) {
+      setSelectedTemplate(template);
+      return;
+    }
+    // A second tap on the armed template disarms (D-04, Open Item 11).
+    const alreadyArmed =
+      selectedTemplate?.name === template.name && selectedTemplate?.type === template.type;
+    const next = alreadyArmed ? null : template;
+    setSelectedTemplate(next);
+    onArmTemplate(next);
+  }, [onArmTemplate, selectedTemplate]);
 
   const handleCreateCustom = useCallback(() => {
     if (!customName.trim()) {
@@ -129,12 +149,13 @@ export function TokenPalette({
     setTemplates(prev => [...prev, customTemplate]);
     if (customImageUrl) preloadImage(customImageUrl);
     setSelectedTemplate(customTemplate);
+    onArmTemplate?.(customTemplate);
     setActiveTab(customType);
     setCustomName('');
     setCustomImageUrl('');
 
     messageApi.success(`Custom token "${customTemplate.name}" ready to place`);
-  }, [customName, customType, customImageUrl, messageApi, preloadImage]);
+  }, [customName, customType, customImageUrl, messageApi, preloadImage, onArmTemplate]);
 
   const handleImageSelect = useCallback((image: TokenImage) => {
     setCustomImageUrl(image.url);
@@ -193,13 +214,14 @@ export function TokenPalette({
           onViewUpdate();
           messageApi.success('All tokens cleared');
           setSelectedTemplate(null);
+          onArmTemplate?.(null);
         } catch (err) {
           console.error('Error clearing tokens:', err);
           messageApi.error('Failed to clear tokens');
         }
       },
     });
-  }, [onTokensChange, onViewUpdate, messageApi]);
+  }, [onTokensChange, onViewUpdate, messageApi, onArmTemplate]);
 
   const tokenCount = Object.keys(tokens).length;
   const visibleTemplates = templates.filter(t => t.type === activeTab);
