@@ -23,10 +23,14 @@ const h = vi.hoisted(() => {
       rotateView: stub(),
       toggleRoom: vi.fn(async () => ({ room_visibility: {} as Record<string, boolean> })),
       setProjection: stub(),
+      switchLevel: stub(),
+      placeToken: vi.fn(async () => ({ tokens: {} })),
     } as Record<string, ReturnType<typeof vi.fn>>,
     builds: { count: 0 },
     // Every `encounter` prop the Ship3DView stub received, newest last; null for a render without one.
     encounters: [] as unknown[],
+    // The props the TokenPalettePanel stub received, newest last; the stub renders a marker while mounted.
+    palettes: [] as { armedTemplate?: unknown; onArmTemplate?: (t: unknown) => void }[],
   };
 });
 
@@ -71,6 +75,16 @@ interface StubEncounter {
   onProjectionChange?: (projection: string) => void;
   onRotate?: (delta: number) => void;
   onRoomToggle?: (roomId: string, visible: boolean) => void;
+  tokens?: StubTokenSurface;
+}
+interface StubTokenSurface {
+  tokens: unknown;
+  onMove?: unknown;
+  onPlace?: (type: string, name: string, x: number, y: number, imageUrl: string, roomId: string) => void;
+  onRemove?: unknown;
+  onStatusToggle?: unknown;
+  armed?: unknown;
+  onDisarm?: () => void;
 }
 
 vi.mock('@/components/domain/ship3d/Ship3DView', () => ({
@@ -112,7 +126,12 @@ vi.mock('@/components/domain/ship3d/Ship3DView', () => ({
   },
 }));
 
-vi.mock('@/components/gm/panels/TokenPalettePanel', () => ({ TokenPalettePanel: () => null }));
+vi.mock('@/components/gm/panels/TokenPalettePanel', () => ({
+  TokenPalettePanel: (props: { armedTemplate?: unknown; onArmTemplate?: (t: unknown) => void }) => {
+    h.palettes.push(props);
+    return <div data-testid="palette" />;
+  },
+}));
 
 const NAME = 'Cronus';
 
@@ -219,6 +238,7 @@ beforeAll(() => {
 beforeEach(() => {
   h.builds.count = 0;
   h.encounters.length = 0;
+  h.palettes.length = 0;
   for (const fn of Object.values(h.fns)) fn.mockClear();
   h.decks.current = async (slug) => listing(slug);
   h.map.current = async (slug) => mapFor(slug);
@@ -522,5 +542,133 @@ describe('GM EncounterView encounter surface (Phase 39 plan 13)', () => {
     expect(surface()).toHaveLength(0);
     expect(h.encounters).toHaveLength(0);
     expect(h.builds.count).toBe(0);
+  });
+});
+
+
+describe('GM EncounterView token surface (Phase 40 plan 09, D-04, T-34-28)', () => {
+  const latest = () => h.encounters[h.encounters.length - 1] as StubEncounter;
+  const surfaceTokens = () => latest().tokens;
+  const palette = () => container.querySelector('[data-testid="palette"]');
+  const openPalette = async () => {
+    const button = container.querySelector<HTMLButtonElement>('button[aria-label="Token Palette"]');
+    if (!button) throw new Error('no palette button');
+    await act(async () => {
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+  };
+  const lastPalette = () => h.palettes[h.palettes.length - 1];
+  const TEMPLATE = { type: 'npc', name: 'Guard', imageUrl: '/g.png' };
+  const placed = {
+    tk: { type: 'player', x: 1, y: 1, name: 'Tk', status: [], image_url: '', room_id: 'cronus-d1-r1' },
+  };
+
+  it('Test 1: passes the shown bundle tokens and the gated token callbacks', async () => {
+    await render(activeView('cronus', { dev_3d: true, encounter_tokens: placed as never }));
+    const found = surfaceTokens();
+    expect(found?.tokens).toEqual(placed);
+    for (const key of ['onMove', 'onPlace', 'onRemove', 'onStatusToggle', 'onDisarm'] as const) {
+      expect(typeof found?.[key], key).toBe('function');
+    }
+    expect(found?.armed).toBeNull();
+  });
+
+  it('Test 1: a frozen bundle of the previous location never carries a token callback', async () => {
+    await render(activeView('cronus', { dev_3d: true, encounter_tokens: placed as never }));
+    h.decks.current = () => new Promise(() => {});
+    h.map.current = () => new Promise(() => {});
+    h.encounters.length = 0;
+    await render(activeView('demeter', { dev_3d: true }));
+    expect(surface()).toHaveLength(0);
+    expect(
+      h.encounters.some((e) => {
+        const t = (e as StubEncounter | null)?.tokens;
+        return !!t && (t.onMove || t.onPlace || t.onRemove || t.onStatusToggle);
+      }),
+    ).toBe(false);
+  });
+
+  it('Test 2: arming a palette token arms placement and closes the slide-out; onDisarm clears it', async () => {
+    await render(activeView('cronus', { dev_3d: true }));
+    await openPalette();
+    expect(palette()).not.toBeNull();
+    expect(lastPalette().armedTemplate).toBeNull();
+    await act(async () => {
+      lastPalette().onArmTemplate?.(TEMPLATE);
+    });
+    expect(surfaceTokens()?.armed).toEqual(TEMPLATE);
+    expect(palette()).toBeNull();
+    await openPalette();
+    expect(lastPalette().armedTemplate).toEqual(TEMPLATE);
+    await act(async () => {
+      surfaceTokens()?.onDisarm?.();
+    });
+    expect(surfaceTokens()?.armed).toBeNull();
+  });
+
+  it('Test 2: disarming from the palette keeps the slide-out open', async () => {
+    await render(activeView('cronus', { dev_3d: true }));
+    await openPalette();
+    await act(async () => {
+      lastPalette().onArmTemplate?.(TEMPLATE);
+    });
+    await openPalette();
+    await act(async () => {
+      lastPalette().onArmTemplate?.(null);
+    });
+    expect(surfaceTokens()?.armed).toBeNull();
+    expect(palette()).not.toBeNull();
+  });
+
+  it('Test 2: a successful placement disarms and a failed one keeps the token armed', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await render(activeView('cronus', { dev_3d: true }));
+      await openPalette();
+      await act(async () => {
+        lastPalette().onArmTemplate?.(TEMPLATE);
+      });
+      h.fns.placeToken.mockRejectedValueOnce(new Error('no'));
+      await act(async () => {
+        surfaceTokens()?.onPlace?.('npc', 'Guard', 1, 1, '/g.png', 'cronus-d1-r1');
+      });
+      expect(surfaceTokens()?.armed).toEqual(TEMPLATE);
+      await act(async () => {
+        surfaceTokens()?.onPlace?.('npc', 'Guard', 1, 1, '/g.png', 'cronus-d1-r1');
+      });
+      expect(h.fns.placeToken).toHaveBeenCalledWith('npc', 'Guard', 1, 1, '/g.png', 'cronus-d1-r1');
+      expect(surfaceTokens()?.armed).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('Test 2: a location change clears the armed token', async () => {
+    await render(activeView('cronus', { dev_3d: true }));
+    await openPalette();
+    await act(async () => {
+      lastPalette().onArmTemplate?.(TEMPLATE);
+    });
+    expect(surfaceTokens()?.armed).toEqual(TEMPLATE);
+    await render(activeView('hermes', { dev_3d: true }));
+    expect(surfaceTokens()?.armed ?? null).toBeNull();
+  });
+
+  it('Test 3: the deck dropdown still switches level once through handleDeckSelect', async () => {
+    await render(activeView('cronus', { dev_3d: true }));
+    const selector = container.querySelector('.ant-select');
+    expect(selector).not.toBeNull();
+    await act(async () => {
+      selector!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    });
+    const option = Array.from(
+      container.ownerDocument.querySelectorAll<HTMLElement>('.ant-select-item-option'),
+    ).find((o) => o.textContent === 'cronus-d2');
+    expect(option).toBeDefined();
+    await act(async () => {
+      option!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(h.fns.switchLevel).toHaveBeenCalledTimes(1);
+    expect(h.fns.switchLevel).toHaveBeenCalledWith(2, 'cronus-d2');
   });
 });

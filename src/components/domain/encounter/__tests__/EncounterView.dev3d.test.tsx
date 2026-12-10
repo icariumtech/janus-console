@@ -4,12 +4,13 @@ import { act, type ComponentProps } from 'react';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { EncounterView } from '../EncounterView';
+import type { TokenState } from '@/types/encounterMap';
 
 // Phase 38 plans 06 and 12: the player EncounterView shows 3D only through the one surface rule (show3D) and
 // Ship3DView (D-07, D-08, D-15). WebGL does not exist in jsdom, so Ship3DView is mocked to a stub that echoes the
 // props the tests assert; the 2D map is replaced by a marker so the test sees only which branch rendered.
 
-const h = vi.hoisted(() => ({ builds: { count: 0 } }));
+const h = vi.hoisted(() => ({ builds: { count: 0 }, encounters: [] as unknown[] }));
 
 vi.mock('@/components/domain/ship3d/scene/buildSceneModel', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/components/domain/ship3d/scene/buildSceneModel')>();
@@ -38,7 +39,9 @@ vi.mock('../../ship3d/Ship3DView', () => ({
       ventsVisible?: boolean;
       mapIdentity?: string;
     };
-  }) => (
+  }) => {
+    h.encounters.push(props.encounter ?? null);
+    return (
     <div
       data-testid="ship3d"
       data-url={props.modelUrl}
@@ -61,7 +64,8 @@ vi.mock('../../ship3d/Ship3DView', () => ({
       data-overlay-vents={String(props.encounter?.overlay?.vents.length)}
       data-encounter-keys={props.encounter ? Object.keys(props.encounter).sort().join(',') : ''}
     />
-  ),
+    );
+  },
 }));
 vi.mock('../EncounterMapDisplay', () => ({
   EncounterMapDisplay: () => <div data-testid="map-2d" />,
@@ -94,6 +98,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   h.builds.count = 0;
+  h.encounters.length = 0;
 });
 
 afterEach(async () => {
@@ -352,6 +357,95 @@ describe('player EncounterView 3D surface', () => {
       await render(payload());
       expect(surface(container)).toHaveLength(1);
       expect(flat(container)).toBeNull();
+    });
+  });
+
+  describe('the token surface (Phase 40 plan 09, D-05, D-16)', () => {
+    interface Surface {
+      tokens: TokenState;
+      onMove?: unknown;
+      onPlace?: unknown;
+      onRemove?: unknown;
+      onStatusToggle?: unknown;
+      armed?: unknown;
+      onDisarm?: unknown;
+    }
+    const tokenSurface = () => {
+      const enc = h.encounters[h.encounters.length - 1] as { tokens?: Surface } | null;
+      return enc?.tokens;
+    };
+    const tok = (x: number): TokenState => ({
+      p1: { type: 'player', x, y: 1, name: 'P1', status: [], image_url: '', room_id: 'command_center' },
+    });
+    const onMove = () => {};
+    const rerender = async (props: Partial<View>) => {
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const root = createRoot(container);
+      mounted.push({ root, container });
+      const draw = (extra: Partial<View>) =>
+        act(async () =>
+          root.render(<EncounterView locationSlug="base_alpha" locationType="base" locationData={payload()} dev3d {...extra} />),
+        );
+      await draw(props);
+      return draw;
+    };
+
+    it('Test 4: passes the live tokens and only onMove for a player', async () => {
+      await mount({ dev3d: true, tokens: tok(1), onTokenMove: onMove });
+      const found = tokenSurface();
+      expect(found?.tokens).toEqual(tok(1));
+      expect(found?.onMove).toBe(onMove);
+      expect(Object.keys(found ?? {}).sort()).toEqual(['onMove', 'tokens']);
+    });
+
+    it('Test 4: passes no token surface without a tokens prop', async () => {
+      await mount({ dev3d: true, onTokenMove: onMove });
+      expect(tokenSurface()).toBeUndefined();
+    });
+
+    it('Test 4: a new tokens value is passed through on re-render and an equal one keeps its surface', async () => {
+      const first = tok(1);
+      const draw = await rerender({ tokens: first, onTokenMove: onMove });
+      const before = tokenSurface();
+      await draw({ tokens: first, onTokenMove: onMove });
+      expect(tokenSurface()).toBe(before);
+      const next = tok(4);
+      await draw({ tokens: next, onTokenMove: onMove });
+      expect(tokenSurface()?.tokens).toBe(next);
+    });
+
+    it('Test 5: a player never gets remove, status, place or an armed token, even when the caller supplies them', async () => {
+      await mount({
+        dev3d: true,
+        isGM: false,
+        tokens: tok(1),
+        onTokenMove: onMove,
+        onTokenRemove: () => {},
+        onTokenStatusToggle: () => {},
+      });
+      const found = tokenSurface();
+      expect(found?.onRemove).toBeUndefined();
+      expect(found?.onStatusToggle).toBeUndefined();
+      expect(found?.onPlace).toBeUndefined();
+      expect(found?.armed).toBeUndefined();
+      expect(found?.onDisarm).toBeUndefined();
+    });
+
+    it('Test 5: a GM-flagged view gets remove and status but still never place or armed', async () => {
+      await mount({
+        dev3d: true,
+        isGM: true,
+        tokens: tok(1),
+        onTokenMove: onMove,
+        onTokenRemove: () => {},
+        onTokenStatusToggle: () => {},
+      });
+      const found = tokenSurface();
+      expect(typeof found?.onRemove).toBe('function');
+      expect(typeof found?.onStatusToggle).toBe('function');
+      expect(found?.onPlace).toBeUndefined();
+      expect(found?.armed).toBeUndefined();
     });
   });
 
