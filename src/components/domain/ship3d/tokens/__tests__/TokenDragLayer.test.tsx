@@ -295,11 +295,16 @@ describe('TokenDragLayer: dragging and the drop rules', () => {
     fire('pointermove', { x: outside.x, y: outside.y });
     handle.setDragPreview.mockClear();
     handle.clearPreview.mockClear();
+    // The slide runs on requestAnimationFrame and performance.now: drive both from a fake clock, so a loaded
+    // machine cannot starve the real frames inside a wall-clock wait (deferred-items.md, plan 40-10).
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] });
     fire('pointerup', { x: outside.x, y: outside.y });
     expect(h.lock.isLocked()).toBe(false);
     expect(h.onMove).not.toHaveBeenCalled();
 
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(350);
+    });
     expect(handle.setDragPreview).toHaveBeenCalled();
     for (const [call] of handle.setDragPreview.mock.calls) expect(call.showMarker).toBe(false);
     expect(handle.clearPreview).toHaveBeenCalled();
