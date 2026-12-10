@@ -83,6 +83,7 @@ async function mountPicker(opts: {
   cameraDown?: [number, number, number] | true;
   tokens?: PickableAnchor[];
   draggableIds?: ReadonlySet<string>;
+  suspended?: boolean;
 }) {
   pointCamera();
   if (opts.cameraDown) pointCameraDown(opts.cameraDown === true ? undefined : opts.cameraDown);
@@ -107,6 +108,7 @@ async function mountPicker(opts: {
         tokens={opts.tokens}
         draggableIds={opts.draggableIds}
         onTokenPress={(press) => presses.push(press)}
+        suspended={opts.suspended}
       />,
     ),
   );
@@ -566,6 +568,76 @@ describe('ScenePicker tokens: the capture-phase press', () => {
       });
       await act(async () => root.unmount());
       mounted = [];
+      const s = screenOf([0, 0, 0]);
+      fire('pointerdown', { x: s.x, y: s.y, t: 100 });
+      expect(presses).toHaveLength(0);
+    } finally {
+      parent.remove();
+    }
+  });
+});
+
+describe('ScenePicker suspended (Phase 40 plan 10, D-04)', () => {
+  const ROOM: RoomPickInput = {
+    rooms: [{ id: 'r1', name: 'R1', rects: [{ x: -4, y: -4, w: 8, h: 8 }] }] as RoomPickInput['rooms'],
+    centre: { cx: 0, cy: 0 } as RoomPickInput['centre'],
+    groundY: ROOM_T,
+  };
+
+  it('reports nothing for a tap near a door, a poi, a token or inside a room while suspended', async () => {
+    const { picks, presses } = await mountPicker({
+      doors: [{ id: 'd1', position: [3, 0, 0] }],
+      pois: [{ id: 'p1', position: [-3, 0, 0] }],
+      tokens: [{ id: 't1', position: [0, 0, 0] }],
+      draggableIds: new Set(['t1']),
+      allowDoorPick: true,
+      allowRoomPick: true,
+      roomPick: ROOM,
+      cameraDown: true,
+      suspended: true,
+    });
+    for (const at of [[3, 0, 0], [-3, 0, 0], [0, 0, 0], [1, ROOM_T, 1]] as [number, number, number][]) {
+      const s = screenOf(at);
+      tap(s.x, s.y, 1000 + at[0] * 100);
+    }
+    expect(picks).toEqual([]);
+    expect(presses).toEqual([]);
+  });
+
+  it('a right-click while suspended reports nothing and still prevents the browser menu', async () => {
+    const { picks } = await mountPicker({
+      doors: [{ id: 'd1', position: [0, 0, 0] }],
+      allowDoorPick: true,
+      allowRoomPick: true,
+      roomPick: ROOM,
+      suspended: true,
+    });
+    const s = screenOf([0, 0, 0]);
+    fire('pointerdown', { x: s.x, y: s.y, t: 1000, button: 2 });
+    fire('pointerup', { x: s.x, y: s.y, t: 1050, button: 2 });
+    const ev = fire('contextmenu', { x: s.x, y: s.y, t: 1060, button: 2 });
+    expect(ev.defaultPrevented).toBe(true);
+    expect(picks).toEqual([]);
+  });
+
+  it('does not suspend by default: a tap near a token still picks it', async () => {
+    const { picks } = await mountPicker({ tokens: [{ id: 't1', position: [0, 0, 0] }], allowDoorPick: true });
+    const s = screenOf([0, 0, 0]);
+    tap(s.x, s.y);
+    expect(picks[0]?.kind).toBe('token');
+  });
+
+  it('claims a draggable press only while not suspended', async () => {
+    const parent = document.createElement('div');
+    parent.appendChild(state.gl.domElement);
+    document.body.appendChild(parent);
+    try {
+      const { presses } = await mountPicker({
+        tokens: [{ id: 't1', position: [0, 0, 0] }],
+        draggableIds: new Set(['t1']),
+        allowDoorPick: true,
+        suspended: true,
+      });
       const s = screenOf([0, 0, 0]);
       fire('pointerdown', { x: s.x, y: s.y, t: 100 });
       expect(presses).toHaveLength(0);

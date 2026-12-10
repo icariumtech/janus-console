@@ -18,6 +18,7 @@ import { EncounterHologram, type EncounterHologramProps } from '../EncounterHolo
 import { sceneFloorY } from '../scene/activeDeck';
 import { ROOM_T } from '../scene/contract';
 import { roomAnchors } from '../ui/roomPick';
+import { EMPTY_DECK_LINE } from '../tokens/tokenPlacement';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const h = vi.hoisted(() => ({
@@ -37,6 +38,8 @@ const h = vi.hoisted(() => ({
   pois: [] as any[],
   dragLayer: null as any,
   press: vi.fn(),
+  placementLayer: null as any,
+  placementRenders: 0,
 }));
 
 vi.mock('../../hologram/HologramCanvas', () => ({
@@ -92,6 +95,13 @@ vi.mock('../tokens/TokenDragLayer', () => ({
     useImperativeHandle(ref, () => ({ press: h.press }));
     return null;
   }),
+}));
+vi.mock('../tokens/TokenPlacementLayer', () => ({
+  TokenPlacementLayer: (props: any) => {
+    h.placementLayer = props;
+    h.placementRenders += 1;
+    return null;
+  },
 }));
 vi.mock('../ui/ScenePicker', () => ({
   ScenePicker: (props: any) => {
@@ -161,6 +171,8 @@ beforeAll(() => {
 beforeEach(() => {
   h.sceneRenders = 0;
   h.uiRenders = 0;
+  h.placementLayer = null;
+  h.placementRenders = 0;
   h.drawn = new Set();
   h.doors = [];
   h.pois = [];
@@ -395,5 +407,77 @@ describe('EncounterHologram GM: the token card controls (Phase 40 plan 10, D-07,
     );
     expect(h.ui.onTokenStatusToggle).toBeUndefined();
     expect(h.ui.onTokenRemove).toBeUndefined();
+  });
+});
+
+describe('EncounterHologram GM: armed placement (Phase 40 plan 10, D-04, D-16, D-20)', () => {
+  const TOKENS = {
+    a: { type: 'npc', x: 2, y: 3, name: 'Ash', status: [], image_url: '', room_id: 'command_center' },
+  } as const;
+  const ARMED = { type: 'npc', name: 'Guard', imageUrl: '/x.png' } as const;
+
+  it('suspends the picker, mounts the layer and gives the overlay the placement with a cancel that disarms', async () => {
+    const onDisarm = vi.fn();
+    const onPlace = vi.fn();
+    const props = propsFor(playerInput(), { isGM: true, tokens: { tokens: { ...TOKENS } as any, armed: ARMED, onPlace, onDisarm } });
+    await mount(props);
+    expect(h.picker.suspended).toBe(true);
+    expect(h.placementLayer).not.toBeNull();
+    expect(h.placementLayer.armed).toEqual(ARMED);
+    expect(h.placementLayer.onPlace).toBe(onPlace);
+    expect(h.placementLayer.onDisarm).toBe(onDisarm);
+    expect(h.placementLayer.centre).toBe(props.model.centre);
+    expect(h.placementLayer.floorY).toBe(sceneFloorY(props.model));
+    expect(h.ui.placement.armed).toEqual(ARMED);
+    h.ui.placement.onCancel();
+    expect(onDisarm).toHaveBeenCalledTimes(1);
+  });
+
+  it('shares the content handle with the token layer content', async () => {
+    await mount(propsFor(playerInput(), { isGM: true, tokens: { tokens: { ...TOKENS } as any, armed: ARMED, onPlace: vi.fn(), onDisarm: vi.fn() } }));
+    expect(h.placementLayer.handleRef).toBeDefined();
+    expect(h.placementLayer.handleRef).toBe(h.dragLayer.handleRef);
+  });
+
+  it('with no armed token the picker is not suspended and no layer is mounted', async () => {
+    await mount(propsFor(playerInput(), { isGM: true, tokens: { tokens: { ...TOKENS } as any, armed: null, onPlace: vi.fn(), onDisarm: vi.fn() } }));
+    expect(h.picker.suspended).toBeFalsy();
+    expect(h.placementLayer).toBeNull();
+    expect(h.ui.placement).toBeUndefined();
+  });
+
+  it('mounts the layer only when an onPlace callback exists', async () => {
+    await mount(propsFor(playerInput(), { isGM: true, tokens: { tokens: { ...TOKENS } as any, armed: ARMED, onDisarm: vi.fn() } }));
+    expect(h.placementLayer).toBeNull();
+    expect(h.picker.suspended).toBeFalsy();
+  });
+
+  it('does not re-render the canvas for an identical arming, and does when a different token is armed', async () => {
+    const onPlace = vi.fn();
+    const onDisarm = vi.fn();
+    const input = playerInput();
+    const make = (armed: typeof ARMED | { type: 'npc'; name: string; imageUrl: string }) =>
+      propsFor(input, { isGM: true, tokens: { tokens: { ...TOKENS } as any, armed, onPlace, onDisarm } });
+    const { rerender } = await mount(make(ARMED));
+    const scene = h.sceneRenders;
+    await rerender(make({ ...ARMED }));
+    expect(h.sceneRenders).toBe(scene);
+    await rerender(make({ type: 'npc', name: 'Other', imageUrl: '/y.png' }));
+    expect(h.placementLayer.armed.name).toBe('Other');
+  });
+
+  it('shows the empty-state line only for a GM with zero tokens and nothing armed', async () => {
+    await mount(propsFor(playerInput(), { isGM: true, tokens: { tokens: {}, onPlace: vi.fn(), onDisarm: vi.fn() } }));
+    expect(h.ui.emptyLine).toBe(EMPTY_DECK_LINE);
+  });
+
+  it('shows no empty-state line with any token, or while armed', async () => {
+    await mount(propsFor(playerInput(), { isGM: true, tokens: { tokens: { ...TOKENS } as any, onPlace: vi.fn() } }));
+    expect(h.ui.emptyLine ?? null).toBeNull();
+  });
+
+  it('shows no empty-state line while a token is armed on an empty deck', async () => {
+    await mount(propsFor(playerInput(), { isGM: true, tokens: { tokens: {}, armed: ARMED, onPlace: vi.fn(), onDisarm: vi.fn() } }));
+    expect(h.ui.emptyLine ?? null).toBeNull();
   });
 });

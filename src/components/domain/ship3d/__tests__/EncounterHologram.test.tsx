@@ -14,6 +14,7 @@ import { rotatedExtent } from '../camera/cameraModes';
 import { narrowToActiveDeck, sceneExtent, sceneFloorY } from '../scene/activeDeck';
 import { buildSceneModel } from '../scene/buildSceneModel';
 import { ROOM_T } from '../scene/contract';
+import { EMPTY_DECK_LINE } from '../tokens/tokenPlacement';
 import { playerOverlayInput } from '../scene/overlayInput';
 import { playerSceneInput, type SceneInput } from '../scene/sceneInput';
 import { EncounterHologram, type EncounterHologramProps } from '../EncounterHologram';
@@ -38,6 +39,7 @@ const h = vi.hoisted(() => ({
   dragLayer: null as any,
   dragLayerRenders: 0,
   press: vi.fn(),
+  placementLayer: null as any,
 }));
 
 vi.mock('../../hologram/HologramCanvas', () => ({
@@ -100,6 +102,12 @@ vi.mock('../tokens/TokenDragLayer', () => ({
     useImperativeHandle(ref, () => ({ press: h.press }));
     return null;
   }),
+}));
+vi.mock('../tokens/TokenPlacementLayer', () => ({
+  TokenPlacementLayer: (props: any) => {
+    h.placementLayer = props;
+    return null;
+  },
 }));
 vi.mock('../ui/ScenePicker', () => ({
   ScenePicker: (props: any) => {
@@ -172,6 +180,7 @@ beforeEach(() => {
   h.dragLayer = null;
   h.dragLayerRenders = 0;
   h.press.mockClear();
+  h.placementLayer = null;
   h.rig = null;
   h.drawn = new Set();
   h.doors = [];
@@ -649,5 +658,27 @@ describe('EncounterHologram: the token card (Phase 40 plan 10, D-07, D-08, D-16)
     await mount(propsFor(playerInput(), { isGM: false, tokens: { tokens: { ...TOKENS }, onMove: vi.fn(), onStatusToggle, onRemove } }));
     expect(h.ui.onTokenStatusToggle).toBeUndefined();
     expect(h.ui.onTokenRemove).toBeUndefined();
+  });
+});
+
+describe('EncounterHologram: armed placement is GM only (Phase 40 plan 10, D-04, D-16)', () => {
+  const TOKENS: TokenState = {
+    a: { type: 'npc', x: 2, y: 3, name: 'Ash', status: [], image_url: '', room_id: 'command_center' },
+  };
+  const ARMED = { type: 'npc', name: 'Guard', imageUrl: '/x.png' } as const;
+
+  it('a player surface with an armed token passes no placement, does not suspend the picker and mounts no layer', async () => {
+    const onPlace = vi.fn();
+    await mount(propsFor(playerInput(), { isGM: false, tokens: { tokens: { ...TOKENS }, onMove: vi.fn(), armed: ARMED, onPlace, onDisarm: vi.fn() } }));
+    expect(h.ui.placement).toBeUndefined();
+    expect(h.picker.suspended).toBeFalsy();
+    expect(h.placementLayer).toBeNull();
+    expect(h.ui.emptyLine ?? null).toBeNull();
+  });
+
+  it('gives a player no empty-state line, even with zero tokens', async () => {
+    await mount(propsFor(playerInput(), { tokens: { tokens: {}, onMove: vi.fn() } }));
+    expect(h.ui.emptyLine ?? null).toBeNull();
+    expect(EMPTY_DECK_LINE).toBeTruthy();
   });
 });
