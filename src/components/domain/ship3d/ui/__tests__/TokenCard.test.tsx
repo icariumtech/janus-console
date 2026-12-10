@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
-import type { TokenData } from '@/types/encounterMap';
+import type { TokenData, TokenStatus } from '@/types/encounterMap';
 import { TOKEN_COLORS } from '@/components/domain/encounter/tokenConstants';
 import { buildCardModel, type CardModel } from '../../tokens/tokenCard';
 import type { AnchorScreen } from '../selectionStore';
@@ -48,7 +48,7 @@ afterEach(async () => {
 interface MountProps {
   model?: CardModel;
   anchor?: AnchorScreen | null;
-  onToggleStatus?: (status: never) => void;
+  onToggleStatus?: (status: TokenStatus) => void;
   onRemove?: () => void;
   onClose?: () => void;
 }
