@@ -261,7 +261,7 @@ describe('EncounterHologram: the canvas, the rig and the overlay slot (Test 1)',
     expect(rig?.getAttribute('data-width')).toBe(String(extent.width));
     expect(rig?.getAttribute('data-depth')).toBe(String(extent.depth));
     expect(rig?.getAttribute('data-floor')).toBe(String(sceneFloorY(props.model)));
-    expect(rig?.getAttribute('data-shared')).toBe('orbit|90|main');
+    expect(rig?.getAttribute('data-shared')).toBe('orbit|90');
   });
 
   it('passes the scene the model, the viewer, the rooms, the wire offset and the map identity', async () => {
@@ -742,5 +742,27 @@ describe('EncounterHologram: shaft stubs on a player surface (Phase 40 plan 11, 
     expect(h.shaftLayer.input).toBe(first);
     await rerender(propsFor(playerInput(), { shafts: { input: shaftSource({ shaftSizes: { S1: { w: 2, h: 2 } } }) } }));
     expect(h.sceneRenders).toBeGreaterThan(renders);
+  });
+});
+
+describe('EncounterHologram: a deck switch keeps the camera (plan 12, D-19, VIEW-07, VIEW-09)', () => {
+  it('shares mode and rotation only: a deck-only change leaves the shared key identical, a projection or rotation change moves it', async () => {
+    const input = playerInput();
+    const props = propsFor(input);
+    const { rerender } = await mount(props);
+    expect(h.rig.sharedKey).toBe('top-down|0');
+    await rerender({ ...props, deckId: 'deck_up', mapIdentity: 'base_alpha' });
+    expect(h.rig.sharedKey).toBe('top-down|0');
+    await rerender({ ...props, orientation: { projection: 'iso', rotationOffset: 0 } });
+    expect(h.rig.sharedKey).toBe('orbit|0');
+    await rerender({ ...props, orientation: { projection: 'iso', rotationOffset: 90 } });
+    expect(h.rig.sharedKey).toBe('orbit|90');
+  });
+
+  it('hands the rig a pose context with the slug, projection, rotation offset and deck, and a storage or null', async () => {
+    const props = propsFor(playerInput(), { orientation: { projection: 'iso', rotationOffset: 180 } });
+    await mount(props);
+    expect(h.rig.pose.wire).toEqual({ slug: 'base_alpha', projection: 'iso', rotationOffset: 180, deckId: 'main' });
+    expect(h.rig.pose.storage === null || typeof h.rig.pose.storage.getItem === 'function').toBe(true);
   });
 });
