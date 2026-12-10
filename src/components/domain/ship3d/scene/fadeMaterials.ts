@@ -13,9 +13,12 @@
  *    PointsMaterial (door icons): fade through `opacity`.
  *  - A ShaderMaterial without `uOpacity` is never touched.
  *
+ * The hull shell is exempt (`isHullObject`): it stays at its own opacity through a deck switch.
+ *
  * Pure of React and of WebGL: it only reads and writes material properties.
  */
 import type * as THREE from 'three';
+import { JANUS_TYPES } from './contract';
 
 interface FadeBase {
   opacity: number;
@@ -50,11 +53,17 @@ function fadeMaterial(material: THREE.Material, factor: number): void {
   material.transparent = factor < 1 ? true : base.transparent;
 }
 
+/** The hull shell (mesh and outline): it belongs to the ship, not to a deck's content, so a deck fade leaves it be. */
+export function isHullObject(object: THREE.Object3D): boolean {
+  return object.userData?.janus_type === JANUS_TYPES.hull;
+}
+
 /** Set every material under `root` to its base opacity times `factor` (clamped to 0..1; non-finite is 1). */
 export function applyFade(root: THREE.Object3D, factor: number): void {
   const f = Number.isFinite(factor) ? Math.min(1, Math.max(0, factor)) : 1;
   const seen = new Set<THREE.Material>();
   root.traverse((object) => {
+    if (isHullObject(object)) return;
     const material = (object as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
     if (!material) return;
     for (const m of Array.isArray(material) ? material : [material]) {

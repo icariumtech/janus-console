@@ -16,6 +16,19 @@ function shader(uOpacity: number, withUniform = true): THREE.ShaderMaterial {
 }
 
 describe('applyFade', () => {
+  it('leaves the hull shell alone: a deck switch never fades it', () => {
+    const wall = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.4 });
+    const hull = new THREE.Mesh(geo(), wall);
+    hull.userData = { janus_type: 'hull' };
+    const room = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.4 });
+    const root = new THREE.Group();
+    root.add(hull, new THREE.Mesh(geo(), room));
+
+    applyFade(root, 0);
+    expect(wall.opacity).toBe(0.4);
+    expect(room.opacity).toBe(0);
+  });
+
   it('multiplies a MeshBasicMaterial base opacity (the 0.22 ghost dim survives) and restores it exactly at 1', () => {
     const material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.22 });
     const root = new THREE.Group();

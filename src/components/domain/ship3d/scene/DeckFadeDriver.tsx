@@ -10,7 +10,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import type * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { tickDeckFade, type DeckFade } from './deckCrossfade';
-import { applyFade } from './fadeMaterials';
+import { applyFade, isHullObject } from './fadeMaterials';
 
 export interface DeckFadeDriverProps {
   fade: DeckFade | null;
@@ -18,6 +18,13 @@ export interface DeckFadeDriverProps {
   outgoingRoot: RefObject<THREE.Object3D | null>;
   /** Told the `startMs` of the fade that ended. */
   onDone: (startMs: number) => void;
+}
+
+/** Only one hull is ever drawn: the outgoing deck's shell is hidden, the incoming deck's stays as it is. */
+function hideHull(root: THREE.Object3D): void {
+  root.traverse((object) => {
+    if (isHullObject(object)) object.visible = false;
+  });
 }
 
 export function DeckFadeDriver({ fade, incomingRoot, outgoingRoot, onDone }: DeckFadeDriverProps) {
@@ -40,7 +47,10 @@ export function DeckFadeDriver({ fade, incomingRoot, outgoingRoot, onDone }: Dec
     const outgoing = outgoingRoot.current;
     if (!tick.done) {
       if (incoming) applyFade(incoming, tick.in);
-      if (outgoing) applyFade(outgoing, tick.out);
+      if (outgoing) {
+        applyFade(outgoing, tick.out);
+        hideHull(outgoing);
+      }
       invalidate();
       return;
     }
