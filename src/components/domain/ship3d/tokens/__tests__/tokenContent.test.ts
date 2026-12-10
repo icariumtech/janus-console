@@ -12,6 +12,7 @@ import { buildSceneModel } from '../../scene/buildSceneModel';
 import { ROOM_T, type Centre } from '../../scene/contract';
 import { countDrawCalls } from '../../scene/drawBudget';
 import { gmSceneInput } from '../../scene/sceneInput';
+import { roomAtGrid } from '../../ui/roomPick';
 import { deckById, loadShip } from '../../scene/__tests__/helpers/deckplanFixture';
 import { buildTokenContent } from '../tokenContent';
 import { visibleTokens } from '../tokenVisibility';
@@ -30,11 +31,21 @@ function demeterDeck(): Deck {
   return { centre: model.centre, floorY: sceneFloorY(model), rooms: deck.rooms as GridRoom[] };
 }
 
-/** The top-left cell of the first rectangle of a room (a cell that is surely inside it). */
-function cellOf(room: GridRoom): { x: number; y: number } {
-  const rect = room.rects?.[0];
-  if (!rect) throw new Error(`room ${room.id} has no rect`);
-  return { x: rect.x, y: rect.y };
+/** A cell whose centre lies inside the room: scanned over the room's own bounding box (rects or polygon). */
+function cellOf(room: GridRoom, rooms: GridRoom[]): { x: number; y: number } {
+  const points: [number, number][] = [
+    ...(room.rects ?? []).flatMap((r): [number, number][] => [[r.x, r.y], [r.x + r.w, r.y + r.h]]),
+    ...(room.polygon ?? []),
+  ];
+  if (points.length === 0) throw new Error(`room ${room.id} has no footprint`);
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y += 1) {
+    for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x += 1) {
+      if (roomAtGrid(rooms, x + 0.5, y + 0.5) === room.id) return { x, y };
+    }
+  }
+  throw new Error(`room ${room.id} holds no cell centre`);
 }
 
 function token(type: TokenType, x: number, y: number, over: Partial<TokenData> = {}): TokenData {
@@ -52,8 +63,8 @@ function meshes(group: THREE.Group): THREE.InstancedMesh[] {
 describe('buildTokenContent: the tracer (a real deck, one token)', () => {
   it('draws one instance at the cell centre, lifted above the slab, in the player colour', () => {
     const { centre, floorY, rooms } = demeterDeck();
-    const room = rooms.find((r) => (r.rects?.length ?? 0) > 0)!;
-    const cell = cellOf(room);
+    const room = rooms[0];
+    const cell = cellOf(room, rooms);
     const tokens: TokenState = { p1: token('player', cell.x, cell.y, { room_id: room.id }) };
     const entries = visibleTokens(tokens, {}, 'player');
     const content = buildTokenContent({ entries, centre, floorY });
@@ -148,8 +159,8 @@ describe('buildTokenContent: bad input and disposal', () => {
 describe('buildTokenContent: the fog rule decides who is drawn', () => {
   it('draws a token of a hidden room for the GM and not for a player', () => {
     const { centre, floorY, rooms } = demeterDeck();
-    const room = rooms.find((r) => (r.rects?.length ?? 0) > 0)!;
-    const cell = cellOf(room);
+    const room = rooms[0];
+    const cell = cellOf(room, rooms);
     const tokens: TokenState = { t: token('creature', cell.x, cell.y, { room_id: room.id }) };
     const visibility = { [room.id]: false };
 

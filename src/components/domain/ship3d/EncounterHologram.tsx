@@ -28,7 +28,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
 import type * as THREE from 'three';
-import type { DoorStatusState, GridRoom, RoomVisibilityState } from '@/types/encounterMap';
+import type { DoorStatusState, GridRoom, RoomVisibilityState, TokenState } from '@/types/encounterMap';
 import { GM_HOLOGRAM_HINT, HologramCanvas } from '../hologram/HologramCanvas';
 import type {
   RotateDelta,
@@ -47,6 +47,9 @@ import type { SceneModel } from './scene/buildSceneModel';
 import type { DoorStatus } from './scene/contract';
 import type { PoiAnchor } from './scene/overlayContent';
 import { overlayContentKey, type EncounterOverlayInput } from './scene/overlayInput';
+import { TokenSceneLayer } from './tokens/TokenSceneLayer';
+import type { TokenSurface } from './tokens/tokenSurface';
+import { tokenContentKey } from './tokens/tokenVisibility';
 import { AnchorTracker } from './ui/AnchorTracker';
 import { EncounterOverlayUi, type RoomLookup } from './ui/EncounterOverlayUi';
 import { RoomLabelLayer } from './ui/RoomLabelLayer';
@@ -82,6 +85,11 @@ export interface EncounterHologramProps {
    * surface; a player passes none (U-02, T-39-41).
    */
   onRoomToggle?: (roomId: string, visible: boolean) => void;
+  /**
+   * The tokens of the active deck (Phase 40, D-15). Only the token content reaches the canvas, through a stable
+   * `TokenState` that changes identity when the content key changes, so an identical SSE payload never rebuilds it.
+   */
+  tokens?: TokenSurface;
 }
 
 const NO_VISIBILITY: RoomVisibilityState = {};
@@ -191,6 +199,7 @@ interface SceneLayersProps {
   lookups: AnchorLookups;
   allowDoorPick: boolean;
   allowRoomPick: boolean;
+  tokens?: TokenState;
 }
 
 /** Everything drawn inside the yaw group beside the scene content: overlays, picker, labels and the tracker. */
@@ -208,6 +217,7 @@ function SceneLayers({
   lookups,
   allowDoorPick,
   allowRoomPick,
+  tokens,
 }: SceneLayersProps) {
   const { drawnRoomIds, doors, root } = ctx;
   const centre = model.centre;
@@ -276,6 +286,9 @@ function SceneLayers({
         roomPick={roomPick}
         onPick={onPick}
       />
+      {tokens && (
+        <TokenSceneLayer tokens={tokens} centre={centre} floorY={floorY} viewer={viewer} roomVisibility={roomVisibility} />
+      )}
       <RoomLabelLayer root={root} labels={labels} />
       <TrackedSelection root={root} doors={doors} rooms={roomCardAnchors} store={store} lookups={lookups} />
     </>
@@ -298,6 +311,7 @@ interface EncounterCanvasContentProps {
   lookups: AnchorLookups;
   allowDoorPick: boolean;
   allowRoomPick: boolean;
+  tokens?: TokenState;
 }
 
 function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCanvasContentProps): boolean {
@@ -315,6 +329,7 @@ function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCan
     prev.lookups === next.lookups &&
     prev.allowDoorPick === next.allowDoorPick &&
     prev.allowRoomPick === next.allowRoomPick &&
+    prev.tokens === next.tokens &&
     overlayContentKey(prev.overlay) === overlayContentKey(next.overlay) &&
     sameRecord(prev.roomVisibility, next.roomVisibility) &&
     sameRecord(prev.doorStatus, next.doorStatus)
@@ -341,6 +356,7 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
   lookups,
   allowDoorPick,
   allowRoomPick,
+  tokens,
 }: EncounterCanvasContentProps) {
   return (
     <EncounterScene
@@ -368,6 +384,7 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
           lookups={lookups}
           allowDoorPick={allowDoorPick}
           allowRoomPick={allowRoomPick}
+          tokens={tokens}
         />
       )}
     </EncounterScene>
@@ -430,6 +447,8 @@ function sameHologram(prev: EncounterHologramProps, next: EncounterHologramProps
     prev.onProjectionChange === next.onProjectionChange &&
     prev.onRotate === next.onRotate &&
     prev.onRoomToggle === next.onRoomToggle &&
+    (prev.tokens === undefined) === (next.tokens === undefined) &&
+    tokenContentKey(prev.tokens?.tokens) === tokenContentKey(next.tokens?.tokens) &&
     overlayContentKey(prev.overlay) === overlayContentKey(next.overlay) &&
     roomsKeyOf(prev.rooms) === roomsKeyOf(next.rooms) &&
     sameRecord(prev.roomVisibility, next.roomVisibility) &&
@@ -456,6 +475,7 @@ export const EncounterHologram = memo(function EncounterHologram({
   onProjectionChange,
   onRotate,
   onRoomToggle,
+  tokens,
 }: EncounterHologramProps) {
   const mode = cameraModeFor(orientation.projection);
   const yawDeg = orientation.rotationOffset;
@@ -507,6 +527,15 @@ export const EncounterHologram = memo(function EncounterHologram({
   const overlayRooms = useMemo<readonly RoomLookup[]>(
     () => (roomsAllowed ? stableRooms.map((room) => ({ id: room.id, name: room.name })) : NO_ROOM_LOOKUPS),
     [roomsAllowed, stableRooms],
+  );
+
+  // The token content as one stable value: a poll or an SSE push that carries identical tokens keeps the same
+  // object, so the memoised canvas subtree is not re-rendered and the bloom pass is not rebuilt (D-15).
+  const tokenKey = tokens ? tokenContentKey(tokens.tokens) : null;
+  const stableTokens = useMemo<TokenState | undefined>(
+    () => (tokens ? tokens.tokens : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tokenKey],
   );
 
   // Zero revealed rooms for a player: the empty canvas plus the empty state (UI-SPEC).
@@ -562,6 +591,7 @@ export const EncounterHologram = memo(function EncounterHologram({
         lookups={lookups}
         allowDoorPick={doorsAllowed}
         allowRoomPick={roomsAllowed}
+        tokens={stableTokens}
       />
     </HologramCanvas>
   );

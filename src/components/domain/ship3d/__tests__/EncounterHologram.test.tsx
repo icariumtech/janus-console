@@ -9,6 +9,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act, forwardRef, useEffect, useImperativeHandle, type ReactNode } from 'react';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import type { TokenState } from '@/types/encounterMap';
 import { rotatedExtent } from '../camera/cameraModes';
 import { narrowToActiveDeck, sceneExtent, sceneFloorY } from '../scene/activeDeck';
 import { buildSceneModel } from '../scene/buildSceneModel';
@@ -31,6 +32,8 @@ const h = vi.hoisted(() => ({
   drawn: new Set<string>(),
   doors: [] as any[],
   pois: [] as any[],
+  tokenLayer: null as any,
+  tokenLayerRenders: 0,
 }));
 
 vi.mock('../../hologram/HologramCanvas', () => ({
@@ -76,6 +79,13 @@ vi.mock('../EncounterOverlays', () => ({
     useEffect(() => {
       onPoiAnchors?.(h.pois);
     }, [onPoiAnchors]);
+    return null;
+  },
+}));
+vi.mock('../tokens/TokenSceneLayer', () => ({
+  TokenSceneLayer: (props: any) => {
+    h.tokenLayer = props;
+    h.tokenLayerRenders += 1;
     return null;
   },
 }));
@@ -145,6 +155,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   h.sceneRenders = 0;
+  h.tokenLayer = null;
+  h.tokenLayerRenders = 0;
   h.drawn = new Set();
   h.doors = [];
   h.pois = [];
@@ -392,5 +404,44 @@ describe('EncounterHologram: picking, labels and the POI lookup', () => {
     expect(h.overlays.centre).toBe(props.model.centre);
     expect(h.overlays.floorY).toBe(sceneFloorY(props.model));
     expect(h.ui.doors).toBe(h.doors);
+  });
+});
+
+describe('EncounterHologram: the token layer (Phase 40 plan 06, D-15)', () => {
+  const TOKENS: TokenState = {
+    a: { type: 'npc', x: 2, y: 3, name: 'Ash', status: ['wounded'], image_url: '', room_id: 'command_center' },
+  };
+
+  it('mounts no token layer without tokens', async () => {
+    await mount(propsFor(playerInput()));
+    expect(h.tokenLayer).toBeNull();
+  });
+
+  it('mounts the token layer with the tokens, the viewer, the centre and the floor', async () => {
+    const props = propsFor(playerInput(), { tokens: { tokens: { ...TOKENS } } });
+    await mount(props);
+    expect(h.tokenLayer.tokens).toEqual(TOKENS);
+    expect(h.tokenLayer.viewer).toBe('player');
+    expect(h.tokenLayer.centre).toBe(props.model.centre);
+    expect(h.tokenLayer.floorY).toBe(sceneFloorY(props.model));
+  });
+
+  it('keeps the same token object and does not re-render the canvas for an identical payload', async () => {
+    const input = playerInput();
+    const { rerender } = await mount(propsFor(input, { tokens: { tokens: { ...TOKENS } } }));
+    const first = h.tokenLayer.tokens;
+    const renders = h.sceneRenders;
+    await rerender(propsFor(input, { tokens: { tokens: JSON.parse(JSON.stringify(TOKENS)) } }));
+    expect(h.tokenLayer.tokens).toBe(first);
+    expect(h.sceneRenders).toBe(renders);
+  });
+
+  it('hands the layer a new token object when the content changes', async () => {
+    const input = playerInput();
+    const { rerender } = await mount(propsFor(input, { tokens: { tokens: { ...TOKENS } } }));
+    const first = h.tokenLayer.tokens;
+    await rerender(propsFor(input, { tokens: { tokens: { a: { ...TOKENS.a, x: 5 } } } }));
+    expect(h.tokenLayer.tokens).not.toBe(first);
+    expect(h.tokenLayer.tokens.a.x).toBe(5);
   });
 });

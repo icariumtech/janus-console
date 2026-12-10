@@ -32,6 +32,7 @@ import type { DoorStatus } from './scene/contract';
 import type { EncounterOverlayInput } from './scene/overlayInput';
 import { sceneFaultDetails } from './scene/sceneFault';
 import type { SceneInput } from './scene/sceneInput';
+import type { TokenSurface } from './tokens/tokenSurface';
 
 /** What the encounter view adds to the surface: the GM's orientation off the wire and the deck to draw. */
 export interface EncounterSurface {
@@ -55,6 +56,8 @@ export interface EncounterSurface {
   onRotate?: (delta: RotateDelta) => void;
   /** GM-only: reveal or hide a room. The room pick and its card exist only for the callback supplied (U-02). */
   onRoomToggle?: (roomId: string, visible: boolean) => void;
+  /** The tokens of the active deck and their callbacks (Phase 40). Absent: no token layer. */
+  tokens?: TokenSurface;
 }
 
 export interface Ship3DViewProps {
@@ -188,6 +191,7 @@ export function Ship3DView({ input, modelUrl, roomVisibility, doorStatus, curren
         onProjectionChange={encounter.onProjectionChange}
         onRotate={encounter.onRotate}
         onRoomToggle={encounter.onRoomToggle}
+        tokens={encounter.tokens}
       />
     );
   }

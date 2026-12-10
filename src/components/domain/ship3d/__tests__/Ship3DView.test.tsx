@@ -54,9 +54,11 @@ vi.mock('../EncounterHologram', () => ({
     isGM: boolean;
     currentDeckId?: string;
     mapIdentity?: string;
+    tokens?: { tokens: Record<string, unknown> };
   }) => (
     <div
       data-testid="encounter-hologram"
+      data-tokens={props.tokens ? Object.keys(props.tokens.tokens).join(',') : ''}
       data-key={props.model.key}
       data-nodes={String(props.model.nodes.length)}
       data-rooms={props.rooms.map((r) => r.id).join(',')}
@@ -391,6 +393,14 @@ describe('Ship3DView: the encounter surface (Phase 39 plans 01 and 12)', () => {
     expect(hologram(without)?.getAttribute('data-callbacks')).toBe('onDoorStatusChange');
     const player = await mount({ input: playerInput(), encounter: surface() });
     expect(hologram(player)?.getAttribute('data-callbacks')).toBe('');
+  });
+
+  it('forwards the surface tokens to the hologram (Phase 40 plan 06)', async () => {
+    const token = { type: 'npc', x: 1, y: 1, name: 'Ash', status: [], image_url: '', room_id: '' } as const;
+    const withTokens = await mount({ input: playerInput(), encounter: surface({ tokens: { tokens: { a: { ...token, status: [] } } } }) });
+    expect(hologram(withTokens)?.getAttribute('data-tokens')).toBe('a');
+    const without = await mount({ input: playerInput(), encounter: surface() });
+    expect(hologram(without)?.getAttribute('data-tokens')).toBe('');
   });
 
   it('keeps the fault gate first: a faulty deckplan shows the fault screen and no hologram (T-38-21)', async () => {
