@@ -422,3 +422,10 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 **Deferred at:** 2026-12-02 during /gsd-verify-work 37 session completion
 **Follow-ups:**
 - [ ] Test 8: publish janus-skills commit 8550e29 and merge the console branch; schema sync refreshes janus-skills/resources/schema-encounters.md (no along) — Lets deffer Test 7 and 8 to a new phase.  These are hard to test until I have the new skills deployed (deferred 2026-12-02)
+
+### Phase 999.4: GLB hulls in 3D — hull stays fixed across deck switches (BACKLOG)
+
+**Goal:** When GLB hull support lands, the 3D encounter view always shows the hull and never changes it when the deck switches (no fade, no swap).
+**Source phase:** 40
+**Noted at:** 2026-12-10 during Phase 40 UI review
+**Context:** Today the 3D hull is a generated shell per deck. Commit `24e34cb` stops it fading in the crossfade, but each deck still has its own shell, so its shape can change at a switch. A GLB hull is one ship-wide model, so it should sit outside the per-deck content and the crossfade.
