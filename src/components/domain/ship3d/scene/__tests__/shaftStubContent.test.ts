@@ -7,6 +7,7 @@ import { COLORS } from '@/components/domain/encounter/renderer/mapColors';
 import { gridToWorld, ROOM_T, type Centre } from '../contract';
 import { countDrawCalls } from '../drawBudget';
 import type { ShaftStub } from '../shaftStubs';
+import { applyFade } from '../fadeMaterials';
 import { buildShaftStubContent, SHAFT_STUB_COLOUR, STUB_HEIGHT } from '../shaftStubContent';
 
 const CENTRE: Centre = { cx: 2, cy: 3 };
@@ -167,6 +168,22 @@ describe('column geometry (Test 4)', () => {
     expect(material.uniforms.uSize.value).toBe(48);
     content.setDpr(Number.NaN);
     expect(material.uniforms.uSize.value).toBe(16);
+  });
+});
+
+describe('deck crossfade (plan 12, D-09)', () => {
+  it('fades the whole stub group with applyFade: the marker carries a uOpacity uniform and the ghost dim stays in the vertex data', () => {
+    const { group } = buildShaftStubContent({ stubs: [stub({ dim: 0.22 })], centre: CENTRE, floorY: 0 });
+    const marker = markersOf(group)!.material as THREE.ShaderMaterial;
+    const fill = fillOf(group)!.material as THREE.MeshBasicMaterial;
+    expect(marker.uniforms.uOpacity.value).toBe(1);
+    expect(marker.fragmentShader).toContain('vDim * uOpacity');
+    applyFade(group, 0.5);
+    expect(marker.uniforms.uOpacity.value).toBeCloseTo(0.5, 9);
+    expect(fill.opacity).toBeCloseTo(0.3, 9);
+    applyFade(group, 1);
+    expect(marker.uniforms.uOpacity.value).toBe(1);
+    expect(fill.opacity).toBe(0.6);
   });
 });
 

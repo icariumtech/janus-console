@@ -56,6 +56,7 @@ const MARKER_VERTEX = /* glsl */ `
 // One chevron, drawn analytically; a down stub (aDir < 0) flips it vertically, so up and down share one draw call.
 const MARKER_FRAGMENT = /* glsl */ `
   uniform vec3 uColor;
+  uniform float uOpacity;
   varying float vDir;
   varying float vDim;
   void main() {
@@ -64,7 +65,7 @@ const MARKER_FRAGMENT = /* glsl */ `
     float dx = abs(p.x - 0.5);
     float arm = 0.72 - 1.1 * dx;
     if (dx > 0.42 || abs(p.y - arm) > 0.09) discard;
-    gl_FragColor = vec4(uColor, vDim);
+    gl_FragColor = vec4(uColor, vDim * uOpacity);
     #include <colorspace_fragment>
   }
 `;
@@ -209,7 +210,7 @@ export function buildShaftStubContent(args: BuildShaftStubArgs): ShaftStubConten
     geometry.setAttribute('aDir', new THREE.Float32BufferAttribute(dirs, 1));
     geometry.setAttribute('aDim', new THREE.Float32BufferAttribute(dims, 1));
     markerMaterial = new THREE.ShaderMaterial({
-      uniforms: { uSize: { value: markerSize(args.dpr) }, uColor: { value: lineColour.clone() } },
+      uniforms: { uSize: { value: markerSize(args.dpr) }, uColor: { value: lineColour.clone() }, uOpacity: { value: 1 } },
       vertexShader: MARKER_VERTEX,
       fragmentShader: MARKER_FRAGMENT,
       transparent: true,

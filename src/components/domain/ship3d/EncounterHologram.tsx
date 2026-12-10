@@ -28,6 +28,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { MutableRefObject, RefObject } from 'react';
 import type * as THREE from 'three';
+import { prefersReducedMotion } from '../encounter/useOrientationTransition';
 import type { DoorStatusState, GridRoom, RoomVisibilityState, TokenData, TokenState, TokenStatus } from '@/types/encounterMap';
 import { GM_HOLOGRAM_HINT, HologramCanvas } from '../hologram/HologramCanvas';
 import type {
@@ -44,6 +45,9 @@ import type { StorageLike } from './camera/poseStore';
 import { cameraModeFor, rotatedExtent } from './camera/cameraModes';
 import { sceneExtent, sceneFloorY } from './scene/activeDeck';
 import { ROOM_T } from './scene/contract';
+import type { DeckFade } from './scene/deckCrossfade';
+import { DeckFadeDriver } from './scene/DeckFadeDriver';
+import { useDeckFade, type DeckSnapshot } from './scene/useDeckFade';
 import type { DoorAnchor } from './scene/buildEncounterContent';
 import type { SceneModel } from './scene/buildSceneModel';
 import type { DoorStatus } from './scene/contract';
@@ -477,6 +481,46 @@ function SceneLayers({
   );
 }
 
+interface PassiveLayersProps {
+  ctx: SceneContext;
+  snapshot: DeckSnapshot;
+  viewer: 'player' | 'gm';
+}
+
+/**
+ * What the outgoing deck of a crossfade draws beside its scene (plan 12, D-09): its overlays and its tokens, from the
+ * snapshot, and nothing interactive. There is no picker, label layer, tracker, drag or placement layer, no shaft stub,
+ * and no write into the anchor lookups, so the deck on its way out can neither be tapped nor disturb the live one.
+ */
+function PassiveLayers({ ctx, snapshot, viewer }: PassiveLayersProps) {
+  const { model, overlay, tokens, ventsVisible, roomVisibility, doorStatus } = snapshot;
+  const floorY = useMemo(
+    () => sceneFloorY(model),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [model.key],
+  );
+  const centre = model.centre;
+  if (!centre) return null;
+  return (
+    <>
+      <EncounterOverlays
+        overlay={overlay}
+        viewer={viewer}
+        roomVisibility={roomVisibility}
+        ventsVisible={ventsVisible}
+        doorStatus={doorStatus}
+        drawnRoomIds={ctx.drawnRoomIds}
+        doors={ctx.doors}
+        centre={centre}
+        floorY={floorY}
+      />
+      {tokens && (
+        <TokenSceneLayer root={ctx.root} tokens={tokens} centre={centre} floorY={floorY} viewer={viewer} roomVisibility={roomVisibility} />
+      )}
+    </>
+  );
+}
+
 interface EncounterCanvasContentProps {
   model: SceneModel;
   rooms: GridRoom[];
@@ -504,6 +548,10 @@ interface EncounterCanvasContentProps {
   deckId: string;
   shafts?: ShaftSourceInput;
   onDeckJump?: (deckId: string) => void;
+  /** The deck fading out and the running fade (plan 12, D-09); both null at rest. */
+  outgoing: DeckSnapshot | null;
+  fade: DeckFade | null;
+  onFadeDone: (startMs: number) => void;
 }
 
 function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCanvasContentProps): boolean {
@@ -532,6 +580,9 @@ function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCan
     prev.deckId === next.deckId &&
     prev.shafts === next.shafts &&
     prev.onDeckJump === next.onDeckJump &&
+    prev.outgoing === next.outgoing &&
+    prev.fade === next.fade &&
+    prev.onFadeDone === next.onFadeDone &&
     overlayContentKey(prev.overlay) === overlayContentKey(next.overlay) &&
     sameRecord(prev.roomVisibility, next.roomVisibility) &&
     sameRecord(prev.doorStatus, next.doorStatus)
@@ -569,47 +620,73 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
   deckId,
   shafts,
   onDeckJump,
+  outgoing,
+  fade,
+  onFadeDone,
 }: EncounterCanvasContentProps) {
+  // The yaw groups of the two decks, which the fade driver writes the opacity of (plan 12, D-09).
+  const incomingRoot = useRef<THREE.Group | null>(null);
+  const outgoingRoot = useRef<THREE.Group | null>(null);
   return (
-    <EncounterScene
-      model={model}
-      viewer={viewer}
-      roomVisibility={roomVisibility}
-      doorStatus={doorStatus}
-      rooms={rooms}
-      mapIdentity={mapIdentity}
-      rotationOffset={rotationOffset}
-      currentDeckId={currentDeckId}
-    >
-      {(ctx) => (
-        <SceneLayers
-          ctx={ctx}
-          model={model}
-          rooms={rooms}
+    <>
+      <EncounterScene
+        model={model}
+        viewer={viewer}
+        roomVisibility={roomVisibility}
+        doorStatus={doorStatus}
+        rooms={rooms}
+        mapIdentity={mapIdentity}
+        rotationOffset={rotationOffset}
+        currentDeckId={currentDeckId}
+        rootRef={incomingRoot}
+      >
+        {(ctx) => (
+          <SceneLayers
+            ctx={ctx}
+            model={model}
+            rooms={rooms}
+            viewer={viewer}
+            roomVisibility={roomVisibility}
+            doorStatus={doorStatus}
+            overlay={overlay}
+            ventsVisible={ventsVisible}
+            floorY={floorY}
+            store={store}
+            lookups={lookups}
+            allowDoorPick={allowDoorPick}
+            allowRoomPick={allowRoomPick}
+            tokens={tokens}
+            onTokenMove={onTokenMove}
+            dragLock={dragLock}
+            tokenHandleRef={tokenHandleRef}
+            viewKey={viewKey}
+            armed={armed}
+            onPlace={onPlace}
+            onDisarm={onDisarm}
+            deckId={deckId}
+            shafts={shafts}
+            onDeckJump={onDeckJump}
+          />
+        )}
+      </EncounterScene>
+      {outgoing && (
+        <EncounterScene
+          key={`outgoing|${outgoing.deckId}`}
+          model={outgoing.model}
           viewer={viewer}
-          roomVisibility={roomVisibility}
-          doorStatus={doorStatus}
-          overlay={overlay}
-          ventsVisible={ventsVisible}
-          floorY={floorY}
-          store={store}
-          lookups={lookups}
-          allowDoorPick={allowDoorPick}
-          allowRoomPick={allowRoomPick}
-          tokens={tokens}
-          onTokenMove={onTokenMove}
-          dragLock={dragLock}
-          tokenHandleRef={tokenHandleRef}
-          viewKey={viewKey}
-          armed={armed}
-          onPlace={onPlace}
-          onDisarm={onDisarm}
-          deckId={deckId}
-          shafts={shafts}
-          onDeckJump={onDeckJump}
-        />
+          roomVisibility={outgoing.roomVisibility}
+          doorStatus={outgoing.doorStatus}
+          rooms={outgoing.rooms}
+          mapIdentity={`${outgoing.mapIdentity ?? ''}|${outgoing.deckId}`}
+          rotationOffset={rotationOffset}
+          currentDeckId={currentDeckId}
+          rootRef={outgoingRoot}
+        >
+          {(ctx) => <PassiveLayers ctx={ctx} snapshot={outgoing} viewer={viewer} />}
+        </EncounterScene>
       )}
-    </EncounterScene>
+      {fade && outgoing && <DeckFadeDriver fade={fade} incomingRoot={incomingRoot} outgoingRoot={outgoingRoot} onDone={onFadeDone} />}
+    </>
   );
 }, sameCanvasContent);
 
@@ -846,6 +923,21 @@ export const EncounterHologram = memo(function EncounterHologram({
   );
   const onDeckJump = isGM && stableShafts ? shafts?.onDeckJump : undefined;
 
+  // The deck crossfade (plan 12, D-09): the snapshot is what this render draws for the deck on screen, so when the
+  // wire moves to another deck the old one keeps its own tokens and props for the 400 ms it fades out.
+  const snapshot: DeckSnapshot = {
+    deckId,
+    mapIdentity,
+    model,
+    rooms: stableRooms,
+    overlay,
+    tokens: stableTokens,
+    ventsVisible,
+    roomVisibility: roomVisibility ?? NO_VISIBILITY,
+    doorStatus: doorStatus ?? NO_DOOR_STATUS,
+  };
+  const { outgoing, fade, onDone: onFadeDone } = useDeckFade({ deckId, snapshot, reducedMotion: prefersReducedMotion() });
+
   // Zero revealed rooms for a player: the empty canvas plus the empty state (UI-SPEC).
 
   return (
@@ -917,6 +1009,9 @@ export const EncounterHologram = memo(function EncounterHologram({
         deckId={deckId}
         shafts={stableShafts}
         onDeckJump={onDeckJump}
+        outgoing={outgoing}
+        fade={fade}
+        onFadeDone={onFadeDone}
       />
     </HologramCanvas>
   );
