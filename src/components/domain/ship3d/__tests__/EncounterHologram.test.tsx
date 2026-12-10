@@ -41,6 +41,7 @@ const h = vi.hoisted(() => ({
   press: vi.fn(),
   placementLayer: null as any,
   shaftLayer: null as any,
+  driver: null as any,
 }));
 
 vi.mock('../../hologram/HologramCanvas', () => ({
@@ -76,7 +77,7 @@ vi.mock('../EncounterScene', () => ({
   EncounterScene: (props: any) => {
     h.sceneRenders += 1;
     h.scene = props;
-    return <div data-testid="scene">{props.children?.({ drawnRoomIds: h.drawn, doors: h.doors, root: { current: null } })}</div>;
+    return <div data-testid="scene" data-map={props.mapIdentity}>{props.children?.({ drawnRoomIds: h.drawn, doors: h.doors, root: { current: null } })}</div>;
   },
 }));
 vi.mock('../EncounterOverlays', () => ({
@@ -86,14 +87,14 @@ vi.mock('../EncounterOverlays', () => ({
     useEffect(() => {
       onPoiAnchors?.(h.pois);
     }, [onPoiAnchors]);
-    return null;
+    return <div data-testid="overlays" />;
   },
 }));
 vi.mock('../tokens/TokenSceneLayer', () => ({
   TokenSceneLayer: (props: any) => {
     h.tokenLayer = props;
     h.tokenLayerRenders += 1;
-    return null;
+    return <div data-testid="token-layer" />;
   },
 }));
 vi.mock('../tokens/TokenDragLayer', () => ({
@@ -101,37 +102,43 @@ vi.mock('../tokens/TokenDragLayer', () => ({
     h.dragLayer = props;
     h.dragLayerRenders += 1;
     useImperativeHandle(ref, () => ({ press: h.press }));
-    return null;
+    return <div data-testid="drag-layer" />;
   }),
+}));
+vi.mock('../scene/DeckFadeDriver', () => ({
+  DeckFadeDriver: (props: any) => {
+    h.driver = props;
+    return <div data-testid="fade-driver" />;
+  },
 }));
 vi.mock('../scene/ShaftStubLayer', () => ({
   ShaftStubLayer: (props: any) => {
     h.shaftLayer = props;
-    return null;
+    return <div data-testid="shaft-layer" />;
   },
 }));
 vi.mock('../tokens/TokenPlacementLayer', () => ({
   TokenPlacementLayer: (props: any) => {
     h.placementLayer = props;
-    return null;
+    return <div data-testid="placement-layer" />;
   },
 }));
 vi.mock('../ui/ScenePicker', () => ({
   ScenePicker: (props: any) => {
     h.picker = props;
-    return null;
+    return <div data-testid="picker" />;
   },
 }));
 vi.mock('../ui/RoomLabelLayer', () => ({
   RoomLabelLayer: (props: any) => {
     h.labels = props;
-    return null;
+    return <div data-testid="labels" />;
   },
 }));
 vi.mock('../ui/AnchorTracker', () => ({
   AnchorTracker: (props: any) => {
     h.tracker = props;
-    return null;
+    return <div data-testid="tracker" />;
   },
 }));
 vi.mock('../ui/EncounterOverlayUi', () => ({
@@ -205,6 +212,7 @@ beforeEach(() => {
   h.press.mockClear();
   h.placementLayer = null;
   h.shaftLayer = null;
+  h.driver = null;
   h.rig = null;
   h.drawn = new Set();
   h.doors = [];
@@ -764,5 +772,50 @@ describe('EncounterHologram: a deck switch keeps the camera (plan 12, D-19, VIEW
     await mount(props);
     expect(h.rig.pose.wire).toEqual({ slug: 'base_alpha', projection: 'iso', rotationOffset: 180, deckId: 'main' });
     expect(h.rig.pose.storage === null || typeof h.rig.pose.storage.getItem === 'function').toBe(true);
+  });
+});
+
+describe('EncounterHologram: the two-deck crossfade in the canvas (plan 12, D-09, D-10, VIEW-07)', () => {
+  const countOf = (container: HTMLElement, id: string) => container.querySelectorAll(`[data-testid="${id}"]`).length;
+
+  it('mounts one scene at rest, with no fade driver', async () => {
+    const { container } = await mount(propsFor(playerInput(), { tokens: { tokens: { a: { x: 1, y: 1, type: 'player', name: 'A', status: 'active' } } as unknown as TokenState } }));
+    expect(countOf(container, 'scene')).toBe(1);
+    expect(countOf(container, 'fade-driver')).toBe(0);
+  });
+
+  it('mounts a passive outgoing scene with the old deck during a switch, then drops it on done', async () => {
+    const tokens = (name: string) => ({ tokens: { a: { x: 1, y: 1, type: 'player', name, status: 'active' } } as unknown as TokenState });
+    const props = propsFor(playerInput(), { tokens: tokens('A') });
+    const { container, rerender } = await mount(props);
+    await rerender({ ...props, deckId: 'deck_up', tokens: tokens('B') });
+
+    expect(countOf(container, 'scene')).toBe(2);
+    const maps = [...container.querySelectorAll('[data-testid="scene"]')].map((el) => el.getAttribute('data-map'));
+    expect(maps).toEqual(['base_alpha|deck_up', 'base_alpha|main']);
+    // The outgoing scene carries overlays and tokens only: one picker, label layer, tracker and drag layer in all.
+    expect(countOf(container, 'picker')).toBe(1);
+    expect(countOf(container, 'labels')).toBe(1);
+    expect(countOf(container, 'tracker')).toBe(1);
+    expect(countOf(container, 'drag-layer')).toBe(1);
+    expect(countOf(container, 'placement-layer')).toBe(0);
+    expect(countOf(container, 'shaft-layer')).toBe(0);
+    expect(countOf(container, 'overlays')).toBe(2);
+    expect(countOf(container, 'token-layer')).toBe(2);
+    expect(countOf(container, 'fade-driver')).toBe(1);
+    expect(h.driver.fade.current).toBe('deck_up');
+    expect(h.driver.fade.outgoing).toBe('main');
+    // The camera is not touched by the switch.
+    expect(h.rig.sharedKey).toBe('top-down|0');
+
+    await act(async () => h.driver.onDone(h.driver.fade.fade.startMs));
+    expect(countOf(container, 'scene')).toBe(1);
+    expect(countOf(container, 'fade-driver')).toBe(0);
+  });
+
+  it('never fades on the first paint', async () => {
+    const { container } = await mount(propsFor(playerInput(), { deckId: 'deck_up' }));
+    expect(countOf(container, 'scene')).toBe(1);
+    expect(countOf(container, 'fade-driver')).toBe(0);
   });
 });
