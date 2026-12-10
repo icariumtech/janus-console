@@ -46,6 +46,16 @@ Carried from Phase 39 (locked): active deck only (D-R3), D-02 local player orbit
 ### Budget and parity
 - **D-15:** Re-check the Phase 39 phone budget with tokens, status indicators, shaft markers and the two-deck crossfade loaded. Token discs should be instanced or merged so they don't add a draw call each. Add PARITY.md rows for tokens, deck switch, shafts and reconnect in this phase, and a "glb ship parity" line for each behaviour (Phase 44 gate).
 
+### Post-research decisions (user, 2026-12-09, during plan-phase)
+These resolve conflicts that `40-RESEARCH.md` found. Where one contradicts an earlier decision, it amends that decision. (D-21 is skipped to avoid a clash with v3.0 D-21.)
+- **D-16 (amends D-03 "Players have no write path", D-05):** **Players can drag their own `player`-type tokens** in 3D, as they can in 2D (`TokenLayer.tsx:326`, `SharedConsole` passes `onTokenMove`). The drag uses the same drop rules as the GM drag (D-01/D-03). Players **cannot** place, remove, change status of, or drag non-player tokens, and a player can drop only into a room the player can see, never a hidden room. The GM-only path stays GM-only for everything else. Add a PARITY row stating parity with 2D. — **Reversibility:** reversible.
+- **D-17 (confirms D-12, resolves the UI-SPEC conflict):** A shaft stop in a room the player hasn't revealed gets **no stub for players**, even though `hidden_shaft_stops` is in the payload and the 2D map draws it today (its fog gate in `shaftGeometry.ts` only runs when `stop.room` is set). Record the 2D divergence in PARITY.md. The UI-SPEC line feeding hidden shaft ends into the player stub set is superseded for players.
+- **D-18 (resolves UI-SPEC Open Item 8):** A GM tap on a shaft stub **broadcasts**: it goes through the same deck-switch call as the deck dropdown, so every player display follows.
+- **D-19:** On a deck switch the camera **keeps its current pose** (no re-frame to the new deck's bounds). RESET VIEW re-frames on demand. Implementing D-09 requires removing `deckId` from `sharedKey` (`EncounterHologram.tsx`), because `CameraRig` snaps on any `sharedKey` change.
+- **D-20 (planner default, not asked):** Drops and placements onto an **occupied cell are refused** (snap back), as 2D does (`TokenLayer.tsx:266-271`, `MapPreview.tsx:435`).
+- **D-22 (planner default, not asked):** Token status `hidden`: the GM sees the token dimmed (opacity 0.22); players get no node for it.
+- **D-23 (planner default, not asked):** On the 3D path, the fallback POI decal for ladder/elevator POIs is suppressed; the shaft stub is the only shaft marker.
+
 ### Claude's Discretion
 - Token disc size, outline, colours and icon art within the hologram style.
 - Exact crossfade easing, the shaft stub height, marker art, and the card's attachment technique (drei `Html` or equivalent, as in Phase 39).
