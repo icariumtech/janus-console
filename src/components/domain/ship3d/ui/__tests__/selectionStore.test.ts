@@ -141,4 +141,42 @@ describe('createSelectionStore rooms (plan 17, T-39-41)', () => {
     expect(listener).toHaveBeenCalledTimes(2);
     expect(store.getSnapshot().selection?.point).toEqual([2, 0, 3]);
   });
+  describe('token selection (Phase 40 plan 07, D-07)', () => {
+    it('ignores a token selection without tokensAllowed and keeps the current selection', () => {
+      for (const store of [
+        createSelectionStore({ doorsAllowed: true }),
+        createSelectionStore({ doorsAllowed: true, tokensAllowed: false }),
+      ]) {
+        const listener = vi.fn();
+        store.subscribe(listener);
+        store.select({ kind: 'poi', id: 'p1' });
+        store.select({ kind: 'token', id: 't1' });
+        expect(store.getSnapshot().selection).toEqual({ kind: 'poi', id: 'p1' });
+        expect(listener).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    it('accepts a token selection with tokensAllowed, replaces an open POI and clears the anchor', () => {
+      const store = createSelectionStore({ doorsAllowed: false, tokensAllowed: true });
+      store.select({ kind: 'poi', id: 'p1' });
+      store.setAnchorScreen({ x: 10, y: 20, visible: true });
+      store.select({ kind: 'token', id: 't1' });
+      expect(store.getSnapshot().selection).toEqual({ kind: 'token', id: 't1' });
+      expect(store.getSnapshot().anchor).toBeNull();
+      store.select({ kind: 'token', id: 't2' });
+      expect(store.getSnapshot().selection?.id).toBe('t2');
+    });
+
+    it('leaves the door and room gates unchanged', () => {
+      const store = createSelectionStore({ doorsAllowed: false, tokensAllowed: true });
+      store.select({ kind: 'door', id: 'd1' });
+      store.select({ kind: 'room', id: 'r1' });
+      expect(store.getSnapshot().selection).toBeNull();
+      const gm = createSelectionStore({ doorsAllowed: true, roomsAllowed: true });
+      gm.select({ kind: 'door', id: 'd1' });
+      expect(gm.getSnapshot().selection).toEqual({ kind: 'door', id: 'd1' });
+      gm.select({ kind: 'room', id: 'r1' });
+      expect(gm.getSnapshot().selection).toEqual({ kind: 'room', id: 'r1' });
+    });
+  });
 });
