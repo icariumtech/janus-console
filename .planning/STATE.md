@@ -6,15 +6,15 @@ current_phase: 40
 current_phase_name: 3D Encounter View (Tokens, Decks, Shafts)
 status: executing
 stopped_at: Phase 39 complete, ready to plan Phase 40
-last_updated: "2026-12-10T02:59:31.670Z"
+last_updated: "2026-12-10T03:07:29.281Z"
 last_activity: 2026-12-09
-last_activity_desc: Phase 39 complete, transitioned to Phase 40
-state_head: 400ea22b498cd6ddbb9346385414d6f90215a626
+last_activity_desc: Phase 40 execution started
+state_head: dd7128dfe1a66291adcd5d535f7992f07b00dccb
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 61
-  completed_plans: 48
+  completed_plans: 49
   percent: 27
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-02)
 
 **Core value:** Give the GM a single tool that enhances the tabletop experience with atmospheric digital interfaces without interrupting gameplay flow.
-**Current focus:** Phase 39 — 3D encounter view camera fog doors pois
+**Current focus:** Phase 40 — 3D Encounter View (Tokens, Decks, Shafts)
 
 ## Current Position
 
-Phase: 40 (3D Encounter View (Tokens, Decks, Shafts)) — READY TO EXECUTE
-Plan: Not started
+Phase: 40 (3D Encounter View (Tokens, Decks, Shafts)) — EXECUTING
+Plan: 2 of 13
 Status: Ready to execute
-Last activity: 2026-12-09 — Phase 39 complete, transitioned to Phase 40
+Last activity: 2026-12-09 — Phase 40 execution started
 
 Progress: [███░░░░░░░] 27% (1/11 phases)
 
@@ -153,11 +153,11 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 ## Session Continuity
 
-**Resume file:** .planning/phases/40-3d-encounter-view-tokens-decks-shafts/40-UI-SPEC.md
+**Resume file:** None
 
-Last session: 2026-12-09T23:59:27.008Z
-Stopped at: Phase 39 complete, ready to plan Phase 40
-Next step: re-run /gsd-verify-work 39 (gap G-1 closed by 39-16; GM room select-then-confirm built by 39-17, its real-browser check on the Morrigan is open; PARITY rows 17-21 and browser/device human items still open)
+Last session: 2026-12-10T03:07:28.939Z
+Stopped at: Completed 40-01-PLAN.md
+Next step: execute 40-02-PLAN.md (Phase 39 verify-work items remain open: re-run /gsd-verify-work 39)
 
 ## Performance Metrics
 
@@ -249,6 +249,7 @@ Next step: re-run /gsd-verify-work 39 (gap G-1 closed by 39-16; GM room select-t
 | Phase 38 P16 | 4 min | 2 tasks | 5 files |
 | Phase 39 P16 | 25 min | 3 tasks | 6 files |
 | Phase 39 P17 | 11min | 4 tasks | 18 files |
+| Phase 40 P01 | 5 min | 2 tasks | 6 files |
 
 ## Operator Next Steps
 
@@ -366,6 +367,8 @@ Next step: re-run /gsd-verify-work 39 (gap G-1 closed by 39-16; GM room select-t
 - [Phase 38]: 38-16: room accent joins the model key (nodeGeometryKeyPart); fault gate fails closed via failClosed, GM detail lines stay fail-soft
 - [Phase 39]: 39-16: ship-deck POIs follow the owner rule (withheld while the map belongs to the campaign ship or its owner is unknown; kept while it belongs to another location, accepted risk T-39-38); ship-deck vents follow encounter_vents_visible alone, like the active deck; AR-39-01, T-39-38, T-39-39 user-approved 2026-12-07
 - [Phase 39]: 39-17: room picking is analytic (camera ray to slab plane to grid, smallest overlapping floor area wins); the room write path is gated on roomsAllowed = isGM and a callback at five layers; no server or schema change
+- [Phase 40]: GM role for token endpoints is an authenticated user with is_staff, not bare authentication (T-40-45, AR-40-02)
+- [Phase 40]: Non-string token_id answers 404 in move-token; missing token 404 precedes 403 and 409 checks
 
 ### Blockers
 
