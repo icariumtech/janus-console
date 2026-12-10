@@ -83,8 +83,9 @@ describe('buildTokenContent: the tracer (a real deck, one token)', () => {
     const colour = new THREE.Color();
     found[0].getColorAt(0, colour);
     expect(colour.getHex()).toBe(new THREE.Color(TOKEN_COLORS.player).getHex());
-    expect(content.drawCalls).toBe(1);
-    expect(countDrawCalls(content.group)).toBe(1);
+    // One disc mesh and the one rim for all tokens (the rim arrived with Task 2).
+    expect(content.drawCalls).toBe(2);
+    expect(countDrawCalls(content.group)).toBe(2);
     content.dispose();
   });
 
@@ -102,7 +103,7 @@ describe('buildTokenContent: the tracer (a real deck, one token)', () => {
 });
 
 describe('buildTokenContent: one InstancedMesh per type', () => {
-  it('gives four meshes and four draw calls for four types, and none for no tokens', () => {
+  it('gives four meshes and five draw calls (four discs and the rim) for four types, and none for no tokens', () => {
     const { centre, floorY } = demeterDeck();
     const tokens: TokenState = {
       a: token('player', 1, 1),
@@ -115,7 +116,7 @@ describe('buildTokenContent: one InstancedMesh per type', () => {
     const found = meshes(content.group);
     expect(found).toHaveLength(4);
     expect(found.map((m) => m.count).sort()).toEqual([1, 1, 1, 2]);
-    expect(content.drawCalls).toBe(4);
+    expect(content.drawCalls).toBe(5);
     content.dispose();
 
     const empty = buildTokenContent({ entries: [], centre, floorY });
@@ -138,6 +139,7 @@ describe('buildTokenContent: bad input and disposal', () => {
     const found = meshes(content.group);
     expect(found).toHaveLength(1);
     expect(found[0].count).toBe(1);
+    expect(rimOf(content.group)[0].geometry.getAttribute('position').count).toBe(32 * 2);
     content.dispose();
   });
 
@@ -235,7 +237,7 @@ describe('buildTokenContent: per-instance alpha and the layer uniform', () => {
     const npc = typeMesh(content.group, 'npc');
     const colourBefore = new THREE.Color();
     npc.getColorAt(1, colourBefore);
-    const attribute = npc.geometry.getAttribute('instanceAlpha');
+    const attribute = npc.geometry.getAttribute('instanceAlpha') as THREE.InstancedBufferAttribute;
     const versionBefore = attribute.version;
 
     content.setAlphas(new Map([['a', 0.5], ['b', 0.5], ['c', 0]]));
