@@ -198,6 +198,20 @@ describe('useTwistGesture', () => {
     expect(removed.mock.calls.map((call) => call[0]).sort()).toEqual(['pointercancel', 'pointerdown', 'pointermove', 'pointerup']);
   });
 
+  it('ignores a twist while disabled (the drag lock) and works again once re-enabled', async () => {
+    const el = document.createElement('div');
+    const rotate = vi.fn();
+    const { root } = await mount({ rotate }, el, false);
+    startPair(el);
+    for (let angle = 5; angle <= 30; angle += 5) twistTo(el, angle);
+    expect(rotate).not.toHaveBeenCalled();
+
+    await act(async () => root.render(<Harness controls={{ rotate }} element={el} enabled />));
+    startPair(el);
+    for (let angle = 5; angle <= 30; angle += 5) twistTo(el, angle);
+    expect(rotate).toHaveBeenCalled();
+  });
+
   it('a pure pinch (distance change, same angle) calls no rotate', async () => {
     const el = document.createElement('div');
     const rotate = vi.fn();
