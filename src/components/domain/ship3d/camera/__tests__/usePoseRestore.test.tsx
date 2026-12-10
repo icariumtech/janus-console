@@ -95,6 +95,7 @@ describe('usePoseRestore: restore on appear (Test 3, D-13, D-14)', () => {
     const { render } = await mount({ controls, storage, onRestored });
     const p = positionOf(controls);
     expect([p.x, p.y, p.z].map((n) => Math.round(n))).toEqual([3, 80, 4]);
+    controls.update(0);
     expect(camera.zoom).toBeCloseTo(2.5, 5);
     expect(onRestored).toHaveBeenCalledTimes(1);
     // A re-render with the same controls never re-applies it.

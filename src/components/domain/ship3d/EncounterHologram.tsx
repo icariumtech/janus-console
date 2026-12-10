@@ -40,6 +40,7 @@ import { EncounterOverlays } from './EncounterOverlays';
 import { EncounterScene, type SceneContext } from './EncounterScene';
 import { CameraRig, type CameraRigHandle } from './camera/CameraRig';
 import { createDragLock, type DragLock } from './camera/dragLock';
+import type { StorageLike } from './camera/poseStore';
 import { cameraModeFor, rotatedExtent } from './camera/cameraModes';
 import { sceneExtent, sceneFloorY } from './scene/activeDeck';
 import { ROOM_T } from './scene/contract';
@@ -118,6 +119,15 @@ const NO_TOKEN_ANCHORS: readonly PickableAnchor[] = [];
 const NO_SHAFT_ANCHORS: readonly PickableAnchor[] = [];
 const NO_STUBS: readonly ShaftStub[] = [];
 const NO_DISARM = () => {};
+
+/** `window.sessionStorage`, or null where the browser refuses it (private mode, a sandboxed frame). Read once. */
+function sessionStorageOrNull(): StorageLike | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
 
 /** The card anchor sits this far above the disc centre, so it never lies inside the disc (world units). */
 const TOKEN_CARD_LIFT = 0.1;
@@ -743,6 +753,16 @@ export const EncounterHologram = memo(function EncounterHologram({
 
   const onPoseDiverged = useCallback((diverged: boolean) => store.setDiverged(diverged), [store]);
 
+  // The local pose store and the wire values a saved pose must match (plan 12, D-13, D-14). The deck is a wire value
+  // of the saved pose but not of the shared key: a deck switch keeps the camera (D-19).
+  const poseStorage = useMemo(sessionStorageOrNull, []);
+  const slug = mapIdentity ?? '';
+  const projection = orientation.projection;
+  const poseContext = useMemo(
+    () => ({ storage: poseStorage, wire: { slug, projection, rotationOffset: yawDeg, deckId } }),
+    [poseStorage, slug, projection, yawDeg, deckId],
+  );
+
   // The footprint after the ship root turns, so the rest pose frames what is on screen.
   const extent = useMemo(
     () => rotatedExtent(sceneExtent(model), model.rotationDeg + yawDeg),
@@ -841,9 +861,10 @@ export const EncounterHologram = memo(function EncounterHologram({
           mode={mode}
           extent={extent}
           floorY={floorY}
-          sharedKey={`${mode}|${yawDeg}|${deckId}`}
+          sharedKey={`${mode}|${yawDeg}`}
           onPoseDiverged={onPoseDiverged}
           dragLock={dragLock}
+          pose={poseContext}
         />
       }
       overlay={

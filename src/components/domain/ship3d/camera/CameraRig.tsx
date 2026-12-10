@@ -6,9 +6,13 @@
  * makes the active one the default camera of the R3F store. drei `CameraControls` is keyed on the mode, so a
  * change of mode is a clean remount with the new camera (an instant cut, no interpolation: assumption 2).
  *
- * Whenever `sharedKey` changes (a GM change of mode, rotation offset or deck) the camera jumps to the shared rest
- * pose with no transition (D-02). Pan, zoom and orbit by the user survive everything else, including the polling
- * re-renders and a model that gains a revealed room: the effect depends on the key alone.
+ * Whenever `sharedKey` changes (a GM change of mode or rotation offset) the camera jumps to the shared rest
+ * pose with no transition (D-02) and the stored local pose is cleared (D-14). A deck switch is not a trigger: the
+ * camera stays where it is while the decks crossfade (D-19). Pan, zoom and orbit by the user survive everything
+ * else, including the polling re-renders and a model that gains a revealed room: the effect depends on the key alone.
+ *
+ * With a `pose` context the rig restores the display's own look-around after a reload (D-13, D-14): the shared rest
+ * pose goes on first, then a stored pose that matches the wire is applied on top of it, and a gesture end saves it.
  *
  * No drei auto-fit wrapper anywhere on this path: it writes the camera in its own frame loop and fights the controls.
  * camera-controls' box-fit helpers are unsupported for orthographic cameras, so the rest pose comes from
@@ -32,10 +36,14 @@ import {
 import { prefersReducedMotion } from '../../encounter/useOrientationTransition';
 import { useTwistGesture } from './useTwistGesture';
 import type { DragLock } from './dragLock';
+import type { PoseWire, StorageLike } from './poseStore';
+import { usePoseRestore } from './usePoseRestore';
 
 /** Stands in when no drag lock is given: never locked, nothing to subscribe to. */
 const NO_LOCK_SUBSCRIBE = () => () => {};
 const NEVER_LOCKED = () => false;
+/** Stands in when the rig has no pose context: a wire with no slug never stores or restores anything. */
+const NO_WIRE: PoseWire = { slug: '', projection: '', rotationOffset: 0, deckId: '' };
 
 export interface CameraRigProps {
   mode: CameraMode;
@@ -43,7 +51,7 @@ export interface CameraRigProps {
   extent: Extent;
   /** World Y of the drawn deck's floor. */
   floorY: number;
-  /** Changes when the camera must snap back to the rest pose: mode, rotation offset or deck. */
+  /** Changes when the camera must snap back to the rest pose: mode or rotation offset. Never the deck (D-19). */
   sharedKey: string;
   /**
    * Called when the local pose starts or stops differing from the shared pose (D-02): after a user control ends
@@ -56,6 +64,11 @@ export interface CameraRigProps {
    * never falls through to an orbit, pan, zoom or twist. Applied synchronously from the lock's own notification.
    */
   dragLock?: DragLock;
+  /**
+   * The local pose store and the wire values a saved pose must match (D-13, D-14). Absent: no restore and no save.
+   * `storage` is null when the browser refuses sessionStorage.
+   */
+  pose?: { storage: StorageLike | null; wire: PoseWire };
 }
 
 /** Imperative handle of the rig: the RESET VIEW button of the overlay UI calls `resetView`. */
@@ -71,7 +84,7 @@ const { ACTION } = CameraControlsImpl;
 export const RESET_SMOOTH_TIME_S = 0.5;
 
 export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function CameraRig(
-  { mode, extent, floorY, sharedKey, onPoseDiverged, dragLock },
+  { mode, extent, floorY, sharedKey, onPoseDiverged, dragLock, pose },
   handleRef,
 ) {
   const size = useThree((state) => state.size);
@@ -183,13 +196,43 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
   const applyRestPoseRef = useRef(applyRestPose);
   applyRestPoseRef.current = applyRestPose;
 
-  // Snap to the rest pose on a GM change (D-02): no transition, and a GM change always ends a local look-around.
+  // Compare the local pose with the shared one and report a change of divergence.
+  const evaluatePose = () => {
+    const instance = controlsRef.current;
+    const applied = appliedRef.current;
+    if (!instance || !applied) return;
+    instance.getPosition(scratch.position, true);
+    instance.getTarget(scratch.target, true);
+    const zoom = mode === 'top-down' ? orthographic.zoom : 1;
+    const current = poseFromControls(scratch.position, scratch.target, zoom);
+    report(poseDiffers(applied, current, framing.current.extent));
+  };
+  const evaluatePoseRef = useRef(evaluatePose);
+  evaluatePoseRef.current = evaluatePose;
+
+  // The stored local pose (D-13, D-14): applied on top of the shared rest pose when the controls appear, saved at the
+  // end of a gesture, cleared by RESET VIEW and by a GM change. A restored pose differs from the shared one, so
+  // the divergence is reported.
+  const restoreWire = pose?.wire ?? NO_WIRE;
+  const { clear: clearStoredPose } = usePoseRestore({
+    controls,
+    storage: pose?.storage ?? null,
+    wire: restoreWire,
+    onRestored: () => evaluatePoseRef.current(),
+  });
+
+  // Snap to the rest pose on a GM change (D-02): no transition, and a GM change always ends a local look-around,
+  // so the stored pose goes too (D-14). The first run (mount, reload, reconnect) keeps it for the restore above.
   // Depends on the key alone, so polling re-renders and a model that gains a revealed room never undo the
   // player's own pan and zoom.
+  const lastSharedKey = useRef<string | null>(null);
   useLayoutEffect(() => {
+    const previous = lastSharedKey.current;
+    lastSharedKey.current = sharedKey;
     if (!controlsRef.current) return;
     applyRestPoseRef.current(false);
     report(false);
+    if (previous !== null && previous !== sharedKey) clearStoredPose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharedKey]);
 
@@ -205,6 +248,7 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
           instance.smoothTime = RESET_SMOOTH_TIME_S;
         }
         applyRestPoseRef.current(!instant);
+        clearStoredPose();
         // The animated return reports not diverged when the camera comes to rest on the shared pose.
         if (instant) report(false);
       },
@@ -222,15 +266,7 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
       controls.smoothTime = savedSmoothTime.current;
       savedSmoothTime.current = null;
     };
-    const evaluate = () => {
-      const applied = appliedRef.current;
-      if (!applied) return;
-      controls.getPosition(scratch.position, true);
-      controls.getTarget(scratch.target, true);
-      const zoom = mode === 'top-down' ? orthographic.zoom : 1;
-      const current = poseFromControls(scratch.position, scratch.target, zoom);
-      report(poseDiffers(applied, current, framing.current.extent));
-    };
+    const evaluate = () => evaluatePoseRef.current();
     const onControlStart = () => restoreSmoothTime();
     const onRest = () => {
       restoreSmoothTime();
