@@ -93,8 +93,22 @@ src/
 │       │                       #   (glb loader), hologramStyle (styleFor/isRevealed/nodeDim)
 │       ├── ship3d/             # ★ Generated 3D ship (phase 38) — see "3D Ship Surface"
 │       │   ├── Ship3DView.tsx, GeneratedShip.tsx, surfaceChoice.ts
+│       │   ├── EncounterHologram.tsx, EncounterScene.tsx, EncounterOverlays.tsx
+│       │   │                   # phase 39 encounter hub; phase 40 adds the token,
+│       │   │                   #   shaft and crossfade layers (see "3D Encounter")
+│       │   ├── tokens/         # ★ phase 40: tokenVisibility/Drop/Drag/Placement/Card/
+│       │   │                   #   Glyphs/Fade/Images (pure), tokenContent +
+│       │   │                   #   tokenGlyphContent (three builders), TokenSceneLayer,
+│       │   │                   #   TokenDragLayer, TokenPlacementLayer, TokenInitialLayer
+│       │   ├── camera/         # CameraRig, dragLock.ts (phase 40), poseStore.ts +
+│       │   │                   #   usePoseRestore.ts (phase 40), rotationTween, gestures
+│       │   ├── ui/             # picker, cards (PoiCard, DoorMenu, RoomCard, TokenCard),
+│       │   │                   #   overlay UI, selectionStore
 │       │   └── scene/          # contract, sceneInput, buildSceneModel, sceneFault,
-│       │                       #   deckRotation, geometryKey, generate/*
+│       │                       #   deckRotation, geometryKey, generate/*;
+│       │                       #   phase 40: shaftStubs, shaftStubContent, shaftInput,
+│       │                       #   shaftAnchors, ShaftStubLayer, deckCrossfade,
+│       │                       #   fadeMaterials, useDeckFade, DeckFadeDriver
 │       ├── maps/               # 3D: GalaxyMap/SystemMap/OrbitMap Canvas wrappers
 │       │   └── r3f/            # ★ Model subtree: galaxy/ system/ orbit/ scenes,
 │       │                       #   shared/ (PostProcessing, TypewriterController,
@@ -210,6 +224,56 @@ default until Phase 47. Entry point: `ship3d/Ship3DView.tsx`.
 - Surfaces: player `encounter/EncounterView.tsx`, GM `gm/views/EncounterView.tsx`
   (`useLocationMapBundle` carries `modelSettings`).
 - Local testing: `pnpm run build`, restart with `JANUS_DEV_3D=True`, hard refresh.
+
+## 3D Encounter: tokens, shafts, decks (phase 40)
+
+The encounter hologram (`ship3d/EncounterHologram.tsx`) draws one deck at a time.
+No ghost decks (D-10); a shaft is a stub, a deck switch is a crossfade.
+
+- **Token prop path**: `TokenSurface` (`tokens/tokenSurface.ts`) is `encounter.tokens`
+  on `EncounterSurface`, built by the GM `gm/views/EncounterView.tsx` (tokens, onMove,
+  onPlace, onRemove, onStatusToggle, `armed`, `onDisarm`) and by the player
+  `encounter/EncounterView.tsx` (tokens and onMove only; remove and status only for a
+  GM-flagged view) -> `Ship3DView` -> `EncounterHologram`. Only content-keyed
+  `tokenContentKey` reaches the canvas, so an identical SSE push never rebuilds it.
+- **Pure modules** (`ship3d/tokens/`, no React, no three): `tokenVisibility` (fog and
+  GM dim 0.22), `tokenDrop` (ground point -> cell, drop verdict), `tokenDrag` (5 px
+  state machine), `tokenPlacement` (armed hint, empty-deck line), `tokenCard` (card
+  model, 3 s two-tap remove), `tokenGlyphs` (glyph table, initial letter rule),
+  `tokenFade` (400 ms fade tween), `tokenImages` (url rule, texture cache). Colours
+  and the status list are the shared `encounter/tokenConstants.ts` (2D uses it too).
+- **Builders**: `tokenContent` (instanced discs per type and per image, one rim,
+  drag and placement previews) and `tokenGlyphContent` (screen-sized points and a
+  dashed ring), both with a per-token alpha and a `uOpacity` uniform for `applyFade`.
+- **R3F layers**: `TokenSceneLayer`, `TokenDragLayer`, `TokenPlacementLayer`,
+  `TokenInitialLayer` (tokens/), `ShaftStubLayer` and `DeckFadeDriver` (scene/). The
+  card is `ui/TokenCard.tsx`, selected through `ui/selectionStore.ts` (kind `token`).
+- **Camera**: `camera/dragLock.ts` is a synchronous lock the drag layer takes from the
+  capture-phase press; `CameraRig` and the twist hook subscribe. The shared camera
+  key is mode plus rotation only (`mode|yawDeg`, D-19), so a deck switch keeps the
+  camera. `poseStore.ts` (versioned `sessionStorage` entry per location, strict
+  decoder) and `usePoseRestore.ts` restore the display's own pose after a reload when
+  slug, projection, rotation and deck match; RESET VIEW and a GM mode or 90 degree
+  change clear it (D-13, D-14).
+- **Shafts**: `scene/shaftStubs.ts` derives stubs from `validateShafts` (fog-aware,
+  never re-derives shafts), `shaftInput.ts` has the player and GM adapters,
+  `shaftStubContent.ts` draws them, `shaftAnchors.ts` gives picker and label anchors.
+  A GM tap calls `onDeckJump` (the existing deck switch); a player has no tap.
+- **Crossfade**: `scene/deckCrossfade.ts` (pure state machine, at most two decks, 400 ms),
+  `fadeMaterials.ts` (`applyFade` multiplies the baked base opacity), `useDeckFade.ts`
+  (promotes the previous deck to a passive outgoing scene), `DeckFadeDriver.tsx`.
+  DOM labels do not fade with it.
+- **Server**: `core/token_guard.py` (`is_gm_request`, `player_move_refusal`,
+  `cell_occupied`) and the `gm_only` decorator guard the token endpoints; see
+  `docs/schemas/schema-encounters.md`.
+- **Draw-call ceilings** (fixed, never grow with the count): tokens 20, glyphs 4, stubs
+  3; the phone budget of 150 is held at the worst load by
+  `scene/__tests__/drawBudgetPhase40.test.ts` (measured peak 112 with two decks).
+- **Memo rule**: selection, drag and placement state live outside the canvas
+  children props (selection store, refs, the drag lock, an external anchor store), so
+  a tap, a drag or a hover never re-renders the Canvas children and never rebuilds
+  the bloom pass.
+- Parity record: `.planning/PARITY.md` rows 33 to 42.
 
 ## Deckplan Editor (v3.0, phase 29)
 
