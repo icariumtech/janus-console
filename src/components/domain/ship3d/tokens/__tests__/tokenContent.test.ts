@@ -356,3 +356,156 @@ describe('the whole token layer stays within the 20 draw-call budget (T-40-19)',
     glyphs.dispose();
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Plan 08: the drag and placement previews
+// ---------------------------------------------------------------------------------------------------------------------
+
+function previewObjects(group: THREE.Group): THREE.Object3D[] {
+  const found: THREE.Object3D[] = [];
+  group.traverse((o) => {
+    if (typeof o.userData.janus_preview === 'string') found.push(o);
+  });
+  return found;
+}
+
+function colourOf(object: THREE.Object3D): number {
+  const material = (object as THREE.Mesh).material as THREE.MeshBasicMaterial | THREE.LineBasicMaterial | THREE.LineDashedMaterial;
+  return material.color.getHex();
+}
+
+function opacityOf(object: THREE.Object3D): number {
+  return ((object as THREE.Mesh).material as THREE.Material).opacity;
+}
+
+describe('buildTokenContent: the drag preview (D-01, UI-SPEC)', () => {
+  function twoNpcs() {
+    const { centre, floorY } = demeterDeck();
+    const entries = [
+      { id: 'a', token: token('npc', 2, 2), dim: 1 },
+      { id: 'b', token: token('npc', 3, 2), dim: 1 },
+    ];
+    return { centre, floorY, content: buildTokenContent({ entries, centre, floorY }) };
+  }
+
+  it('shows one ghost disc and one target marker, dims the origin to 0.22 and adds at most 2 draw calls', () => {
+    const { content } = twoNpcs();
+    const before = countDrawCalls(content.group);
+    const npc = typeMesh(content.group, 'npc');
+    content.setDragPreview({ tokenId: 'a', cell: { x: 6, y: 5 }, valid: true, type: 'npc' });
+
+    expect(countDrawCalls(content.group) - before).toBeGreaterThan(0);
+    expect(countDrawCalls(content.group) - before).toBeLessThanOrEqual(2);
+    expect(alphaOf(npc, 0)).toBeCloseTo(0.22, 6);
+    expect(alphaOf(npc, 1)).toBeCloseTo(1, 6);
+    content.dispose();
+  });
+
+  it('puts the ghost disc at the snapped cell centre in the type colour at full opacity', () => {
+    const { centre, floorY, content } = twoNpcs();
+    content.setDragPreview({ tokenId: 'a', cell: { x: 6, y: 5 }, valid: true, type: 'creature' });
+    const ghost = previewObjects(content.group).find((o) => o.userData.janus_preview === 'ghost')!;
+    expect(ghost).toBeDefined();
+    expect(ghost.visible).toBe(true);
+    expect(ghost.position.x).toBeCloseTo(6.5 - centre.cx, 6);
+    expect(ghost.position.z).toBeCloseTo(5.5 - centre.cy, 6);
+    expect(ghost.position.y).toBeCloseTo(floorY + ROOM_T + 0.02, 6);
+    expect(colourOf(ghost)).toBe(new THREE.Color(TOKEN_COLORS.creature).getHex());
+    expect(opacityOf(ghost)).toBe(1);
+    content.dispose();
+  });
+
+  it('draws the valid marker teal and solid, and the invalid marker in the hazard colour dashed, both at 0.8', () => {
+    const { content } = twoNpcs();
+    content.setDragPreview({ tokenId: 'a', cell: { x: 6, y: 5 }, valid: true, type: 'npc' });
+    const visibleMarkers = () => previewObjects(content.group).filter((o) => o.userData.janus_preview.startsWith('marker') && o.visible);
+    expect(visibleMarkers()).toHaveLength(1);
+    expect(colourOf(visibleMarkers()[0])).toBe(new THREE.Color('#7ab8b8').getHex());
+    expect(opacityOf(visibleMarkers()[0])).toBeCloseTo(0.8, 6);
+    expect(visibleMarkers()[0].userData.janus_preview).toBe('marker-solid');
+
+    content.setDragPreview({ tokenId: 'a', cell: { x: 60, y: 50 }, valid: false, type: 'npc' });
+    expect(visibleMarkers()).toHaveLength(1);
+    expect(colourOf(visibleMarkers()[0])).toBe(new THREE.Color('#8b5555').getHex());
+    expect(opacityOf(visibleMarkers()[0])).toBeCloseTo(0.8, 6);
+    expect(visibleMarkers()[0].userData.janus_preview).toBe('marker-dashed');
+    content.dispose();
+  });
+
+  it('hides the marker when asked to (the snap-back slide) and keeps the ghost', () => {
+    const { content } = twoNpcs();
+    const before = countDrawCalls(content.group);
+    content.setDragPreview({ tokenId: 'a', cell: { x: 6, y: 5 }, valid: false, type: 'npc', showMarker: false });
+    expect(countDrawCalls(content.group) - before).toBe(1);
+    content.dispose();
+  });
+
+  it('clearPreview removes both objects from the draw count and restores the origin alpha', () => {
+    const { content } = twoNpcs();
+    const before = countDrawCalls(content.group);
+    const npc = typeMesh(content.group, 'npc');
+    content.setDragPreview({ tokenId: 'a', cell: { x: 6, y: 5 }, valid: true, type: 'npc' });
+    content.clearPreview();
+    expect(countDrawCalls(content.group)).toBe(before);
+    expect(alphaOf(npc, 0)).toBeCloseTo(1, 6);
+    // A second clear, and a clear with nothing shown, are harmless.
+    expect(() => content.clearPreview()).not.toThrow();
+    content.dispose();
+  });
+
+  it('restores the origin to its fade times dim, not to a bare 1, and keeps it dimmed when a fade writes meanwhile', () => {
+    const { centre, floorY } = demeterDeck();
+    const entries = [{ id: 'a', token: token('npc', 2, 2), dim: 0.5 }];
+    const content = buildTokenContent({ entries, centre, floorY });
+    const npc = typeMesh(content.group, 'npc');
+    content.setAlphas(new Map([['a', 0.8]]));
+    content.setDragPreview({ tokenId: 'a', cell: { x: 6, y: 5 }, valid: true, type: 'npc' });
+    expect(alphaOf(npc, 0)).toBeCloseTo(0.22, 6);
+    content.setAlphas(new Map([['a', 0.8]]));
+    expect(alphaOf(npc, 0)).toBeCloseTo(0.22, 6);
+    content.clearPreview();
+    expect(alphaOf(npc, 0)).toBeCloseTo(0.4, 6);
+    content.dispose();
+  });
+
+  it('moving the preview from one drag to another origin restores the first origin', () => {
+    const { content } = twoNpcs();
+    const npc = typeMesh(content.group, 'npc');
+    content.setDragPreview({ tokenId: 'a', cell: { x: 6, y: 5 }, valid: true, type: 'npc' });
+    content.setDragPreview({ tokenId: 'b', cell: { x: 6, y: 5 }, valid: true, type: 'npc' });
+    expect(alphaOf(npc, 0)).toBeCloseTo(1, 6);
+    expect(alphaOf(npc, 1)).toBeCloseTo(0.22, 6);
+    content.dispose();
+  });
+
+  it('a placement preview shows the ghost at 0.6 opacity and the marker, and dims no instance', () => {
+    const { content } = twoNpcs();
+    const npc = typeMesh(content.group, 'npc');
+    const before = countDrawCalls(content.group);
+    content.setPlacementPreview({ cell: { x: 6, y: 5 }, valid: true, type: 'object' });
+    const ghost = previewObjects(content.group).find((o) => o.userData.janus_preview === 'ghost')!;
+    expect(opacityOf(ghost)).toBeCloseTo(0.6, 6);
+    expect(colourOf(ghost)).toBe(new THREE.Color(TOKEN_COLORS.object).getHex());
+    expect(previewObjects(content.group).filter((o) => o.userData.janus_preview.startsWith('marker') && o.visible)).toHaveLength(1);
+    expect(countDrawCalls(content.group) - before).toBeLessThanOrEqual(2);
+    expect(alphaOf(npc, 0)).toBeCloseTo(1, 6);
+    expect(alphaOf(npc, 1)).toBeCloseTo(1, 6);
+    content.clearPreview();
+    expect(countDrawCalls(content.group)).toBe(before);
+    content.dispose();
+  });
+
+  it('frees the preview geometries and materials on dispose and never throws for a bad type or cell', () => {
+    const { content } = twoNpcs();
+    expect(() =>
+      content.setDragPreview({ tokenId: 'nope', cell: { x: Number.NaN, y: 1 }, valid: true, type: 'bogus' as TokenType }),
+    ).not.toThrow();
+    content.setDragPreview({ tokenId: 'a', cell: { x: 6, y: 5 }, valid: true, type: 'npc' });
+    const ghost = previewObjects(content.group).find((o) => o.userData.janus_preview === 'ghost') as THREE.Mesh;
+    let disposed = 0;
+    ghost.geometry.addEventListener('dispose', () => (disposed += 1));
+    content.dispose();
+    expect(disposed).toBe(1);
+    expect(() => content.dispose()).not.toThrow();
+  });
+});

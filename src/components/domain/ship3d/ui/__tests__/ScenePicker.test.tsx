@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
-import { act } from 'react';
+import { act, type ComponentProps } from 'react';
 import * as THREE from 'three';
 
 const state: { gl: { domElement: HTMLCanvasElement }; camera: THREE.PerspectiveCamera; size: { width: number; height: number } } = {
@@ -48,7 +48,7 @@ function screenOf(p: [number, number, number]) {
   return s;
 }
 
-function fire(type: string, init: { x: number; y: number; t: number; button?: number; isPrimary?: boolean }) {
+function fire(type: string, init: { x: number; y: number; t: number; button?: number; isPrimary?: boolean; pointerId?: number }) {
   const ev = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperties(ev, {
     clientX: { value: init.x },
@@ -56,12 +56,14 @@ function fire(type: string, init: { x: number; y: number; t: number; button?: nu
     timeStamp: { value: init.t },
     button: { value: init.button ?? 0 },
     isPrimary: { value: init.isPrimary ?? true },
+    pointerId: { value: init.pointerId ?? 1 },
   });
   state.gl.domElement.dispatchEvent(ev);
   return ev;
 }
 
 type Pick = ScenePick | null;
+type TokenPress = Parameters<NonNullable<ComponentProps<typeof ScenePicker>['onTokenPress']>>[0];
 
 /** Reposition the module-level camera to look down at the floor from a pose; mountPicker restores the default. */
 function pointCameraDown(position: [number, number, number] = [0, 12, 6]) {
@@ -79,10 +81,13 @@ async function mountPicker(opts: {
   allowRoomPick?: boolean;
   roomPick?: RoomPickInput | null;
   cameraDown?: [number, number, number] | true;
+  tokens?: PickableAnchor[];
+  draggableIds?: ReadonlySet<string>;
 }) {
   pointCamera();
   if (opts.cameraDown) pointCameraDown(opts.cameraDown === true ? undefined : opts.cameraDown);
   const picks: Pick[] = [];
+  const presses: TokenPress[] = [];
   const rootObj = new THREE.Group();
   rootObj.updateMatrixWorld(true);
   const ref = { current: rootObj as THREE.Object3D | null };
@@ -99,10 +104,13 @@ async function mountPicker(opts: {
         allowRoomPick={opts.allowRoomPick}
         roomPick={opts.roomPick}
         onPick={(p) => picks.push(p)}
+        tokens={opts.tokens}
+        draggableIds={opts.draggableIds}
+        onTokenPress={(press) => presses.push(press)}
       />,
     ),
   );
-  return { picks, root };
+  return { picks, presses, root };
 }
 
 const tap = (x: number, y: number, t0 = 1000, dt = 100) => {
@@ -436,5 +444,133 @@ describe('ScenePicker rooms: orbit (Test 12)', () => {
     const outside = floorScreen(5, 5);
     tap(outside.x, outside.y, 3000);
     expect(picks[1]).toBeNull();
+  });
+});
+
+// -- Tokens (Phase 40 plan 08, D-01, UI-SPEC Open Item 6) ---------------------------------------------------
+
+describe('ScenePicker tokens: priority', () => {
+  it('a tap within 22 px of a token anchor reports kind token with its id', async () => {
+    const { picks } = await mountPicker({ tokens: [{ id: 't1', position: [0, 0, 0] }], allowDoorPick: true });
+    const s = screenOf([0, 0, 0]);
+    tap(s.x + 5, s.y - 4);
+    expect(picks).toHaveLength(1);
+    expect(picks[0]?.kind).toBe('token');
+    expect(picks[0]?.id).toBe('t1');
+  });
+
+  it('a token wins over a door and a poi that are also in range, and the others still pick when no token is near', async () => {
+    const { picks } = await mountPicker({
+      tokens: [{ id: 't1', position: [0, 0, 0] }],
+      doors: [{ id: 'd1', position: [0.2, 0, 0] }],
+      pois: [{ id: 'p1', position: [-0.2, 0, 0] }],
+      allowDoorPick: true,
+    });
+    const d = screenOf([0.2, 0, 0]);
+    const t = screenOf([0, 0, 0]);
+    // The pointer sits right on the door, yet the token anchor is still within 22 px.
+    expect(Math.hypot(d.x - t.x, d.y - t.y)).toBeLessThan(22);
+    tap(d.x, d.y);
+    expect(picks[0]?.kind).toBe('token');
+
+    const far = screenOf([2, 0, 0]);
+    const other = await mountPicker({
+      tokens: [{ id: 't1', position: [0, 0, 0] }],
+      doors: [{ id: 'd1', position: [2, 0, 0] }],
+      allowDoorPick: true,
+    });
+    tap(far.x, far.y, 4000);
+    expect(other.picks[0]?.kind).toBe('door');
+  });
+});
+
+describe('ScenePicker tokens: the capture-phase press', () => {
+  it('a press within 22 px of a draggable token calls onTokenPress once with the id, pointer id and sample, and the release picks nothing', async () => {
+    const { picks, presses } = await mountPicker({
+      tokens: [{ id: 't1', position: [0, 0, 0] }],
+      draggableIds: new Set(['t1']),
+      allowDoorPick: true,
+    });
+    const s = screenOf([0, 0, 0]);
+    fire('pointerdown', { x: s.x + 3, y: s.y, t: 100, pointerId: 7 });
+    expect(presses).toHaveLength(1);
+    expect(presses[0].id).toBe('t1');
+    expect(presses[0].pointerId).toBe(7);
+    expect(presses[0].sample.t).toBe(100);
+    fire('pointerup', { x: s.x + 3, y: s.y, t: 160, pointerId: 7 });
+    expect(picks).toHaveLength(0);
+    expect(presses).toHaveLength(1);
+  });
+
+  it('a press near a token that is not draggable is a normal tap pick and no press', async () => {
+    const { picks, presses } = await mountPicker({
+      tokens: [{ id: 't1', position: [0, 0, 0] }],
+      draggableIds: new Set<string>(),
+      allowDoorPick: true,
+    });
+    const s = screenOf([0, 0, 0]);
+    tap(s.x, s.y);
+    expect(presses).toHaveLength(0);
+    expect(picks[0]?.kind).toBe('token');
+  });
+
+  it('a second pointer during an owned press is ignored and does not start another press', async () => {
+    const { picks, presses } = await mountPicker({
+      tokens: [{ id: 't1', position: [0, 0, 0] }, { id: 't2', position: [2, 0, 0] }],
+      draggableIds: new Set(['t1', 't2']),
+      allowDoorPick: true,
+    });
+    const a = screenOf([0, 0, 0]);
+    const b = screenOf([2, 0, 0]);
+    fire('pointerdown', { x: a.x, y: a.y, t: 100, pointerId: 1 });
+    fire('pointerdown', { x: b.x, y: b.y, t: 120, pointerId: 2, isPrimary: false });
+    expect(presses).toHaveLength(1);
+    fire('pointerup', { x: a.x, y: a.y, t: 180, pointerId: 1 });
+    expect(picks).toHaveLength(0);
+  });
+
+  it('detects the press in the capture phase on the canvas parent, before a listener on the canvas itself', async () => {
+    const parent = document.createElement('div');
+    parent.appendChild(state.gl.domElement);
+    document.body.appendChild(parent);
+    try {
+      const order: string[] = [];
+      state.gl.domElement.addEventListener('pointerdown', () => order.push('canvas'));
+      const mount = await mountPicker({
+        tokens: [{ id: 't1', position: [0, 0, 0] }],
+        draggableIds: new Set(['t1']),
+        allowDoorPick: true,
+      });
+      const origPush = mount.presses.push.bind(mount.presses);
+      mount.presses.push = (...items) => {
+        order.push('press');
+        return origPush(...items);
+      };
+      const s = screenOf([0, 0, 0]);
+      fire('pointerdown', { x: s.x, y: s.y, t: 100 });
+      expect(order).toEqual(['press', 'canvas']);
+    } finally {
+      parent.remove();
+    }
+  });
+
+  it('removes the capture listener on unmount', async () => {
+    const parent = document.createElement('div');
+    parent.appendChild(state.gl.domElement);
+    document.body.appendChild(parent);
+    try {
+      const { presses, root } = await mountPicker({
+        tokens: [{ id: 't1', position: [0, 0, 0] }],
+        draggableIds: new Set(['t1']),
+        allowDoorPick: true,
+      });
+      await act(async () => root.unmount());
+      mounted = [];
+      const s = screenOf([0, 0, 0]);
+      fire('pointerdown', { x: s.x, y: s.y, t: 100 });
+      expect(presses).toHaveLength(0);
+    } finally {
+      parent.remove();
+    }
   });
 });
