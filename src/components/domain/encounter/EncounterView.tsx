@@ -19,6 +19,7 @@ import { EncounterMapDisplay } from './EncounterMapDisplay';
 import { Ship3DView } from '../ship3d/Ship3DView';
 import { narrowToActiveDeck } from '../ship3d/scene/activeDeck';
 import { playerOverlayInput } from '../ship3d/scene/overlayInput';
+import { playerShaftInput } from '../ship3d/scene/shaftInput';
 import { playerSceneInput } from '../ship3d/scene/sceneInput';
 import { buildableOf, deckCountOf, hasCentreOf, show3DEncounter } from '../ship3d/surfaceChoice';
 import type { TokenSurface } from '../ship3d/tokens/tokenSurface';
@@ -234,6 +235,14 @@ export function EncounterView({
     () => (viewMode === 'map' && dev3d ? playerOverlayInput(locationData) : null),
     [viewMode, dev3d, locationData],
   );
+  // The shaft stubs come from the same payload alone: the current deck, the adjacent decks, their continuations and
+  // sizes. The server's hidden shaft ends are never read, and no jump callback is ever passed (D-11, D-12, D-17):
+  // a player cannot switch decks. Memoised on the payload; the hologram keys it by content.
+  const shaftInput = useMemo(
+    () => (viewMode === 'map' && dev3d ? playerShaftInput(locationData, currentDeckId) : null),
+    [viewMode, dev3d, locationData, currentDeckId],
+  );
+  const shaftSurface = useMemo(() => (shaftInput ? { input: shaftInput } : undefined), [shaftInput]);
   const modelUrl = locationData?.model_url;
   const showShip3D =
     viewMode === 'map' &&
@@ -294,6 +303,7 @@ export function EncounterView({
             ventsVisible: ventsVisible ?? false,
             mapIdentity: locationSlug ?? '',
             tokens: tokenSurface,
+            shafts: shaftSurface,
           }}
         />
       )}

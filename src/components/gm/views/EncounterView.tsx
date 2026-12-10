@@ -32,6 +32,7 @@ import { Ship3DView } from '@/components/domain/ship3d/Ship3DView';
 import { gmSceneInput } from '@/components/domain/ship3d/scene/sceneInput';
 import { narrowToActiveDeck } from '@/components/domain/ship3d/scene/activeDeck';
 import { gmOverlayInput } from '@/components/domain/ship3d/scene/overlayInput';
+import { gmShaftInput } from '@/components/domain/ship3d/scene/shaftInput';
 import { buildableOf, deckCountOf, hasCentreOf, show3DEncounter } from '@/components/domain/ship3d/surfaceChoice';
 import { ToolRail, type ToolRailButton } from '../layout/ToolRail';
 import { SlideOutPanel } from '../layout/SlideOutPanel';
@@ -559,6 +560,19 @@ export function EncounterView({
     [showShip3D, gmDev3d, currentDeckMapData],
   );
 
+  // The shaft stubs of the active deck (Phase 40 plan 11, D-11): every stop of every deck the GM holds, from the
+  // all-decks listing and the bundle's shaft sizes. A tap jumps through handleDeckSelect itself, so it is the very
+  // call the deck dropdown makes and every player display follows the broadcast deck id (D-18). Withheld by the same
+  // mutation gate as the other write paths, so a frozen bundle of the previous location can never switch a deck.
+  const shaftInput = useMemo(
+    () => (showShip3D && gmDev3d && bundle ? gmShaftInput(bundle.allDecks, bundleDeckId, bundle.shaftSizes) : null),
+    [showShip3D, gmDev3d, bundle, bundleDeckId],
+  );
+  const shaftSurface = useMemo(
+    () => (shaftInput ? { input: shaftInput, onDeckJump: bundleIsCurrent ? handleDeckSelect : undefined } : undefined),
+    [shaftInput, bundleIsCurrent, handleDeckSelect],
+  );
+
   return (
     <div className="gm-encounter-view">
       {contextHolder}
@@ -588,6 +602,7 @@ export function EncounterView({
               onProjectionChange: viewControl.onProjectionChange,
               onRotate: viewControl.onRotate,
               tokens: tokenSurface,
+              shafts: shaftSurface,
             }}
           />
         ) : currentDeckMapData ? (
