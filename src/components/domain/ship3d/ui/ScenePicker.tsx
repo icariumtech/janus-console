@@ -122,6 +122,51 @@ interface Target {
   y: number;
   kind: 'door' | 'poi' | 'token' | 'shaft';
   anchorId: string;
+  /** Token only: screen offsets of one pick radius along the grid x and z axes (the projected disc ellipse). */
+  disc?: { ax: number; ay: number; bx: number; by: number };
+}
+
+/**
+ * Token pick radius in grid cells: the disc (0.45) and its rim (0.5) plus a little slack, so a tap anywhere on or
+ * just around the drawn disc hits it however the camera foreshortens it (a 3/4 view squashes the disc to an ellipse
+ * far wider than the fixed touch circle is tall, and zoomed out it is smaller than that circle).
+ */
+export const TOKEN_PICK_RADIUS_CELLS = 0.6;
+
+/**
+ * The token under a point: inside the projected pick ellipse of the disc OR within the PICK_RADIUS_PX touch circle
+ * around its centre, whichever is the closer fit. The lowest normalised distance wins (1 is the edge); null when
+ * none reaches 1. Pure, no WebGL.
+ */
+export function pickTokenDisc<T extends { x: number; y: number; disc?: Target['disc'] }>(
+  targets: readonly T[],
+  point: { x: number; y: number },
+  radiusPx: number = PICK_RADIUS_PX,
+): T | null {
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
+  let best: T | null = null;
+  let bestScore = 1;
+  for (const t of targets) {
+    const dx = point.x - t.x;
+    const dy = point.y - t.y;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) continue;
+    let score = Math.hypot(dx, dy) / radiusPx;
+    const d = t.disc;
+    if (d) {
+      const det = d.ax * d.by - d.ay * d.bx;
+      // Edge-on (near-zero determinant): the circle alone decides.
+      if (Math.abs(det) > 1e-6) {
+        const a = (dx * d.by - dy * d.bx) / det;
+        const b = (d.ax * dy - d.ay * dx) / det;
+        score = Math.min(score, Math.hypot(a, b));
+      }
+    }
+    if (score <= bestScore) {
+      best = t;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 const NO_ANCHORS: readonly PickableAnchor[] = [];
@@ -159,7 +204,19 @@ export function ScenePicker(props: ScenePickerProps) {
           const world = new THREE.Vector3(...a.position);
           root.current?.localToWorld(world);
           const s = projectToScreen(world, camera, size);
-          if (s) out.push({ id: `${kind}:${a.id}`, x: s.x, y: s.y, kind, anchorId: a.id });
+          if (!s) continue;
+          const target: Target = { id: `${kind}:${a.id}`, x: s.x, y: s.y, kind, anchorId: a.id };
+          if (kind === 'token') {
+            const along = (dx: number, dz: number) => {
+              const w = new THREE.Vector3(a.position[0] + dx, a.position[1], a.position[2] + dz);
+              root.current?.localToWorld(w);
+              return projectToScreen(w, camera, size);
+            };
+            const px = along(TOKEN_PICK_RADIUS_CELLS, 0);
+            const pz = along(0, TOKEN_PICK_RADIUS_CELLS);
+            if (px && pz) target.disc = { ax: px.x - s.x, ay: px.y - s.y, bx: pz.x - s.x, by: pz.y - s.y };
+          }
+          out.push(target);
         }
       };
       if (kinds.doors && allowDoorPick) add(doors, 'door');
@@ -204,7 +261,7 @@ export function ScenePicker(props: ScenePickerProps) {
       const { onTokenPress, draggableIds, suspended } = latest.current;
       if (suspended || !onTokenPress || !draggableIds || draggableIds.size === 0) return;
       const press = sample(pe);
-      const hit = pickNearest(targetsFor({ doors: false, pois: false, tokens: 'draggable' }), press, PICK_RADIUS_PX);
+      const hit = pickTokenDisc(targetsFor({ doors: false, pois: false, tokens: 'draggable' }), press);
       if (!hit) return;
       ownedPointerId = pe.pointerId;
       onTokenPress({ id: hit.anchorId, pointerId: pe.pointerId, sample: press });
@@ -245,7 +302,7 @@ export function ScenePicker(props: ScenePickerProps) {
       const up = sample(pe);
       if (!isTap(down, up)) return;
       // A token wins over every other kind within its radius (UI-SPEC Open Item 6).
-      const tokenHit = pickNearest(targetsFor({ doors: false, pois: false, tokens: true }), up, PICK_RADIUS_PX);
+      const tokenHit = pickTokenDisc(targetsFor({ doors: false, pois: false, tokens: true }), up);
       if (tokenHit) {
         latest.current.onPick(toPick(tokenHit));
         return;

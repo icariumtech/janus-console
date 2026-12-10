@@ -18,7 +18,7 @@ vi.mock('@react-three/fiber', () => ({
   useThree: (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state),
 }));
 
-import { ScenePicker, projectToScreen, type PickableAnchor, type ScenePick } from '../ScenePicker';
+import { ScenePicker, pickTokenDisc, projectToScreen, type PickableAnchor, type ScenePick } from '../ScenePicker';
 import type { RoomPickInput } from '../roomPick';
 import { ROOM_T } from '../../scene/contract';
 
@@ -719,5 +719,31 @@ describe('ScenePicker shafts (Phase 40 plan 11, D-11)', () => {
     fire('pointerup', { x: s.x, y: s.y, t: 1050, button: 2 });
     fire('contextmenu', { x: s.x, y: s.y, t: 1060, button: 2 });
     expect(picks.filter((p) => p?.kind === 'shaft')).toEqual([]);
+  });
+});
+
+describe('pickTokenDisc (token hit area follows the projected disc)', () => {
+  // A 3/4 view: the disc is a wide, flat ellipse, 60 px across and 24 px tall.
+  const flat = { id: 't', x: 100, y: 100, disc: { ax: 30, ay: 0, bx: 0, by: 12 } };
+
+  it('hits near the wide edge of a foreshortened disc, beyond the 22 px circle', () => {
+    expect(pickTokenDisc([flat], { x: 100 + 28, y: 100 })).toBe(flat);
+  });
+
+  it('misses outside the ellipse and outside the circle', () => {
+    expect(pickTokenDisc([flat], { x: 100 + 40, y: 100 })).toBeNull();
+    expect(pickTokenDisc([flat], { x: 100, y: 100 + 30 })).toBeNull();
+  });
+
+  it('keeps the touch circle for a disc smaller than it', () => {
+    const tiny = { id: 'u', x: 50, y: 50, disc: { ax: 4, ay: 0, bx: 0, by: 4 } };
+    expect(pickTokenDisc([tiny], { x: 50 + 18, y: 50 })).toBe(tiny);
+  });
+
+  it('falls back to the circle for an edge-on disc and picks the closer of two', () => {
+    const edge = { id: 'e', x: 10, y: 10, disc: { ax: 20, ay: 0, bx: 40, by: 0 } };
+    expect(pickTokenDisc([edge], { x: 10, y: 40 })).toBeNull();
+    const near = { id: 'n', x: 105, y: 100 };
+    expect(pickTokenDisc([flat, near], { x: 106, y: 100 })).toBe(near);
   });
 });
