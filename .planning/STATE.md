@@ -6,15 +6,15 @@ current_phase: 40
 current_phase_name: 3D Encounter View (Tokens, Decks, Shafts)
 status: executing
 stopped_at: Phase 39 complete, ready to plan Phase 40
-last_updated: "2026-12-10T03:33:49.745Z"
+last_updated: "2026-12-10T03:39:04.737Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 40 execution started
-state_head: dbf45cf80d701655d3bdf4e9092d2c447a3b66fc
+state_head: cdb0f2a01dfac3aec0ffc07f20a4ae057c9f17d4
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 61
-  completed_plans: 54
+  completed_plans: 55
   percent: 27
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 40 (3D Encounter View (Tokens, Decks, Shafts)) — EXECUTING
-Plan: 7 of 13
+Plan: 8 of 13
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 40 execution started
 
@@ -155,9 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-10T03:33:49.392Z
-Stopped at: Completed 40-06-PLAN.md
-Next step: execute 40-07-PLAN.md (Phase 39 verify-work items remain open: re-run /gsd-verify-work 39)
+Last session: 2026-12-10T03:39:04.381Z
+Stopped at: Completed 40-07-PLAN.md
+Next step: execute 40-08-PLAN.md (Phase 39 verify-work items remain open: re-run /gsd-verify-work 39)
 
 ## Performance Metrics
 
@@ -255,6 +255,7 @@ Next step: execute 40-07-PLAN.md (Phase 39 verify-work items remain open: re-run
 | Phase 40 P04 | 6 min | 3 tasks | 6 files |
 | Phase 40 P05 | 6 min | 3 tasks | 8 files |
 | Phase 40 P06 | 11 min | 3 tasks | 13 files |
+| Phase 40 P07 | 4 min | 3 tasks | 10 files |
 
 ## Operator Next Steps
 
@@ -383,6 +384,8 @@ Next step: execute 40-07-PLAN.md (Phase 39 verify-work items remain open: re-run
 - [Phase 40]: 40-05: deckCrossfade shares easeInOutCubic from rotationTween; pose key janus.ship3d.pose.<slug> with exact-key JSON {v:1, wire, pose}; shaft stub marker shader has no uOpacity so applyFade cannot fade it (flag for plan 12)
 - [Phase 40]: 40-06: a player's token content holds every non-hidden-status token and the fog sets only the fade target (0 hidden room), the GM 0.22 dim travels in the target; a room toggle never rebuilds content
 - [Phase 40]: 40-06: token image urls pass only as a single-slash same-origin path (no //, /\, control chars, schemes), eight distinct per deck; glyph points are drawn analytically in the shader, PANICKED ring is 1 px (WebGL line width)
+- [Phase 40]: 40-07: overlay sets canEdit for the token card only when both onTokenStatusToggle and onTokenRemove are supplied; TokenCard also needs the callback per control (no half-editable card)
+- [Phase 40]: 40-07: TokenCard takes an optional viewport prop (default window) because placeFloating needs it; the component owns the 3 s remove-confirm timer, the card model stays clock-free
 
 ### Blockers
 

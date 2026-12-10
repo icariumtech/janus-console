@@ -250,7 +250,7 @@ Plans:
   3. The GM can switch decks with a crossfade of the old deck to the new one (camera pose kept, only the selected deck drawn, no ghost decks) and player displays follow the switch
   4. Ladder and elevator shafts appear as shaft markers on the active deck (a stub with an up or down marker and the target deck name), and a player sees only what the existing fog-aware payload reveals
   5. A player display that reloads or reconnects comes back to the same deck, camera mode and reveal state
-**Plans**: 6/13 plans executed
+**Plans**: 7/13 plans executed
 
 Plans:
 **Wave 1**
@@ -262,7 +262,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [x] 40-06-PLAN.md — Tracer: tokens drawn on the 3D deck with fog fade, glyphs and images (TOKN-08, TOKN-09)
-- [ ] 40-07-PLAN.md — Token card model, selection store token kind and overlay UI (TOKN-08, TOKN-09)
+- [x] 40-07-PLAN.md — Token card model, selection store token kind and overlay UI (TOKN-08, TOKN-09)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 40-08-PLAN.md — Drag lock, token picking and the token drag layer (TOKN-08)
@@ -388,7 +388,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 37. Fixed-Position Doors | v4.0 | 14/14 | Complete    | 2026-12-02 |
 | 38. Scene Contract and 3D Generation | v4.0 | 16/16 | Complete    | 2026-12-06 |
 | 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 18/18 | Complete    | 2026-12-09 |
-| 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 6/13 | In Progress | - |
+| 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 7/13 | In Progress | - |
 | 41. Map Surfaces on 3D | v4.0 | 0/TBD | Not started | - |
 | 42. Editor Preview on 3D | v4.0 | 0/TBD | Not started | - |
 | 43. Blender Authoring Pipeline | v4.0 | 0/TBD | Not started | - |
