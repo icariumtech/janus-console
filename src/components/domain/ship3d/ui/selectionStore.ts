@@ -1,7 +1,8 @@
 /**
- * selectionStore - one external store for the encounter view's selected POI, door or room, the selected
+ * selectionStore - one external store for the encounter view's selected POI, door, room or token, the selected
  * anchor's screen position and the pose-divergence flag (Phase 39 plan 15, VIEW-04, VIEW-05, T-39-32; plan 17
- * adds the GM-only room selection, T-39-41).
+ * adds the GM-only room selection, T-39-41; Phase 40 plan 07 adds the token selection, D-07, behind
+ * tokensAllowed).
  *
  * No React in here. The store keeps everything that changes with a tap outside the Canvas children, so
  * opening or closing a POI card never re-renders them and the bloom pass is not rebuilt (Phase 38
@@ -10,7 +11,7 @@
  */
 
 export type Selection = {
-  kind: 'poi' | 'door' | 'room';
+  kind: 'poi' | 'door' | 'room' | 'token';
   id: string;
   /**
    * Room only: the tapped point on the room floor in ship-root space. The card anchors here, not at the room's
@@ -53,6 +54,11 @@ export interface SelectionStoreOptions {
    * allowRoomPick (T-39-41).
    */
   roomsAllowed?: boolean;
+  /**
+   * True only where a token card may open (the surface has tokens to show). Omitted or false (fail closed):
+   * a token selection is then ignored, so no card opens (D-07).
+   */
+  tokensAllowed?: boolean;
 }
 
 type Point3 = [number, number, number];
@@ -62,7 +68,11 @@ function samePoint(a: Point3 | undefined, b: Point3 | undefined): boolean {
   return !!a && !!b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 }
 
-export function createSelectionStore({ doorsAllowed, roomsAllowed = false }: SelectionStoreOptions): SelectionStore {
+export function createSelectionStore({
+  doorsAllowed,
+  roomsAllowed = false,
+  tokensAllowed = false,
+}: SelectionStoreOptions): SelectionStore {
   let snapshot: StoreSnapshot = { selection: null, anchor: null, diverged: false };
   const listeners = new Set<() => void>();
 
@@ -89,6 +99,7 @@ export function createSelectionStore({ doorsAllowed, roomsAllowed = false }: Sel
     select(selection) {
       if (selection?.kind === 'door' && !doorsAllowed) return;
       if (selection?.kind === 'room' && !roomsAllowed) return;
+      if (selection?.kind === 'token' && !tokensAllowed) return;
       const current = snapshot.selection;
       if (current === selection) return;
       if (
