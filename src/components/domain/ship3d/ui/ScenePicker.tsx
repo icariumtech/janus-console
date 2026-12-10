@@ -17,6 +17,9 @@
  *   Item 6). A press on a DRAGGABLE token is claimed in the capture phase on the canvas parent, so the hub can
  *   lock the camera controls before camera-controls sees the same pointer-down; the matching release then
  *   reports nothing (the drag layer owns the gesture) and a second pointer during it is ignored.
+ * - While `suspended` (Phase 40 plan 10, D-04: a palette token is armed for placement) the picker reports nothing at
+ *   all: no token press, no pick, no null report, no context-menu pick. The placement layer owns the tap, so a tap
+ *   that places a token never also opens a room, door or POI card.
  * - A press during which a second pointer went down (pinch, twist, two-finger pan) never resolves to a room;
  *   door and POI picking and the null report are unchanged (U-03).
  * - The canvas has no browser menu: contextmenu is always default-prevented. It picks a door only when the
@@ -66,6 +69,8 @@ export interface ScenePickerProps {
    * the press) so the hub can take the drag lock. The picker then reports nothing for that press.
    */
   onTokenPress?(press: TokenPress): void;
+  /** Placement is armed: report nothing and claim nothing (default false). */
+  suspended?: boolean;
   onPick(pick: ScenePick | null): void;
 }
 
@@ -187,8 +192,8 @@ export function ScenePicker(props: ScenePickerProps) {
       // A new primary press means the owned one has ended without this picker seeing its release.
       if (ownedPointerId !== null && pe.isPrimary !== false) ownedPointerId = null;
       if (ownedPointerId !== null || pe.isPrimary === false || (pe.button ?? 0) !== 0) return;
-      const { onTokenPress, draggableIds } = latest.current;
-      if (!onTokenPress || !draggableIds || draggableIds.size === 0) return;
+      const { onTokenPress, draggableIds, suspended } = latest.current;
+      if (suspended || !onTokenPress || !draggableIds || draggableIds.size === 0) return;
       const press = sample(pe);
       const hit = pickNearest(targetsFor({ doors: false, pois: false, tokens: 'draggable' }), press, PICK_RADIUS_PX);
       if (!hit) return;
@@ -227,7 +232,7 @@ export function ScenePicker(props: ScenePickerProps) {
       // until contextmenu has read it: on Windows contextmenu fires after pointerup (WR-02).
       if (button !== 0) return;
       downByButton.delete(button);
-      if (!down) return;
+      if (!down || latest.current.suspended) return;
       const up = sample(pe);
       if (!isTap(down, up)) return;
       // A token wins over every other kind within its radius (UI-SPEC Open Item 6).
@@ -255,7 +260,7 @@ export function ScenePicker(props: ScenePickerProps) {
     const onContextMenu = (e: Event) => {
       const me = e as MouseEvent;
       me.preventDefault();
-      if (!latest.current.allowDoorPick && !latest.current.allowRoomPick) return;
+      if (latest.current.suspended || (!latest.current.allowDoorPick && !latest.current.allowRoomPick)) return;
       const here = sample(me);
       const down = downByButton.get(2) ?? downByButton.get(0);
       downByButton.delete(2);

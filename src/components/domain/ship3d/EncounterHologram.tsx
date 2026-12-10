@@ -49,11 +49,13 @@ import type { DoorStatus } from './scene/contract';
 import type { PoiAnchor } from './scene/overlayContent';
 import { overlayContentKey, type EncounterOverlayInput } from './scene/overlayInput';
 import { TokenDragLayer, type TokenDragLayerHandle } from './tokens/TokenDragLayer';
+import { TokenPlacementLayer } from './tokens/TokenPlacementLayer';
 import { TokenSceneLayer } from './tokens/TokenSceneLayer';
 import { DISC_LIFT, hasCell, type TokenContentHandle } from './tokens/tokenContent';
 import { canDragToken, dragViewKey } from './tokens/tokenDrag';
 import { cellCentreWorld } from './tokens/tokenDrop';
-import type { TokenSurface } from './tokens/tokenSurface';
+import { showEmptyDeckLine, EMPTY_DECK_LINE } from './tokens/tokenPlacement';
+import type { ArmedToken, TokenSurface } from './tokens/tokenSurface';
 import { tokenContentKey, tokenVisibleTo, visibleTokens } from './tokens/tokenVisibility';
 import { AnchorTracker } from './ui/AnchorTracker';
 import { EncounterOverlayUi, type RoomLookup } from './ui/EncounterOverlayUi';
@@ -103,6 +105,7 @@ const NO_DOORS: readonly DoorAnchor[] = [];
 const NO_ROOM_ANCHORS: readonly PickableAnchor[] = [];
 const NO_ROOM_LOOKUPS: readonly RoomLookup[] = [];
 const NO_TOKEN_ANCHORS: readonly PickableAnchor[] = [];
+const NO_DISARM = () => {};
 
 /** The card anchor sits this far above the disc centre, so it never lies inside the disc (world units). */
 const TOKEN_CARD_LIFT = 0.1;
@@ -112,6 +115,13 @@ function sameRecord(a?: Record<string, unknown>, b?: Record<string, unknown>): b
   if (!a || !b) return false;
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+}
+
+/** An armed template by content: a surface may build a fresh object per render. */
+function sameArmed(a: ArmedToken | null | undefined, b: ArmedToken | null | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return !a && !b;
+  return a.type === b.type && a.name === b.name && a.imageUrl === b.imageUrl;
 }
 
 /** What the room list is worth to the canvas: ids, names and label offsets (geometry is covered by the model key). */
@@ -225,6 +235,13 @@ interface SceneLayersProps {
   tokenHandleRef: MutableRefObject<TokenContentHandle | null>;
   /** Changes with the camera mode, ship rotation or deck: an active drag is cancelled (D-05). */
   viewKey: string;
+  /**
+   * Armed placement (Phase 40 plan 10, D-04). The hub passes all three only on an isGM surface with an armed palette
+   * token and an `onPlace` callback; otherwise none, and no placement layer is mounted (D-16).
+   */
+  armed?: ArmedToken;
+  onPlace?: TokenSurface['onPlace'];
+  onDisarm?: TokenSurface['onDisarm'];
 }
 
 /** Everything drawn inside the yaw group beside the scene content: overlays, picker, labels and the tracker. */
@@ -247,6 +264,9 @@ function SceneLayers({
   dragLock,
   tokenHandleRef,
   viewKey,
+  armed,
+  onPlace,
+  onDisarm,
 }: SceneLayersProps) {
   const { drawnRoomIds, doors, root } = ctx;
   const centre = model.centre;
@@ -315,6 +335,9 @@ function SceneLayers({
   const onTokenTap = useCallback((id: string) => store.select({ kind: 'token', id }), [store]);
   const onTokenDragStart = useCallback(() => store.select(null), [store]);
 
+  // Second line of defence beside the hub's gate: placement mounts only for the GM viewer with all three in hand.
+  const placing = viewer === 'gm' && tokens !== undefined && armed !== undefined && onPlace !== undefined;
+
   if (!centre) return null;
   return (
     <>
@@ -341,6 +364,7 @@ function SceneLayers({
         tokens={tokenPicking?.anchors ?? NO_TOKEN_ANCHORS}
         draggableIds={tokenPicking?.draggable}
         onTokenPress={onTokenPress}
+        suspended={placing}
         onPick={onPick}
       />
       {tokens && (
@@ -369,6 +393,20 @@ function SceneLayers({
           onTap={onTokenTap}
           onDragStart={onTokenDragStart}
           viewKey={viewKey}
+        />
+      )}
+      {placing && (
+        <TokenPlacementLayer
+          root={root}
+          centre={centre}
+          floorY={floorY}
+          rooms={rooms}
+          roomVisibility={roomVisibility}
+          tokens={tokens}
+          armed={armed}
+          handleRef={tokenHandleRef}
+          onPlace={onPlace}
+          onDisarm={onDisarm ?? NO_DISARM}
         />
       )}
       <RoomLabelLayer root={root} labels={labels} />
@@ -405,6 +443,9 @@ interface EncounterCanvasContentProps {
   dragLock: DragLock;
   tokenHandleRef: MutableRefObject<TokenContentHandle | null>;
   viewKey: string;
+  armed?: ArmedToken;
+  onPlace?: TokenSurface['onPlace'];
+  onDisarm?: TokenSurface['onDisarm'];
 }
 
 function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCanvasContentProps): boolean {
@@ -427,6 +468,9 @@ function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCan
     prev.dragLock === next.dragLock &&
     prev.tokenHandleRef === next.tokenHandleRef &&
     prev.viewKey === next.viewKey &&
+    prev.armed === next.armed &&
+    prev.onPlace === next.onPlace &&
+    prev.onDisarm === next.onDisarm &&
     overlayContentKey(prev.overlay) === overlayContentKey(next.overlay) &&
     sameRecord(prev.roomVisibility, next.roomVisibility) &&
     sameRecord(prev.doorStatus, next.doorStatus)
@@ -458,6 +502,9 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
   dragLock,
   tokenHandleRef,
   viewKey,
+  armed,
+  onPlace,
+  onDisarm,
 }: EncounterCanvasContentProps) {
   return (
     <EncounterScene
@@ -490,6 +537,9 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
           dragLock={dragLock}
           tokenHandleRef={tokenHandleRef}
           viewKey={viewKey}
+          armed={armed}
+          onPlace={onPlace}
+          onDisarm={onDisarm}
         />
       )}
     </EncounterScene>
@@ -520,6 +570,10 @@ interface OverlayHostProps {
   /** GM only, and only on an isGM surface: a stray callback on a player surface never reaches here (D-16). */
   onTokenStatusToggle?: (id: string, status: TokenStatus) => void;
   onTokenRemove?: (id: string) => void;
+  /** Armed placement, GM only: the hint and CANCEL PLACE (Phase 40 plan 10, D-04). */
+  placement?: { armed: ArmedToken | null; onCancel: () => void };
+  /** The GM empty-state line; null for a player and whenever the rule says no. */
+  emptyLine?: string | null;
 }
 
 /** Reads the lookups from their store, so a POI rebuild re-renders this DOM and never the canvas children. */
@@ -560,6 +614,9 @@ function sameHologram(prev: EncounterHologramProps, next: EncounterHologramProps
     prev.tokens?.onMove === next.tokens?.onMove &&
     prev.tokens?.onStatusToggle === next.tokens?.onStatusToggle &&
     prev.tokens?.onRemove === next.tokens?.onRemove &&
+    prev.tokens?.onPlace === next.tokens?.onPlace &&
+    prev.tokens?.onDisarm === next.tokens?.onDisarm &&
+    sameArmed(prev.tokens?.armed, next.tokens?.armed) &&
     (prev.tokens === undefined) === (next.tokens === undefined) &&
     tokenContentKey(prev.tokens?.tokens) === tokenContentKey(next.tokens?.tokens) &&
     overlayContentKey(prev.overlay) === overlayContentKey(next.overlay) &&
@@ -677,6 +734,27 @@ export const EncounterHologram = memo(function EncounterHologram({
   const onTokenStatusToggle = isGM ? tokens?.onStatusToggle : undefined;
   const onTokenRemove = isGM ? tokens?.onRemove : undefined;
 
+  // Armed placement is GM only (D-16): it needs an isGM surface, an armed palette token and the place callback. A
+  // player surface can never turn it on, whatever its surface object carries.
+  const armedToken = tokens?.armed ?? null;
+  const placementOn = isGM && armedToken !== null && tokens?.onPlace !== undefined;
+  const armedKey = armedToken ? `${armedToken.type}|${armedToken.name}|${armedToken.imageUrl}` : '';
+  const stableArmed = useMemo<ArmedToken | undefined>(
+    () => (placementOn && armedToken ? armedToken : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [placementOn, armedKey],
+  );
+  const onDisarm = tokens?.onDisarm;
+  const placement = useMemo(
+    () => (stableArmed ? { armed: stableArmed, onCancel: onDisarm ?? NO_DISARM } : undefined),
+    [stableArmed, onDisarm],
+  );
+  // The GM empty-state line: zero tokens on the active deck and nothing armed. A player never sees it.
+  const emptyLine =
+    tokens !== undefined && showEmptyDeckLine({ viewer, tokenCount: Object.keys(stableTokens ?? {}).length, armed: armedToken })
+      ? EMPTY_DECK_LINE
+      : null;
+
   // Zero revealed rooms for a player: the empty canvas plus the empty state (UI-SPEC).
 
   return (
@@ -715,6 +793,8 @@ export const EncounterHologram = memo(function EncounterHologram({
           tokenLookup={tokenLookup}
           onTokenStatusToggle={onTokenStatusToggle}
           onTokenRemove={onTokenRemove}
+          placement={placement}
+          emptyLine={emptyLine}
         />
       }
     >
@@ -739,6 +819,9 @@ export const EncounterHologram = memo(function EncounterHologram({
         dragLock={dragLock}
         tokenHandleRef={tokenHandleRef}
         viewKey={viewKey}
+        armed={stableArmed}
+        onPlace={stableArmed ? tokens?.onPlace : undefined}
+        onDisarm={stableArmed ? onDisarm : undefined}
       />
     </HologramCanvas>
   );
