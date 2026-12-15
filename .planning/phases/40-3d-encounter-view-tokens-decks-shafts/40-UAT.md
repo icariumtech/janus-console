@@ -3,7 +3,7 @@ status: complete
 phase: 40-3d-encounter-view-tokens-decks-shafts
 source: [40-VERIFICATION.md]
 started: 2026-12-09T00:00:00Z
-updated: 2026-12-10T22:38:15.950Z
+updated: 2026-12-15T21:23:26.774Z
 ---
 
 ## Current Test
@@ -26,9 +26,8 @@ result: pass
 
 ### 4. Token card legibility
 expected: Token card text legible, 44 px rows (PARITY 35).
-result: issue
-reported: "There is a white artifact in the lower right corner and for some reason when I go to the bottom or right of the card it kind of highlights a little section (screenshots: token card shows a white square in the bottom-right chamfer corner; a lighter strip appears along the right/bottom edge on hover)"
-severity: cosmetic
+result: pass
+note: "Re-tested 2026-12-15 after direct fixes 0793036 and 8c4ed17. Original report: white artifact in lower right corner and highlighted strip on hover (severity cosmetic)."
 
 ### 5. Shaft stubs and GM deck jump
 expected: GM tap on a stub switches the deck on every display; labels readable and non-overlapping (PARITY 39).
@@ -57,8 +56,8 @@ result: pass
 ## Summary
 
 total: 10
-passed: 9
-issues: 1
+passed: 10
+issues: 0
 pending: 0
 skipped: 0
 blocked: 0
@@ -66,7 +65,9 @@ blocked: 0
 ## Gaps
 - gap_id: G-40-4
   truth: "Token card text legible, 44 px rows (PARITY 35), with clean panel chrome"
-  status: failed
+  status: resolved
+  resolved_at: 2026-12-15
+  resolution: "Fixed directly in commits 0793036 and 8c4ed17 (no gap-closure plan); re-tested by user, pass."
   reason: "User reported: white artifact in the lower right corner and when going to the bottom or right of the card a small section highlights"
   severity: cosmetic
   test: 4
