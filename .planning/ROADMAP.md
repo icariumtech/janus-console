@@ -81,7 +81,7 @@ See `.planning/milestones/v3.0-ROADMAP.md` for full phase details.
 - [x] **Phase 37: Fixed-Position Doors** - Every door gets an explicit id and a fixed position; `along` doors are converted and rejected from then on (completed 2026-12-02)
 - [x] **Phase 38: Scene Contract and 3D Generation** - Any deckplan without a model renders as a stacked 3D ship (floors, doors, default hull from hull polygons) generated in the browser (completed 2026-12-06)
 - [x] **Phase 39: 3D Encounter View (Camera, Fog, Doors, POIs)** - Players and GM see the active deck in 3D with camera modes, room reveal, door status, vents and POIs, behind a flag (completed 2026-12-09)
-- [ ] **Phase 40: 3D Encounter View (Tokens, Decks, Shafts)** - Token placement and movement, deck switching with a crossfade (no ghost decks), shaft markers on the active deck and reconnect restore in 3D
+- [x] **Phase 40: 3D Encounter View (Tokens, Decks, Shafts)** - Token placement and movement, deck switching with a crossfade (no ghost decks), shaft markers on the active deck and reconnect restore in 3D (completed 2026-12-15)
 - [ ] **Phase 41: Map Surfaces on 3D** - The BRIDGE ship map, STATUS tab and GM map preview move to 3D without exhausting WebGL contexts
 - [ ] **Phase 42: Editor Preview on 3D** - The deckplan editor previews in 3D top-down; POI drag/add and new door drag stay surgical YAML edits
 - [ ] **Phase 43: Blender Authoring Pipeline** - Import and re-import a `ship.blend` that keeps hand-shaped hull and props; export `model.glb` and write geometry back to `deckplan.yaml`
@@ -250,7 +250,7 @@ Plans:
   3. The GM can switch decks with a crossfade of the old deck to the new one (camera pose kept, only the selected deck drawn, no ghost decks) and player displays follow the switch
   4. Ladder and elevator shafts appear as shaft markers on the active deck (a stub with an up or down marker and the target deck name), and a player sees only what the existing fog-aware payload reveals
   5. A player display that reloads or reconnects comes back to the same deck, camera mode and reveal state
-**Plans**: 13/13 plans executed
+**Plans**: 13/13 plans complete
 
 Plans:
 **Wave 1**
@@ -388,7 +388,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 37. Fixed-Position Doors | v4.0 | 14/14 | Complete    | 2026-12-02 |
 | 38. Scene Contract and 3D Generation | v4.0 | 16/16 | Complete    | 2026-12-06 |
 | 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 18/18 | Complete    | 2026-12-09 |
-| 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 13/13 | In Progress | - |
+| 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 13/13 | Complete    | 2026-12-15 |
 | 41. Map Surfaces on 3D | v4.0 | 0/TBD | Not started | - |
 | 42. Editor Preview on 3D | v4.0 | 0/TBD | Not started | - |
 | 43. Blender Authoring Pipeline | v4.0 | 0/TBD | Not started | - |

@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: 3D Ships & Encounters
-current_phase: 40
-current_phase_name: 3D Encounter View (Tokens, Decks, Shafts)
-status: verifying
-stopped_at: Completed 40-13-PLAN.md (all Phase 40 plans executed; ready for verification)
-last_updated: "2026-12-10T04:38:23.716Z"
-last_activity: 2026-12-09
-last_activity_desc: Phase 40 execution started
-state_head: eb189e08d69370dfcdd86e579831924e8d64dca2
+current_phase: 41
+current_phase_name: Map Surfaces on 3D
+status: planning
+stopped_at: Phase 40 complete, ready to plan Phase 41
+last_updated: "2026-12-15T23:05:29.049Z"
+last_activity: 2026-12-15
+last_activity_desc: Phase 40 complete, transitioned to Phase 41
+state_head: 3cbe390501f8a4be1ab4257f4a40c5089449ffe9
 progress:
   total_phases: 11
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 61
   completed_plans: 61
-  percent: 27
+  percent: 36
 ---
 
 # Project State
@@ -29,12 +29,12 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 
 ## Current Position
 
-Phase: 40 (3D Encounter View (Tokens, Decks, Shafts)) — EXECUTING
-Plan: 13 of 13
-Status: Phase complete — ready for verification
-Last activity: 2026-12-09 — Phase 40 execution started
+Phase: 41 — Map Surfaces on 3D
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-15 — Phase 40 complete, transitioned to Phase 41
 
-Progress: [███░░░░░░░] 27% (1/11 phases)
+Progress: [████░░░░░░] 36% (1/11 phases)
 
 
 ## v1.0 Milestone Archive
@@ -156,7 +156,7 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 **Resume file:** None
 
 Last session: 2026-12-10T04:38:23.326Z
-Stopped at: Completed 40-13-PLAN.md
+Stopped at: Phase 40 complete, ready to plan Phase 41
 Next step: /gsd-verify-work 40 (browser checks listed in 40-13-SUMMARY.md; Phase 39 verify-work items also remain open)
 
 ## Performance Metrics
