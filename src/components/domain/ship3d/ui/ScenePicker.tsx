@@ -12,7 +12,8 @@
  *   display can never select a door (read-only players, T-39-31).
  * - Rooms take part only when `allowRoomPick` is true and `roomPick` is supplied. A player surface gives
  *   neither, so a player display can never select a room (read-only players, T-39-41).
- * - A tap that lands on nothing reports null so an open card closes.
+ * - A tap that lands on nothing reports null so an open card closes. So does any tap that began while a card was
+ *   open (`isCardOpen`): the first tap outside a card only dismisses it, a second tap selects.
  * - Shaft stubs (Phase 40 plan 11, D-11): anchors at the column tops are picked on a primary tap after tokens, doors
  *   and POIs and before rooms; a right-click never picks one.
  * - Tokens (Phase 40 plan 08, D-01): token anchors are picked first, ahead of doors, POIs and rooms (UI-SPEC Open
@@ -79,6 +80,12 @@ export interface ScenePickerProps {
   shafts?: readonly PickableAnchor[];
   /** Placement is armed: report nothing and claim nothing (default false). */
   suspended?: boolean;
+  /**
+   * True while a card or menu is open. Read at pointer-down, before any outside-click handler of the card can
+   * close it: a primary tap that began with a card open only dismisses it (reports null) and never selects a
+   * token, door, POI or room. A shaft stub still jumps the deck, it is not a card.
+   */
+  isCardOpen?(): boolean;
   onPick(pick: ScenePick | null): void;
 }
 
@@ -184,6 +191,8 @@ export function ScenePicker(props: ScenePickerProps) {
     // True once a second pointer went down during the tracked primary press: a pinch, twist or two-finger pan
     // that must never resolve to a room (U-03). Cleared by the next primary pointer-down and by pointer-cancel.
     let gesturePress = false;
+    // True when a card was open as the tracked primary press went down: its release only dismisses.
+    let dismissPress = false;
 
     const sample = (e: MouseEvent): PointerSample => {
       const rect = el.getBoundingClientRect();
@@ -279,6 +288,7 @@ export function ScenePicker(props: ScenePickerProps) {
         return;
       }
       gesturePress = false;
+      if ((pe.button ?? 0) === 0) dismissPress = latest.current.isCardOpen?.() === true;
       downByButton.set(pe.button ?? 0, sample(pe));
     };
 
@@ -301,6 +311,13 @@ export function ScenePicker(props: ScenePickerProps) {
       if (!down || latest.current.suspended) return;
       const up = sample(pe);
       if (!isTap(down, up)) return;
+      // The tap that began with a card open only closes it; a shaft stub is not a card and still jumps.
+      if (dismissPress) {
+        dismissPress = false;
+        const stub = pickNearest(targetsFor({ doors: false, pois: false, shafts: true }), up, PICK_RADIUS_PX);
+        latest.current.onPick(stub ? toPick(stub) : null);
+        return;
+      }
       // A token wins over every other kind within its radius (UI-SPEC Open Item 6).
       const tokenHit = pickTokenDisc(targetsFor({ doors: false, pois: false, tokens: true }), up);
       if (tokenHit) {
@@ -322,6 +339,7 @@ export function ScenePicker(props: ScenePickerProps) {
       }
       downByButton.clear();
       gesturePress = false;
+      dismissPress = false;
     };
 
     const onContextMenu = (e: Event) => {

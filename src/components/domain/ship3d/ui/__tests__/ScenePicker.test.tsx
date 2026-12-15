@@ -85,6 +85,7 @@ async function mountPicker(opts: {
   draggableIds?: ReadonlySet<string>;
   suspended?: boolean;
   shafts?: PickableAnchor[];
+  isCardOpen?: () => boolean;
 }) {
   pointCamera();
   if (opts.cameraDown) pointCameraDown(opts.cameraDown === true ? undefined : opts.cameraDown);
@@ -106,6 +107,7 @@ async function mountPicker(opts: {
         allowRoomPick={opts.allowRoomPick}
         roomPick={opts.roomPick}
         onPick={(p) => picks.push(p)}
+        isCardOpen={opts.isCardOpen}
         tokens={opts.tokens}
         draggableIds={opts.draggableIds}
         onTokenPress={(press) => presses.push(press)}
@@ -745,5 +747,35 @@ describe('pickTokenDisc (token hit area follows the projected disc)', () => {
     expect(pickTokenDisc([edge], { x: 10, y: 40 })).toBeNull();
     const near = { id: 'n', x: 105, y: 100 };
     expect(pickTokenDisc([flat, near], { x: 106, y: 100 })).toBe(near);
+  });
+});
+
+describe('ScenePicker dismiss-first (a tap that begins with a card open only closes it)', () => {
+  it('reports null instead of a token, and the next tap with no card open selects it', async () => {
+    let open = true;
+    const { picks } = await mountPicker({
+      tokens: [{ id: 't1', position: [0, 0, 0] }],
+      allowDoorPick: false,
+      isCardOpen: () => open,
+    });
+    const s = screenOf([0, 0, 0]);
+    tap(s.x, s.y, 1000);
+    expect(picks).toEqual([null]);
+    open = false;
+    tap(s.x, s.y, 2000);
+    expect(picks[1]?.kind).toBe('token');
+  });
+
+  it('a shaft stub still jumps with a card open, and a miss with a card open reports null', async () => {
+    const { picks } = await mountPicker({
+      shafts: [{ id: 's1', position: [2, 0, 0] }],
+      allowDoorPick: false,
+      isCardOpen: () => true,
+    });
+    const s = screenOf([2, 0, 0]);
+    tap(s.x, s.y, 1000);
+    expect(picks[0]?.kind).toBe('shaft');
+    tap(5, 5, 2000);
+    expect(picks[1]).toBeNull();
   });
 });

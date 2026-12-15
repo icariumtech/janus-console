@@ -325,6 +325,8 @@ function SceneLayers({
     [jumpOn, centre, stubs, deckId, floorY],
   );
 
+  const isCardOpen = useCallback(() => store.getSnapshot().selection !== null, [store]);
+
   const onPick = useCallback(
     (pick: ScenePick | null) => {
       // A stub tap is a deck switch, never a selection: it opens no card and goes through the one deck-select call.
@@ -423,6 +425,7 @@ function SceneLayers({
         onTokenPress={onTokenPress}
         shafts={shaftAnchors}
         suspended={placing}
+        isCardOpen={isCardOpen}
         onPick={onPick}
       />
       {tokens && (
