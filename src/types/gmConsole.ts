@@ -1,4 +1,4 @@
-import { RoomVisibilityState, DoorStatusState, TokenState } from './encounterMap';
+import { AuthoredDoor, HullDef, PoiData, RoomVisibilityState, DoorStatusState, TokenState, VentPath } from './encounterMap';
 
 export interface Terminal {
   slug: string;
@@ -25,11 +25,23 @@ export interface ShipDeckData {
     facility_type: string;
     total_decks: number;
     decks: Array<{ id: string; name: string; file: string; level: number; default?: boolean }>;
+    /** Shared ship hull outline; the server sends it as authored, so it is raw until a normalizer validates it. */
+    hull?: HullDef | null;
   };
   current_deck: {
     deck_id: string;
     name: string;
     unit_size: number;
+    /** Fields the 3D scene adapter (`playerSceneInput`) reads; the server omits some of them on some decks. */
+    id?: string;
+    level?: number;
+    rotation?: number;
+    rotation_structure_fault?: boolean;
+    door_structure_fault?: boolean;
+    doors?: AuthoredDoor[];
+    hull?: HullDef | null;
+    poi?: PoiData[];
+    vents?: VentPath[];
     rooms: Array<{
       id: string;
       name: string;
@@ -40,6 +52,15 @@ export interface ShipDeckData {
   } | null;
   current_deck_id: string;
   slug: string;
+  /**
+   * Campaign ship centre and accents for the 3D map (Phase 41 D-08). Added per request by the server, so it is
+   * absent on an older server and never present on a deck of `ship_deck_all_decks`.
+   */
+  model_settings?: {
+    grid_center: [number, number] | null;
+    deck_spacing?: number | string;
+    accents: Record<string, string>;
+  };
 }
 
 export interface NpcPortraitData {
