@@ -15,6 +15,7 @@ import math
 import shutil
 import tempfile
 from pathlib import Path
+from unittest import mock
 import yaml
 from django.test import TestCase
 
@@ -1366,6 +1367,58 @@ class ShipDeckModelSettingsTests(TestCase):
             self.assertNotIn('model_settings', deck)
         self.assertNotIn('model_settings', response['ship_deck_all_decks'])
         self.assertEqual(response['ship_deck_total_decks'], 2)
+
+    def test_accents_of_rooms_the_fog_hides_are_removed_for_the_owning_ship(self):
+        # Test A (T-41-01)
+        builder = self._builder({'hid': 'hazard', 'open': 'amber'})
+        settings = builder.build(self._bridge({'hid': False}))['ship_deck_data']['model_settings']
+        self.assertEqual(settings['accents'], {'open': 'amber'})
+        self.assertNotIn('hid', json.dumps(settings))
+
+    def test_no_accent_is_removed_when_the_fog_map_belongs_to_another_location(self):
+        # Test B: the owner rule gives an empty fog map, exactly like the ship-deck POIs.
+        builder = self._builder({'hid': 'hazard', 'open': 'amber'})
+        settings = builder.build(self._bridge({'hid': False}, owner='demeter'))['ship_deck_data']['model_settings']
+        self.assertEqual(settings['accents'], {'hid': 'hazard', 'open': 'amber'})
+
+    def test_back_to_back_requests_never_share_accents_or_touch_the_cached_deck(self):
+        # Test C (T-41-02)
+        builder = self._builder({'hid': 'hazard', 'open': 'amber'})
+        hidden = builder.build(self._bridge({'hid': False}))
+        revealed = builder.build(self._bridge())
+        hidden_again = builder.build(self._bridge({'hid': False}))
+        self.assertEqual(hidden['ship_deck_data']['model_settings']['accents'], {'open': 'amber'})
+        self.assertEqual(revealed['ship_deck_data']['model_settings']['accents'], {'hid': 'hazard', 'open': 'amber'})
+        self.assertEqual(hidden_again['ship_deck_data']['model_settings']['accents'], {'open': 'amber'})
+        # the earlier response is not rewritten by the later request
+        self.assertEqual(hidden['ship_deck_data']['model_settings']['accents'], {'open': 'amber'})
+        self.assertIsNot(hidden['ship_deck_data']['model_settings'], revealed['ship_deck_data']['model_settings'])
+        self.assertNotIn('model_settings', builder._get_ship_deck()['ship_deck_data'])
+        self.assertEqual(set(builder._get_ship_deck()), set(SHIP_FIELDS))
+        self.assertEqual(builder._get_ship_model_settings()['accents'], {'hid': 'hazard', 'open': 'amber'})
+
+    def test_a_model_yaml_read_failure_never_fails_the_payload(self):
+        # Test D (T-41-03)
+        builder = self._builder({'hid': 'hazard'})
+        with mock.patch('core.payload_builder.read_model_settings', side_effect=OSError('disk gone')):
+            with self.assertLogs('core.payload_builder', level='WARNING') as logs:
+                response = builder.build(self._bridge())
+        self.assertEqual(len(logs.records), 1)
+        self.assertEqual(response['ship_deck_data']['model_settings'],
+                         {'grid_center': grid_center_for(_ship_plan()), 'accents': {}})
+        self.assertEqual(set(response['ship_deck_all_decks']), {'lower', 'upper'})
+
+    def test_the_raw_settings_are_cached_until_the_cache_is_invalidated(self):
+        # Test E
+        builder = self._builder({'hid': 'hazard'})
+        self.assertEqual(builder.build(self._bridge())['ship_deck_data']['model_settings']['accents'],
+                         {'hid': 'hazard'})
+        self._write_model_yaml({'open': 'amber'})
+        self.assertEqual(builder.build(self._bridge())['ship_deck_data']['model_settings']['accents'],
+                         {'hid': 'hazard'})
+        builder.invalidate_stable_cache()
+        self.assertEqual(builder.build(self._bridge())['ship_deck_data']['model_settings']['accents'],
+                         {'open': 'amber'})
 
 
 # ----------------------------------------------------------------------

@@ -138,12 +138,28 @@ block with every accent, plus `doors` per deck):
 | `grid_center` | `[x, y]`, computed by the server over every room outline and hull vertex of the whole location, so every viewer centres the ship on the same point |
 | `accents` | `room_id -> room \| corridor \| amber \| hazard`; `{}` when there is no `model.yaml` |
 
+The campaign ship carries the same block on every player and GM payload (BRIDGE, STATUS and the rest) as
+`ship_deck_data.model_settings` (keys `grid_center`, `accents`, and `deck_spacing` when set), read from
+`data/campaign/ship/model.yaml`. It is built per request: `accents` are filtered with the same owner-ruled fog
+map as the ship-deck POIs, so a room the fog hides never has its accent sent. No room is filtered out, so
+players see every ship room on the 3D maps. A missing or unreadable `model.yaml` gives `grid_center` plus
+`accents: {}`. The block is never part of `ship_deck_all_decks`.
+
+| Payload key | Note |
+|---|---|
+| `ship_deck_data.model_settings` | Campaign ship only: `{grid_center, accents, deck_spacing?}`, per request, fog-filtered accents |
+
 - **P7 - hull always wraps the floors:** `hull_profile` stations are pushed outward wherever a room
   floor (plus `margin`) would poke through, so a rough side-profile trace is enough. Rooms matching
   `ignore_rooms` (e.g. pods reached by a corridor) don't widen the hull.
 
 - **P8 - invalid deck_spacing:** the browser validates `deck_spacing` itself; a missing, non-numeric or
   non-positive value falls back to 3.2.
+
+- **P9 - ship_deck_data.model_settings is not in the cached ship deck:** the 30 second ship-deck cache holds
+  exactly `ship_deck_data`, `ship_deck_total_decks` and `ship_deck_all_decks`; `model_settings` is added to
+  `ship_deck_data` per request. A client reads it from `ship_deck_data.model_settings`, never from a deck entry
+  of `ship_deck_all_decks` or `current_deck`.
 
 ---
 
