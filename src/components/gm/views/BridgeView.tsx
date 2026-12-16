@@ -23,7 +23,13 @@ import { GalaxyMap } from '@/components/domain/maps/GalaxyMap';
 import { SystemMap } from '@/components/domain/maps/SystemMap';
 import { OrbitMap } from '@/components/domain/maps/OrbitMap';
 import type { StarMapData } from '@/types/starMap';
-import { toViewOrientation, type ViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
+import {
+  DEFAULT_VIEW_ORIENTATION,
+  toViewOrientation,
+  type ViewOrientation,
+} from '@/components/domain/encounter/geometry/viewOrientation';
+import { ShipMapSurface } from '@/components/domain/ship3d/ShipMapSurface';
+import { shipOverlayInput, shipSceneInput } from '@/components/domain/ship3d/scene/shipSceneInput';
 import './BridgeView.css';
 
 const { Text } = Typography;
@@ -633,10 +639,14 @@ interface GmBridgeDashboardProps {
   shipDeckTotalDecks?: number;
 }
 
-function GmBridgeDashboard({ activeView, locations, starMapData, shipData, shipDeckData, shipDeckTotalDecks }: GmBridgeDashboardProps) {
+export function GmBridgeDashboard({ activeView, locations, starMapData, shipData, shipDeckData, shipDeckTotalDecks }: GmBridgeDashboardProps) {
   const [gmTab, setGmTab] = useState<GmBridgeTab>('map');
-  // Ship thumbnail mirrors the broadcast view read-only (no controls)
-  const viewOrientation = toViewOrientation(activeView?.encounter_projection, activeView?.encounter_rotation_offset);
+  // Ship thumbnail mirrors the broadcast view; the 3D surface adds a local camera only (D-05). Memoised on the two
+  // wire values so the surface sees a stable object between polls.
+  const projection = activeView?.encounter_projection;
+  const rotationOffset = activeView?.encounter_rotation_offset;
+  const viewOrientation = useMemo(() => toViewOrientation(projection, rotationOffset), [projection, rotationOffset]);
+  const dev3d = activeView?.dev_3d;
 
   return (
     <div className="gm-bridge-view__main">
@@ -645,7 +655,13 @@ function GmBridgeDashboard({ activeView, locations, starMapData, shipData, shipD
           <GmBridgeMapPanel activeView={activeView} locations={locations} starMapData={starMapData} />
         )}
         {gmTab === 'ship' && (
-          <GmBridgeShipPanel shipData={shipData} shipDeckData={shipDeckData} shipDeckTotalDecks={shipDeckTotalDecks} viewOrientation={viewOrientation} />
+          <GmBridgeShipPanel
+            shipData={shipData}
+            shipDeckData={shipDeckData}
+            shipDeckTotalDecks={shipDeckTotalDecks}
+            viewOrientation={viewOrientation}
+            dev3d={dev3d}
+          />
         )}
       </div>
       <div className="gm-bridge-tab-bar">
@@ -723,9 +739,24 @@ interface GmBridgeShipPanelProps {
   shipDeckData?: ShipDeckData;
   shipDeckTotalDecks?: number;
   viewOrientation?: ViewOrientation;
+  /** The developer switch off the wire; only the boolean `true` turns the 3D view on. */
+  dev3d?: boolean;
 }
 
-function GmBridgeShipPanel({ shipData, shipDeckData, shipDeckTotalDecks, viewOrientation }: GmBridgeShipPanelProps) {
+// S1 is read-only: no picker, and the camera mode and gestures stay local (D-05).
+const SHIP_SURFACE_BEHAVIOUR = { passive: true, localMode: true } as const;
+
+export function GmBridgeShipPanel({ shipData, shipDeckData, shipDeckTotalDecks, viewOrientation, dev3d }: GmBridgeShipPanelProps) {
+  // Built only with the switch on, so the 2D path runs no scene code (T-38-41, T-41-19). Memoised: the surface
+  // compares its input by identity.
+  const scene = useMemo(
+    () =>
+      dev3d === true
+        ? { input: shipSceneInput(shipDeckData), overlay: shipOverlayInput(shipDeckData) }
+        : { input: null, overlay: null },
+    [dev3d, shipDeckData],
+  );
+
   if (!shipData) {
     return (
       <div className="gm-bridge-ship-panel" style={{ flexDirection: 'column' }}>
@@ -747,18 +778,32 @@ function GmBridgeShipPanel({ shipData, shipDeckData, shipDeckTotalDecks, viewOri
       </div>
       <div className="gm-bridge-ship-map-area">
         {shipDeckData ? (
-          <EncounterMapDisplay
-            locationData={{
-              slug: 'campaign_ship',
-              name: ship.name || 'USCSS Morrigan',
-              type: 'ship',
-              map: shipDeckData,
-            }}
+          <ShipMapSurface
+            dev3d={dev3d}
+            input={scene.input}
             isGM={false}
-            currentLevel={1}
-            totalLevels={shipDeckTotalDecks || 1}
-            viewPadding={5}
-            viewOrientation={viewOrientation}
+            kind="bridge"
+            mapId="campaign_ship"
+            activeDeckId={shipDeckData.current_deck_id}
+            orientation={viewOrientation ?? DEFAULT_VIEW_ORIENTATION}
+            overlay={scene.overlay}
+            label="3D PREVIEW (DEV)"
+            behaviour={SHIP_SURFACE_BEHAVIOUR}
+            fallback={
+              <EncounterMapDisplay
+                locationData={{
+                  slug: 'campaign_ship',
+                  name: ship.name || 'USCSS Morrigan',
+                  type: 'ship',
+                  map: shipDeckData,
+                }}
+                isGM={false}
+                currentLevel={1}
+                totalLevels={shipDeckTotalDecks || 1}
+                viewPadding={5}
+                viewOrientation={viewOrientation}
+              />
+            }
           />
         ) : (
           <div style={{ color: '#444', fontSize: 11, padding: 12, textAlign: 'center', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
