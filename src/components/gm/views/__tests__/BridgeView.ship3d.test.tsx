@@ -240,3 +240,82 @@ describe('GM BRIDGE SHIP VIEW tab fallbacks', () => {
     expect(flat()).not.toBeNull();
   });
 });
+
+describe('GM BRIDGE SHIP VIEW tab set-ship-location snap and local mode (D-05, D-06, T-41-17, T-41-18)', () => {
+  const token = () => latest().encounter.camera.resetToken as string;
+  const projection = () => latest().encounter.viewOrientation.projection as string;
+  const diverged = () => latest().encounter.camera.localDiverged as boolean;
+
+  it('Test 1: a different ship location_slug changes the reset token the surface receives', async () => {
+    await render({ shipData: ship({ location_slug: 'sol' }) });
+    await openShipTab();
+    const before = token();
+    expect(before).toBeTruthy();
+    await render({ shipData: ship({ location_slug: 'mars' }) });
+    expect(token()).not.toBe(before);
+  });
+
+  it('Test 2: a different current deck id changes the token', async () => {
+    await render({ shipDeckData: payloadDeck('lower') });
+    await openShipTab();
+    const before = token();
+    await render({ shipDeckData: payloadDeck('upper') });
+    expect(token()).not.toBe(before);
+  });
+
+  it('Test 3: any other ship status change, or a fresh payload object with the same ids, leaves the token alone', async () => {
+    await render({ shipData: ship({ resources: { fuel: { current: 10, max: 20 } } }) });
+    await openShipTab();
+    const before = token();
+    await render({ shipData: ship({ resources: { fuel: { current: 9, max: 20 } }, crew_count: 4 }), shipDeckData: payloadDeck('lower') });
+    expect(token()).toBe(before);
+  });
+
+  it('Test 4: the local mode shows its projection and a location change snaps it back to the wire', async () => {
+    await render({ shipData: ship({ location_slug: 'sol' }) });
+    await openShipTab();
+    expect(projection()).toBe('top-down');
+    expect(diverged()).toBe(false);
+    await act(async () => {
+      latest().encounter.onProjectionChange('iso');
+    });
+    expect(projection()).toBe('iso');
+    expect(diverged()).toBe(true);
+    await render({ shipData: ship({ location_slug: 'mars' }) });
+    expect(projection()).toBe('top-down');
+    expect(diverged()).toBe(false);
+  });
+
+  it('Test 5: the local mode and RESET VIEW never call an api or fetch', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
+    try {
+      await render();
+      await openShipTab();
+      await act(async () => {
+        latest().encounter.onProjectionChange('iso');
+      });
+      await act(async () => {
+        latest().encounter.camera.onReset();
+      });
+      expect(diverged()).toBe(false);
+      const called = Array.from(h.api.entries()).filter(([, fn]) => fn.mock.calls.length > 0).map(([name]) => name);
+      expect(called.join(',')).toBe('');
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('Test 6: a wire orientation change shows the new orientation and clears the local override', async () => {
+    await render();
+    await openShipTab();
+    await act(async () => {
+      latest().encounter.onProjectionChange('iso');
+    });
+    expect(diverged()).toBe(true);
+    await render({ activeView: view({ dev_3d: true, encounter_projection: 'iso' }) });
+    expect(projection()).toBe('iso');
+    expect(diverged()).toBe(false);
+    expect(latest().encounter.viewOrientation).toEqual({ projection: 'iso', rotationOffset: 0 });
+  });
+});
