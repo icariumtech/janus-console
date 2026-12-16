@@ -11,6 +11,7 @@ mutation's shape so a future change can't silently break the cache contract.
 """
 import copy
 import json
+import math
 import shutil
 import tempfile
 from pathlib import Path
@@ -22,6 +23,7 @@ from core.encounter_utils import normalize_deck_poi, withhold_hidden_room_pois, 
 from core import encounter_shafts
 from core.encounter_shafts import GHOST_POI_KEYS, reset_shaft_warnings, ship_deck_visibility
 from core.payload_builder import PayloadBuilder
+from core.ship_scene import grid_center_for
 
 
 class FakeLoader:
@@ -1312,6 +1314,58 @@ class ShipDeckShaftFogTests(TestCase):
         with self.assertLogs('core.payload_builder', level='WARNING'):
             response = failing.build(self._bridge(visibility=self.HIDDEN))
         self.assertNotIn('secret_lift', json.dumps(self._ship_fields(response)))
+
+
+# ----------------------------------------------------------------------
+# Phase 41 plan 01 (D-08): ship_deck_data.model_settings, per request, never in the TTL cache
+# ----------------------------------------------------------------------
+
+class ShipDeckModelSettingsTests(TestCase):
+    """The BRIDGE and STATUS payload carries the ship centre and the viewer-filtered accents (SURF-01, SURF-02)."""
+
+    SHIP = 'uscss_test'
+
+    def _builder(self, accents=None):
+        self.loader = _loader_with_ship_deck(self, _ship_plan(), self.SHIP)
+        self.ship_dir = self.loader.data_dir / 'campaign' / 'ship'
+        if accents is not None:
+            self._write_model_yaml(accents)
+        return PayloadBuilder(self.loader)
+
+    def _write_model_yaml(self, accents):
+        (self.ship_dir / 'model.yaml').write_text(yaml.safe_dump({'accents': accents}), encoding='utf-8')
+
+    def _bridge(self, visibility=None, owner=SHIP):
+        state = {'view_type': 'BRIDGE', 'encounter_room_visibility': visibility if visibility is not None else {}}
+        if owner:
+            state['encounter_visibility_owner_slug'] = owner
+        return state
+
+    def test_the_bridge_payload_carries_the_ship_centre_and_no_accents_without_a_model_yaml(self):
+        # Test 1
+        builder = self._builder()
+        response = builder.build(self._bridge())
+        settings = response['ship_deck_data']['model_settings']
+        self.assertEqual(settings['grid_center'], grid_center_for(_ship_plan()))
+        self.assertEqual(len(settings['grid_center']), 2)
+        self.assertTrue(all(isinstance(v, float) and math.isfinite(v) for v in settings['grid_center']))
+        self.assertEqual(settings['accents'], {})
+
+    def test_an_empty_visibility_map_returns_every_authored_accent(self):
+        # Test 2
+        builder = self._builder({'hid': 'hazard', 'open': 'amber'})
+        settings = builder.build(self._bridge())['ship_deck_data']['model_settings']
+        self.assertEqual(settings['accents'], {'hid': 'hazard', 'open': 'amber'})
+
+    def test_ship_deck_all_decks_stays_a_dict_of_decks_with_no_model_settings(self):
+        # Test 3
+        builder = self._builder({'hid': 'hazard'})
+        response = builder.build(self._bridge())
+        self.assertEqual(set(response['ship_deck_all_decks']), {'lower', 'upper'})
+        for deck in response['ship_deck_all_decks'].values():
+            self.assertNotIn('model_settings', deck)
+        self.assertNotIn('model_settings', response['ship_deck_all_decks'])
+        self.assertEqual(response['ship_deck_total_decks'], 2)
 
 
 # ----------------------------------------------------------------------
