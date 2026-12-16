@@ -5,6 +5,11 @@
   overflow: hidden;
 }
 
+/* Phase 41 (S2): the canvas clears to transparent, so the wrapper must not paint black behind it. */
+.ship-hologram-view--transparent {
+  background: transparent;
+}
+
 .ship-hologram-view__status,
 .ship-hologram-view__hint,
 .ship-hologram-view__label {

@@ -4,7 +4,7 @@
  */
 import { memo, Suspense } from 'react';
 import { useProgress } from '@react-three/drei';
-import { GM_HOLOGRAM_HINT, HologramCanvas } from './HologramCanvas';
+import { GM_HOLOGRAM_HINT, HologramCanvas, type HologramCanvasProps } from './HologramCanvas';
 import { ShipHologram, type ShipHologramProps } from './ShipHologram';
 import './ShipHologramView.css';
 
@@ -15,6 +15,10 @@ export interface ShipHologramViewProps extends Omit<ShipHologramProps, 'fit' | '
   autoRotate?: boolean;
   /** Caption shown top-left, e.g. the ship name. */
   label?: string;
+  /** Phase 41, opt in: releases the WebGL context synchronously on unmount and reports a lost context. */
+  contextGuard?: HologramCanvasProps['contextGuard'];
+  /** Phase 41, opt in: runs once when the hologram fails to render, so a surface can show its 2D map. */
+  onRenderError?: HologramCanvasProps['onRenderError'];
 }
 
 function LoadingLine() {
@@ -28,7 +32,7 @@ function LoadingLine() {
  * of the Canvas children makes EffectComposer remove and re-add its EffectPass,
  * recompiling the bloom shader. That showed up as a visible hitch in the rotation.
  */
-export const ShipHologramView = memo(function ShipHologramView({ bloom = true, autoRotate = false, label, ...hologram }: ShipHologramViewProps) {
+export const ShipHologramView = memo(function ShipHologramView({ bloom = true, autoRotate = false, label, contextGuard, onRenderError, ...hologram }: ShipHologramViewProps) {
   return (
     <HologramCanvas
       resetKey={hologram.url}
@@ -38,6 +42,8 @@ export const ShipHologramView = memo(function ShipHologramView({ bloom = true, a
       overlay={<LoadingLine />}
       isGM={hologram.isGM}
       gmHint={GM_HOLOGRAM_HINT}
+      contextGuard={contextGuard}
+      onRenderError={onRenderError}
     >
       <Suspense fallback={null}>
         <ShipHologram {...hologram} />

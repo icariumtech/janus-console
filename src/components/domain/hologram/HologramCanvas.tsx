@@ -53,10 +53,18 @@ export interface HologramCanvasProps {
    * synchronously on unmount, and `onLost` runs when the browser drops it. Absent: no guard, nothing changes.
    */
   contextGuard?: { onLost: () => void };
+  /**
+   * Phase 41 (S2), opt in. The canvas clears to transparent so the DOM behind it shows through: alpha canvas, no
+   * background element, bloom forced off, and the `ship-hologram-view--transparent` wrapper class. Default false:
+   * the opaque black canvas of the glb hologram and the generated ship.
+   */
+  transparent?: boolean;
+  /** Phase 41, opt in. Runs once when the Canvas content throws, so a surface can fall back to its 2D map. */
+  onRenderError?: () => void;
 }
 
 export class HologramErrorBoundary extends Component<
-  { resetKey: string; children: ReactNode; isGM?: boolean; gmHint?: string },
+  { resetKey: string; children: ReactNode; isGM?: boolean; gmHint?: string; onError?: () => void },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -67,6 +75,7 @@ export class HologramErrorBoundary extends Component<
 
   componentDidCatch(error: unknown) {
     console.error('Ship hologram failed to load:', error);
+    this.props.onError?.();
   }
 
   componentDidUpdate(prev: { resetKey: string }) {
@@ -119,6 +128,8 @@ export function HologramCanvas({
   cameraRig,
   phoneBudget = false,
   contextGuard,
+  transparent = false,
+  onRenderError,
 }: HologramCanvasProps) {
   // The degrade stage lives for the lifetime of the canvas and never moves back (D-13). It only ever leaves
   // 'full' when the monitor below is mounted, which is the phone profile alone.
@@ -132,15 +143,15 @@ export function HologramCanvas({
   const phoneCanvasProps = phoneBudget ? { frameloop: 'demand' as const, onCreated: disableCanvasTouchAction } : {};
 
   return (
-    <div className="ship-hologram-view">
-      <HologramErrorBoundary resetKey={resetKey} isGM={isGM} gmHint={gmHint}>
+    <div className={transparent ? 'ship-hologram-view ship-hologram-view--transparent' : 'ship-hologram-view'}>
+      <HologramErrorBoundary resetKey={resetKey} isGM={isGM} gmHint={gmHint} onError={onRenderError}>
         <Canvas
           dpr={dpr}
           camera={{ position: [-70, 55, 70], fov: 35, near: 0.1, far: 5000 }}
-          gl={{ antialias: true, alpha: false }}
+          gl={{ antialias: true, alpha: transparent }}
           {...phoneCanvasProps}
         >
-          <color attach="background" args={['#000000']} />
+          {!transparent && <color attach="background" args={['#000000']} />}
           {children}
           {cameraRig ?? (
             <OrbitControls
@@ -152,7 +163,7 @@ export function HologramCanvas({
               maxPolarAngle={Math.PI * 0.49}
             />
           )}
-          <PostProcessing enabled={bloom && bloomForStage(stage)} bloom={BLOOM} />
+          <PostProcessing enabled={!transparent && bloom && bloomForStage(stage)} bloom={BLOOM} />
           {phoneBudget && <DegradeMonitor onStage={setStage} />}
           {contextGuard && <ContextGuard onLost={contextGuard.onLost} />}
         </Canvas>
