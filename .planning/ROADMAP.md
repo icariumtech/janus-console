@@ -292,7 +292,24 @@ Plans:
   2. The ship STATUS tab shows the 3D map behind its dual terminal panels, and the panels stay readable and usable
   3. The GM map preview side panel shows the 3D view (no thumbnails; dropped by user decision)
   4. With the encounter view, bridge, status and previews all in play on an iPad or phone, switching tabs and views repeatedly never leaves a blank or lost canvas
-**Plans**: TBD
+**Plans**: 8 plans
+
+Plans:
+**Wave 1**
+- [ ] 41-01-PLAN.md — Ship deck payload: per-request `ship_deck_data.model_settings`, schema doc sync and the widened `ShipDeckData` type (SURF-01, SURF-02)
+- [ ] 41-02-PLAN.md — WebGL budget: lease counter, `useWebGLLease`, synchronous `ContextGuard` release, and HologramCanvas transparent, guard and render-error options (SURF-04)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 41-03-PLAN.md — Star maps mount only the active mode (GM mirror and player map tab), counted in the budget, with a bounded camera-focus retry (SURF-04)
+- [ ] 41-04-PLAN.md — `ShipMapSurface` facade, payload adapter and the opt-in surface options through Ship3DView, EncounterHologram, CameraRig and ViewControls (SURF-01, SURF-02, SURF-03)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 41-05-PLAN.md — S1: GM BRIDGE ship tab in 3D with local controls and the set-ship-location snap (SURF-01)
+- [ ] 41-06-PLAN.md — S2: player STATUS map behind the panels with the gesture contract (SURF-02)
+- [ ] 41-07-PLAN.md — S3: `MapPreview` thin wrapper, `MapPreviewCard` and the Map Preview tool-rail panel (SURF-03)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 41-08-PLAN.md — Cross-surface budget test, PARITY rows 43 to 47 and the iPad and phone device checkpoint (SURF-01, SURF-02, SURF-03, SURF-04)
 **UI hint**: yes
 **Reuses**: The Phase 39/40 view behind a single facade (`EncounterMapDisplay`), `MapPreview` as a thin wrapper, and the existing BRIDGE selection and set-ship-location flow.
 **Notes**: Open question decided in this phase's discussion: the WebGL context architecture, either one shared Canvas (drei `View`) or one Canvas per visible surface that calls `loseContext()` on unmount; never hide a Canvas with `display:none`. Needs a device test on an iPad and a phone. Extend the parity checklist with every surface migrated here.
