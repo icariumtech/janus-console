@@ -4,17 +4,17 @@ milestone: v4.0
 milestone_name: 3D Ships & Encounters
 current_phase: 41
 current_phase_name: Map Surfaces on 3D
-status: executing
+status: verifying
 stopped_at: Completed 41-01-PLAN.md
-last_updated: "2026-12-16T20:07:51.918Z"
+last_updated: "2026-12-16T20:12:46.497Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 41 execution started
-state_head: 7297d4d289cea4eb0383481da8d61b9d074e7855
+state_head: a6c1931023c6759b0918d033885ab084afd68627
 progress:
   total_phases: 11
   completed_phases: 4
   total_plans: 69
-  completed_plans: 68
+  completed_plans: 69
   percent: 36
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 
 Phase: 41 (Map Surfaces on 3D) — EXECUTING
 Plan: 8 of 8
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-16 — Phase 41 execution started
 
 Progress: [████░░░░░░] 36% (1/11 phases)
@@ -155,7 +155,7 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-16T20:07:51.392Z
+Last session: 2026-12-16T20:12:45.976Z
 Stopped at: Completed 41-07-PLAN.md
 Next step: execute 41-08-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
 
@@ -269,6 +269,7 @@ Next step: execute 41-08-PLAN.md (Phase 40 and 39 verify-work browser items also
 | Phase 41 P05 | 10 min | 2 tasks | 2 files |
 | Phase 41 P06 | 10 min | 2 tasks | 8 files |
 | Phase 41 P07 | 55 min | 3 tasks | 9 files |
+| Phase 41 P08 | 12 min | 3 tasks | 4 files |
 
 ## Operator Next Steps
 
@@ -419,6 +420,7 @@ Next step: execute 41-08-PLAN.md (Phase 40 and 39 verify-work browser items also
 - [Phase 41]: 41-05: S1 reset token is location_slug plus current_deck_id (U+001F joined), so a poll never snaps the camera; S1 passes no gm field and no roomVisibility (read-only, every room shown)
 - [Phase 41]: 41-06: STATUS map resetToken uses the server current_deck_id plus ship location_slug (not local deck-nav state); tap guard is 10 px / 300 ms with a one-shot click suppression cleared by next pointer down, consumption and 500 ms age
 - [Phase 41]: Plan 07: Map Preview panel appended to ENCOUNTER_TOOLS; MapPreviewCard fill prop keeps the EncounterPanel 2D card natural-size while the tool rail uses the sized 4:3 box; preview token surface omits armed/place/disarm (D-09b)
+- [Phase 41]: Plan 41-08: no production change needed; page budget pinned by surfaceBudget and shipSurfaceDrawBudget tests (measured 15, 24, 48 of 150); parity rows 43 to 47 stay pending until the device UAT passes
 
 ### Blockers
 

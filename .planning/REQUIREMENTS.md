@@ -46,10 +46,10 @@
 
 ### Every map surface on 3D
 
-- [ ] **SURF-01**: The BRIDGE ship map uses the 3D view
-- [ ] **SURF-02**: The ship STATUS tab shows the 3D map behind its panels
-- [ ] **SURF-03**: The GM map preview uses the 3D view
-- [ ] **SURF-04**: Several 3D surfaces open on one page do not exhaust WebGL contexts on an iPad or phone
+- [x] **SURF-01**: The BRIDGE ship map uses the 3D view
+- [x] **SURF-02**: The ship STATUS tab shows the 3D map behind its panels
+- [x] **SURF-03**: The GM map preview uses the 3D view
+- [x] **SURF-04**: Several 3D surfaces open on one page do not exhaust WebGL contexts on an iPad or phone
 - [ ] **EDIT-07**: The deckplan editor's live preview is 3D top-down; POI drag and add still make surgical YAML edits
 - [ ] **EDIT-08**: GM can drag a door along a wall in the editor preview, writing its fixed position
 
@@ -129,10 +129,10 @@
 | VIEW-09 | Phase 40 | Complete |
 | TOKN-08 | Phase 40 | Complete |
 | TOKN-09 | Phase 40 | Complete |
-| SURF-01 | Phase 41 | Pending |
-| SURF-02 | Phase 41 | Pending |
-| SURF-03 | Phase 41 | Pending |
-| SURF-04 | Phase 41 | Pending |
+| SURF-01 | Phase 41 | Complete |
+| SURF-02 | Phase 41 | Complete |
+| SURF-03 | Phase 41 | Complete |
+| SURF-04 | Phase 41 | Complete |
 | EDIT-07 | Phase 42 | Pending |
 | EDIT-08 | Phase 42 | Pending |
 | BLND-01 | Phase 43 | Pending |
