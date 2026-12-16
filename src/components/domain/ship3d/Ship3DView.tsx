@@ -24,7 +24,7 @@ import { DeckplanFaultScreen } from '../encounter/DeckplanFaultScreen';
 import { GM_HOLOGRAM_HINT, HologramCanvas } from '../hologram/HologramCanvas';
 import { ShipHologramView } from '../hologram/ShipHologramView';
 import type { RotateDelta, ViewOrientation, ViewProjection } from '../encounter/geometry/viewOrientation';
-import { EncounterHologram } from './EncounterHologram';
+import { EncounterHologram, type HologramCameraOptions, type HologramCanvasOptions } from './EncounterHologram';
 import { GeneratedShip } from './GeneratedShip';
 import { narrowToActiveDeck } from './scene/activeDeck';
 import { buildSceneModel, type SceneModel } from './scene/buildSceneModel';
@@ -64,6 +64,26 @@ export interface EncounterSurface {
    * console only, the callback a stub tap calls with its target deck. A player surface passes no callback.
    */
   shafts?: { input: ShaftSourceInput; onDeckJump?: (deckId: string) => void };
+  /**
+   * Phase 41 surface options, all opt in: with none set the surface is the Phase 39 and 40 one.
+   * `passive` mounts no ScenePicker, so no room pick, POI card, token press or door menu exists (the BRIDGE and
+   * STATUS maps). `roomLabels` false drops the room labels (the STATUS backdrop).
+   */
+  passive?: boolean;
+  roomLabels?: boolean;
+  /**
+   * Camera options. `twist` false turns the two-finger twist off. `localMode`, `localDiverged` and `onReset` are
+   * the local camera-mode control: the camera-mode button drops its (players follow) note, RESET VIEW shows while
+   * the local mode differs from the shared view, and `onReset` runs after the rig reset. `resetToken` is added to
+   * the rig's shared key: a change snaps the camera to the shared pose and clears the stored local pose.
+   */
+  camera?: HologramCameraOptions;
+  /**
+   * Canvas options. `transparent` clears the canvas to transparent (the STATUS backdrop). `onContextLost` is called
+   * when the browser drops the WebGL context; `onRenderError` when the hologram fails to render, so the surface can
+   * show its 2D map.
+   */
+  canvas?: HologramCanvasOptions;
 }
 
 export interface Ship3DViewProps {
@@ -143,6 +163,9 @@ export function Ship3DView({ input, modelUrl, roomVisibility, doorStatus, curren
   // already logged every warning of the decks it holds.
   const activeDeckId = encounter?.activeDeckId;
   const isEncounter = !!encounter;
+  // The glb branch reports a lost context through the same guard object the canvas takes; stable by callback.
+  const onContextLost = encounter?.canvas?.onContextLost;
+  const contextGuard = useMemo(() => (onContextLost ? { onLost: onContextLost } : undefined), [onContextLost]);
   const faulty = !!model?.fault;
   const drawn = useMemo(() => {
     if (!input || !isEncounter || faulty) return null;
@@ -171,6 +194,8 @@ export function Ship3DView({ input, modelUrl, roomVisibility, doorStatus, curren
         currentDeckId={currentDeckId}
         isGM={isGM}
         label={label}
+        contextGuard={contextGuard}
+        onRenderError={encounter?.canvas?.onRenderError}
       />
     );
   }
@@ -199,6 +224,10 @@ export function Ship3DView({ input, modelUrl, roomVisibility, doorStatus, curren
         onRoomToggle={encounter.onRoomToggle}
         tokens={encounter.tokens}
         shafts={encounter.shafts}
+        passive={encounter.passive}
+        roomLabels={encounter.roomLabels}
+        camera={encounter.camera}
+        canvas={encounter.canvas}
       />
     );
   }

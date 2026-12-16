@@ -74,6 +74,27 @@ import { roomLabelAnchors } from './ui/labelAnchors';
 import { roomAnchors, type RoomPickInput } from './ui/roomPick';
 import { createSelectionStore, type SelectionStore } from './ui/selectionStore';
 
+/** Camera options of a map surface (Phase 41, opt in): see `EncounterSurface.camera`. */
+export interface HologramCameraOptions {
+  /** Two-finger twist; default on. */
+  twist?: boolean;
+  /** The camera-mode control changes this display only: its title drops the (players follow) note. */
+  localMode?: boolean;
+  /** The local camera mode differs from the shared view, so RESET VIEW shows. */
+  localDiverged?: boolean;
+  /** Called after the rig reset when RESET VIEW is pressed. */
+  onReset?: () => void;
+  /** Appended to the rig's shared key: a change snaps the camera to the shared pose and clears the stored pose. */
+  resetToken?: string;
+}
+
+/** Canvas options of a map surface (Phase 41, opt in): see `EncounterSurface.canvas`. */
+export interface HologramCanvasOptions {
+  transparent?: boolean;
+  onContextLost?: () => void;
+  onRenderError?: () => void;
+}
+
 export interface EncounterHologramProps {
   /** The narrowed model: the active deck only. */
   model: SceneModel;
@@ -112,6 +133,14 @@ export interface EncounterHologramProps {
    * callback; a player surface is given no tappable anchor and no callback, whatever its object carries (D-18, T-40-36).
    */
   shafts?: { input: ShaftSourceInput; onDeckJump?: (deckId: string) => void };
+  /**
+   * Phase 41 surface options, all opt in (absent: the Phase 39 and 40 behaviour). `passive` mounts no ScenePicker
+   * (T-41-15); `roomLabels` false mounts no RoomLabelLayer.
+   */
+  passive?: boolean;
+  roomLabels?: boolean;
+  camera?: HologramCameraOptions;
+  canvas?: HologramCanvasOptions;
 }
 
 const NO_VISIBILITY: RoomVisibilityState = {};
@@ -273,6 +302,9 @@ interface SceneLayersProps {
   /** The shaft stub input (stable by content) and the GM jump callback; the callback exists only for a GM viewer. */
   shafts?: ShaftSourceInput;
   onDeckJump?: (deckId: string) => void;
+  /** Phase 41: no picker on a passive surface; no label layer when labels are off. */
+  passive: boolean;
+  roomLabels: boolean;
 }
 
 /** Everything drawn inside the yaw group beside the scene content: overlays, picker, labels and the tracker. */
@@ -301,6 +333,8 @@ function SceneLayers({
   deckId,
   shafts,
   onDeckJump,
+  passive,
+  roomLabels,
 }: SceneLayersProps) {
   const { drawnRoomIds, doors, root } = ctx;
   const centre = model.centre;
@@ -413,21 +447,24 @@ function SceneLayers({
         <ShaftStubLayer input={shafts} viewer={viewer} roomVisibility={roomVisibility} centre={centre} floorY={floorY} />
       )}
       {/* A player surface gets no door anchors at all: a door tap cannot even be a candidate (T-39-26). */}
-      <ScenePicker
-        root={root}
-        doors={allowDoorPick ? doors : NO_DOORS}
-        pois={pois}
-        allowDoorPick={allowDoorPick}
-        allowRoomPick={allowRoomPick}
-        roomPick={roomPick}
-        tokens={tokenPicking?.anchors ?? NO_TOKEN_ANCHORS}
-        draggableIds={tokenPicking?.draggable}
-        onTokenPress={onTokenPress}
-        shafts={shaftAnchors}
-        suspended={placing}
-        isCardOpen={isCardOpen}
-        onPick={onPick}
-      />
+      {/* A passive surface mounts no picker at all: no room pick, POI card, token press or door menu (T-41-15). */}
+      {!passive && (
+        <ScenePicker
+          root={root}
+          doors={allowDoorPick ? doors : NO_DOORS}
+          pois={pois}
+          allowDoorPick={allowDoorPick}
+          allowRoomPick={allowRoomPick}
+          roomPick={roomPick}
+          tokens={tokenPicking?.anchors ?? NO_TOKEN_ANCHORS}
+          draggableIds={tokenPicking?.draggable}
+          onTokenPress={onTokenPress}
+          shafts={shaftAnchors}
+          suspended={placing}
+          isCardOpen={isCardOpen}
+          onPick={onPick}
+        />
+      )}
       {tokens && (
         <TokenSceneLayer
           root={root}
@@ -471,7 +508,7 @@ function SceneLayers({
           onDisarm={onDisarm ?? NO_DISARM}
         />
       )}
-      <RoomLabelLayer root={root} labels={labels} />
+      {roomLabels && <RoomLabelLayer root={root} labels={labels} />}
       <TrackedSelection
         root={root}
         doors={doors}
@@ -551,6 +588,8 @@ interface EncounterCanvasContentProps {
   deckId: string;
   shafts?: ShaftSourceInput;
   onDeckJump?: (deckId: string) => void;
+  passive: boolean;
+  roomLabels: boolean;
   /** The deck fading out and the running fade (plan 12, D-09); both null at rest. */
   outgoing: DeckSnapshot | null;
   fade: DeckFade | null;
@@ -583,6 +622,8 @@ function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCan
     prev.deckId === next.deckId &&
     prev.shafts === next.shafts &&
     prev.onDeckJump === next.onDeckJump &&
+    prev.passive === next.passive &&
+    prev.roomLabels === next.roomLabels &&
     prev.outgoing === next.outgoing &&
     prev.fade === next.fade &&
     prev.onFadeDone === next.onFadeDone &&
@@ -623,6 +664,8 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
   deckId,
   shafts,
   onDeckJump,
+  passive,
+  roomLabels,
   outgoing,
   fade,
   onFadeDone,
@@ -669,6 +712,8 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
             deckId={deckId}
             shafts={shafts}
             onDeckJump={onDeckJump}
+            passive={passive}
+            roomLabels={roomLabels}
           />
         )}
       </EncounterScene>
@@ -721,12 +766,20 @@ interface OverlayHostProps {
   placement?: { armed: ArmedToken | null; onCancel: () => void };
   /** The GM empty-state line; null for a player and whenever the rule says no. */
   emptyLine?: string | null;
+  /** Phase 41, opt in: the local camera-mode control and its RESET VIEW (see `HologramCameraOptions`). */
+  localMode?: boolean;
+  localDiverged?: boolean;
+  /** Runs after the rig reset when RESET VIEW is pressed. */
+  onAfterReset?: () => void;
 }
 
 /** Reads the lookups from their store, so a POI rebuild re-renders this DOM and never the canvas children. */
-function OverlayHost({ store, lookups, rigRef, doorStatus, ...ui }: OverlayHostProps) {
+function OverlayHost({ store, lookups, rigRef, doorStatus, onAfterReset, ...ui }: OverlayHostProps) {
   const { pois, doors } = useSyncExternalStore(lookups.subscribe, lookups.getSnapshot, lookups.getSnapshot);
-  const onReset = useCallback(() => rigRef.current?.resetView(), [rigRef]);
+  const onReset = useCallback(() => {
+    rigRef.current?.resetView();
+    onAfterReset?.();
+  }, [rigRef, onAfterReset]);
 
   // A POI card whose POI left the drawn set (its room was hidden) closes instead of waiting to reappear.
   useEffect(() => {
@@ -758,6 +811,16 @@ function sameHologram(prev: EncounterHologramProps, next: EncounterHologramProps
     prev.onProjectionChange === next.onProjectionChange &&
     prev.onRotate === next.onRotate &&
     prev.onRoomToggle === next.onRoomToggle &&
+    prev.passive === next.passive &&
+    prev.roomLabels === next.roomLabels &&
+    prev.camera?.twist === next.camera?.twist &&
+    prev.camera?.localMode === next.camera?.localMode &&
+    prev.camera?.localDiverged === next.camera?.localDiverged &&
+    prev.camera?.onReset === next.camera?.onReset &&
+    prev.camera?.resetToken === next.camera?.resetToken &&
+    prev.canvas?.transparent === next.canvas?.transparent &&
+    prev.canvas?.onContextLost === next.canvas?.onContextLost &&
+    prev.canvas?.onRenderError === next.canvas?.onRenderError &&
     prev.tokens?.onMove === next.tokens?.onMove &&
     prev.tokens?.onStatusToggle === next.tokens?.onStatusToggle &&
     prev.tokens?.onRemove === next.tokens?.onRemove &&
@@ -796,6 +859,10 @@ export const EncounterHologram = memo(function EncounterHologram({
   onRoomToggle,
   tokens,
   shafts,
+  passive = false,
+  roomLabels = true,
+  camera,
+  canvas,
 }: EncounterHologramProps) {
   const mode = cameraModeFor(orientation.projection);
   const yawDeg = orientation.rotationOffset;
@@ -941,6 +1008,13 @@ export const EncounterHologram = memo(function EncounterHologram({
   };
   const { outgoing, fade, onDone: onFadeDone } = useDeckFade({ deckId, snapshot, reducedMotion: prefersReducedMotion() });
 
+  // The context guard object is stable by callback, so a re-rendering parent never re-renders the canvas children.
+  const onContextLost = canvas?.onContextLost;
+  const contextGuard = useMemo(() => (onContextLost ? { onLost: onContextLost } : undefined), [onContextLost]);
+  // A reset token joins the shared key: a change snaps the camera to the shared pose and clears the stored pose (D-06).
+  const resetToken = camera?.resetToken;
+  const sharedKey = resetToken ? `${mode}|${yawDeg}|${resetToken}` : `${mode}|${yawDeg}`;
+
   // Zero revealed rooms for a player: the empty canvas plus the empty state (UI-SPEC).
 
   return (
@@ -949,6 +1023,9 @@ export const EncounterHologram = memo(function EncounterHologram({
       label={label}
       isGM={isGM}
       gmHint={GM_HOLOGRAM_HINT}
+      transparent={canvas?.transparent}
+      contextGuard={contextGuard}
+      onRenderError={canvas?.onRenderError}
       phoneBudget
       cameraRig={
         <CameraRig
@@ -956,10 +1033,11 @@ export const EncounterHologram = memo(function EncounterHologram({
           mode={mode}
           extent={extent}
           floorY={floorY}
-          sharedKey={`${mode}|${yawDeg}`}
+          sharedKey={sharedKey}
           onPoseDiverged={onPoseDiverged}
           dragLock={dragLock}
           pose={poseContext}
+          twist={camera?.twist}
         />
       }
       overlay={
@@ -982,6 +1060,9 @@ export const EncounterHologram = memo(function EncounterHologram({
           onTokenRemove={onTokenRemove}
           placement={placement}
           emptyLine={emptyLine}
+          localMode={camera?.localMode}
+          localDiverged={camera?.localDiverged}
+          onAfterReset={camera?.onReset}
         />
       }
     >
@@ -1012,6 +1093,8 @@ export const EncounterHologram = memo(function EncounterHologram({
         deckId={deckId}
         shafts={stableShafts}
         onDeckJump={onDeckJump}
+        passive={passive}
+        roomLabels={roomLabels}
         outgoing={outgoing}
         fade={fade}
         onFadeDone={onFadeDone}
