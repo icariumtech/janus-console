@@ -667,7 +667,7 @@ function GmBridgeDashboard({ activeView, locations, starMapData, shipData, shipD
 }
 
 
-function GmBridgeMapPanel({
+export function GmBridgeMapPanel({
   activeView,
   locations,
   starMapData,
