@@ -11,6 +11,7 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { PostProcessing } from '../maps/r3f/shared/PostProcessing';
 import { DegradeMonitor } from '../ship3d/camera/DegradeMonitor';
+import { ContextGuard } from '../ship3d/surface/ContextGuard';
 import { bloomForStage, dprForStage, type Stage } from '../ship3d/camera/degradeLadder';
 import { useCoarsePointer } from './useCoarsePointer';
 import './ShipHologramView.css';
@@ -47,6 +48,11 @@ export interface HologramCanvasProps {
    * the always-on, DPR [1, 2] canvas of the glb hologram and the generated ship.
    */
   phoneBudget?: boolean;
+  /**
+   * Phase 41 (SURF-04, D-02), opt in. Mounts a ContextGuard inside the Canvas: the WebGL context is released
+   * synchronously on unmount, and `onLost` runs when the browser drops it. Absent: no guard, nothing changes.
+   */
+  contextGuard?: { onLost: () => void };
 }
 
 export class HologramErrorBoundary extends Component<
@@ -112,6 +118,7 @@ export function HologramCanvas({
   gmHint,
   cameraRig,
   phoneBudget = false,
+  contextGuard,
 }: HologramCanvasProps) {
   // The degrade stage lives for the lifetime of the canvas and never moves back (D-13). It only ever leaves
   // 'full' when the monitor below is mounted, which is the phone profile alone.
@@ -147,6 +154,7 @@ export function HologramCanvas({
           )}
           <PostProcessing enabled={bloom && bloomForStage(stage)} bloom={BLOOM} />
           {phoneBudget && <DegradeMonitor onStage={setStage} />}
+          {contextGuard && <ContextGuard onLost={contextGuard.onLost} />}
         </Canvas>
         {overlay}
       </HologramErrorBoundary>
