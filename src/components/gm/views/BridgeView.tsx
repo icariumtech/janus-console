@@ -690,29 +690,19 @@ export function GmBridgeMapPanel({
     );
   }
 
+  // D-01 and D-02: only the active mode keeps a star-map canvas. The others are unmounted, never hidden or paused.
   return (
     <div className="gm-bridge-map-panel">
-      <GalaxyMap
-        data={starMapData}
-        hidden={mapState.mode !== 'galaxy'}
-        paused={mapState.mode !== 'galaxy'}
-      />
-      {mapState.systemSlug && (
-        <SystemMap
-          systemSlug={mapState.systemSlug}
-          selectedPlanet={null}
-          hidden={mapState.mode !== 'system'}
-          paused={mapState.mode !== 'system'}
-        />
+      {mapState.mode === 'galaxy' && <GalaxyMap data={starMapData} />}
+      {mapState.mode === 'system' && mapState.systemSlug && (
+        <SystemMap systemSlug={mapState.systemSlug} selectedPlanet={null} />
       )}
-      {mapState.systemSlug && mapState.bodySlug && (
+      {mapState.mode === 'orbit' && mapState.systemSlug && mapState.bodySlug && (
         <OrbitMap
           systemSlug={mapState.systemSlug}
           bodySlug={mapState.bodySlug}
           selectedElement={null}
           selectedElementType={null}
-          hidden={mapState.mode !== 'orbit'}
-          paused={mapState.mode !== 'orbit'}
         />
       )}
     </div>

@@ -30,6 +30,7 @@ import { ViewOffset } from './r3f/shared';
 import type { SystemSceneHandle } from './r3f';
 import type { BodyData, SystemMapData } from '@/types/systemMap';
 import { MapPlaybackControls } from './MapPlaybackControls';
+import { useCanvasOccupancy } from '@/components/domain/ship3d/surface/useWebGLLease';
 import './SystemMap.css';
 
 interface SystemMapProps {
@@ -82,6 +83,8 @@ export const SystemMap = forwardRef<SystemMapHandle, SystemMapProps>(
     ref
   ) => {
     const sceneRef = useRef<SystemSceneHandle>(null);
+    // Counts this canvas toward the page's WebGL budget (never refused: a star map has no 2D fallback).
+    useCanvasOccupancy(true);
     const [systemData, setSystemData] = useState<SystemMapData | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const loadedSystemRef = useRef<string | null>(null);

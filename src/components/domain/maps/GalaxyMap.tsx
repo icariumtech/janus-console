@@ -21,6 +21,7 @@ import type { GalaxySceneHandle } from './r3f';
 import type { StarMapData } from '@/types/starMap';
 import { useSceneStore, useAnimationState } from '@/stores/sceneStore';
 import { MapPlaybackControls } from './MapPlaybackControls';
+import { useCanvasOccupancy } from '@/components/domain/ship3d/surface/useWebGLLease';
 import './GalaxyMap.css';
 
 interface GalaxyMapProps {
@@ -62,6 +63,8 @@ export const GalaxyMap = forwardRef<GalaxyMapHandle, GalaxyMapProps>(
     ref
   ) => {
     const sceneRef = useRef<GalaxySceneHandle>(null);
+    // Counts this canvas toward the page's WebGL budget (never refused: a star map has no 2D fallback).
+    useCanvasOccupancy(true);
 
     // Play/pause overlay state. The button writes `userPaused` only — system
     // selection, drag, zoom, and the 5s auto-resume continue to manipulate
