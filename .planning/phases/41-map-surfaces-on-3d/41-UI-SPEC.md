@@ -1,7 +1,7 @@
 ---
 phase: "41"
 slug: "map-surfaces-on-3d"
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: "2026-12-16"
@@ -423,12 +423,12 @@ Revision 2 (2026-12-16) records the user's interactive answers. Items marked **R
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS (revision 2 states the hex for each reserved accent role, and the local camera-mode control's active state uses `#c9a050`; checker to re-verify)
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS (section omitted, `Tool: none`)
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS (revision 2 states the hex for each reserved accent role, and the local camera-mode control's active state uses `#c9a050`; re-verified)
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS (section omitted, `Tool: none`)
 
-**Approval:** approved for open items OI-1 to OI-4 (user, 2026-12-16). Status stays `draft` until the checker re-verifies Dimension 3 and the rest.
+**Approval:** approved. Dimensions 1-7 verified by the checker on revision 2. OI-1 to OI-4 answered by the user (2026-12-16). Non-blocking FLAG: the S5 remap of the D-05 "players" clause to S2 (player BRIDGE has no ship map) rests on the researcher's reading of the code and was not separately confirmed by the user; planner should re-verify SharedConsole has no ship map.
