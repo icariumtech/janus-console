@@ -4,16 +4,16 @@ milestone: v4.0
 milestone_name: 3D Ships & Encounters
 current_phase: 41
 current_phase_name: Map Surfaces on 3D
-status: planning
+status: executing
 stopped_at: Phase 40 complete, ready to plan Phase 41
-last_updated: "2026-12-16T14:59:57.782Z"
+last_updated: "2026-12-16T18:43:19.222Z"
 last_activity: 2026-12-15
 last_activity_desc: Phase 40 complete, transitioned to Phase 41
-state_head: 352649cffdd6d7eeefa78efdb4526fc4d1bf02f9
+state_head: 417e3d4c8add3f6cd79334d70c8d2c2112ff2d3c
 progress:
   total_phases: 11
   completed_phases: 4
-  total_plans: 61
+  total_plans: 69
   completed_plans: 61
   percent: 36
 ---
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 
 ## Current Position
 
-Phase: 41 — Map Surfaces on 3D
+Phase: 41 (Map Surfaces on 3D) — READY TO EXECUTE
 Plan: Not started
-Status: Ready to plan
+Status: Ready to execute
 Last activity: 2026-12-15 — Phase 40 complete, transitioned to Phase 41
 
 Progress: [████░░░░░░] 36% (1/11 phases)
@@ -153,9 +153,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 ## Session Continuity
 
-**Resume file:** /home/gjohnson/src/janus-console-samus/.planning/phases/41-map-surfaces-on-3d/41-CONTEXT.md
+**Resume file:** .planning/phases/41-map-surfaces-on-3d/41-UI-SPEC.md
 
-Last session: 2026-12-16T14:59:56.977Z
+Last session: 2026-12-16T15:11:54.729Z
 Stopped at: Phase 40 complete, ready to plan Phase 41
 Next step: /gsd-verify-work 40 (browser checks listed in 40-13-SUMMARY.md; Phase 39 verify-work items also remain open)
 
