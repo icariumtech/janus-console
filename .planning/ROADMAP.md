@@ -290,7 +290,7 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. The BRIDGE tab shows the ship map in 3D, and the GM's set-ship-location still moves it
   2. The ship STATUS tab shows the 3D map behind its dual terminal panels, and the panels stay readable and usable
-  3. The GM map preview (side panel and thumbnails) shows the 3D view
+  3. The GM map preview side panel shows the 3D view (no thumbnails; dropped by user decision)
   4. With the encounter view, bridge, status and previews all in play on an iPad or phone, switching tabs and views repeatedly never leaves a blank or lost canvas
 **Plans**: TBD
 **UI hint**: yes

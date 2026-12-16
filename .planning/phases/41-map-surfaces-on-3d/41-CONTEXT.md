@@ -25,14 +25,14 @@ Carried from Phases 39/40 (locked): 3D view behind the `EncounterMapDisplay` fac
 - **D-03:** Acceptance is the roadmap criterion: switching tabs/views repeatedly with encounter, bridge, status and previews in play never leaves a blank or lost canvas on an iPad and a phone. Needs a device test; the plan must include a manual device-test checkpoint.
 
 ### STATUS tab (SURF-02)
-- **D-04:** The 3D map behind the dual terminal panels is a **passive, top-down backdrop**: no gestures, so panels receive all pointer events and stay readable/usable. The camera **follows the ship's current deck** (existing deck nav / `viewOrientation`). Crisis tint is kept.
+- **D-04 (amended 2026-12-16, user OI-2):** The 3D map behind the dual terminal panels is a **top-down backdrop with local orbit/zoom/pan gestures** (D-05); the panels keep every pointer event they own and stay readable/usable. Originally passive; see UI-SPEC Gesture contract for STATUS. The camera **follows the ship's current deck** (existing deck nav / `viewOrientation`). Crisis tint is kept.
 
 ### BRIDGE tab (SURF-01)
 - **D-05:** Players and GM get **local orbit/zoom/pan** with the Phase 39 D-04 gestures, top-down default.
 - **D-06:** GM **set-ship-location** switches the deck and **snaps the camera to the shared view, overwriting any local pose** (same rule as 39 D-02). The existing BRIDGE selection flow stays.
 
 ### GM preview (SURF-03)
-- **D-07:** The **single side-panel preview is a live 3D canvas**. **Thumbnails are static snapshots**: rendered once to a still image, then the context is released, so previews hold at most one context.
+- **D-07 (amended 2026-12-16, user OI-3):** The **single side-panel preview is a live 3D canvas**. **No thumbnails are built** (the static-snapshot half is dropped), so previews hold at most one context.
 - **D-08:** `MapPreview` becomes a thin wrapper over the same facade (per ROADMAP "Reuses").
 
 ### Parity
@@ -98,3 +98,5 @@ No specific requirements — open to standard approaches.
 
 *Phase: 41-Map Surfaces on 3D*
 *Context gathered: 2026-12-16*
+
+- **D-08 (2026-12-16, plan-phase research Q1):** Players see **every ship room** on STATUS and BRIDGE, as today (server fog removes only POIs, vents and shaft stops). No server-side room visibility filtering is added; the UI-SPEC's "hidden rooms absent" and `NO SCHEMATIC REVEALED` copy do not apply to ship maps. Only the `model_settings` payload key is added (per request, not in the TTL-cached `_load_ship_deck`).

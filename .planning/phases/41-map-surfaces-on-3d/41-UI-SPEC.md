@@ -432,3 +432,7 @@ Revision 2 (2026-12-16) records the user's interactive answers. Items marked **R
 - [x] Dimension 7 Inventory Provenance: PASS (section omitted, `Tool: none`)
 
 **Approval:** approved. Dimensions 1-7 verified by the checker on revision 2. OI-1 to OI-4 answered by the user (2026-12-16). Non-blocking FLAG: the S5 remap of the D-05 "players" clause to S2 (player BRIDGE has no ship map) rests on the researcher's reading of the code and was not separately confirmed by the user; planner should re-verify SharedConsole has no ship map.
+
+## Amendment (2026-12-16, plan-phase)
+
+User decision (research Q1, CONTEXT D-08): players see every ship room on S1/S2; server room visibility is not changed. Ignore the `NO SCHEMATIC REVEALED` empty state and the 'hidden rooms absent' rows for ship maps (they stay valid for encounter maps). Rows that say 'zero revealed rooms' do not occur on ship maps.
