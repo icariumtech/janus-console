@@ -6,15 +6,15 @@ current_phase: 41
 current_phase_name: Map Surfaces on 3D
 status: executing
 stopped_at: Completed 41-01-PLAN.md
-last_updated: "2026-12-16T19:03:29.561Z"
+last_updated: "2026-12-16T19:08:26.906Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 41 execution started
-state_head: 65a99d7d424b168fe069db297a6d1de07042ce10
+state_head: 59b393a950f06143a23c1cb7dc609c3e10bb5487
 progress:
   total_phases: 11
   completed_phases: 4
   total_plans: 69
-  completed_plans: 63
+  completed_plans: 64
   percent: 36
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 41 (Map Surfaces on 3D) — EXECUTING
-Plan: 3 of 8
+Plan: 4 of 8
 Status: Ready to execute
 Last activity: 2026-12-16 — Phase 41 execution started
 
@@ -155,9 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-16T19:03:29.136Z
-Stopped at: Completed 41-02-PLAN.md
-Next step: execute 41-03-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
+Last session: 2026-12-16T19:08:26.400Z
+Stopped at: Completed 41-03-PLAN.md
+Next step: execute 41-04-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
 
 ## Performance Metrics
 
@@ -264,6 +264,7 @@ Next step: execute 41-03-PLAN.md (Phase 40 and 39 verify-work browser items also
 | Phase 40 P13 | 13 min | 3 tasks | 5 files |
 | Phase 41 P01 | 15 min | 3 tasks | 5 files |
 | Phase 41 P02 | 10 min | 3 tasks | 11 files |
+| Phase 41 P03 | 15 min | 3 tasks | 8 files |
 
 ## Operator Next Steps
 
@@ -407,6 +408,8 @@ Next step: execute 41-03-PLAN.md (Phase 40 and 39 verify-work browser items also
 - [Phase 41]: 41-01: ship model_settings cached apart from the ship deck and merged per request after the fog (D-08)
 - [Phase 41]: 41-01: no room filtering on ship maps; only accents of fog-hidden rooms are removed under the owner rule
 - [Phase 41]: 41-02: ContextGuard releases the WebGL context in a layout-effect cleanup (synchronous with the Canvas removal); a refused lease stays refused until the surface re-enables
+- [Phase 41]: 41-03: star-map predicates key off each map's own transition state, so the outgoing map stays mounted for its fade and at most two star maps exist at once
+- [Phase 41]: 41-03: kept hidden/paused on activeTab !== 'map' for player star maps (120 ms tab-exit window), removed all inactive-mode hides
 
 ### Blockers
 
