@@ -292,7 +292,7 @@ Plans:
   2. The ship STATUS tab shows the 3D map behind its dual terminal panels, and the panels stay readable and usable
   3. The GM map preview side panel shows the 3D view (no thumbnails; dropped by user decision)
   4. With the encounter view, bridge, status and previews all in play on an iPad or phone, switching tabs and views repeatedly never leaves a blank or lost canvas
-**Plans**: 5/8 plans executed
+**Plans**: 6/8 plans executed
 
 Plans:
 **Wave 1**
@@ -305,7 +305,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [x] 41-05-PLAN.md — S1: GM BRIDGE ship tab in 3D with local controls and the set-ship-location snap (SURF-01)
-- [ ] 41-06-PLAN.md — S2: player STATUS map behind the panels with the gesture contract (SURF-02)
+- [x] 41-06-PLAN.md — S2: player STATUS map behind the panels with the gesture contract (SURF-02)
 - [ ] 41-07-PLAN.md — S3: `MapPreview` thin wrapper, `MapPreviewCard` and the Map Preview tool-rail panel (SURF-03)
 
 **Wave 4** *(blocked on Wave 3 completion)*
@@ -406,7 +406,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 38. Scene Contract and 3D Generation | v4.0 | 16/16 | Complete    | 2026-12-06 |
 | 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 18/18 | Complete    | 2026-12-09 |
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 13/13 | Complete    | 2026-12-15 |
-| 41. Map Surfaces on 3D | v4.0 | 5/8 | In Progress | - |
+| 41. Map Surfaces on 3D | v4.0 | 6/8 | In Progress | - |
 | 42. Editor Preview on 3D | v4.0 | 0/TBD | Not started | - |
 | 43. Blender Authoring Pipeline | v4.0 | 0/TBD | Not started | - |
 | 44. Ship Models in the 3D View | v4.0 | 0/TBD | Not started | - |

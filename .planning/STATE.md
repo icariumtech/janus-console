@@ -6,15 +6,15 @@ current_phase: 41
 current_phase_name: Map Surfaces on 3D
 status: executing
 stopped_at: Completed 41-01-PLAN.md
-last_updated: "2026-12-16T19:22:58.132Z"
+last_updated: "2026-12-16T19:28:28.783Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 41 execution started
-state_head: e7dafb6f2acb795e656149552bd264bf8c2feb30
+state_head: 00d69c37f2d85d9d73ecd106033326db24afaa4e
 progress:
   total_phases: 11
   completed_phases: 4
   total_plans: 69
-  completed_plans: 66
+  completed_plans: 67
   percent: 36
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 41 (Map Surfaces on 3D) — EXECUTING
-Plan: 6 of 8
+Plan: 7 of 8
 Status: Ready to execute
 Last activity: 2026-12-16 — Phase 41 execution started
 
@@ -155,9 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-16T19:22:57.616Z
-Stopped at: Completed 41-05-PLAN.md
-Next step: execute 41-06-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
+Last session: 2026-12-16T19:28:28.263Z
+Stopped at: Completed 41-06-PLAN.md
+Next step: execute 41-07-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
 
 ## Performance Metrics
 
@@ -267,6 +267,7 @@ Next step: execute 41-06-PLAN.md (Phase 40 and 39 verify-work browser items also
 | Phase 41 P03 | 15 min | 3 tasks | 8 files |
 | Phase 41 P04 | 35 min | 3 tasks | 11 files |
 | Phase 41 P05 | 10 min | 2 tasks | 2 files |
+| Phase 41 P06 | 10 min | 2 tasks | 8 files |
 
 ## Operator Next Steps
 
@@ -415,6 +416,7 @@ Next step: execute 41-06-PLAN.md (Phase 40 and 39 verify-work browser items also
 - [Phase 41]: Plan 04: ShipMapSurface is the single 2D/3D switch (strict dev3d === true); shared pose for S1/S2 is the wire orientation; shipSceneInput forces roomVisibility {} (D-08)
 - [Phase 41]: Plan 04: failures (lost context, fallback-2d render error, 3D throw) go through one fail(): one warn, lease released, 2D map until next mount
 - [Phase 41]: 41-05: S1 reset token is location_slug plus current_deck_id (U+001F joined), so a poll never snaps the camera; S1 passes no gm field and no roomVisibility (read-only, every room shown)
+- [Phase 41]: 41-06: STATUS map resetToken uses the server current_deck_id plus ship location_slug (not local deck-nav state); tap guard is 10 px / 300 ms with a one-shot click suppression cleared by next pointer down, consumption and 500 ms age
 
 ### Blockers
 
