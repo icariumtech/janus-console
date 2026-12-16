@@ -6,10 +6,10 @@ current_phase: 41
 current_phase_name: Map Surfaces on 3D
 status: planning
 stopped_at: Phase 40 complete, ready to plan Phase 41
-last_updated: "2026-12-15T23:05:29.049Z"
+last_updated: "2026-12-16T14:59:57.782Z"
 last_activity: 2026-12-15
 last_activity_desc: Phase 40 complete, transitioned to Phase 41
-state_head: 3cbe390501f8a4be1ab4257f4a40c5089449ffe9
+state_head: 352649cffdd6d7eeefa78efdb4526fc4d1bf02f9
 progress:
   total_phases: 11
   completed_phases: 4
@@ -153,9 +153,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 ## Session Continuity
 
-**Resume file:** None
+**Resume file:** /home/gjohnson/src/janus-console-samus/.planning/phases/41-map-surfaces-on-3d/41-CONTEXT.md
 
-Last session: 2026-12-10T04:38:23.326Z
+Last session: 2026-12-16T14:59:56.977Z
 Stopped at: Phase 40 complete, ready to plan Phase 41
 Next step: /gsd-verify-work 40 (browser checks listed in 40-13-SUMMARY.md; Phase 39 verify-work items also remain open)
 
