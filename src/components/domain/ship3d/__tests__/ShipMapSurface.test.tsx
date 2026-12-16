@@ -12,20 +12,17 @@ import { liveCanvasCount, MAX_LIVE_CANVASES, occupyLease, type LeaseHandle } fro
 import { shipSceneInput } from '../scene/shipSceneInput';
 import { ShipMapSurface, shipPoseSlug, type ShipMapSurfaceProps } from '../ShipMapSurface';
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
 const h = vi.hoisted(() => ({
   builds: { count: 0 },
+  // Makes the Ship3DView stub throw while it renders (the error boundary test).
+  throwOnRender: { on: false },
   // Every prop set the Ship3DView stub received, newest last.
   views: [] as {
     input: unknown;
     isGM: boolean;
     roomVisibility?: unknown;
-    encounter?: {
-      viewOrientation: ViewOrientation;
-      activeDeckId?: string;
-      mapIdentity?: string;
-      overlay?: unknown;
-      ventsVisible?: boolean;
-    };
+    encounter?: any;
   }[],
 }));
 
@@ -43,6 +40,7 @@ vi.mock('../scene/buildSceneModel', async (importOriginal) => {
 vi.mock('../Ship3DView', () => ({
   Ship3DView: (props: (typeof h.views)[number]) => {
     h.views.push(props);
+    if (h.throwOnRender.on) throw new Error('3D tree failed');
     return <div data-testid="ship3d" />;
   },
 }));
@@ -80,6 +78,7 @@ beforeAll(() => {
 beforeEach(() => {
   h.builds.count = 0;
   h.views.length = 0;
+  h.throwOnRender.on = false;
   warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -192,5 +191,148 @@ describe('shipPoseSlug', () => {
       shipPoseSlug('preview', 'x'),
     ]);
     expect(slugs.size).toBe(3);
+  });
+});
+
+describe('local camera mode and the shared-view snap (D-05, D-06)', () => {
+  const WIRE: ViewOrientation = { projection: 'iso', rotationOffset: 90 };
+  const local = (extra: Partial<ShipMapSurfaceProps> = {}) =>
+    props({ orientation: WIRE, behaviour: { localMode: true }, ...extra });
+
+  it('without localMode there is no onProjectionChange and camera.localMode is false', async () => {
+    await render(props());
+    expect(latest().encounter?.onProjectionChange).toBeUndefined();
+    expect(latest().encounter?.camera?.localMode).toBe(false);
+    expect(latest().encounter?.camera?.localDiverged).toBe(false);
+  });
+
+  it('a local projection is laid over the wire orientation and flags a divergence, never calling the wire', async () => {
+    await render(local());
+    expect(typeof latest().encounter?.onProjectionChange).toBe('function');
+    expect(latest().encounter?.camera?.localMode).toBe(true);
+    await act(async () => latest().encounter.onProjectionChange('top-down'));
+    expect(latest().encounter.viewOrientation).toEqual({ projection: 'top-down', rotationOffset: 90 });
+    expect(latest().encounter.camera.localDiverged).toBe(true);
+  });
+
+  it('choosing the wire projection again clears the divergence', async () => {
+    await render(local());
+    await act(async () => latest().encounter.onProjectionChange('top-down'));
+    await act(async () => latest().encounter.onProjectionChange('iso'));
+    expect(latest().encounter.viewOrientation).toEqual(WIRE);
+    expect(latest().encounter.camera.localDiverged).toBe(false);
+  });
+
+  it('camera.onReset (RESET VIEW) clears the local projection', async () => {
+    await render(local());
+    await act(async () => latest().encounter.onProjectionChange('top-down'));
+    await act(async () => latest().encounter.camera.onReset());
+    expect(latest().encounter.viewOrientation).toEqual(WIRE);
+    expect(latest().encounter.camera.localDiverged).toBe(false);
+  });
+
+  it('a change of the wire rotation clears it', async () => {
+    await render(local());
+    await act(async () => latest().encounter.onProjectionChange('top-down'));
+    await render(local({ orientation: { projection: 'iso', rotationOffset: 180 } }));
+    expect(latest().encounter.viewOrientation).toEqual({ projection: 'iso', rotationOffset: 180 });
+    expect(latest().encounter.camera.localDiverged).toBe(false);
+  });
+
+  it('a change of the wire projection clears it, and it does not come back when the wire returns', async () => {
+    await render(local({ orientation: { projection: 'top-down', rotationOffset: 0 } }));
+    await act(async () => latest().encounter.onProjectionChange('iso'));
+    expect(latest().encounter.camera.localDiverged).toBe(true);
+    await render(local({ orientation: { projection: 'iso', rotationOffset: 0 } }));
+    expect(latest().encounter.camera.localDiverged).toBe(false);
+    await render(local({ orientation: { projection: 'top-down', rotationOffset: 0 } }));
+    expect(latest().encounter.viewOrientation.projection).toBe('top-down');
+    expect(latest().encounter.camera.localDiverged).toBe(false);
+  });
+
+  it('a resetToken change clears it and appears as camera.resetToken', async () => {
+    await render(local({ resetToken: 'a' }));
+    expect(latest().encounter.camera.resetToken).toBe('a');
+    await act(async () => latest().encounter.onProjectionChange('top-down'));
+    expect(latest().encounter.camera.localDiverged).toBe(true);
+    await render(local({ resetToken: 'b' }));
+    expect(latest().encounter.camera.resetToken).toBe('b');
+    expect(latest().encounter.viewOrientation).toEqual(WIRE);
+    expect(latest().encounter.camera.localDiverged).toBe(false);
+  });
+});
+
+describe('behaviour options reach the encounter surface unchanged', () => {
+  it('passive, roomLabels, transparent and twist', async () => {
+    await render(props({ behaviour: { passive: true, roomLabels: false, transparent: true, twist: false } }));
+    const enc = latest().encounter;
+    expect(enc.passive).toBe(true);
+    expect(enc.roomLabels).toBe(false);
+    expect(enc.canvas.transparent).toBe(true);
+    expect(enc.camera.twist).toBe(false);
+  });
+
+  it('absent options stay absent (the Phase 39 defaults)', async () => {
+    await render(props());
+    const enc = latest().encounter;
+    expect(enc.passive).toBeUndefined();
+    expect(enc.roomLabels).toBeUndefined();
+    expect(enc.canvas.transparent).toBeUndefined();
+    expect(enc.camera.twist).toBeUndefined();
+  });
+
+  it('the three kinds give three different slugs for one id', async () => {
+    const seen: string[] = [];
+    for (const kind of ['bridge', 'status', 'preview'] as const) {
+      await render(props({ kind }));
+      seen.push(latest().encounter.mapIdentity);
+    }
+    expect(new Set(seen).size).toBe(3);
+    expect(seen).toEqual(['bridge.campaign_ship', 'status.campaign_ship', 'preview.campaign_ship']);
+  });
+});
+
+describe('failure falls back to the 2D map (D-02, T-41-13)', () => {
+  it('a lost context shows the fallback with one warn and releases the lease', async () => {
+    await render(props());
+    expect(liveCanvasCount()).toBe(1);
+    await act(async () => latest().encounter.canvas.onContextLost());
+    expect(fallback()).not.toBeNull();
+    expect(view()).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(liveCanvasCount()).toBe(0);
+  });
+
+  it('is not retried in a loop: a re-render keeps the fallback, a new mount tries again', async () => {
+    await render(props());
+    await act(async () => latest().encounter.canvas.onContextLost());
+    await render(props({ label: 'again' }));
+    expect(view()).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+    await act(async () => root.render(<div />));
+    await act(async () => root.render(<ShipMapSurface {...props()} />));
+    expect(view()).not.toBeNull();
+  });
+
+  it('onRenderError exists only with failure fallback-2d, and then shows the fallback', async () => {
+    await render(props());
+    expect(latest().encounter.canvas.onRenderError).toBeUndefined();
+    await render(props({ behaviour: { failure: 'fallback-2d' } }));
+    expect(typeof latest().encounter.canvas.onRenderError).toBe('function');
+    await act(async () => latest().encounter.canvas.onRenderError());
+    expect(fallback()).not.toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(liveCanvasCount()).toBe(0);
+  });
+
+  it('a throw from the 3D tree shows the fallback with one warn and releases the lease', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    h.throwOnRender.on = true;
+    await render(props());
+    expect(fallback()).not.toBeNull();
+    expect(view()).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(liveCanvasCount()).toBe(0);
+    error.mockRestore();
   });
 });
