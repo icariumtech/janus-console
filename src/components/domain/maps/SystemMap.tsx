@@ -60,7 +60,8 @@ interface SystemMapProps {
 
 export interface SystemMapHandle {
   selectPlanetAndWait: (planetName: string) => Promise<void>;
-  positionCameraOnPlanet: (planetName: string) => void;
+  /** Returns false (a no-op) while the scene does not exist yet, e.g. right after the map remounts. */
+  positionCameraOnPlanet: (planetName: string) => boolean;
 }
 
 export const SystemMap = forwardRef<SystemMapHandle, SystemMapProps>(
@@ -176,9 +177,9 @@ export const SystemMap = forwardRef<SystemMapHandle, SystemMapProps>(
           return Promise.resolve();
         },
         positionCameraOnPlanet: (planetName: string) => {
-          if (sceneRef.current) {
-            sceneRef.current.positionCameraOnPlanet(planetName);
-          }
+          if (!sceneRef.current) return false;
+          sceneRef.current.positionCameraOnPlanet(planetName);
+          return true;
         },
       }),
       []

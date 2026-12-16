@@ -12,6 +12,12 @@ import { StarMapPanel } from '@components/domain/dashboard/StarMapPanel';
 import { GalaxyMap, GalaxyMapHandle } from '@components/domain/maps/GalaxyMap';
 import { SystemMap, SystemMapHandle } from '@components/domain/maps/SystemMap';
 import { OrbitMap, OrbitMapHandle } from '@components/domain/maps/OrbitMap';
+import {
+  applyWhenMounted,
+  shouldMountGalaxyMap,
+  shouldMountOrbitMap,
+  shouldMountSystemMap,
+} from '@components/domain/maps/starMapMount';
 import { JanusDialog } from '@components/domain/janus/JanusDialog';
 import { CommTerminalDialog } from '@components/domain/terminal/CommTerminalDialog';
 import { DocumentDialog } from '@components/domain/DocumentDialog';
@@ -606,9 +612,10 @@ function SharedConsole() {
       // Phase 3: Wait for React to render galaxy view
       await new Promise(resolve => setTimeout(resolve, TRANSITION_TIMING.VIEW_RENDER_DELAY));
 
-      // Phase 4: Position camera on selected system
+      // Phase 4: Position camera on selected system. The galaxy map was unmounted while the system was shown, so its
+      // scene may not exist yet: retry per frame (bounded, fire and forget) until it does.
       if (selectedSystem) {
-        galaxyMapRef.current?.positionCameraOnSystem(selectedSystem);
+        applyWhenMounted(() => galaxyMapRef.current?.positionCameraOnSystem(selectedSystem) ?? false);
       }
 
       // Phase 5: Wait for fade-in
@@ -666,9 +673,10 @@ function SharedConsole() {
       // Phase 3: Wait for React to render system view
       await new Promise(resolve => setTimeout(resolve, TRANSITION_TIMING.VIEW_RENDER_DELAY));
 
-      // Phase 4: Position camera on selected planet
+      // Phase 4: Position camera on selected planet (the system map was unmounted behind the orbit map; same retry)
       if (selectedPlanet?.name) {
-        systemMapRef.current?.positionCameraOnPlanet(selectedPlanet.name);
+        const planetName = selectedPlanet.name;
+        applyWhenMounted(() => systemMapRef.current?.positionCameraOnPlanet(planetName) ?? false);
       }
 
       // Phase 5: Wait for fade-in
@@ -972,22 +980,24 @@ function SharedConsole() {
           <>
             {/* Map container - wraps maps and UI panels */}
             <div className="map-view-container">
-              {/* Galaxy Map - renders behind dashboard panels, stays mounted during system view */}
-              {(mapViewMode === 'galaxy' || mapViewMode === 'system' || galaxyTransition !== 'idle') && (
+              {/* Star maps: only the active mode keeps a canvas (D-01, D-02); an outgoing map stays mounted for its fade.
+                  hidden/paused cover the 120 ms tab-exit window only, after which the whole map tab unmounts. */}
+              {/* Galaxy Map - renders behind dashboard panels */}
+              {shouldMountGalaxyMap(mapViewMode, galaxyTransition) && (
                 <GalaxyMap
                   ref={galaxyMapRef}
                   data={starMapData}
                   selectedSystem={selectedSystem}
                   onSystemSelect={handleSystemSelect}
                   transitionState={galaxyTransition}
-                  hidden={(mapViewMode === 'system' || mapViewMode === 'orbit') || activeTab !== 'map'}
+                  hidden={activeTab !== 'map'}
                   paused={activeTab !== 'map'}
                   centerOffsetPx={mapCenterOffsetPx}
                 />
               )}
 
-              {/* System Map - renders when viewing a specific system or orbit (stays mounted) */}
-              {(mapViewMode === 'system' || mapViewMode === 'orbit' || systemTransition !== 'idle') && (
+              {/* System Map - renders when viewing a specific system */}
+              {shouldMountSystemMap(mapViewMode, systemTransition) && (
                 <SystemMap
                   ref={systemMapRef}
                   systemSlug={currentSystemSlug}
@@ -998,14 +1008,14 @@ function SharedConsole() {
                   onSystemLoaded={handleSystemLoaded}
                   onReady={handleSceneReady}
                   transitionState={systemTransition}
-                  hidden={mapViewMode === 'orbit' || activeTab !== 'map'}
+                  hidden={activeTab !== 'map'}
                   paused={activeTab !== 'map'}
                   centerOffsetPx={mapCenterOffsetPx}
                 />
               )}
 
               {/* Orbit Map - renders when viewing a specific planet */}
-              {(mapViewMode === 'orbit' || orbitTransition !== 'idle') && (
+              {shouldMountOrbitMap(mapViewMode, orbitTransition) && (
                 <OrbitMap
                   ref={orbitMapRef}
                   systemSlug={currentSystemSlug}

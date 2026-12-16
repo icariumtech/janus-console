@@ -45,7 +45,8 @@ interface GalaxyMapProps {
 
 export interface GalaxyMapHandle {
   selectSystemAndWait: (systemName: string) => Promise<void>;
-  positionCameraOnSystem: (systemName: string) => void;
+  /** Returns false (a no-op) while the scene does not exist yet, e.g. right after the map remounts. */
+  positionCameraOnSystem: (systemName: string) => boolean;
 }
 
 export const GalaxyMap = forwardRef<GalaxyMapHandle, GalaxyMapProps>(
@@ -87,9 +88,9 @@ export const GalaxyMap = forwardRef<GalaxyMapHandle, GalaxyMapProps>(
           return Promise.resolve();
         },
         positionCameraOnSystem: (systemName: string) => {
-          if (sceneRef.current) {
-            sceneRef.current.positionCameraOnSystem(systemName);
-          }
+          if (!sceneRef.current) return false;
+          sceneRef.current.positionCameraOnSystem(systemName);
+          return true;
         },
       }),
       []
