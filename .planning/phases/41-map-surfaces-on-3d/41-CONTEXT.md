@@ -1,0 +1,100 @@
+# Phase 41: Map Surfaces on 3D - Context
+
+**Gathered:** 2026-12-16
+**Status:** Ready for planning
+
+<domain>
+## Phase Boundary
+
+The BRIDGE ship map, the ship STATUS tab and the GM map preview (side panel and thumbnails) all render the Phase 39/40 3D view, and several 3D surfaces on one page never exhaust WebGL contexts (iPad and phone).
+
+Requirements: SURF-01, SURF-02, SURF-03, SURF-04.
+
+Not in this phase: deckplan editor live preview (42, EDIT-07); glb merging (44); deleting 2D (47).
+
+Carried from Phases 39/40 (locked): 3D view behind the `EncounterMapDisplay` facade, active deck only, D-02 local orbit snaps to shared view on a GM change, D-04 gestures, phone budget ~150 draw calls / DPR cap 1.5 / `frameloop="demand"`, fog is client-side, `/terminal/` never phone-tested.
+
+</domain>
+
+<decisions>
+## Implementation Decisions
+
+### WebGL context strategy (SURF-04)
+- **D-01:** **One Canvas per visible surface; no shared drei `View` Canvas.** A shared wrapper calls `loseContext()` on unmount. Keeps Phase 39/40 CameraRig, Html cards and `frameloop="demand"` intact. — **Reversibility:** costly — every surface mounts through the wrapper, so moving to a shared Canvas later touches all of them.
+- **D-02:** **A hidden surface unmounts its Canvas and releases the context.** Never hide a Canvas with `display:none`. Remount rebuilds the scene from props. Only surfaces actually on screen hold a context.
+- **D-03:** Acceptance is the roadmap criterion: switching tabs/views repeatedly with encounter, bridge, status and previews in play never leaves a blank or lost canvas on an iPad and a phone. Needs a device test; the plan must include a manual device-test checkpoint.
+
+### STATUS tab (SURF-02)
+- **D-04:** The 3D map behind the dual terminal panels is a **passive, top-down backdrop**: no gestures, so panels receive all pointer events and stay readable/usable. The camera **follows the ship's current deck** (existing deck nav / `viewOrientation`). Crisis tint is kept.
+
+### BRIDGE tab (SURF-01)
+- **D-05:** Players and GM get **local orbit/zoom/pan** with the Phase 39 D-04 gestures, top-down default.
+- **D-06:** GM **set-ship-location** switches the deck and **snaps the camera to the shared view, overwriting any local pose** (same rule as 39 D-02). The existing BRIDGE selection flow stays.
+
+### GM preview (SURF-03)
+- **D-07:** The **single side-panel preview is a live 3D canvas**. **Thumbnails are static snapshots**: rendered once to a still image, then the context is released, so previews hold at most one context.
+- **D-08:** `MapPreview` becomes a thin wrapper over the same facade (per ROADMAP "Reuses").
+
+### Parity
+- **D-09:** Extend `.planning/PARITY.md` with a row for every surface migrated here, each with a "glb ship parity" line.
+
+### Claude's Discretion
+- Snapshot mechanism for thumbnails (toDataURL, offscreen render) and when to refresh them.
+- Wrapper API and where the visibility/unmount logic lives.
+- How the STATUS backdrop sizes behind the panels.
+- Device-test checklist wording.
+
+</decisions>
+
+<canonical_refs>
+## Canonical References
+
+**Downstream agents MUST read these before planning or implementing.**
+
+### Phase scope
+- `.planning/ROADMAP.md` §"Phase 41" (goal, criteria, Reuses, Notes)
+- `.planning/REQUIREMENTS.md` — SURF-01..SURF-04
+- `.planning/PARITY.md` — extend with surface rows
+- `.planning/phases/39-3d-encounter-view-camera-fog-doors-pois/39-CONTEXT.md` — camera, gestures, budget
+- `.planning/phases/40-3d-encounter-view-tokens-decks-shafts/40-CONTEXT.md` — deck switch, camera pose, budget
+- `.planning/phases/39-3d-encounter-view-camera-fog-doors-pois/39-UI-SPEC.md`, `40-UI-SPEC.md` — UI specs to reuse
+- `docs/schemas/schema-encounters.md` — update if any wire field changes
+
+</canonical_refs>
+
+<code_context>
+## Existing Code Insights
+
+### Reusable Assets
+- `src/components/domain/encounter/EncounterMapDisplay.tsx`: facade used by BRIDGE (`gm/views/BridgeView.tsx:760`) and STATUS (`domain/dashboard/sections/StatusSection.tsx:451`)
+- `src/components/gm/MapPreview.tsx` (925 lines): used by `EncounterPanel`, `gm/views/EncounterView`, deckplan `DeckplanPreviewPane`
+- `src/components/domain/ship3d/` (`EncounterScene`, `camera/CameraRig`, tokens, scene): the 3D view
+
+### Established Patterns
+- Dev-only 3D switch until Phase 47; 2D stays default in live play
+- Camera pose: shared wire view wins over local pose
+
+### Integration Points
+- BRIDGE `viewOrientation`/deck props, STATUS deck nav, GM set-ship-location flow
+
+</code_context>
+
+<specifics>
+## Specific Ideas
+
+No specific requirements — open to standard approaches.
+
+</specifics>
+
+<deferred>
+## Deferred Ideas
+
+### Reviewed Todos (not folded)
+- "Teach janus-skills to author deckplan default_view and deck rotation" — belongs to the RETR/janus-skills work, not this phase.
+
+</deferred>
+
+---
+
+*Phase: 41-Map Surfaces on 3D*
+*Context gathered: 2026-12-16*
