@@ -27,7 +27,7 @@ function payloadDeck(withSettings = true): ShipDeckData {
         { id: 'galley', name: 'GALLEY', rects: [{ x: 4, y: 0, w: 4, h: 4 }] },
       ],
       doors: [],
-      vents: [{ id: 'v1', points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }],
+      vents: [{ id: 'v1', points: [[0, 0], [1, 1]] }],
     },
     current_deck_id: 'lower',
     slug: 'deckplan',
