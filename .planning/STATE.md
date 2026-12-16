@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 41
 current_phase_name: Map Surfaces on 3D
 status: executing
-stopped_at: Phase 40 complete, ready to plan Phase 41
-last_updated: "2026-12-16T18:43:19.222Z"
-last_activity: 2026-12-15
-last_activity_desc: Phase 40 complete, transitioned to Phase 41
-state_head: 417e3d4c8add3f6cd79334d70c8d2c2112ff2d3c
+stopped_at: Completed 41-01-PLAN.md
+last_updated: "2026-12-16T18:57:02.391Z"
+last_activity: 2026-12-16
+last_activity_desc: Phase 41 execution started
+state_head: 7e349e252843e3eb8483b101d7b821a02d3a8f79
 progress:
   total_phases: 11
   completed_phases: 4
   total_plans: 69
-  completed_plans: 61
+  completed_plans: 62
   percent: 36
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-02)
 
 **Core value:** Give the GM a single tool that enhances the tabletop experience with atmospheric digital interfaces without interrupting gameplay flow.
-**Current focus:** Phase 40 — 3D Encounter View (Tokens, Decks, Shafts)
+**Current focus:** Phase 41 — Map Surfaces on 3D
 
 ## Current Position
 
-Phase: 41 (Map Surfaces on 3D) — READY TO EXECUTE
-Plan: Not started
+Phase: 41 (Map Surfaces on 3D) — EXECUTING
+Plan: 2 of 8
 Status: Ready to execute
-Last activity: 2026-12-15 — Phase 40 complete, transitioned to Phase 41
+Last activity: 2026-12-16 — Phase 41 execution started
 
 Progress: [████░░░░░░] 36% (1/11 phases)
 
@@ -153,11 +153,11 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 ## Session Continuity
 
-**Resume file:** .planning/phases/41-map-surfaces-on-3d/41-UI-SPEC.md
+**Resume file:** None
 
-Last session: 2026-12-16T15:11:54.729Z
-Stopped at: Phase 40 complete, ready to plan Phase 41
-Next step: /gsd-verify-work 40 (browser checks listed in 40-13-SUMMARY.md; Phase 39 verify-work items also remain open)
+Last session: 2026-12-16T18:57:01.981Z
+Stopped at: Completed 41-01-PLAN.md
+Next step: execute 41-02-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
 
 ## Performance Metrics
 
@@ -262,6 +262,7 @@ Next step: /gsd-verify-work 40 (browser checks listed in 40-13-SUMMARY.md; Phase
 | Phase 40 P11 | 14 min | 3 tasks | 20 files |
 | Phase 40 P12 | 30 min | 3 tasks | 14 files |
 | Phase 40 P13 | 13 min | 3 tasks | 5 files |
+| Phase 41 P01 | 15 min | 3 tasks | 5 files |
 
 ## Operator Next Steps
 
@@ -402,6 +403,8 @@ Next step: /gsd-verify-work 40 (browser checks listed in 40-13-SUMMARY.md; Phase
 - [Phase 40]: 40-12: a deck switch keeps the camera (sharedKey is mode|yaw); the outgoing deck is a snapshot of the viewer's own previous render, dropped on fade end (max two decks); a change of location is a cut; stub markers carry uOpacity so they fade with their deck
 - [Phase 40]: 40-13: PARITY rows 37, 38, 42 done; 33-36, 39-41 pending until browser checks recorded; row 34 also pending for the unresolved plan 09 vs 10 disarm-on-refusal conflict
 - [Phase 40]: 40-13: TokenDragLayer slide-home test driven by a fake clock (test-only) so the full suite gate is deterministic
+- [Phase 41]: 41-01: ship model_settings cached apart from the ship deck and merged per request after the fog (D-08)
+- [Phase 41]: 41-01: no room filtering on ship maps; only accents of fog-hidden rooms are removed under the owner rule
 
 ### Blockers
 
