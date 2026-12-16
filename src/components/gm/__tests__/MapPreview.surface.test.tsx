@@ -6,11 +6,12 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
-import { MapPreview } from '../MapPreview';
+import { MapPreview, type MapPreviewScene3D } from '../MapPreview';
 import { MapPreview2D } from '../MapPreview2D';
 import { gmSceneInput } from '@/components/domain/ship3d/scene/sceneInput';
 import { liveCanvasCount } from '@/components/domain/ship3d/surface/webglLease';
 import type { GridEncounterMapData } from '@/types/encounterMap';
+import type { ViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const h = vi.hoisted(() => ({
@@ -52,7 +53,7 @@ const MAP: GridEncounterMapData = {
   unit_size: 40,
   rooms: [{ id: 'r1', name: 'Room', rects: [{ x: 0, y: 0, w: 2, h: 2 }] }],
 };
-const ORIENTATION = { projection: 'top-down' as const, rotationOffset: 0 };
+const ORIENTATION: ViewOrientation = { projection: 'top-down', rotationOffset: 0 };
 
 function listing() {
   return {
@@ -73,12 +74,12 @@ function listing() {
 
 const INPUT = gmSceneInput(listing());
 
-function scene3d(overrides: Record<string, unknown> = {}) {
+function scene3d(overrides: Partial<MapPreviewScene3D> = {}): MapPreviewScene3D {
   return {
     dev3d: true,
     input: INPUT,
     isGM: true,
-    kind: 'preview' as const,
+    kind: 'preview',
     mapId: 'cronus',
     activeDeckId: 'd1',
     orientation: ORIENTATION,
