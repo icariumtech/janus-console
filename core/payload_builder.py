@@ -21,7 +21,7 @@ from core.encounter_shafts import (
     attach_ghost_shaft_pois, hidden_active_shaft_stops, player_shaft_sizes, shaft_continuations,
     ship_deck_visibility, withhold_player_deck_fog, withhold_ship_deck_fog,
 )
-from core.ship_scene import grid_center_for, model_settings_for_player
+from core.ship_scene import filter_accents_for_player, grid_center_for, model_settings_for_player, read_model_settings
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,8 @@ class PayloadBuilder:
         self._ship_deck_cache_at: float = 0.0
         self._ship_slug_cache: str | None = None
         self._ship_slug_cache_at: float = 0.0
+        self._ship_model_cache: dict | None = None
+        self._ship_model_cache_at: float = 0.0
 
     def _get_npcs(self) -> list:
         now = time.monotonic()
@@ -52,6 +54,29 @@ class PayloadBuilder:
             self._ship_deck_cache = self._load_ship_deck()
             self._ship_deck_cache_at = now
         return self._ship_deck_cache
+
+    def _get_ship_model_settings(self) -> dict:
+        """The raw ship `model_settings` (centre plus every accent, unfiltered), 30 second cache.
+
+        Kept apart from `_get_ship_deck` on purpose (Phase 41 D-08): `withhold_ship_deck_fog` copies every
+        top-level key of the cached deck, so a stray key there would be cached and copied. Callers must
+        never write into the returned dict; `build` makes a new one per request.
+        """
+        now = time.monotonic()
+        if self._ship_model_cache is None or now - self._ship_model_cache_at > _SHIP_DECK_TTL:
+            self._ship_model_cache = self._load_ship_model_settings()
+            self._ship_model_cache_at = now
+        return self._ship_model_cache
+
+    def _load_ship_model_settings(self) -> dict:
+        ship_dir = self._loader.data_dir / "campaign" / "ship"
+        deckplan = None
+        try:
+            deckplan = self._loader.load_deckplan(ship_dir)
+            return {'grid_center': grid_center_for(deckplan), **read_model_settings(self._loader.data_dir, ship_dir)}
+        except Exception:  # a failure here never fails the payload; the browser falls back to its defaults
+            logger.warning('ship model_settings skipped for %s', ship_dir, exc_info=True)
+            return {'grid_center': grid_center_for(deckplan), 'accents': {}}
 
     def _get_ship_slug(self) -> str:
         """The campaign ship's slug from ship.yaml, '' when unknown (30 second cache, fails closed)."""
@@ -165,10 +190,18 @@ class PayloadBuilder:
             # `bridge` must not hide the ship's own stops during an encounter elsewhere.
             visibility = state.get('encounter_room_visibility') or {}
             ship_slug = self._get_ship_slug() if visibility else ''
-            response.update(
-                withhold_ship_deck_fog(
-                    ship_deck, ship_deck_visibility(state, ship_slug, visibility), state.get('encounter_vents_visible'))
-            )
+            ship_fog = ship_deck_visibility(state, ship_slug, visibility)
+            response.update(withhold_ship_deck_fog(ship_deck, ship_fog, state.get('encounter_vents_visible')))
+            # Phase 41 D-08: the ship centre and accents ride with the ship-deck data, built per request. The
+            # accents of rooms the same owner-ruled fog map hides are removed; the cached deck and the cached
+            # raw settings are never written (a new dict each call). No room is filtered: players see every
+            # ship room on the BRIDGE and STATUS 3D maps.
+            if isinstance(response.get('ship_deck_data'), dict):
+                raw = self._get_ship_model_settings()
+                response['ship_deck_data'] = {
+                    **response['ship_deck_data'],
+                    'model_settings': {**raw, 'accents': filter_accents_for_player(raw.get('accents'), ship_fog)},
+                }
 
         return response
 
@@ -283,3 +316,5 @@ class PayloadBuilder:
         self._npc_cache = None
         self._ship_deck_cache = None
         self._ship_slug_cache = None
+        self._ship_model_cache = None
+        self._ship_model_cache_at = 0.0

@@ -2146,7 +2146,12 @@ class ShipDeckHiddenRoomFogTests(TestCase):
         builder.build(self._state(flag=False))
         self.assertEqual(builder._get_ship_deck(), snapshot)
         again = builder.build(self._state(visibility={}, flag=True))
-        self.assertEqual({key: again[key] for key in SHIP_FIELDS}, snapshot)
+        # Phase 41 D-08: `model_settings` is added per request, so the response copy has it and the cache never does.
+        self.assertIn('model_settings', again['ship_deck_data'])
+        self.assertNotIn('model_settings', snapshot['ship_deck_data'])
+        compared = {key: again[key] for key in SHIP_FIELDS}
+        compared['ship_deck_data'] = {k: v for k, v in compared['ship_deck_data'].items() if k != 'model_settings'}
+        self.assertEqual(compared, snapshot)
 
     def test_malformed_ship_deck_input_is_returned_unchanged_and_never_raises(self):
         hidden = {'vault': False}
