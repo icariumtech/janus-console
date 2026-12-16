@@ -1,0 +1,29 @@
+/*
+ * MapPreviewCard (Phase 41 plan 07): the box the GM map preview fills. The 3D canvas wrapper
+ * (.ship-hologram-view) is position:absolute; inset:0, so it needs a positioned, sized parent; the 2D body fills the
+ * same box when the card is asked to fill.
+ */
+.map-preview-card__surface {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  min-height: 240px;
+  overflow: hidden;
+}
+
+/* The EncounterPanel card: the 2D body keeps its own natural size, so the box adds nothing around it. */
+.map-preview-card__surface--natural {
+  aspect-ratio: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
+/*
+ * The caption (location name, middle dot, 3D PREVIEW (DEV)) truncates at the panel width. Scoped to this box so
+ * the BRIDGE, STATUS and tactical map captions are untouched. The label sits 16px from the left.
+ */
+.map-preview-card__surface .ship-hologram-view__label {
+  max-width: calc(100% - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
