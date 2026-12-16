@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef, useLayoutEffect, useCallback, useMemo } from 'react';
 import type { ShipStatusData, SystemStatus } from '@/types/shipStatus';
 import { EncounterMapDisplay } from '@/components/domain/encounter/EncounterMapDisplay';
+import { ShipMapSurface } from '@/components/domain/ship3d/ShipMapSurface';
+import { shipOverlayInput, shipSceneInput } from '@/components/domain/ship3d/scene/shipSceneInput';
 import { DashboardPanel } from '@/components/ui/DashboardPanel';
 import { gmConsoleApi } from '@/services/gmConsoleApi';
 import { ENCOUNTER_ICONS } from '@/components/domain/encounter/EncounterIcons';
 import type { ShipDeckData } from '@/types/gmConsole';
-import type { ViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
+import { DEFAULT_VIEW_ORIENTATION, type ViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
 import './Section.css';
 import './StatusSection.css';
 
@@ -18,6 +20,8 @@ interface StatusSectionProps {
   revealKey?: number;
   /** GM-broadcast map view, rendered read-only on the deck thumbnail */
   viewOrientation?: ViewOrientation;
+  /** The developer switch off the wire; only the boolean `true` turns the 3D backdrop on (SURF-02). */
+  dev3d?: boolean;
 }
 
 interface SelectedRow {
@@ -35,6 +39,20 @@ const STATUS_ACCENT: Record<SystemStatus, string> = {
   CRITICAL: '#8b5555',
   OFFLINE: '#3a5050',
 };
+
+// S2 is a passive backdrop behind the panels: no picker, no room labels, a transparent clear so the status grid shows
+// through, local camera gestures (D-04, D-05), and a render error falls back to the 2D map with no copy (UI-SPEC S2).
+const STATUS_SURFACE_BEHAVIOUR = {
+  passive: true,
+  localMode: true,
+  transparent: true,
+  roomLabels: false,
+  failure: 'fallback-2d',
+} as const;
+
+// The shared-view change token (D-06): a new ship location_slug or the server's current deck. The player's own deck
+// nav state is not part of it. The separator cannot occur in a slug.
+const RESET_TOKEN_SEPARATOR = '\u001f';
 
 const RESOURCE_ACCENT = '#8b7355';
 const HULL_ACCENT = '#4a8b8b';
@@ -86,7 +104,7 @@ function getThresholdClass(pct: number): string {
   return '';
 }
 
-export function StatusSection({ shipData, shipDeckData, shipDeckTotalDecks, shipDeckAllDecks, revealKey, viewOrientation }: StatusSectionProps) {
+export function StatusSection({ shipData, shipDeckData, shipDeckTotalDecks, shipDeckAllDecks, revealKey, viewOrientation, dev3d }: StatusSectionProps) {
   const [staggerComplete, setStaggerComplete] = useState(false);
   const [currentDeckId, setCurrentDeckId] = useState<string>(() => shipDeckData?.current_deck_id ?? '');
 
@@ -110,6 +128,19 @@ export function StatusSection({ shipData, shipDeckData, shipDeckTotalDecks, ship
     if (!overrideDeck || currentDeckId === shipDeckData.current_deck_id) return shipDeckData;
     return { ...shipDeckData, current_deck: overrideDeck, current_deck_id: currentDeckId };
   }, [shipDeckData, shipDeckAllDecks, currentDeckId]);
+
+  // Built only with the switch on, so the 2D path runs no scene code (T-38-41). Memoised: the surface compares its
+  // input by identity.
+  const scene = useMemo(
+    () =>
+      dev3d === true
+        ? { input: shipSceneInput(activeDeckData), overlay: shipOverlayInput(activeDeckData) }
+        : { input: null, overlay: null },
+    [dev3d, activeDeckData],
+  );
+  const serverDeckId = shipDeckData?.current_deck_id ?? '';
+  const locationSlug = shipData?.location_slug ?? '';
+  const resetToken = useMemo(() => [locationSlug, serverDeckId].join(RESET_TOKEN_SEPARATOR), [locationSlug, serverDeckId]);
 
   const handlePrevDeck = useCallback(() => {
     if (currentDeckIndex > 0) setCurrentDeckId(deckList[currentDeckIndex - 1].id);
@@ -448,20 +479,34 @@ export function StatusSection({ shipData, shipDeckData, shipDeckTotalDecks, ship
           ref={mapFillRef}
         >
           {activeDeckData ? (
-            <EncounterMapDisplay
-              locationData={{
-                slug: 'campaign_ship',
-                name: ship.name || 'USCSS Morrigan',
-                type: 'ship',
-                map: activeDeckData,
-              }}
+            <ShipMapSurface
+              dev3d={dev3d}
+              input={scene.input}
               isGM={false}
-              currentLevel={currentDeckLevel}
-              totalLevels={shipDeckTotalDecks || 1}
-              deckName={currentDeckName}
-              viewPadding={8}
-              showLegend={false}
-              viewOrientation={viewOrientation}
+              kind="status"
+              mapId="campaign_ship"
+              activeDeckId={currentDeckId}
+              orientation={viewOrientation ?? DEFAULT_VIEW_ORIENTATION}
+              overlay={scene.overlay}
+              behaviour={STATUS_SURFACE_BEHAVIOUR}
+              resetToken={resetToken}
+              fallback={
+                <EncounterMapDisplay
+                  locationData={{
+                    slug: 'campaign_ship',
+                    name: ship.name || 'USCSS Morrigan',
+                    type: 'ship',
+                    map: activeDeckData,
+                  }}
+                  isGM={false}
+                  currentLevel={currentDeckLevel}
+                  totalLevels={shipDeckTotalDecks || 1}
+                  deckName={currentDeckName}
+                  viewPadding={8}
+                  showLegend={false}
+                  viewOrientation={viewOrientation}
+                />
+              }
             />
           ) : (
             <div className="status-map-unavailable">DECK MAP UNAVAILABLE</div>

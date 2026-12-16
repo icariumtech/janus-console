@@ -90,6 +90,8 @@ export interface BridgeViewProps {
   revealKey?: number;
   /** GM-broadcast map view, mirrored read-only on the status thumbnail */
   viewOrientation?: ViewOrientation;
+  /** The developer switch off the wire; forwarded to the STATUS map (SURF-02). */
+  dev3d?: boolean;
 }
 
 // Applies bridge-tab-glitch on mount; boot stagger overrides via higher CSS specificity
@@ -118,6 +120,7 @@ export function BridgeView({
   shipDeckAllDecks,
   revealKey,
   viewOrientation,
+  dev3d,
 }: BridgeViewProps) {
   const [staggerDone, setStaggerDone] = useState(false);
   const mountedRef = useRef(false);
@@ -164,7 +167,7 @@ export function BridgeView({
         {tab === 'map' && children}
         {tab === 'personnel' && <PersonnelSection />}
         {tab === 'logs' && <LogsSection />}
-        {tab === 'status' && <StatusSection shipData={shipData ?? null} shipDeckData={shipDeckData} shipDeckTotalDecks={shipDeckTotalDecks} shipDeckAllDecks={shipDeckAllDecks} revealKey={revealKey} viewOrientation={viewOrientation} />}
+        {tab === 'status' && <StatusSection shipData={shipData ?? null} shipDeckData={shipDeckData} shipDeckTotalDecks={shipDeckTotalDecks} shipDeckAllDecks={shipDeckAllDecks} revealKey={revealKey} viewOrientation={viewOrientation} dev3d={dev3d} />}
       </Wrap>
     );
   };

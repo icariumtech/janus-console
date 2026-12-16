@@ -975,6 +975,7 @@ function SharedConsole() {
           shipDeckAllDecks={activeView?.ship_deck_all_decks}
           revealKey={bridgeRevealKey}
           viewOrientation={viewOrientation}
+          dev3d={activeView?.dev_3d}
         >
           {/* Map components - only visible when map tab is active */}
           <>
