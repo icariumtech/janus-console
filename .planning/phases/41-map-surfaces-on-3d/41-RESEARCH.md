@@ -476,7 +476,9 @@ See Pattern 1 above. Tagged `[ASSUMED]` for the cleanup ordering (A2).
 
 **If this table is non-empty:** A1 to A9 need user confirmation or a planner-time check. A1 and A3 need device checks, which are already in the UI-SPEC's Verification Notes.
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+All resolved 2026-12-16: Q1 by CONTEXT D-08, Q2 by D-04 amended (UI-SPEC OI-2), Q3 by D-07 amended (UI-SPEC OI-3), Q4 by plan 41-03, Q5 by plan 41-07 (extract `MapPreviewCard`).
 
 1. **Q1 (blocking): Should players see every ship room on the STATUS and BRIDGE maps?**
    - What we know: The ship payload has no room fog. Only POIs, vents and shaft stops are withheld (`core/encounter_shafts.py:286-296`). The 2D map draws every room when no visibility map is passed (`EncounterMapRenderer.tsx:561-562`, `StatusSection.tsx:451-461`).
