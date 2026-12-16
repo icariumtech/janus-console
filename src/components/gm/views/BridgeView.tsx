@@ -630,6 +630,9 @@ function deriveBreadcrumb(activeView: ActiveView | null, locations: Location[]):
 
 type GmBridgeTab = 'map' | 'ship';
 
+/** Joins the parts of the S1 reset token; the unit separator cannot occur in a location slug or deck id. */
+const RESET_TOKEN_SEPARATOR = '\u001f';
+
 interface GmBridgeDashboardProps {
   activeView: ActiveView | null;
   locations: Location[];
@@ -647,6 +650,12 @@ export function GmBridgeDashboard({ activeView, locations, starMapData, shipData
   const rotationOffset = activeView?.encounter_rotation_offset;
   const viewOrientation = useMemo(() => toViewOrientation(projection, rotationOffset), [projection, rotationOffset]);
   const dev3d = activeView?.dev_3d;
+  // The shared-view change (D-06, amended): a new ship location_slug (set-ship-location) or a new current deck id
+  // snaps the S1 camera and clears any local pose. No other status field is part of it, so a routine poll never
+  // moves the camera. The separator cannot occur in a slug.
+  const locationSlug = shipData?.location_slug ?? '';
+  const currentDeckId = shipDeckData?.current_deck_id ?? '';
+  const resetToken = useMemo(() => [locationSlug, currentDeckId].join(RESET_TOKEN_SEPARATOR), [locationSlug, currentDeckId]);
 
   return (
     <div className="gm-bridge-view__main">
@@ -661,6 +670,7 @@ export function GmBridgeDashboard({ activeView, locations, starMapData, shipData
             shipDeckTotalDecks={shipDeckTotalDecks}
             viewOrientation={viewOrientation}
             dev3d={dev3d}
+            resetToken={resetToken}
           />
         )}
       </div>
@@ -741,12 +751,14 @@ interface GmBridgeShipPanelProps {
   viewOrientation?: ViewOrientation;
   /** The developer switch off the wire; only the boolean `true` turns the 3D view on. */
   dev3d?: boolean;
+  /** A change snaps the S1 camera to the shared view and clears any local pose (D-06). */
+  resetToken?: string;
 }
 
 // S1 is read-only: no picker, and the camera mode and gestures stay local (D-05).
 const SHIP_SURFACE_BEHAVIOUR = { passive: true, localMode: true } as const;
 
-export function GmBridgeShipPanel({ shipData, shipDeckData, shipDeckTotalDecks, viewOrientation, dev3d }: GmBridgeShipPanelProps) {
+export function GmBridgeShipPanel({ shipData, shipDeckData, shipDeckTotalDecks, viewOrientation, dev3d, resetToken }: GmBridgeShipPanelProps) {
   // Built only with the switch on, so the 2D path runs no scene code (T-38-41, T-41-19). Memoised: the surface
   // compares its input by identity.
   const scene = useMemo(
@@ -789,6 +801,7 @@ export function GmBridgeShipPanel({ shipData, shipDeckData, shipDeckTotalDecks, 
             overlay={scene.overlay}
             label="3D PREVIEW (DEV)"
             behaviour={SHIP_SURFACE_BEHAVIOUR}
+            resetToken={resetToken}
             fallback={
               <EncounterMapDisplay
                 locationData={{
