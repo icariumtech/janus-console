@@ -64,6 +64,8 @@ export interface CameraRigProps {
    * never falls through to an orbit, pan, zoom or twist. Applied synchronously from the lock's own notification.
    */
   dragLock?: DragLock;
+  /** Two-finger twist yaws the view (default true). A passive map surface turns it off (Phase 41 D-05). */
+  twist?: boolean;
   /**
    * The local pose store and the wire values a saved pose must match (D-13, D-14). Absent: no restore and no save.
    * `storage` is null when the browser refuses sessionStorage.
@@ -84,7 +86,7 @@ const { ACTION } = CameraControlsImpl;
 export const RESET_SMOOTH_TIME_S = 0.5;
 
 export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function CameraRig(
-  { mode, extent, floorY, sharedKey, onPoseDiverged, dragLock, pose },
+  { mode, extent, floorY, sharedKey, onPoseDiverged, dragLock, pose, twist = true },
   handleRef,
 ) {
   const size = useThree((state) => state.size);
@@ -104,7 +106,7 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
     dragLock ? dragLock.isLocked : NEVER_LOCKED,
   );
   // Two-finger twist yaws the view in both modes (D-04); camera-controls has no twist action of its own.
-  useTwistGesture({ controls, element: gl.domElement, enabled: !dragLocked });
+  useTwistGesture({ controls, element: gl.domElement, enabled: twist && !dragLocked });
 
   // Lock the controls synchronously (D-01): the subscriber runs inside `lock()`, in the capture-phase press, before
   // camera-controls reads the same pointer-down. Re-applied for the fresh controls a mode change remounts.

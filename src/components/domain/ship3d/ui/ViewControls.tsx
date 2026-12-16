@@ -44,6 +44,11 @@ interface ViewControlsProps {
   /** Armed placement only (GM): a cancel button after VENTS (Phase 40 plan 07, D-04). */
   onCancelPlace?: () => void;
   onReset?: () => void;
+  /**
+   * The camera-mode control only changes this display (Phase 41 D-05): the (players follow) note is dropped from
+   * its title. Opt in; absent keeps the Phase 39 broadcast titles.
+   */
+  local?: boolean;
 }
 
 export function ViewControls({
@@ -55,11 +60,12 @@ export function ViewControls({
   onVentsToggle,
   onCancelPlace,
   onReset,
+  local = false,
 }: ViewControlsProps) {
   const showCluster = Boolean(onRotate || onProjectionChange || onVentsToggle || onCancelPlace);
   if (!showReset && !showCluster) return null;
 
-  const followNote = onRotate || onProjectionChange ? FOLLOW_NOTE : '';
+  const followNote = !local && (onRotate || onProjectionChange) ? FOLLOW_NOTE : '';
   const orbit = projection === 'iso';
 
   return (

@@ -76,6 +76,13 @@ export interface EncounterOverlayUiProps {
   placement?: { armed: ArmedToken | null; onCancel: () => void };
   /** GM empty-state line; the caller decides when it applies. Hidden while placement is armed. */
   emptyLine?: string | null;
+  /**
+   * Surface options (Phase 41, opt in). `localMode`: the camera-mode control changes this display only, so its title
+   * drops the (players follow) note. `localDiverged`: the local camera mode differs from the shared view, so RESET
+   * VIEW shows even when the pose store has not diverged.
+   */
+  localMode?: boolean;
+  localDiverged?: boolean;
 }
 
 /** Bottom-centre slot shared by the placement hint and the empty-state line (UI-SPEC: 16 px from the bottom). */
@@ -142,6 +149,8 @@ export function EncounterOverlayUi({
   onTokenRemove,
   placement,
   emptyLine,
+  localMode,
+  localDiverged,
 }: EncounterOverlayUiProps) {
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -198,7 +207,8 @@ export function EncounterOverlayUi({
     <div ref={containerRef} data-encounter-overlay style={CONTAINER_STYLE}>
       <ViewControls
         projection={projection}
-        showReset={diverged}
+        showReset={diverged || localDiverged === true}
+        local={localMode === true}
         ventsVisible={ventsVisible}
         onReset={onReset}
         onProjectionChange={onProjectionChange}
