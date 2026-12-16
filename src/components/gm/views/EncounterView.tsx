@@ -7,6 +7,7 @@ import {
   MessageOutlined,
   RobotOutlined,
   FileTextOutlined,
+  EyeOutlined,
 } from '@ant-design/icons';
 import { encounterApi, type DeckWithRooms } from '@/services/encounterApi';
 import { gmConsoleApi } from '@/services/gmConsoleApi';
@@ -26,7 +27,8 @@ import { toViewOrientation } from '@/components/domain/encounter/geometry/viewOr
 import { applyTokenMove, positionOf, revertTokenMove } from '@/components/domain/encounter/tokenMoveState';
 import { useLocationMapBundle, type LocationMapBundle } from './useLocationMapBundle';
 import { activeDeckIdOf, buildGmDeckStack } from './gmDeckStack';
-import { MapPreview } from '../MapPreview';
+import { MapPreview, type MapPreviewScene3D } from '../MapPreview';
+import { MapPreviewCard } from '../MapPreviewCard';
 import type { TokenSurface, ArmedToken } from '@/components/domain/ship3d/tokens/tokenSurface';
 import { Ship3DView } from '@/components/domain/ship3d/Ship3DView';
 import { gmSceneInput } from '@/components/domain/ship3d/scene/sceneInput';
@@ -34,6 +36,7 @@ import { narrowToActiveDeck } from '@/components/domain/ship3d/scene/activeDeck'
 import { gmOverlayInput } from '@/components/domain/ship3d/scene/overlayInput';
 import { gmShaftInput } from '@/components/domain/ship3d/scene/shaftInput';
 import { buildableOf, deckCountOf, hasCentreOf, show3DEncounter } from '@/components/domain/ship3d/surfaceChoice';
+import { useCanvasOccupancy } from '@/components/domain/ship3d/surface/useWebGLLease';
 import { ToolRail, type ToolRailButton } from '../layout/ToolRail';
 import { SlideOutPanel } from '../layout/SlideOutPanel';
 import { TokenPalettePanel } from '../panels/TokenPalettePanel';
@@ -82,7 +85,12 @@ const ENCOUNTER_TOOLS: ToolRailButton[] = [
   { key: 'terminals', icon: <MessageOutlined />, tooltip: 'Terminals' },
   { key: 'documents', icon: <FileTextOutlined />, tooltip: 'Documents' },
   { key: 'janus', icon: <RobotOutlined />, tooltip: 'JANUS' },
+  { key: 'preview', icon: <EyeOutlined />, tooltip: 'Map Preview' },
 ];
+
+// The Map Preview follows the broadcast pose with local pan and zoom only (UI-SPEC S3): no two-finger twist and no
+// local camera-mode control. One constant, so the surface sees a stable object.
+const PREVIEW_BEHAVIOUR: NonNullable<MapPreviewScene3D['behaviour']> = { twist: false };
 
 export function EncounterView({
   activeView,
@@ -557,6 +565,9 @@ export function EncounterView({
     hasCentre: hasCentreOf(gmInput),
     buildable: gmBuildable,
   });
+  // The tactical map's canvas is drawn by Ship3DView directly, not through a leasing surface. Counting it here lets
+  // the Map Preview lease see the true count (tactical 1, preview 1, within the cap of 3; D-01, D-02).
+  useCanvasOccupancy(showShip3D);
   // The active deck's details, vents and POIs come from the deck map this console already loaded: the all-decks
   // listing carries none of them. The GM is trusted with hidden content, so nothing is filtered here.
   const gmOverlay = useMemo(
@@ -575,6 +586,83 @@ export function EncounterView({
   const shaftSurface = useMemo(
     () => (shaftInput ? { input: shaftInput, onDeckJump: bundleIsCurrent ? handleDeckSelect : undefined } : undefined),
     [shaftInput, bundleIsCurrent, handleDeckSelect],
+  );
+
+  // The Map Preview panel (SURF-03, D-07 amended): the same data the tactical map draws, through the shared surface.
+  // The token surface has move, remove and status only. Placement stays on the tactical map (D-09b), so a token can
+  // never be placed from two canvases. Every callback comes from the mutation gate, so a frozen bundle of the
+  // previous location gets no write path from the preview either (T-34-28, T-41-24).
+  const previewTokenSurface = useMemo<TokenSurface>(
+    () => ({
+      tokens: shownMapInputs.encounterTokens,
+      onMove: mapMutationProps.onTokenMove,
+      onRemove: mapMutationProps.onTokenRemove,
+      onStatusToggle: mapMutationProps.onTokenStatusToggle,
+    }),
+    [
+      shownMapInputs.encounterTokens,
+      mapMutationProps.onTokenMove,
+      mapMutationProps.onTokenRemove,
+      mapMutationProps.onTokenStatusToggle,
+    ],
+  );
+  const previewGm = useMemo(
+    () => ({
+      onDoorStatusChange: mapMutationProps.onDoorStatusChange,
+      onVentsToggle: mapMutationProps.onVentsToggle,
+      onRoomToggle: mapMutationProps.onRoomToggle,
+      tokens: previewTokenSurface,
+      shafts: shaftSurface,
+    }),
+    [
+      mapMutationProps.onDoorStatusChange,
+      mapMutationProps.onVentsToggle,
+      mapMutationProps.onRoomToggle,
+      previewTokenSurface,
+      shaftSurface,
+    ],
+  );
+  const locationName = activeView?.location_data?.name ?? '';
+  // Only while the 3D map is on offer; without it the card shows the 2D preview, as the EncounterPanel card did.
+  // No projection or rotate callback and no local mode: the preview takes the broadcast pose and nothing else.
+  const previewScene3d = useMemo<MapPreviewScene3D | undefined>(
+    () =>
+      showShip3D
+        ? {
+            dev3d: gmDev3d,
+            input: gmInput,
+            isGM: true,
+            kind: 'preview',
+            mapId: locationSlug,
+            activeDeckId: surfaceDeckId,
+            orientation: shownMapInputs.viewOrientation,
+            overlay: gmOverlay,
+            ventsVisible: shownMapInputs.ventsVisible,
+            roomVisibility: shownMapInputs.roomVisibility,
+            doorStatus: shownMapInputs.doorStatus,
+            currentDeckId,
+            modelUrl,
+            label: `${locationName} · ${DEV_CAPTION}`,
+            gm: previewGm,
+            behaviour: PREVIEW_BEHAVIOUR,
+          }
+        : undefined,
+    [
+      showShip3D,
+      gmDev3d,
+      gmInput,
+      locationSlug,
+      surfaceDeckId,
+      shownMapInputs.viewOrientation,
+      shownMapInputs.ventsVisible,
+      shownMapInputs.roomVisibility,
+      shownMapInputs.doorStatus,
+      gmOverlay,
+      currentDeckId,
+      modelUrl,
+      locationName,
+      previewGm,
+    ],
   );
 
   return (
@@ -723,6 +811,22 @@ export function EncounterView({
 
         <SlideOutPanel open={activePanel === 'documents'} title="Documents" onClose={closePanel}>
           <DocumentsPanel activeDocSlug={activeView?.overlay_doc_slug || ''} />
+        </SlideOutPanel>
+
+        <SlideOutPanel open={activePanel === 'preview'} title="Map Preview" onClose={closePanel}>
+          <MapPreviewCard
+            fill
+            mapData={currentDeckMapData}
+            roomVisibility={shownMapInputs.roomVisibility}
+            doorStatus={shownMapInputs.doorStatus}
+            tokens={shownMapInputs.encounterTokens}
+            {...mapMutationProps}
+            hull={manifest?.hull as HullDef | undefined}
+            ventsVisible={shownMapInputs.ventsVisible}
+            viewOrientation={shownMapInputs.viewOrientation}
+            locationKey={bundle?.slug}
+            scene3d={previewScene3d}
+          />
         </SlideOutPanel>
 
         <SlideOutPanel open={activePanel === 'janus'} title="JANUS" onClose={closePanel}>
