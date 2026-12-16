@@ -8,6 +8,7 @@ import { gmConsoleApi } from '@/services/gmConsoleApi';
 import { ENCOUNTER_ICONS } from '@/components/domain/encounter/EncounterIcons';
 import type { ShipDeckData } from '@/types/gmConsole';
 import { DEFAULT_VIEW_ORIENTATION, type ViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
+import { createTapGuard, type PointerSample, type TapGuard } from './statusMapGesture';
 import './Section.css';
 import './StatusSection.css';
 
@@ -152,6 +153,71 @@ export function StatusSection({ shipData, shipDeckData, shipDeckTotalDecks, ship
   const previousStatusesRef = useRef<Record<string, SystemStatus> | null>(null);
   const [changingFlags, setChangingFlags] = useState<Record<string, boolean>>({});
   const mapFillRef = useRef<HTMLDivElement>(null);
+
+  // Tap versus gesture on the map (UI-SPEC gesture contract, T-41-21). A drag on the 3D map must not dismiss the
+  // open detail panel through the layout click; a tap still does.
+  const tapGuardRef = useRef<TapGuard | null>(null);
+  if (!tapGuardRef.current) tapGuardRef.current = createTapGuard();
+  const detachPointerRef = useRef<(() => void) | null>(null);
+  const hasShip = shipData !== null;
+
+  const handleMapPointerDownCapture = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    // The deck nav keeps its own pointer events: a press there is never a map gesture.
+    if ((e.target as Element).closest?.('.status-deck-nav')) return;
+    const guard = tapGuardRef.current!;
+    const sampleOf = (ev: { pointerId: number; clientX: number; clientY: number }): PointerSample => ({
+      id: ev.pointerId,
+      x: ev.clientX,
+      y: ev.clientY,
+      t: performance.now(),
+    });
+    guard.down(sampleOf(e));
+    if (detachPointerRef.current) return; // the listeners for this sequence are already attached
+
+    // Tracked on the element's ownerDocument, not the element: camera-controls registers its own move and up
+    // listeners there, so a drag that leaves the canvas still reaches the guard. setPointerCapture is not used,
+    // so camera-controls is not disturbed.
+    const doc = e.currentTarget.ownerDocument;
+    const onMove = (ev: PointerEvent) => guard.move(sampleOf(ev));
+    const detach = () => {
+      doc.removeEventListener('pointermove', onMove);
+      doc.removeEventListener('pointerup', onUp);
+      doc.removeEventListener('pointercancel', onCancel);
+      detachPointerRef.current = null;
+    };
+    const onUp = (ev: PointerEvent) => {
+      if (guard.up(sampleOf(ev)) !== null) detach();
+    };
+    const onCancel = () => {
+      guard.cancel();
+      detach();
+    };
+    doc.addEventListener('pointermove', onMove);
+    doc.addEventListener('pointerup', onUp);
+    doc.addEventListener('pointercancel', onCancel);
+    detachPointerRef.current = detach;
+  }, []);
+
+  // A press still down at unmount must not leave listeners on the document.
+  useEffect(
+    () => () => {
+      detachPointerRef.current?.();
+      tapGuardRef.current?.cancel();
+    },
+    [],
+  );
+
+  // A wheel over the canvas zooms the map and never scrolls the page (T-41-22). React's onWheel is passive, so the
+  // handler is native and non-passive; the deck nav and the panels are not canvas targets and keep their scroll.
+  useEffect(() => {
+    const el = mapFillRef.current;
+    if (!el) return;
+    const onWheel = (ev: WheelEvent) => {
+      if (ev.cancelable && ev.target instanceof HTMLCanvasElement) ev.preventDefault();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [hasShip]);
 
   const [selectedRow, setSelectedRow] = useState<SelectedRow | null>(null);
   const [connectorPoints, setConnectorPoints] = useState<number[] | null>(null);
@@ -471,12 +537,17 @@ export function StatusSection({ shipData, shipDeckData, shipDeckTotalDecks, ship
       <div
         className="status-map-layout"
         ref={layoutRef}
-        onClick={() => selectedRow && triggerDismiss()}
+        onClick={() => {
+          // The click that ends a map gesture is swallowed once; a tap still dismisses the open detail panel.
+          if (tapGuardRef.current!.consumeClick(performance.now())) return;
+          if (selectedRow) triggerDismiss();
+        }}
       >
         {/* Deck map */}
         <div
           className={`status-map-fill glitch-enter${hasCrisis ? ' crisis-tint' : ''}`}
           ref={mapFillRef}
+          onPointerDownCapture={handleMapPointerDownCapture}
         >
           {activeDeckData ? (
             <ShipMapSurface

@@ -96,7 +96,6 @@ function pointer(type: string, target: EventTarget, init: { id?: number; x?: num
 
 const canvas = () => container.querySelector('canvas') as HTMLCanvasElement;
 const fill = () => container.querySelector('.status-map-fill') as HTMLElement;
-const layout = () => container.querySelector('.status-map-layout') as HTMLElement;
 const detail = () => container.querySelector('.status-detail-panel');
 
 async function openDetail() {
