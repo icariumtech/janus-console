@@ -1,12 +1,12 @@
 /*
- * PlayerViewCard: floats over the top-left of the GM map, under the map's own caption (which sits 16px from the
- * top-left). The player display's root is position:fixed for a full screen, so it is re-fitted to this box here.
+ * PlayerViewCard: floats over the lower left of the GM map. Its left edge lines up with the map caption's (16px).
+ * The player display's root is position:fixed for a full screen, so it is re-fitted to this box here.
  * The card is view-only: pointer events pass through to nothing, so a drag or tap cannot reach the player scene.
  */
 .player-view-card {
   position: absolute;
-  top: 48px;
-  left: 24px;
+  bottom: 16px;
+  left: 16px;
   z-index: 6;
   width: 280px;
   background: #0b0f0f;

@@ -35,6 +35,9 @@ export function PlayerViewCard({ activeView }: PlayerViewCardProps) {
           currentDeckId={activeView.encounter_deck_id}
           tokens={activeView.encounter_tokens}
           isGM={false}
+          // Its own pose key: the GM's main map keeps a local pose under the location slug, and this card must show the
+          // broadcast pose alone, never that one.
+          poseKey={`playerview.${activeView.location_slug}`}
         />
       </div>
     </div>

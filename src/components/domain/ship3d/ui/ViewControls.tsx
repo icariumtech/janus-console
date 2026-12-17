@@ -77,7 +77,7 @@ export function ViewControls({
         display: 'grid',
         gridTemplateColumns: 'auto 1fr auto',
         gridTemplateRows: 'auto 1fr auto',
-        gridTemplateAreas: '"top-left . top-right" ". . ." "bottom-left . bottom-right"',
+        gridTemplateAreas: '"top-left . top-right" ". . ." ". bottom-center ."',
         padding: '20px',
         pointerEvents: 'none',
         zIndex: 1,
@@ -102,9 +102,9 @@ export function ViewControls({
       {showCluster && (
         <div
           style={{
-            gridArea: 'bottom-left',
+            gridArea: 'bottom-center',
             alignSelf: 'end',
-            justifySelf: 'start',
+            justifySelf: 'center',
             display: 'flex',
             gap: '8px',
             pointerEvents: 'none',

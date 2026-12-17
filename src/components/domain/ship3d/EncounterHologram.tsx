@@ -63,7 +63,6 @@ import { TokenSceneLayer } from './tokens/TokenSceneLayer';
 import { DISC_LIFT, hasCell, type TokenContentHandle } from './tokens/tokenContent';
 import { canDragToken, dragViewKey } from './tokens/tokenDrag';
 import { cellCentreWorld } from './tokens/tokenDrop';
-import { showEmptyDeckLine, EMPTY_DECK_LINE } from './tokens/tokenPlacement';
 import type { ArmedToken, TokenSurface } from './tokens/tokenSurface';
 import { tokenContentKey, tokenVisibleTo, visibleTokens } from './tokens/tokenVisibility';
 import { AnchorTracker } from './ui/AnchorTracker';
@@ -976,12 +975,6 @@ export const EncounterHologram = memo(function EncounterHologram({
     () => (stableArmed ? { armed: stableArmed, onCancel: onDisarm ?? NO_DISARM } : undefined),
     [stableArmed, onDisarm],
   );
-  // The GM empty-state line: zero tokens on the active deck and nothing armed. A player never sees it.
-  const emptyLine =
-    tokens !== undefined && showEmptyDeckLine({ viewer, tokenCount: Object.keys(stableTokens ?? {}).length, armed: armedToken })
-      ? EMPTY_DECK_LINE
-      : null;
-
   // The shaft stub input as one stable value: a poll that carries identical shafts keeps the same object, so the
   // memoised canvas subtree is not re-rendered (D-15). An input built for another deck than the one drawn is
   // stale and draws nothing. The jump callback exists for a GM viewer only (D-18, T-40-36).
@@ -1059,7 +1052,6 @@ export const EncounterHologram = memo(function EncounterHologram({
           onTokenStatusToggle={onTokenStatusToggle}
           onTokenRemove={onTokenRemove}
           placement={placement}
-          emptyLine={emptyLine}
           localMode={camera?.localMode}
           localDiverged={camera?.localDiverged}
           onAfterReset={camera?.onReset}

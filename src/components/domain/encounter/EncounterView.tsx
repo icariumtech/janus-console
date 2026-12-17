@@ -93,6 +93,11 @@ interface EncounterViewProps {
   tokens?: TokenState;
   /** Is this a GM view? */
   isGM?: boolean;
+  /**
+   * Pose key of the 3D camera. Defaults to the location slug. A second display of the same map on one page (the GM
+   * Player View card) passes its own, so it never reads or writes the first one's saved local pose.
+   */
+  poseKey?: string;
   /** Token callbacks */
   onTokenMove?: (id: string, x: number, y: number, roomId: string) => void;
   onTokenRemove?: (id: string) => void;
@@ -141,6 +146,7 @@ export function EncounterView({
   currentDeckId,
   tokens,
   isGM = false,
+  poseKey,
   onTokenMove,
   onTokenRemove,
   onTokenStatusToggle,
@@ -301,7 +307,7 @@ export function EncounterView({
             activeDeckId: currentDeckId,
             overlay,
             ventsVisible: ventsVisible ?? false,
-            mapIdentity: locationSlug ?? '',
+            mapIdentity: poseKey ?? locationSlug ?? '',
             tokens: tokenSurface,
             shafts: shaftSurface,
           }}

@@ -289,7 +289,7 @@ describe('EncounterOverlayUi placement hint and empty state', () => {
     const c = await mount(store, { onVentsToggle: () => {}, placement: { armed, onCancel } });
     const hint = c.querySelector('[data-placement-hint]') as HTMLElement;
     expect(hint.textContent).toBe('TAP A ROOM TO PLACE DR. HALE');
-    expect(hint.style.bottom).toBe('16px');
+    expect(hint.style.bottom).toBe('64px');
     expect(parseFloat(hint.style.fontSize)).toBe(12);
     expect(buttons(c)).toEqual(['VENTS', 'CANCEL PLACE']);
     const btn = Array.from(c.querySelectorAll('button')).find((b) => b.textContent === 'CANCEL PLACE')!;
@@ -327,7 +327,7 @@ describe('EncounterOverlayUi placement hint and empty state', () => {
     const c = await mount(createSelectionStore({ doorsAllowed: true }), { emptyLine: line });
     const el = c.querySelector('[data-empty-deck-line]') as HTMLElement;
     expect(el.textContent).toBe(line);
-    expect(el.style.bottom).toBe('16px');
+    expect(el.style.bottom).toBe('64px');
 
     const none = await mount(createSelectionStore({ doorsAllowed: true }), { emptyLine: null });
     expect(none.querySelector('[data-empty-deck-line]')).toBeNull();

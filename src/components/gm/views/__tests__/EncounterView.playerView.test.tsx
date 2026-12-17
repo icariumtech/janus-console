@@ -294,6 +294,12 @@ describe('GM Player View card (Phase 41, SURF-03 amended)', () => {
     expect(props.onTokenStatusToggle).toBeUndefined();
   });
 
+  it('Test 3b: the card has its own pose key, so it never reads the GM main map\'s saved local pose', async () => {
+    await render(activeView('cronus', { dev_3d: true }));
+    expect(lastPlayer().poseKey).toBe('playerview.cronus');
+    expect(lastPlayer().poseKey).not.toBe('cronus');
+  });
+
   it('Test 4: the card makes no fetch and no write', async () => {
     await render(activeView('cronus', { dev_3d: true }));
     expect(fetchSpy).not.toHaveBeenCalled();

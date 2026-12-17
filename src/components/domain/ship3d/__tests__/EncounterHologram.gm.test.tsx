@@ -18,7 +18,6 @@ import { EncounterHologram, type EncounterHologramProps } from '../EncounterHolo
 import { sceneFloorY } from '../scene/activeDeck';
 import { ROOM_T } from '../scene/contract';
 import { roomAnchors } from '../ui/roomPick';
-import { EMPTY_DECK_LINE } from '../tokens/tokenPlacement';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const h = vi.hoisted(() => ({
@@ -487,11 +486,6 @@ describe('EncounterHologram GM: armed placement (Phase 40 plan 10, D-04, D-16, D
     expect(h.sceneRenders).toBe(scene);
     await rerender(make({ type: 'npc', name: 'Other', imageUrl: '/y.png' }));
     expect(h.placementLayer.armed.name).toBe('Other');
-  });
-
-  it('shows the empty-state line only for a GM with zero tokens and nothing armed', async () => {
-    await mount(propsFor(playerInput(), { isGM: true, tokens: { tokens: {}, onPlace: vi.fn(), onDisarm: vi.fn() } }));
-    expect(h.ui.emptyLine).toBe(EMPTY_DECK_LINE);
   });
 
   it('shows no empty-state line with any token, or while armed', async () => {

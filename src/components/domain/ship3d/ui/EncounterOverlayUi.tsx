@@ -85,11 +85,11 @@ export interface EncounterOverlayUiProps {
   localDiverged?: boolean;
 }
 
-/** Bottom-centre slot shared by the placement hint and the empty-state line (UI-SPEC: 16 px from the bottom). */
+/** Bottom-centre slot of the placement hint, 64 px up so it sits above the centred view controls. */
 const HINT_STYLE: CSSProperties = {
   position: 'absolute',
   left: '50%',
-  bottom: '16px',
+  bottom: '64px',
   transform: 'translateX(-50%)',
   maxWidth: 'calc(100% - 32px)',
   textAlign: 'center',
