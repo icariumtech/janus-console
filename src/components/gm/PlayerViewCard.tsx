@@ -20,7 +20,7 @@ export function PlayerViewCard({ activeView }: PlayerViewCardProps) {
   return (
     <div className="player-view-card" data-testid="player-view-card" aria-label="Player view">
       <div className="player-view-card__title">PLAYER VIEW</div>
-      <div className="player-view-card__surface">
+      <div className="player-view-card__surface" inert>
         <PlayerEncounterView
           locationSlug={activeView.location_slug || null}
           locationType={activeView.location_type || null}
