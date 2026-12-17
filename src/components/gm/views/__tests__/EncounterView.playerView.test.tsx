@@ -5,10 +5,9 @@ import { EncounterView } from '../EncounterView';
 import { liveCanvasCount } from '@/components/domain/ship3d/surface/webglLease';
 import type { ActiveView } from '@/types/gmConsole';
 
-// Phase 41 plan 07 (SURF-03, D-07 amended, D-09b): the GM Map Preview tool-rail panel. With the developer switch on
-// it is one live 3D canvas that follows the broadcast pose and uses the view's own data and gated callbacks; closing
-// the panel unmounts it and releases its WebGL lease. WebGL does not exist in jsdom, so Ship3DView and the 2D body
-// are stubs that echo what the tests assert. MapPreview, MapPreviewCard, ShipMapSurface and the lease are real.
+// Phase 41 (SURF-03, amended): the Player View card. A floating, view-only card on the GM ENCOUNTER view that mounts the
+// player display's own EncounterView with the live broadcast values, so it shows exactly what the players see. WebGL
+// does not exist in jsdom, so Ship3DView and the player EncounterView are stubs that echo what the tests assert.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const h = vi.hoisted(() => {
@@ -34,6 +33,8 @@ const h = vi.hoisted(() => {
     views: [] as any[],
     // Every prop set the MapPreview wrapper received, newest last.
     previews: [] as any[],
+    // Every prop set the player display's EncounterView stub received, newest last.
+    players: [] as any[],
     // The tool list the ToolRail stub received, newest last.
     tools: [] as { key: string; tooltip: string }[][],
   };
@@ -94,6 +95,13 @@ vi.mock('@/components/domain/ship3d/Ship3DView', () => ({
   },
 }));
 
+vi.mock('@/components/domain/encounter/EncounterView', () => ({
+  EncounterView: (props: any) => {
+    h.players.push(props);
+    return <div data-testid="player-encounter" data-is-gm={String(props.isGM)} />;
+  },
+}));
+
 vi.mock('@/components/gm/layout/ToolRail', () => ({
   ToolRail: (props: { tools: { key: string; tooltip: string }[]; onToggle: (key: string) => void }) => {
     h.tools.push(props.tools);
@@ -112,7 +120,6 @@ vi.mock('@/components/gm/panels/TokenPalettePanel', () => ({
 }));
 
 const NAME = 'Cronus';
-const LABEL = `${NAME} · 3D PREVIEW (DEV)`;
 
 function deck(id: string, level: number) {
   return {
@@ -205,7 +212,6 @@ beforeEach(() => {
   h.builds.count = 0;
   h.loads.count = 0;
   h.views.length = 0;
-  h.previews.length = 0;
   h.tools.length = 0;
   for (const fn of Object.values(h.fns)) fn.mockClear();
   h.decks.current = async (slug) => listing(slug);
@@ -241,87 +247,27 @@ async function render(view: ActiveView | null) {
   });
 }
 
-async function press(tooltip: string) {
-  const button = container.querySelector<HTMLButtonElement>(`button[aria-label="${tooltip}"]`);
-  expect(button, `the ${tooltip} tool`).not.toBeNull();
-  await act(async () => {
-    button!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  });
-}
-
-const card = () => container.querySelector('.map-preview-card__surface');
+const card = () => container.querySelector('[data-testid="player-view-card"]');
 const ships = () => Array.from(container.querySelectorAll('[data-testid="ship3d"]'));
-const previewShips = () => ships().filter((el) => el.getAttribute('data-identity') === 'preview.cronus');
-const mainView = () => [...h.views].reverse().find((v) => v.encounter?.mapIdentity === 'cronus');
-const previewView = () => [...h.views].reverse().find((v) => v.encounter?.mapIdentity === 'preview.cronus');
-const apiCalls = () =>
-  h.loads.count + Object.values(h.fns).reduce((sum, fn) => sum + fn.mock.calls.length, 0) + fetchSpy.mock.calls.length;
+const lastPlayer = () => h.players[h.players.length - 1];
 
-describe('GM Map Preview tool-rail panel (Phase 41 plan 07)', () => {
-  it('Test 1: the tool rail holds a Map Preview entry and the existing entries keep their order', async () => {
+describe('GM Player View card (Phase 41, SURF-03 amended)', () => {
+  it('Test 1: the tool rail no longer holds a Map Preview entry and keeps the other entries in order', async () => {
     await render(activeView('cronus', { dev_3d: true }));
     const tools = h.tools[h.tools.length - 1];
-    expect(tools.find((t) => t.key === 'preview')?.tooltip).toBe('Map Preview');
-    expect(tools.filter((t) => t.key !== 'preview').map((t) => t.key)).toEqual([
-      'locations',
-      'tokens',
-      'portraits',
-      'terminals',
-      'documents',
-      'janus',
-    ]);
+    expect(tools.map((t) => t.key)).toEqual(['locations', 'tokens', 'portraits', 'terminals', 'documents', 'janus']);
   });
 
-  it('Test 2: the card and its canvas exist only while the panel is open', async () => {
+  it('Test 2: with the switch on the card is on the map from the start, without any panel being opened', async () => {
     await render(activeView('cronus', { dev_3d: true }));
-    expect(card()).toBeNull();
-    expect(previewShips()).toHaveLength(0);
-    await press('Map Preview');
     expect(card()).not.toBeNull();
-    expect(previewShips()).toHaveLength(1);
-    await press('NPC Portraits');
-    expect(card()).toBeNull();
-    expect(previewShips()).toHaveLength(0);
-    await press('Map Preview');
-    expect(card()).not.toBeNull();
-    await press('Map Preview');
-    expect(card()).toBeNull();
-    expect(previewShips()).toHaveLength(0);
+    expect(card()?.textContent).toContain('PLAYER VIEW');
+    expect(container.querySelector('[data-testid="player-encounter"]')).not.toBeNull();
   });
 
-  it('Test 3: dev on opens a GM 3D preview with the location caption, its own pose key and local pan and zoom only', async () => {
-    await render(activeView('cronus', { dev_3d: true }));
-    await press('Map Preview');
-    const view = previewView();
-    expect(view).toBeDefined();
-    expect(view.isGM).toBe(true);
-    expect(view.label).toBe(LABEL);
-    expect(view.encounter.mapIdentity).toBe('preview.cronus');
-    expect(view.encounter.camera.twist).toBe(false);
-    expect(view.encounter.camera.localMode).toBe(false);
-    expect(view.encounter.onProjectionChange).toBeUndefined();
-    expect(view.encounter.onRotate).toBeUndefined();
-    // The caption's box exists so it can truncate at the panel width.
-    expect(card()?.querySelector('[data-testid="ship3d"]')).not.toBeNull();
-  });
-
-  it('Test 4: the preview token surface holds move, remove and status but no armed, place or disarm', async () => {
+  it('Test 3: it mounts the player display as a player, with the live broadcast values and no write path', async () => {
     const placed = { tk: { type: 'player', x: 1, y: 1, name: 'Tk', status: [], image_url: '', room_id: 'cronus-d1-r1' } };
-    await render(activeView('cronus', { dev_3d: true, encounter_tokens: placed as never }));
-    await press('Map Preview');
-    const tokens = previewView().encounter.tokens;
-    expect(tokens.tokens).toEqual(placed);
-    for (const key of ['onMove', 'onRemove', 'onStatusToggle'] as const) {
-      expect(typeof tokens[key], key).toBe('function');
-    }
-    for (const key of ['armed', 'onPlace', 'onDisarm']) {
-      expect(key in tokens, key).toBe(false);
-    }
-    // The tactical map keeps all of its own, including placement.
-    expect(typeof mainView().encounter.tokens.onPlace).toBe('function');
-  });
-
-  it('Test 5: the preview takes the same callbacks, orientation, door status, visibility and overlay as the main map', async () => {
+    const visibility = { 'cronus-d1-r1': true };
     await render(
       activeView('cronus', {
         dev_3d: true,
@@ -329,68 +275,43 @@ describe('GM Map Preview tool-rail panel (Phase 41 plan 07)', () => {
         encounter_rotation_offset: 90,
         encounter_vents_visible: true,
         encounter_door_status: { 'cronus-d1-d1': 'LOCKED' },
+        encounter_room_visibility: visibility,
+        encounter_tokens: placed as never,
       } as Partial<ActiveView>),
     );
-    await press('Map Preview');
-    const main = mainView();
-    const preview = previewView();
-    for (const key of ['onDoorStatusChange', 'onRoomToggle', 'onVentsToggle'] as const) {
-      expect(typeof preview.encounter[key], key).toBe('function');
-      expect(preview.encounter[key], key).toBe(main.encounter[key]);
-    }
-    expect(preview.encounter.tokens.onMove).toBe(main.encounter.tokens.onMove);
-    expect(preview.encounter.viewOrientation).toEqual(main.encounter.viewOrientation);
-    expect(preview.encounter.viewOrientation).toEqual({ projection: 'iso', rotationOffset: 90 });
-    expect(preview.encounter.ventsVisible).toBe(true);
-    expect(preview.encounter.activeDeckId).toBe(main.encounter.activeDeckId);
-    expect(preview.encounter.overlay).toBe(main.encounter.overlay);
-    expect(preview.doorStatus).toEqual(main.doorStatus);
-    expect(preview.roomVisibility).toEqual(main.roomVisibility);
-    expect(preview.input).toBe(main.input);
-    expect(preview.encounter.shafts).toBe(main.encounter.shafts);
+    const props = lastPlayer();
+    expect(props.isGM).toBe(false);
+    expect(props.dev3d).toBe(true);
+    expect(props.locationSlug).toBe('cronus');
+    expect(props.currentDeckId).toBe('cronus-d1');
+    expect(props.viewOrientation).toEqual({ projection: 'iso', rotationOffset: 90 });
+    expect(props.ventsVisible).toBe(true);
+    expect(props.doorStatus).toEqual({ 'cronus-d1-d1': 'LOCKED' });
+    expect(props.roomVisibility).toEqual(visibility);
+    expect(props.tokens).toEqual(placed);
+    expect(props.onTokenMove).toBeUndefined();
+    expect(props.onTokenRemove).toBeUndefined();
+    expect(props.onTokenStatusToggle).toBeUndefined();
   });
 
-  it('Test 6: opening and closing the panel makes no fetch and no write', async () => {
+  it('Test 4: the card makes no fetch and no write', async () => {
     await render(activeView('cronus', { dev_3d: true }));
-    const before = apiCalls();
-    expect(before).toBeGreaterThan(0);
-    await press('Map Preview');
-    expect(card()).not.toBeNull();
-    await press('Map Preview');
-    expect(card()).toBeNull();
-    expect(apiCalls()).toBe(before);
     expect(fetchSpy).not.toHaveBeenCalled();
+    for (const fn of Object.values(h.fns)) expect(fn).not.toHaveBeenCalled();
   });
 
-  it('Test 7: with the switch off the panel shows the 2D preview with no scene3d and no 3D view is drawn', async () => {
+  it('Test 5: with the switch off there is no card and no 3D view is drawn', async () => {
     await render(activeView('cronus', { dev_3d: false }));
-    await press('Map Preview');
-    expect(card()).not.toBeNull();
-    expect(card()?.querySelector('[data-testid="map-2d"]')).not.toBeNull();
+    expect(card()).toBeNull();
     expect(ships()).toHaveLength(0);
-    const inPanel = h.previews.filter((p) => p.locationKey === 'cronus' && p.fill === true);
-    expect(inPanel.length).toBeGreaterThan(0);
-    expect(inPanel.every((p) => p.scene3d === undefined)).toBe(true);
     expect(h.builds.count).toBe(0);
     expect(liveCanvasCount()).toBe(0);
   });
 
-  it('Test 8: the tactical canvas counts toward the budget, and closing the panel releases the preview lease', async () => {
+  it('Test 6: the tactical canvas and the card count toward the budget and both release on unmount', async () => {
     await render(activeView('cronus', { dev_3d: true }));
-    expect(liveCanvasCount()).toBe(1);
-    await press('Map Preview');
-    expect(ships()).toHaveLength(2);
     expect(liveCanvasCount()).toBe(2);
-    await press('Map Preview');
-    expect(liveCanvasCount()).toBe(1);
     await act(async () => root.unmount());
     expect(liveCanvasCount()).toBe(0);
-  });
-
-  it('shows the location caption the main map shows, so the two canvases are told apart only by their pose key', async () => {
-    await render(activeView('cronus', { dev_3d: true }));
-    await press('Map Preview');
-    expect(mainView().label).toBe(LABEL);
-    expect(previewView().label).toBe(mainView().label);
   });
 });

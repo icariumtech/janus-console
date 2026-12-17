@@ -1,0 +1,36 @@
+/*
+ * PlayerViewCard: floats over the top-left of the GM map, under the map's own caption (which sits 16px from the
+ * top-left). The player display's root is position:fixed for a full screen, so it is re-fitted to this box here.
+ * The card is view-only: pointer events pass through to nothing, so a drag or tap cannot reach the player scene.
+ */
+.player-view-card {
+  position: absolute;
+  top: 48px;
+  left: 24px;
+  z-index: 6;
+  width: 280px;
+  background: #0b0f0f;
+  border: 1px solid #2a3a3a;
+  padding: 6px;
+  pointer-events: none;
+}
+
+.player-view-card__title {
+  font-family: 'Cascadia Code', monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #4a6b6b;
+  margin-bottom: 6px;
+}
+
+.player-view-card__surface {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #000;
+}
+
+.player-view-card__surface .encounter-view {
+  position: absolute;
+  inset: 0;
+}

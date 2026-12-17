@@ -127,6 +127,10 @@ vi.mock('@/components/domain/ship3d/Ship3DView', () => ({
   },
 }));
 
+// The floating Player View card mounts the player display, which draws its own 3D view; these tests are about the
+// tactical map, and the card has its own test file.
+vi.mock('@/components/gm/PlayerViewCard', () => ({ PlayerViewCard: () => null }));
+
 vi.mock('@/components/gm/panels/TokenPalettePanel', () => ({
   TokenPalettePanel: (props: { armedTemplate?: unknown; onArmTemplate?: (t: unknown) => void }) => {
     h.palettes.push(props);

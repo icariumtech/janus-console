@@ -3,25 +3,27 @@ status: testing
 phase: 41-map-surfaces-on-3d
 source: [41-VERIFICATION.md, 41-DEVICE-CHECK.md]
 started: 2026-12-16T20:20:18Z
-updated: 2026-12-16T20:20:18Z
+updated: 2026-12-17T00:00:00Z
 ---
 
 ## Current Test
 
-number: 1
-name: iPad GM console: SHIP VIEW and MAP MIRROR cycling
+number: 2
+name: iPad GM console: Player View card (replaces the Map Preview panel)
 expected: |
-  No blank or lost canvas across cycles and reloads; a surface that cannot get a context shows its 2D map; no too-many-contexts warning in the console
+  Floating PLAYER VIEW card top-left under the map caption; matches the player screen (deck, rotation, revealed rooms, doors, vents, tokens); view-only; tactical map never blanks; no context warning
 awaiting: user response
 
 ## Tests
 
 ### 1. iPad GM console: SHIP VIEW and MAP MIRROR cycling
 expected: No blank or lost canvas across cycles and reloads; a surface that cannot get a context shows its 2D map; no too-many-contexts warning in the console
-result: [pending]
+result: pass
+note: "No blanking. Per switch the console logs 'ship3d: unknown POI icon "marker"; drawing the fallback marker', 'THREE.WebGLRenderer: Context Lost.' and 'WebGL: INVALID_OPERATION: loseContext: context already lost'. The latter two are the expected teardown (review IN-03, redundant forceContextLoss); the POI icon warning is cosmetic: 'marker' is not a registered icon name."
 
-### 2. iPad GM console: Map Preview open/close cycling
-expected: Single live canvas in the Map Preview panel opens and closes without blanking; no context warning
+
+### 2. iPad GM console: Player View card (replaces the Map Preview panel)
+expected: ENCOUNTER view shows a floating PLAYER VIEW card at the top left, under the map caption and clear of the left bar. It matches the player screen exactly: same deck, rotation, revealed rooms, doors, vents and tokens, and it follows GM changes. It is view-only. The tactical map never blanks; no context warning
 result: [pending]
 
 ### 3. iPad player console: BRIDGE / STATUS / MAP tab cycling, star-map back-navigation focus
@@ -47,9 +49,9 @@ result: [pending]
 ## Summary
 
 total: 7
-passed: 0
+passed: 1
 issues: 0
-pending: 7
+pending: 6
 skipped: 0
 blocked: 0
 
