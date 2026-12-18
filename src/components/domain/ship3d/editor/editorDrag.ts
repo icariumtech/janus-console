@@ -102,27 +102,68 @@ export function doorDragVerdict(input: DoorDragInput): DoorDragVerdict {
   return { verdict: 'commit', x: along.x, y: along.y, t: along.t };
 }
 
+/**
+ * Length of the slide home, 200 ms ease-out (UI-SPEC Motion). The same value as the Phase 40 `SNAP_BACK_MS`,
+ * defined here so this module stays free of the R3F layer import.
+ */
 export const SLIDE_HOME_MS = 200;
+
+/**
+ * Longest the ghost is held after an applied drop when no parse signal arrives (for example the edit changed
+ * nothing). Not `COMMIT_SAFETY_MS` of the token layer: that is a fixed 2000 ms timer for a server round
+ * trip, which would hold the ghost long after a local re-parse. D-13 ties the hold to the parse; this is
+ * only the backstop.
+ */
 export const HOLD_SAFETY_MS = 1000;
 
-export function slideHomeProgress(_elapsedMs: number, _reducedMotion: boolean): number {
-  return 0;
+/**
+ * Eased progress 0..1 of the slide home after `elapsedMs`: cubic ease-out over `SLIDE_HOME_MS`, exactly 1 at
+ * or after it, and 1 at once under reduced motion. A negative or non-finite elapsed time is 0 (1 under
+ * reduced motion).
+ */
+export function slideHomeProgress(elapsedMs: number, reducedMotion: boolean): number {
+  if (reducedMotion) return 1;
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 0;
+  if (elapsedMs >= SLIDE_HOME_MS) return 1;
+  const left = 1 - elapsedMs / SLIDE_HOME_MS;
+  return 1 - left * left * left;
 }
 
+/** What the layer does with a held ghost: drop it, slide it back, or leave it where it is. */
 export type HoldAction = 'release' | 'slide-home' | 'keep';
 
 export interface GhostHold {
+  /** Hold the ghost at the drop. `revAtDrop` is the parse revision when the edit was applied. A second begin replaces the first. */
   begin(revAtDrop: number, now: number): void;
+  /** A parse landed: release when it is newer than the drop and ok, slide home when newer and failed, else keep. */
   onSignal(status: { rev: number; ok: boolean }, now: number): HoldAction;
+  /** A clock tick: release once `HOLD_SAFETY_MS` has passed since `begin`, else keep. */
   onTick(now: number): HoldAction;
   isHeld(): boolean;
 }
 
+/**
+ * The ghost hold machine (D-12, D-13): the ghost stays at the dropped cell until the re-parse the edit
+ * caused lands, so it never flickers back to the old place between the edit and the new scene. All times are
+ * injected, so it needs no timer and the tests use plain numbers. Idle answers `keep` to everything; a
+ * release or a slide home returns it to idle. A non-finite time is ignored.
+ */
 export function createGhostHold(): GhostHold {
+  let held: { rev: number; since: number } | null = null;
   return {
-    begin() {},
-    onSignal: () => 'keep',
-    onTick: () => 'keep',
-    isHeld: () => false,
+    begin(revAtDrop, now) {
+      held = { rev: revAtDrop, since: now };
+    },
+    onSignal(status) {
+      if (!held || !status || !Number.isFinite(status.rev) || !(status.rev > held.rev)) return 'keep';
+      held = null;
+      return status.ok ? 'release' : 'slide-home';
+    },
+    onTick(now) {
+      if (!held || !Number.isFinite(now) || now - held.since < HOLD_SAFETY_MS) return 'keep';
+      held = null;
+      return 'release';
+    },
+    isHeld: () => held !== null,
   };
 }
