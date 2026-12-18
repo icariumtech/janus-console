@@ -77,6 +77,8 @@ import { createSelectionStore, type SelectionStore } from './ui/selectionStore';
 export interface HologramCameraOptions {
   /** Two-finger twist; default on. */
   twist?: boolean;
+  /** Editor surface: one pointer pans and nothing rotates (top-down only, Phase 42 D-09). */
+  panOnly?: boolean;
   /** The camera-mode control changes this display only: its title drops the (players follow) note. */
   localMode?: boolean;
   /** The local camera mode differs from the shared view, so RESET VIEW shows. */
@@ -828,6 +830,7 @@ function sameHologram(prev: EncounterHologramProps, next: EncounterHologramProps
     prev.passive === next.passive &&
     prev.roomLabels === next.roomLabels &&
     prev.camera?.twist === next.camera?.twist &&
+    prev.camera?.panOnly === next.camera?.panOnly &&
     prev.camera?.localMode === next.camera?.localMode &&
     prev.camera?.localDiverged === next.camera?.localDiverged &&
     prev.camera?.onReset === next.camera?.onReset &&
@@ -1048,6 +1051,7 @@ export const EncounterHologram = memo(function EncounterHologram({
           dragLock={dragLock}
           pose={poseContext}
           twist={camera?.twist}
+          panOnly={camera?.panOnly}
           onPoseReport={camera?.onPoseReport}
           followPose={camera?.followPose}
         />

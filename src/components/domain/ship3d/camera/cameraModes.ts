@@ -222,6 +222,26 @@ export function controlActionsFor(mode: CameraMode, ACTION: ActionConstants): Co
   return byMode[mode];
 }
 
+const panOnlyCache = new WeakMap<object, ControlActions>();
+
+/**
+ * The pan-only top-down actions of the editor surface (Phase 42, D-09): the top-down map with the left button on
+ * TRUCK, so left drag, right drag and one finger all pan, the wheel and a pinch zoom, and nothing rotates, yaws or
+ * twists. The stock 'top-down' entry of `controlActionsFor` is deliberately left alone. Cached per `ACTION` object
+ * so the identity is stable across renders (drei re-applies props on identity change).
+ */
+export function panOnlyActionsFor(ACTION: ActionConstants): ControlActions {
+  let actions = panOnlyCache.get(ACTION);
+  if (!actions) {
+    actions = {
+      mouseButtons: { left: ACTION.TRUCK, middle: ACTION.NONE, right: ACTION.TRUCK, wheel: ACTION.ZOOM },
+      touches: { one: ACTION.TOUCH_TRUCK, two: ACTION.TOUCH_ZOOM_TRUCK, three: ACTION.TOUCH_TRUCK },
+    };
+    panOnlyCache.set(ACTION, actions);
+  }
+  return actions;
+}
+
 /** Position and target may differ by this fraction of the larger footprint side before the pose counts as moved. */
 export const POSE_POSITION_TOLERANCE = 1e-3;
 /** Zoom may differ by this fraction before the pose counts as moved. */

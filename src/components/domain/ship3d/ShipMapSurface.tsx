@@ -56,6 +56,11 @@ export interface ShipMapSurfaceBehaviour {
   transparent?: boolean;
   /** False turns the two-finger twist off (S3). */
   twist?: boolean;
+  /**
+   * Pan-only top-down camera: one pointer pans, nothing rotates (the editor preview, Phase 42 D-09). Deliberately
+   * not `localMode`, which would add the ORBIT VIEW button.
+   */
+  panOnly?: boolean;
   /** The camera-mode control changes this display only and never writes the wire (S1 and S2, D-05). */
   localMode?: boolean;
   /**
@@ -173,9 +178,10 @@ export function ShipMapSurface({
   );
 
   const twist = behaviour?.twist;
+  const panOnly = behaviour?.panOnly;
   const camera = useMemo(
-    () => ({ twist, localMode, localDiverged: localProjection !== null, onReset, resetToken }),
-    [twist, localMode, localProjection, onReset, resetToken],
+    () => ({ twist, panOnly, localMode, localDiverged: localProjection !== null, onReset, resetToken }),
+    [twist, panOnly, localMode, localProjection, onReset, resetToken],
   );
   const transparent = behaviour?.transparent;
   const renderErrorToFallback = behaviour?.failure === 'fallback-2d';

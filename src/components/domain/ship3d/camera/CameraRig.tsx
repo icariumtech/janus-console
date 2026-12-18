@@ -25,6 +25,7 @@ import { CameraControls, CameraControlsImpl } from '@react-three/drei';
 import {
   ORBIT_FOV_DEG,
   controlActionsFor,
+  panOnlyActionsFor,
   controlLimitsFor,
   poseDiffers,
   poseFromControls,
@@ -68,6 +69,11 @@ export interface CameraRigProps {
   /** Two-finger twist yaws the view (default true). A passive map surface turns it off (Phase 41 D-05). */
   twist?: boolean;
   /**
+   * Editor surface (Phase 42 D-09): one pointer pans and nothing rotates. Applies to the top-down camera only; the
+   * stock top-down map (left drag yaws) and the orbit camera are unchanged.
+   */
+  panOnly?: boolean;
+  /**
    * The local pose store and the wire values a saved pose must match (D-13, D-14). Absent: no restore and no save.
    * `storage` is null when the browser refuses sessionStorage.
    */
@@ -94,7 +100,7 @@ const { ACTION } = CameraControlsImpl;
 export const RESET_SMOOTH_TIME_S = 0.5;
 
 export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function CameraRig(
-  { mode, extent, floorY, sharedKey, onPoseDiverged, dragLock, pose, twist = true, onPoseReport, followPose },
+  { mode, extent, floorY, sharedKey, onPoseDiverged, dragLock, pose, twist = true, panOnly, onPoseReport, followPose },
   handleRef,
 ) {
   const size = useThree((state) => state.size);
@@ -160,7 +166,8 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
     () => controlLimitsFor(mode, { width: extent.width, depth: extent.depth }, { width, height }, floorY),
     [mode, extent.width, extent.depth, width, height, floorY],
   );
-  const { mouseButtons, touches } = controlActionsFor(mode, ACTION);
+  const { mouseButtons, touches } =
+    panOnly === true && mode === 'top-down' ? panOnlyActionsFor(ACTION) : controlActionsFor(mode, ACTION);
 
   // The pan target stays inside the footprint grown by 25 percent. Runs again for the fresh controls of a mode
   // change (mode is part of `limits`), and before the rest pose below so the pose is clamped by the same box.
