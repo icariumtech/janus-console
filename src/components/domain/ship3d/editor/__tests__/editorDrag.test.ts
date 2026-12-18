@@ -13,7 +13,16 @@ import { applyTextEdits } from '@/components/gm/views/deckplan/__tests__/applyTe
 import { ROOM_T, shipRootRotationY } from '../../scene/contract';
 import { groundPointAt } from '../../ui/roomPick';
 import { projectToScreen } from '../../ui/ScenePicker';
-import { doorDragVerdict, editorDragKey, parseEditorDragKey, poiDropVerdict } from '../editorDrag';
+import {
+  createGhostHold,
+  doorDragVerdict,
+  editorDragKey,
+  HOLD_SAFETY_MS,
+  parseEditorDragKey,
+  poiDropVerdict,
+  SLIDE_HOME_MS,
+  slideHomeProgress,
+} from '../editorDrag';
 
 const SIZE = { width: 800, height: 600 };
 /** An asymmetric ship centre, so a missing unrotation changes the answer. */
@@ -296,5 +305,105 @@ decks:
     const wrong = groundPointAt(screen, cam, SIZE, null, ROOM_T);
     const v = doorDragVerdict({ ground: wrong, centre: CENTRE, wall, width: 1 });
     expect(v).not.toEqual({ verdict: 'commit', x: 6, y: 3.5, t: 3.5 });
+  });
+});
+
+describe('slideHomeProgress (UI-SPEC motion: 200 ms ease-out)', () => {
+  it('is 200 ms long', () => {
+    expect(SLIDE_HOME_MS).toBe(200);
+  });
+
+  it('starts at 0, ends at exactly 1 at and after 200 ms', () => {
+    expect(slideHomeProgress(0, false)).toBe(0);
+    expect(slideHomeProgress(SLIDE_HOME_MS, false)).toBe(1);
+    expect(slideHomeProgress(5000, false)).toBe(1);
+  });
+
+  it('eases out: past the linear value in the first half, rising and bounded', () => {
+    const quarter = slideHomeProgress(SLIDE_HOME_MS / 4, false);
+    const half = slideHomeProgress(SLIDE_HOME_MS / 2, false);
+    expect(quarter).toBeGreaterThan(0.25);
+    expect(half).toBeGreaterThan(0.5);
+    expect(half).toBeGreaterThan(quarter);
+    expect(half).toBeLessThan(1);
+  });
+
+  it('is instant under reduced motion', () => {
+    expect(slideHomeProgress(0, true)).toBe(1);
+    expect(slideHomeProgress(50, true)).toBe(1);
+    expect(slideHomeProgress(-10, true)).toBe(1);
+    expect(slideHomeProgress(Number.NaN, true)).toBe(1);
+  });
+
+  it('is 0 for a negative or non-finite elapsed time', () => {
+    expect(slideHomeProgress(-1, false)).toBe(0);
+    expect(slideHomeProgress(Number.NaN, false)).toBe(0);
+    expect(slideHomeProgress(Number.POSITIVE_INFINITY, false)).toBe(0);
+  });
+});
+
+describe('createGhostHold (D-12, D-13)', () => {
+  it('is 1000 ms safety', () => {
+    expect(HOLD_SAFETY_MS).toBe(1000);
+  });
+
+  it('releases when a later revision parsed ok', () => {
+    const hold = createGhostHold();
+    hold.begin(4, 100);
+    expect(hold.isHeld()).toBe(true);
+    expect(hold.onSignal({ rev: 5, ok: true }, 120)).toBe('release');
+    expect(hold.isHeld()).toBe(false);
+  });
+
+  it('slides home when a later revision failed to parse', () => {
+    const hold = createGhostHold();
+    hold.begin(4, 100);
+    expect(hold.onSignal({ rev: 5, ok: false }, 120)).toBe('slide-home');
+    expect(hold.isHeld()).toBe(false);
+  });
+
+  it('keeps holding for a signal that is not newer than the drop, ok or not', () => {
+    const hold = createGhostHold();
+    hold.begin(4, 100);
+    expect(hold.onSignal({ rev: 4, ok: true }, 110)).toBe('keep');
+    expect(hold.onSignal({ rev: 3, ok: false }, 111)).toBe('keep');
+    expect(hold.isHeld()).toBe(true);
+  });
+
+  it('keeps before 1000 ms and releases at 1000 ms with no signal', () => {
+    const hold = createGhostHold();
+    hold.begin(0, 500);
+    expect(hold.onTick(500)).toBe('keep');
+    expect(hold.onTick(1499)).toBe('keep');
+    expect(hold.isHeld()).toBe(true);
+    expect(hold.onTick(1500)).toBe('release');
+    expect(hold.isHeld()).toBe(false);
+  });
+
+  it('lets a second begin replace the first, including its start time and revision', () => {
+    const hold = createGhostHold();
+    hold.begin(1, 0);
+    hold.begin(7, 900);
+    expect(hold.onTick(1000)).toBe('keep');
+    expect(hold.onSignal({ rev: 5, ok: true }, 1001)).toBe('keep');
+    expect(hold.onSignal({ rev: 8, ok: true }, 1002)).toBe('release');
+  });
+
+  it('answers keep for everything while idle, and after a release', () => {
+    const hold = createGhostHold();
+    expect(hold.isHeld()).toBe(false);
+    expect(hold.onSignal({ rev: 1, ok: true }, 0)).toBe('keep');
+    expect(hold.onTick(99999)).toBe('keep');
+    hold.begin(0, 0);
+    expect(hold.onSignal({ rev: 1, ok: true }, 1)).toBe('release');
+    expect(hold.onSignal({ rev: 2, ok: false }, 2)).toBe('keep');
+    expect(hold.onTick(5000)).toBe('keep');
+  });
+
+  it('ignores a non-finite time instead of releasing', () => {
+    const hold = createGhostHold();
+    hold.begin(0, 0);
+    expect(hold.onTick(Number.NaN)).toBe('keep');
+    expect(hold.isHeld()).toBe(true);
   });
 });

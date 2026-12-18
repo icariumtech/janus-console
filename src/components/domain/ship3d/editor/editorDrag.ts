@@ -101,3 +101,28 @@ export function doorDragVerdict(input: DoorDragInput): DoorDragVerdict {
   if (!along) return { verdict: 'refuse', reason: 'no-wall' };
   return { verdict: 'commit', x: along.x, y: along.y, t: along.t };
 }
+
+export const SLIDE_HOME_MS = 200;
+export const HOLD_SAFETY_MS = 1000;
+
+export function slideHomeProgress(_elapsedMs: number, _reducedMotion: boolean): number {
+  return 0;
+}
+
+export type HoldAction = 'release' | 'slide-home' | 'keep';
+
+export interface GhostHold {
+  begin(revAtDrop: number, now: number): void;
+  onSignal(status: { rev: number; ok: boolean }, now: number): HoldAction;
+  onTick(now: number): HoldAction;
+  isHeld(): boolean;
+}
+
+export function createGhostHold(): GhostHold {
+  return {
+    begin() {},
+    onSignal: () => 'keep',
+    onTick: () => 'keep',
+    isHeld: () => false,
+  };
+}
