@@ -30,11 +30,6 @@ result: pass
 expected: Drag/pinch on the 3D backdrop does not trigger panel clicks or page scroll; panels remain legible and tappable over the live map
 result: pass
 
-### 5. Phone GM console cycling (GM console only; /terminal/ is not tested at phone size)
-expected: No blank or lost canvas; 2D fallback where no context is available
-result: skipped
-reason: "Not required: neither /terminal/ nor /gmconsole/ is tested at phone size (user, 2026-12-17)"
-
 ### 6. Set Ship Location camera snap
 expected: Camera snaps on location or deck change and not on routine polls
 result: pass
@@ -45,11 +40,15 @@ result: pass
 
 ## Summary
 
-total: 7
+total: 6
 passed: 6
 issues: 0
 pending: 0
-skipped: 1
+skipped: 0
 blocked: 0
+
+## Dropped
+
+- Test 5 (phone GM console cycling): removed 2026-12-17. Neither /terminal/ nor /gmconsole/ is tested at phone size.
 
 ## Gaps
