@@ -584,3 +584,17 @@ export function buildPoiRoomMoveEdit(
     return [];
   }
 }
+
+// ============================================================
+// buildDoorPositionEdit (signature-only stub, replaced in the GREEN commit)
+// ============================================================
+
+export function buildDoorPositionEdit(
+  _yamlText: string,
+  _deckId: string,
+  _doorId: string,
+  _x: number,
+  _y: number,
+): TextEdit[] {
+  return [];
+}
