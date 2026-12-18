@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 42
 current_phase_name: Editor Preview on 3D
 status: executing
-stopped_at: Completed 42-03-PLAN.md
-last_updated: "2026-12-18T18:11:20.012Z"
+stopped_at: Completed 42-04-PLAN.md
+last_updated: "2026-12-18T18:16:25.949Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 42 execution started
-state_head: f7ca8d5b4a3dbabd20a2c772a5d0ce2d2421889d
+state_head: fc0418cba5e1385c9205d2f18b3c7f04ff507584
 progress:
   total_phases: 11
   completed_phases: 5
   total_plans: 80
-  completed_plans: 72
+  completed_plans: 73
   percent: 45
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 42 (Editor Preview on 3D) — EXECUTING
-Plan: 4 of 11
+Plan: 5 of 11
 Status: Ready to execute
 Last activity: 2026-12-18 — Phase 42 execution started
 
@@ -155,7 +155,7 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-18T18:11:19.314Z
+Last session: 2026-12-18T18:16:25.226Z
 Stopped at: Completed 42-03-PLAN.md
 Next step: execute 42-04-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
 
@@ -273,6 +273,7 @@ Next step: execute 42-04-PLAN.md (Phase 40 and 39 verify-work browser items also
 | Phase 42 P01 | 15 min | 2 tasks | 8 files |
 | Phase 42 P02 | 7 min | 3 tasks | 9 files |
 | Phase 42 P03 | 4 min | 2 tasks | 9 files |
+| Phase 42 P04 | 6 min | 2 tasks | 7 files |
 
 ## Operator Next Steps
 
@@ -430,6 +431,8 @@ Next step: execute 42-04-PLAN.md (Phase 40 and 39 verify-work browser items also
 - [Phase 42]: Door slides along its wall run direction; angle is never edited; wall resolved once at press time
 - [Phase 42]: buildDoorPositionEdit patches only x and y scalar ranges and drops edits equal to the old numeric value
 - [Phase 42]: D-09: panOnly is its own behaviour flag, not localMode (localMode adds the ORBIT VIEW button); SceneLayers declares editor but destructures it in plan 04
+- [Phase 42]: 42-04 A15: editor room-label pick proxies come from the labels that are drawn (greedy overlap rule); a culled label is unpickable
+- [Phase 42]: 42-04 UI-9: door/POI under 5 px is a pick (no time limit), 5 px+ a drag; room label within 10 px a pick; bare floor within 10 px and under 300 ms is floor-add inside a room / clear outside; held floor press is dead
 
 ### Blockers
 
