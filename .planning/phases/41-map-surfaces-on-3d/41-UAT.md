@@ -8,10 +8,10 @@ updated: 2026-12-17T01:00:00Z
 
 ## Current Test
 
-number: 3
-name: iPad player console: BRIDGE / STATUS / MAP tab cycling, star-map back-navigation focus
+number: 4
+name: iPad player STATUS tab: gestures and panel legibility
 expected: |
-  Only the active star map is mounted; back navigation (system to galaxy, orbit to system) refocuses the camera; no blank canvas
+  Drag/pinch on the 3D backdrop does not trigger panel clicks or page scroll; panels remain legible and tappable over the live map
 awaiting: user response
 
 ## Tests
@@ -28,7 +28,7 @@ result: pass
 
 ### 3. iPad player console: BRIDGE / STATUS / MAP tab cycling, star-map back-navigation focus
 expected: Only the active star map is mounted; back navigation (system to galaxy, orbit to system) refocuses the camera; no blank canvas
-result: [pending]
+result: pass
 
 ### 4. iPad player STATUS tab: gestures and panel legibility
 expected: Drag/pinch on the 3D backdrop does not trigger panel clicks or page scroll; panels remain legible and tappable over the live map
@@ -49,9 +49,9 @@ result: [pending]
 ## Summary
 
 total: 7
-passed: 2
+passed: 3
 issues: 0
-pending: 5
+pending: 4
 skipped: 0
 blocked: 0
 
