@@ -5,6 +5,7 @@
  */
 import { PICK_RADIUS_PX, TAP_MAX_MOVE_PX, TAP_MAX_MS } from '../camera/gestures';
 import { placeLabels, type LabelInput } from '../camera/labelOverlap';
+import { DRAG_THRESHOLD_PX } from '../tokens/tokenDrag';
 
 /** Half of the 44 px touch proxy of a door or POI (the one number is `PICK_RADIUS_PX`, D-04). */
 export const EDITOR_PROXY_HALF_PX = PICK_RADIUS_PX;
@@ -83,4 +84,23 @@ export function labelProxyTargets(
     });
   }
   return out;
+}
+
+export type EditorGestureOutcome = 'pick' | 'drag' | 'floor-add' | 'clear' | 'dead';
+
+export interface EditorGestureInput {
+  /** What the press landed on, or null for bare floor. */
+  hit: EditorPickTarget | null;
+  /** Distance from the press to the release, in CSS px. */
+  movedPx: number;
+  /** Time from the press to the release, in ms. */
+  elapsedMs: number;
+  /** Whether the pressed floor point lies inside a room (only read for a no-hit press). */
+  insideRoom: boolean;
+}
+
+/** RED stub (replaced in the GREEN commit). */
+export function editorGesture(_input: EditorGestureInput): EditorGestureOutcome {
+  void DRAG_THRESHOLD_PX;
+  return 'dead';
 }

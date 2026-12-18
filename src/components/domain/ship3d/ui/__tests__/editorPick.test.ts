@@ -3,7 +3,10 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
+  EDITOR_FLOOR_TAP_MAX_MS,
   EDITOR_PROXY_HALF_PX,
+  EDITOR_TAP_MAX_MOVE_PX,
+  editorGesture,
   labelProxyTargets,
   pickEditorTarget,
   type EditorPickTarget,
@@ -95,5 +98,62 @@ describe('labelProxyTargets (A15: a culled label is not pickable)', () => {
     const targets = labelProxyTargets([box('off', 100, -2), box('on', 100, 5)], canvas);
     expect(targets.map((t) => t.id)).toEqual(['on']);
     expect(labelProxyTargets([box('right', 401, 100)], canvas)).toEqual([]);
+  });
+});
+
+describe('editorGesture (UI-9)', () => {
+  const doorHit = door('d', 0, 0);
+  const poiHit = poi('p', 0, 0);
+  const roomHit = room('r', 0, 0);
+  const g = (hit: EditorPickTarget | null, movedPx: number, elapsedMs: number, insideRoom = true) =>
+    editorGesture({ hit, movedPx, elapsedMs, insideRoom });
+
+  it('shares the tap thresholds with the camera tap rule', () => {
+    expect(EDITOR_TAP_MAX_MOVE_PX).toBe(10);
+    expect(EDITOR_FLOOR_TAP_MAX_MS).toBe(300);
+  });
+
+  it('a door or POI press under 5 px is a pick whatever the elapsed time', () => {
+    expect(g(doorHit, 0, 10)).toBe('pick');
+    expect(g(doorHit, 4.9, 60_000)).toBe('pick');
+    expect(g(poiHit, 2, 5_000)).toBe('pick');
+  });
+
+  it('a door or POI press of 5 px or more is a drag; exactly 5 px is a drag', () => {
+    expect(g(doorHit, 5, 10)).toBe('drag');
+    expect(g(poiHit, 80, 900)).toBe('drag');
+  });
+
+  it('a room-label press within 10 px is a pick (exactly 10 px included); over 10 px is dead', () => {
+    expect(g(roomHit, 0, 10)).toBe('pick');
+    expect(g(roomHit, 10, 2_000)).toBe('pick');
+    expect(g(roomHit, 10.1, 10)).toBe('dead');
+  });
+
+  it('a bare-floor tap inside a room is a floor add; exactly 10 px and 299 ms still is', () => {
+    expect(g(null, 0, 100, true)).toBe('floor-add');
+    expect(g(null, 10, 299, true)).toBe('floor-add');
+  });
+
+  it('a bare-floor tap outside every room is a clear', () => {
+    expect(g(null, 3, 100, false)).toBe('clear');
+    expect(g(null, 10, 299, false)).toBe('clear');
+  });
+
+  it('a bare-floor press held 300 ms or longer is dead, a held 5 to 10 px press included', () => {
+    expect(g(null, 0, 300, true)).toBe('dead');
+    expect(g(null, 7, 450, true)).toBe('dead');
+    expect(g(null, 7, 450, false)).toBe('dead');
+  });
+
+  it('a bare-floor press that moved over 10 px is a camera pan, so dead', () => {
+    expect(g(null, 10.1, 50, true)).toBe('dead');
+    expect(g(null, 120, 50, false)).toBe('dead');
+  });
+
+  it('a non-finite movedPx or elapsedMs is dead', () => {
+    expect(g(doorHit, Number.NaN, 10)).toBe('dead');
+    expect(g(null, 1, Number.POSITIVE_INFINITY)).toBe('dead');
+    expect(g(roomHit, Number.NaN, Number.NaN)).toBe('dead');
   });
 });
