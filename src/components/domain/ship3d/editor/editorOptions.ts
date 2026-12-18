@@ -1,0 +1,17 @@
+/**
+ * EditorSurfaceOptions: the one option object that carries editor behaviour into the 3D scene (Phase 42).
+ *
+ * It travels `ShipMapSurface` -> `Ship3DView` (`EncounterSurface.editor`) -> `EncounterHologram` ->
+ * `EncounterCanvasContent` -> `SceneLayers`, where the editor layers mount from it. `ShipMapSurface` forwards it only
+ * for a GM surface (T-42-02), and `Ship3DView` returns the DECKPLAN DATA CORRUPT screen before the hologram mounts,
+ * so no editor layer can exist while a deckplan is faulty (D-10, T-42-11).
+ *
+ * Identity matters: the hologram memo compares this object by identity (`prev.editor === next.editor`), so the pane
+ * must memoise it. Later plans add callbacks and stable signal objects here, never per-render closures.
+ */
+export interface EditorSurfaceOptions {
+  /** The editor caption line of the surface (set by plan 07). */
+  caption?: string;
+  /** Mounts the picking probe (read by plan 04, removed by plan 08). */
+  probe?: boolean;
+}

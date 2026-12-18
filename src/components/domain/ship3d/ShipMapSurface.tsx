@@ -12,6 +12,7 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { DoorStatusState, RoomVisibilityState } from '@/types/encounterMap';
 import type { ViewOrientation, ViewProjection } from '../encounter/geometry/viewOrientation';
+import type { EditorSurfaceOptions } from './editor/editorOptions';
 import { Ship3DView, type EncounterSurface } from './Ship3DView';
 import { narrowToActiveDeck } from './scene/activeDeck';
 import type { EncounterOverlayInput } from './scene/overlayInput';
@@ -95,6 +96,11 @@ export interface ShipMapSurfaceProps {
   gm?: Pick<EncounterSurface, 'onDoorStatusChange' | 'onVentsToggle' | 'onRoomToggle' | 'tokens' | 'shafts'>;
   behaviour?: ShipMapSurfaceBehaviour;
   /**
+   * The editor option (Phase 42): forwarded into the encounter object only when `isGM` is true (T-42-02). The caller
+   * memoises it; the hologram memo compares it by identity.
+   */
+  editor?: EditorSurfaceOptions;
+  /**
    * A change snaps the camera to the shared pose and clears any local camera mode and stored local pose: the
    * set-ship-location snap (D-06, amended 2026-12-16). Camera only: no deck switch and no backend change.
    */
@@ -119,6 +125,7 @@ export function ShipMapSurface({
   label,
   gm,
   behaviour,
+  editor,
   resetToken,
 }: ShipMapSurfaceProps) {
   // The probe runs only with the switch on; it asks the same questions the encounter view asks (Phase 39).
@@ -206,6 +213,7 @@ export function ShipMapSurface({
     camera,
     canvas,
     ...gm,
+    ...(isGM && editor ? { editor } : {}),
   };
 
   return (

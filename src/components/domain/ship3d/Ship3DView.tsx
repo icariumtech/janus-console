@@ -24,6 +24,7 @@ import { DeckplanFaultScreen } from '../encounter/DeckplanFaultScreen';
 import { GM_HOLOGRAM_HINT, HologramCanvas } from '../hologram/HologramCanvas';
 import { ShipHologramView } from '../hologram/ShipHologramView';
 import type { RotateDelta, ViewOrientation, ViewProjection } from '../encounter/geometry/viewOrientation';
+import type { EditorSurfaceOptions } from './editor/editorOptions';
 import { EncounterHologram, type HologramCameraOptions, type HologramCanvasOptions } from './EncounterHologram';
 import { GeneratedShip } from './GeneratedShip';
 import { narrowToActiveDeck } from './scene/activeDeck';
@@ -84,6 +85,11 @@ export interface EncounterSurface {
    * show its 2D map.
    */
   canvas?: HologramCanvasOptions;
+  /**
+   * Editor behaviour of the GM deckplan preview (Phase 42). GM only: `ShipMapSurface` drops it for a player. Never
+   * mounted while the deckplan is faulty, because the fault screen returns before the hologram.
+   */
+  editor?: EditorSurfaceOptions;
 }
 
 export interface Ship3DViewProps {
@@ -228,6 +234,7 @@ export function Ship3DView({ input, modelUrl, roomVisibility, doorStatus, curren
         roomLabels={encounter.roomLabels}
         camera={encounter.camera}
         canvas={encounter.canvas}
+        editor={encounter.editor}
       />
     );
   }

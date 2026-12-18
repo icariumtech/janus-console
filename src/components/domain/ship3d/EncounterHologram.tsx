@@ -37,6 +37,7 @@ import type {
   ViewOrientation,
   ViewProjection,
 } from '../encounter/geometry/viewOrientation';
+import type { EditorSurfaceOptions } from './editor/editorOptions';
 import { EncounterOverlays } from './EncounterOverlays';
 import { EncounterScene, type SceneContext } from './EncounterScene';
 import { CameraRig, type CameraRigHandle } from './camera/CameraRig';
@@ -146,6 +147,8 @@ export interface EncounterHologramProps {
   roomLabels?: boolean;
   camera?: HologramCameraOptions;
   canvas?: HologramCanvasOptions;
+  /** Editor behaviour (Phase 42), compared by identity; reaches `SceneLayers`. */
+  editor?: EditorSurfaceOptions;
 }
 
 const NO_VISIBILITY: RoomVisibilityState = {};
@@ -310,6 +313,8 @@ interface SceneLayersProps {
   /** Phase 41: no picker on a passive surface; no label layer when labels are off. */
   passive: boolean;
   roomLabels: boolean;
+  /** Phase 42: the editor option. Received here; plan 04 destructures it and mounts the probe from it. */
+  editor?: EditorSurfaceOptions;
 }
 
 /** Everything drawn inside the yaw group beside the scene content: overlays, picker, labels and the tracker. */
@@ -595,6 +600,7 @@ interface EncounterCanvasContentProps {
   onDeckJump?: (deckId: string) => void;
   passive: boolean;
   roomLabels: boolean;
+  editor?: EditorSurfaceOptions;
   /** The deck fading out and the running fade (plan 12, D-09); both null at rest. */
   outgoing: DeckSnapshot | null;
   fade: DeckFade | null;
@@ -629,6 +635,7 @@ function sameCanvasContent(prev: EncounterCanvasContentProps, next: EncounterCan
     prev.onDeckJump === next.onDeckJump &&
     prev.passive === next.passive &&
     prev.roomLabels === next.roomLabels &&
+    prev.editor === next.editor &&
     prev.outgoing === next.outgoing &&
     prev.fade === next.fade &&
     prev.onFadeDone === next.onFadeDone &&
@@ -671,6 +678,7 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
   onDeckJump,
   passive,
   roomLabels,
+  editor,
   outgoing,
   fade,
   onFadeDone,
@@ -719,6 +727,7 @@ const EncounterCanvasContent = memo(function EncounterCanvasContent({
             onDeckJump={onDeckJump}
             passive={passive}
             roomLabels={roomLabels}
+            editor={editor}
           />
         )}
       </EncounterScene>
@@ -829,6 +838,7 @@ function sameHologram(prev: EncounterHologramProps, next: EncounterHologramProps
     prev.onRoomToggle === next.onRoomToggle &&
     prev.passive === next.passive &&
     prev.roomLabels === next.roomLabels &&
+    prev.editor === next.editor &&
     prev.camera?.twist === next.camera?.twist &&
     prev.camera?.panOnly === next.camera?.panOnly &&
     prev.camera?.localMode === next.camera?.localMode &&
@@ -882,6 +892,7 @@ export const EncounterHologram = memo(function EncounterHologram({
   roomLabels = true,
   camera,
   canvas,
+  editor,
 }: EncounterHologramProps) {
   const mode = cameraModeFor(orientation.projection);
   const yawDeg = orientation.rotationOffset;
@@ -1110,6 +1121,7 @@ export const EncounterHologram = memo(function EncounterHologram({
         onDeckJump={onDeckJump}
         passive={passive}
         roomLabels={roomLabels}
+        editor={editor}
         outgoing={outgoing}
         fade={fade}
         onFadeDone={onFadeDone}
