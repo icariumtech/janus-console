@@ -66,10 +66,12 @@ export function usePoseRestore({ controls, storage, wire, onRestored, onReport, 
     }
   }, [controls, storage]);
 
-  // Save at the end of each user gesture.
+  // Save at the end of each user gesture. A wheel or pinch zoom ends while the camera is still easing to its zoom, so
+  // the pose is read again when the camera comes to rest; only after a gesture, never after a programmatic move.
   useEffect(() => {
     if (!controls || !storage) return undefined;
-    const onEnd = () => {
+    let pending = false;
+    const capture = () => {
       try {
         const { position, target } = scratch.current;
         controls.getPosition(position, true);
@@ -86,8 +88,21 @@ export function usePoseRestore({ controls, storage, wire, onRestored, onReport, 
         // an unwritable storage only costs the restore
       }
     };
+    const onEnd = () => {
+      pending = true;
+      capture();
+    };
+    const onRest = () => {
+      if (!pending) return;
+      pending = false;
+      capture();
+    };
     controls.addEventListener('controlend', onEnd);
-    return () => controls.removeEventListener('controlend', onEnd);
+    controls.addEventListener('rest', onRest);
+    return () => {
+      controls.removeEventListener('controlend', onEnd);
+      controls.removeEventListener('rest', onRest);
+    };
   }, [controls, storage]);
 
   const clear = useCallback(() => {

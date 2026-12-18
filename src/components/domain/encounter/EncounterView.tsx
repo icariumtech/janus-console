@@ -103,6 +103,8 @@ interface EncounterViewProps {
   onPoseReport?: (report: PoseReport | null) => void;
   /** The GM Player View card passes the terminal's reported pose to mirror. Absent: no mirroring. */
   followPose?: FollowPose | null;
+  /** False drops the room name labels (the GM Player View card is too small for them). Default true. */
+  roomLabels?: boolean;
   /** Token callbacks */
   onTokenMove?: (id: string, x: number, y: number, roomId: string) => void;
   onTokenRemove?: (id: string) => void;
@@ -154,6 +156,7 @@ export function EncounterView({
   poseKey,
   onPoseReport,
   followPose,
+  roomLabels,
   onTokenMove,
   onTokenRemove,
   onTokenStatusToggle,
@@ -323,6 +326,7 @@ export function EncounterView({
             tokens: tokenSurface,
             shafts: shaftSurface,
             camera: cameraOptions,
+            roomLabels,
           }}
         />
       )}

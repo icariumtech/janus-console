@@ -50,6 +50,7 @@ export function PlayerViewCard({ activeView }: PlayerViewCardProps) {
           // broadcast pose alone, never that one.
           poseKey={`playerview.${activeView.location_slug}`}
           followPose={followPose}
+          roomLabels={false}
         />
       </div>
     </div>
