@@ -53,7 +53,7 @@ Filled by the planner from each task's `<automated>` command. Every test file is
 | 42-05-01 | 05 | 2 | EDIT-07 | T-42-12, T-42-19 | unit (verdict, edit plan, D-03 equality: same-room plan equals `[buildPositionEdit(...)]`, rotation goldens 0, 90, 270) | `pnpm vitest run src/components/domain/ship3d/editor/__tests__/editorDrag.test.ts src/components/gm/views/deckplan/__tests__/deckplanEditorActions.test.ts && test "$(grep -c "from 'three'" src/components/domain/ship3d/editor/editorDrag.ts)" = 0` | no (W0 in task) | pending |
 | 42-05-02 | 05 | 2 | EDIT-08 | T-42-24, T-42-19 | unit (door verdict, edit plan, rotation goldens 90, 270) | `pnpm vitest run src/components/domain/ship3d/editor/__tests__/editorDrag.test.ts src/components/gm/views/deckplan/__tests__/deckplanEditorActions.test.ts src/components/domain/encounter/doors` | partial | pending |
 | 42-05-03 | 05 | 2 | EDIT-07 | none | unit (ghost hold, slide-home, parse signal) | `pnpm vitest run src/components/domain/ship3d/editor` | partial | pending |
-| 42-06-01 | 06 | 3 | EDIT-07, EDIT-08 | T-42-21 | manual device gate (`blocking-human`) | none: GM laptop check with `?editorProbe=1`; outcome recorded in `42-06-SUMMARY.md` as one line `gate: approved`, `gate: adjusted` or `gate: failed`; plans 07 and 08 check it with `test "$(grep -Ecx 'gate: (approved\|adjusted\|failed)' <summary>)" = 1 && grep -Eqx 'gate: (approved\|adjusted)' <summary>` | n/a | pending |
+| 42-06-01 | 06 | 3 | EDIT-07, EDIT-08 | T-42-21 | manual device gate (`blocking-human`) | none: iPad and desktop check with `?editorProbe=1`; outcome recorded in `42-06-SUMMARY.md` as one line `gate: approved`, `gate: adjusted` or `gate: failed`; plans 07 and 08 check it with `test "$(grep -Ecx 'gate: (approved\|adjusted\|failed)' <summary>)" = 1 && grep -Eqx 'gate: (approved\|adjusted)' <summary>` | n/a | pending |
 | 42-07-01 | 07 | 4 | EDIT-07 | T-42-09 | integration (mocked R3F: mount count, last good, lease refused) | `pnpm vitest run src/components/gm/views/deckplan/__tests__/DeckplanPreviewPane.3d.test.tsx src/components/gm/views/deckplan/__tests__/editorSceneInput.test.ts && pnpm run typecheck` | partial | pending |
 | 42-07-02 | 07 | 4 | EDIT-07 | T-42-01 | unit (overlay caption) + pane | `pnpm vitest run src/components/domain/ship3d/ui/__tests__/EncounterOverlayUi.test.tsx src/components/gm/views/deckplan/__tests__/DeckplanPreviewPane.3d.test.tsx && pnpm run typecheck` | partial | pending |
 | 42-08-01 | 08 | 5 | EDIT-07 | T-42-12, T-42-13, T-42-14 | layer (mocked useThree, rotated root 90 and 270; the drag reaches Monaco through today's `onPoiMove`) | `pnpm run typecheck && pnpm vitest run src/components/domain/ship3d src/components/gm/views/deckplan` | no (W0 in task) | pending |
@@ -65,7 +65,7 @@ Filled by the planner from each task's `<automated>` command. Every test file is
 | 42-10-02 | 10 | 7 | EDIT-08 | T-42-25 | layer (ghost bar and wall-run marker styles) | `pnpm run typecheck && pnpm vitest run src/components/domain/ship3d/editor` | partial | pending |
 | 42-11-01 | 11 | 8 | EDIT-07, EDIT-08 | T-42-18 | document grep (rows 48 to 53, glb lines, no schema change) | `for n in 48 49 50 51 52 53; do grep -q "^| $n |" .planning/PARITY.md || exit 1; done && test "$(grep -c "(Phase 42" .planning/PARITY.md)" -ge 3 && test -z "$(git diff --name-only -- docs/schemas)"` | yes | pending |
 | 42-11-02 | 11 | 8 | EDIT-07, EDIT-08 | T-42-18 | codemap note + full automated gate | `pnpm run typecheck && pnpm vitest run src/components/gm/views/deckplan src/components/domain/ship3d src/components/domain/encounter/doors && SECRET_KEY=ci-test-secret-key .venv/bin/python manage.py test core.tests.test_ship_scene core.tests.test_payload_builder core.tests.test_model_settings && pnpm run build` | yes | pending |
-| 42-11-03 | 11 | 8 | EDIT-07, EDIT-08 | T-42-22 | manual end-of-phase device check (`blocking-human`) | none: the GM laptop drives the editor preview; outcome and devices recorded in `42-11-SUMMARY.md` | n/a | pending |
+| 42-11-03 | 11 | 8 | EDIT-07, EDIT-08 | T-42-22 | manual end-of-phase device check (`blocking-human`) | none: desktop and iPad drive the editor preview; outcome and devices recorded in `42-11-SUMMARY.md` | n/a | pending |
 
 Requirement coverage targets (from research), each mapped above:
 
@@ -106,8 +106,8 @@ Each file is created RED-first inside the named task; there is no standalone Wav
 
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
-| Picking and drag at 44 px proxies on the GM laptop | EDIT-07, EDIT-08 | Needs a real pointer device; gated prototype | Task 42-06-01 (`blocking-human`): run with `?editorProbe=1`, record outcome in `42-06-SUMMARY.md` as the single line `gate: approved`, `gate: adjusted` or `gate: failed` |
-| Door stays on wall visually; POI drag feel; ghost hold; Escape and bare-space clear; rotated deck drags; deck tab crossfade keeps pose; Ctrl+Z | EDIT-07, EDIT-08 | Visual WebGL | Task 42-11-03 (`blocking-human`): `pnpm run build`, hard refresh, drive editor on the GM laptop; no workflow mode can approve or defer it |
+| Touch picking and drag at 44 px proxies on a tablet | EDIT-07, EDIT-08 | Real touch hardware needed; gated prototype | Task 42-06-01 (`blocking-human`): run with `?editorProbe=1`, record outcome in `42-06-SUMMARY.md` as the single line `gate: approved`, `gate: adjusted` or `gate: failed` |
+| Door stays on wall visually; POI drag feel; ghost hold; Escape and bare-space clear; rotated deck drags; deck tab crossfade keeps pose; Ctrl+Z | EDIT-07, EDIT-08 | Visual WebGL | Task 42-11-03 (`blocking-human`): `pnpm run build`, hard refresh, drive editor on desktop and iPad; no workflow mode can approve or defer it |
 
 ---
 

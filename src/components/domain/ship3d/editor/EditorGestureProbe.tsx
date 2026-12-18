@@ -4,7 +4,7 @@
  * Mounted by SceneLayers only when `editor.probe` is true (URL flag `editorProbe=1`). R3F glue that renders nothing:
  * a capture-phase press on the canvas parent is projected through the pure pick rules of `ui/editorPick` and the
  * result is printed into a small readout, so the device gate of plan 06 can measure what each press resolves to
- * on the GM laptop. A press on a door or POI takes the camera drag lock synchronously, before
+ * on a real iPad and on desktop. A press on a door or POI takes the camera drag lock synchronously, before
  * camera-controls reads the same press, and releases it at pointer up or cancel. Each finished gesture prints one
  * line: `TAP`, `DRAG-START` and `DRAG-END` for an element press (the Phase 40 `tokenDrag` machine), or the
  * `editorGesture` outcome (`PICK room`, `ADD floor`, `CLEAR`, `DEAD`) for a label or floor press, always followed by

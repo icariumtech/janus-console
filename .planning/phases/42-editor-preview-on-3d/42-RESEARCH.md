@@ -2,7 +2,7 @@
 
 **Researched:** 2026-12-17
 **Domain:** Deckplan editor live preview (React 19, R3F 9.5 ship3d surface), pointer drag, surgical YAML text patches
-**Confidence:** MEDIUM overall. Code facts are HIGH (read in this session, cited by path and line). Picking at 44 px is LOW until the prototype gate runs on the GM laptop. Planner decisions are tagged [ASSUMED] and listed in the Assumptions Log.
+**Confidence:** MEDIUM overall. Code facts are HIGH (read in this session, cited by path and line). Touch picking at 44 px is LOW until the prototype gate runs on an iPad. Planner decisions are tagged [ASSUMED] and listed in the Assumptions Log.
 
 <user_constraints>
 ## User Constraints (from CONTEXT.md)
@@ -59,7 +59,7 @@ Phase 42 wires an existing 3D surface into the deckplan editor and adds two drag
 
 The most important findings are blockers, not details. (1) The YAML builders test room membership against `polygon` only, but 79 of 196 rooms in the shipped decks are `rects`, including 74 of 76 on the `cronus` ship. (2) Passing a door's position through `buildPositionEdit` would silently delete its `angle`. (3) The 3D stack refuses to draw unless `dev3d` is the literal `true` and a `grid_center` exists, and the editor has neither as-is. (4) The stock top-down camera maps left-drag to yaw, and the picker treats element taps as 300 ms taps, which conflicts with the UI-SPEC. Each is detailed below with evidence.
 
-Recommended order: run the laptop prototype gate first (ROADMAP note; it is a device check, not something research can settle), then fix the builders and add goldens, then wire the surface, then add the drag layers.
+Recommended order: run the iPad prototype gate first (ROADMAP note; it is a device check, not something research can settle), then fix the builders and add goldens, then wire the surface, then add the drag layers.
 
 **Primary recommendation:** Build the editor surface on `ShipMapSurface` with a client-side `gridCenter` derived from the buffer and a literal `dev3d` of `true`. Reuse `tokenDrag.ts` and `dragLock.ts` for the drag machine, and write a new pure door clamp that reuses the `doorNormalizer.ts` wall-run logic after exporting it. Make `buildDoorPositionEdit` patch the two scalars, and make room membership footprint-aware (rects, circles, holes) and identical between the verdict and the builder.
 
@@ -200,7 +200,7 @@ No new copy is needed. The planner should either keep the existing strings and s
 | 10. Fault behaviour | Consistent | Structural faults make the 3D view refuse to draw (`Ship3DView.tsx` header: `DECKPLAN DATA CORRUPT` and mounts nothing). The UI-SPEC's "no 2D map under the fault" matches. |
 | 11. Stale glb warning | Consistent | Do not pass `modelUrl` in the editor (B3). The stale warning is Phase 44 BLND-04. |
 | 12. Phase 41 S3 | Not a Phase 42 input | Not checked further. |
-| 13. Picking at 44 px | OPEN, gated by prototype | Cannot be settled from code. `PICK_RADIUS_PX = 22` (B5) gives a 44 px diameter. The drag start is 5 px (`DRAG_THRESHOLD_PX`). The prototype decides whether these hold on an iPad. |
+| 13. Touch picking at 44 px | OPEN, gated by prototype | Cannot be settled from code. `PICK_RADIUS_PX = 22` (B5) gives a 44 px diameter. The drag start is 5 px (`DRAG_THRESHOLD_PX`). The prototype decides whether these hold on an iPad. |
 
 Two more gaps the UI-SPEC does not list:
 - **Door clamp** needs a wall-run helper that is not exported (Pattern 5).
@@ -481,7 +481,7 @@ The formula is `[VERIFIED: core/ship_scene.py:99-102]` (quoted in B3): the midpo
 | A8 | `behaviour.roomLabels` and `failure` defaults give the UI-SPEC behaviour | Pattern 1 | Labels or error text wrong in the editor |
 | A9 | The zero-room 2D body shows an acceptable state (not verified) | B9 | Blank pane for a deck with no rooms |
 | A10 | Centre change mid-drag: freeze, or cancel the drag | Pitfall 9 | Ghost or drag points at moved geometry |
-| A11 | The prototype (GM laptop, 44 px, 5 px start, 10 px pan) passes | Open Item 13 | The drag start or proxy size changes; plan re-sequence |
+| A11 | The prototype (iPad, 44 px, 5 px start, 10 px pan) passes | Open Item 13 | The drag start or proxy size changes; plan re-sequence |
 
 **If this table were empty:** it is not. Items A1 to A4 and A11 need user confirmation before the plan locks, because they touch CONTEXT wording or device behaviour.
 
@@ -508,11 +508,11 @@ Each question below is resolved by a recorded default that the plans apply. Ever
 | Vitest | Unit tests | yes | ^2.1.9 (in package.json; `node_modules/.bin/vitest` present) | — |
 | Python venv | Django tests, PyYAML scans | yes | Python 3.14.4 at `.venv/bin/python` | — |
 | three (WebGL build) | 3D surface | yes | 0.182.0 installed | — |
-| GM laptop (mouse and trackpad) | Prototype gate and pointer checks | no in this session | — | None: a device check is required and the plan must schedule it |
+| iPad / touch device | Prototype gate and touch checks | no in this session | — | None: a device check is required and the plan must schedule it |
 | Desktop browser with WebGL | Browser checks | Not probed | — | Manual check per UI-SPEC |
 
 **Missing dependencies with no fallback:**
-- The GM laptop for the prototype gate. The plan's first task must be a device check, not an automated test.
+- An iPad (or a touch emulation that is not a substitute) for the prototype gate. The plan's first task must be a device check, not an automated test.
 
 **Missing dependencies with fallback:**
 - None blocking.
@@ -580,7 +580,7 @@ Existing relevant suites: `src/components/gm/views/deckplan/__tests__/deckplanYa
 
 ### Browser checks (human, required; UI-SPEC Verification Notes)
 Run `pnpm run build` and hard-refresh (Ctrl+Shift+R) after frontend fixes, because the local server serves the unhashed Vite build (project memory note).
-- GM laptop: drag a door along its wall; it stays on the wall, snaps, clamps at ends, and only its `position` line changes.
+- iPad and desktop: drag a door along its wall; it stays on the wall, snaps, clamps at ends, and only its `position` line changes.
 - POI drag within a room and across rooms; the room move lands in the right list.
 - Tap a floor cell: POI added, Monaco jumps to it.
 - Tap a door, a POI and a room label: Monaco jumps, element highlights.
@@ -591,7 +591,7 @@ Run `pnpm run build` and hard-refresh (Ctrl+Shift+R) after frontend fixes, becau
 - Phone-size checks are not required (CLAUDE.md: `/gmconsole/` is not phone-tested).
 
 ### Prototype gate (first plan task)
-A throwaway spike on the GM laptop: ground-plane picking of a 44 px door proxy and a 44 px POI proxy with the camera lock, plus the 5 px drag start against a 10 px pan. Pass: an element drag never pans the camera, a pan never picks, and a tap picks the intended element. Its result sets the proxy size and drag start before any drag code is planned.
+A throwaway spike on an iPad and a desktop: ground-plane picking of a 44 px door proxy and a 44 px POI proxy with the camera lock, plus the 5 px drag start against a 10 px pan. Pass: an element drag never pans the camera, a pan never picks, and a tap picks the intended element. Its result sets the proxy size and drag start before any drag code is planned.
 
 ## Security Domain
 
@@ -640,7 +640,7 @@ A throwaway spike on the GM laptop: ground-plane picking of a 44 px door proxy a
 - Test-file headers and existing test patterns (`TokenDragLayer.test.tsx`, `ScenePicker.test.tsx`, `DeckplanPreviewPane.*.test.tsx`), read via `grep`.
 
 ### Tertiary (LOW confidence)
-- Picking at 44 px and the drag-start feel on the laptop: unverified, prototype required.
+- Touch picking at 44 px and the drag-start feel on an iPad: unverified, prototype required.
 - Zero-room 2D rendering and `roomLabels` default: not verified by reading the full call chain.
 
 ## Metadata
@@ -661,7 +661,7 @@ A throwaway spike on the GM laptop: ground-plane picking of a 44 px door proxy a
 - Reuse over duplication: "Create reusable functions, avoid duplication." This is why the door clamp reuses `doorNormalizer` and the drag reuses `tokenDrag`.
 - Schema sync: no YAML shape change in this phase (only existing `position` values are written), so `docs/schemas/` needs no edit. If a field is added, update the matching schema in the same change.
 - Players are read-only: no editor callbacks on the player surface.
-- Phone-size checks are not required for `/gmconsole/` (memory and CLAUDE.md).
+- Phone-size checks are not required for `/gmconsole/` (memory and CLAUDE.md). The iPad check in UI-SPEC is a tablet check and stays.
 - Design system: teal `#4a6b6b` structure, amber `#8b7355` actions, 12 px angular chamfer, Cascadia Code. UI-SPEC follows these; amber is reserved as the UI-SPEC lists.
 - Commands: `pnpm run typecheck`, `pnpm test` (vitest), `pnpm run build`. Django tests: `SECRET_KEY=ci-test-secret-key .venv/bin/python manage.py test ...`.
 - Hard refresh after frontend changes (local server serves the unhashed build).
