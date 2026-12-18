@@ -22,6 +22,7 @@ from core.tests.test_payload_builder import FakeLoader
 DATA_ROOT = Path(__file__).resolve().parents[2] / 'data'
 BASE_ALPHA_DIR = DATA_ROOT / 'galaxy' / 'kepler-442' / 'kepler-442b' / 'base_alpha'
 FIXTURE_PATH = Path(__file__).resolve().parent / 'fixtures' / 'ship_scene_base_alpha.json'
+GRID_CENTER_VECTORS_PATH = Path(__file__).resolve().parent / 'fixtures' / 'grid_center_vectors.json'
 
 
 def _deck(*rooms):
@@ -125,6 +126,18 @@ def _projection(payload):
             'current_deck': deck,
         },
     }))
+
+
+class GridCenterVectorTests(SimpleTestCase):
+    """Phase 42 UI-2, T-42-10: the golden vectors the TypeScript `computeGridCentre` also reads."""
+
+    def test_every_vector_case_matches(self):
+        cases = json.loads(GRID_CENTER_VECTORS_PATH.read_text(encoding='utf-8'))['cases']
+        self.assertGreaterEqual(len(cases), 11)
+        self.assertTrue(any(case['expect'] is None for case in cases))
+        for case in cases:
+            with self.subTest(case['name']):
+                self.assertEqual(compute_grid_center(case['decks'], case['hull']), case['expect'])
 
 
 class BaseAlphaTracerTests(TestCase):

@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "note": "Golden grid-centre vectors (Phase 42 plan 01, UI-2, T-42-10). core/ship_scene.py compute_grid_center and the TypeScript mirror computeGridCentre (src/components/domain/ship3d/scene/gridCentre.ts) both read this file, so a rule that drifts on either side fails in core/tests/test_ship_scene.py or in gridCentre.test.ts. Each case gives 'decks' and 'hull' (the shared hull, or null) as the two arguments, and 'expect' as the centre [cx, cy] or null when nothing finite remains. The centre is the midpoint of the min and max coordinate over rect corners, circle extents (cx-r..cx+r, cy-r..cy+r), room polygon vertices and hull polygon and polygons vertices; hull holes never count; a room flag such as hidden does not matter; a coordinate that is a string, a boolean or null is skipped. JSON cannot hold NaN or infinity, so no case uses them.",
+  "cases": [
+    {
+      "name": "rects only: midpoint of the min and max corners",
+      "decks": [
+        {
+          "id": "d",
+          "level": 1,
+          "rooms": [
+            { "id": "a", "rects": [{ "x": 0, "y": 0, "w": 6, "h": 4 }] },
+            { "id": "b", "rects": [{ "x": 14, "y": 5, "w": 4, "h": 7 }] }
+          ]
+        }
+      ],
+      "hull": null,
+      "expect": [9, 6]
+    },
+    {
+      "name": "single rect",
+      "decks": [{ "id": "d", "level": 1, "rooms": [{ "id": "a", "rects": [{ "x": 3, "y": 4, "w": 2, "h": 6 }] }] }],
+      "hull": null,
+      "expect": [4, 7]
+    },
+    {
+      "name": "circle room contributes cx-r..cx+r and cy-r..cy+r",
+      "decks": [{ "id": "d", "level": 1, "rooms": [{ "id": "c", "circle": { "cx": 10, "cy": 10, "r": 4 } }] }],
+      "hull": null,
+      "expect": [10, 10]
+    },
+    {
+      "name": "circle extends a rect",
+      "decks": [
+        {
+          "id": "d",
+          "level": 1,
+          "rooms": [
+            { "id": "a", "rects": [{ "x": 0, "y": 0, "w": 2, "h": 2 }] },
+            { "id": "c", "circle": { "cx": 10, "cy": 10, "r": 4 } }
+          ]
+        }
+      ],
+      "hull": null,
+      "expect": [7, 7]
+    },
+    {
+      "name": "room polygon vertices count",
+      "decks": [{ "id": "d", "level": 1, "rooms": [{ "id": "p", "polygon": [[0, 0], [8, 0], [8, 2]] }] }],
+      "hull": null,
+      "expect": [4, 1]
+    },
+    {
+      "name": "shared hull polygon with no rooms",
+      "decks": [{ "id": "d", "level": 1, "rooms": [] }],
+      "hull": { "polygon": [[0, 0], [10, 0], [10, 6]] },
+      "expect": [5, 3]
+    },
+    {
+      "name": "shared hull polygons list",
+      "decks": [{ "id": "d", "level": 1, "rooms": [] }],
+      "hull": { "polygons": [[[20, 0], [24, 0], [24, 8]]] },
+      "expect": [22, 4]
+    },
+    {
+      "name": "shared hull polygon and polygons combine",
+      "decks": [],
+      "hull": { "polygon": [[0, 0], [4, 0]], "polygons": [[[10, 10], [12, 12]]] },
+      "expect": [6, 6]
+    },
+    {
+      "name": "deck hull extends the centre",
+      "decks": [
+        {
+          "id": "d",
+          "level": 1,
+          "rooms": [{ "id": "a", "rects": [{ "x": 0, "y": 0, "w": 2, "h": 2 }] }],
+          "hull": { "polygons": [[[0, 0], [6, 0], [6, 10]]] }
+        }
+      ],
+      "hull": null,
+      "expect": [3, 5]
+    },
+    {
+      "name": "hull holes never extend the centre",
+      "decks": [],
+      "hull": { "polygon": [[0, 0], [10, 0], [10, 10]], "holes": [[[-50, -50], [50, -50], [50, 50]]] },
+      "expect": [5, 5]
+    },
+    {
+      "name": "a hidden-flagged room still counts",
+      "decks": [
+        {
+          "id": "d",
+          "level": 1,
+          "rooms": [
+            { "id": "a", "rects": [{ "x": 0, "y": 0, "w": 2, "h": 2 }] },
+            { "id": "b", "hidden": true, "rects": [{ "x": 10, "y": 10, "w": 2, "h": 2 }] }
+          ]
+        }
+      ],
+      "hull": null,
+      "expect": [6, 6]
+    },
+    {
+      "name": "string, boolean and null rect coordinates are skipped",
+      "decks": [
+        {
+          "id": "d",
+          "level": 1,
+          "rooms": [
+            { "id": "s", "rects": [{ "x": "0", "y": 0, "w": 4, "h": 4 }] },
+            { "id": "b", "rects": [{ "x": true, "y": 0, "w": 4, "h": 4 }] },
+            { "id": "n", "rects": [{ "x": null, "y": 0, "w": 4, "h": 4 }] },
+            { "id": "ok", "rects": [{ "x": 2, "y": 2, "w": 2, "h": 2 }] }
+          ]
+        }
+      ],
+      "hull": null,
+      "expect": [3, 3]
+    },
+    {
+      "name": "malformed polygon vertices are skipped",
+      "decks": [
+        {
+          "id": "d",
+          "level": 1,
+          "rooms": [{ "id": "p", "polygon": [[1], ["a", 1], [true, 2], [4, 4], [6, 6], "x"] }]
+        }
+      ],
+      "hull": null,
+      "expect": [5, 5]
+    },
+    {
+      "name": "nothing finite gives null",
+      "decks": [
+        {
+          "id": "d",
+          "level": 1,
+          "rooms": [
+            { "id": "x", "rects": [{ "x": "a", "y": 0, "w": 1, "h": 1 }] },
+            { "id": "y", "circle": { "cx": 1, "cy": 1, "r": null } },
+            { "id": "z", "polygon": [1, 2] }
+          ]
+        }
+      ],
+      "hull": null,
+      "expect": null
+    },
+    {
+      "name": "empty decks list and no hull gives null",
+      "decks": [],
+      "hull": null,
+      "expect": null
+    }
+  ]
+}

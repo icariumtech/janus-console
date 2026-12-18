@@ -6,6 +6,8 @@
  * Python suite are added in the same file (plan 01 task 2).
  */
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import { computeGridCentre } from '../gridCentre';
 
 const deck = (...rooms: unknown[]) => ({ id: 'd', level: 1, rooms });
@@ -77,5 +79,28 @@ describe('computeGridCentre', () => {
     expect(computeGridCentre({}, [])).toBeNull();
     expect(computeGridCentre([null, 3, 'x', { rooms: 'nope' }], { polygon: [1, 2], polygons: 'x' })).toBeNull();
     expect(computeGridCentre([deck({ id: 'p', polygon: [1, 2] }, { id: 'q', polygon: [[1], [2, 'z']] })], null)).toBeNull();
+  });
+});
+
+interface VectorCase {
+  name: string;
+  decks: unknown;
+  hull: unknown;
+  expect: [number, number] | null;
+}
+
+/** The same file core/tests/test_ship_scene.py (GridCenterVectorTests) reads: the server is the authority. */
+const VECTORS = JSON.parse(
+  readFileSync(resolve(process.cwd(), 'core/tests/fixtures/grid_center_vectors.json'), 'utf8'),
+) as { cases: VectorCase[] };
+
+describe('grid centre golden vectors', () => {
+  it('the vectors file has at least 11 cases and at least one null case', () => {
+    expect(VECTORS.cases.length).toBeGreaterThanOrEqual(11);
+    expect(VECTORS.cases.some((c) => c.expect === null)).toBe(true);
+  });
+
+  it.each(VECTORS.cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
+    expect(computeGridCentre(c.decks, c.hull)).toEqual(c.expect);
   });
 });
