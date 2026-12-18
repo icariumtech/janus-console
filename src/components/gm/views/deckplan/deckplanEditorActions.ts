@@ -77,3 +77,7 @@ export function planPoiAdd(text: string, deckId: string, cell: PlanCell, poiId: 
     icon: 'marker',
   });
 }
+
+export function planDoorMove(_text: string, _deckId: string, _doorId: string, _to: PlanCell): TextEdit[] | null {
+  return null;
+}

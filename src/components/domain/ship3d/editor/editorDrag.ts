@@ -14,6 +14,7 @@ import type { GridRoom } from '@/types/encounterMap';
 import { membershipPoint, roomAtGrid } from '@/components/domain/encounter/geometry/roomMembership';
 import type { Centre } from '../scene/contract';
 import { cellFromGround, type Cell } from '../tokens/tokenDrop';
+import type { DoorWall } from '@/components/domain/encounter/doors/doorWall';
 
 /** What an editor drag carries: a POI or a door. */
 export type EditorDragKind = 'poi' | 'door';
@@ -65,4 +66,21 @@ export function poiDropVerdict(input: PoiDropInput): PoiDropVerdict {
   const roomId = roomAtGrid(input.rooms, at.x, at.y);
   if (roomId === null) return { verdict: 'refuse', reason: 'no-room', cell };
   return { verdict: 'commit', cell, roomId };
+}
+
+export type DoorRefuseReason = 'no-ground' | 'no-wall';
+
+export type DoorDragVerdict =
+  | { verdict: 'commit'; x: number; y: number; t: number }
+  | { verdict: 'refuse'; reason: DoorRefuseReason };
+
+export interface DoorDragInput {
+  ground: { x: number; z: number } | null;
+  centre: Centre;
+  wall: DoorWall | null;
+  width: number;
+}
+
+export function doorDragVerdict(_input: DoorDragInput): DoorDragVerdict {
+  return { verdict: 'refuse', reason: 'no-ground' };
 }

@@ -7,12 +7,13 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { parse as parseYaml } from 'yaml';
 import type { GridRoom } from '@/types/encounterMap';
-import { planPoiMove } from '@/components/gm/views/deckplan/deckplanEditorActions';
+import { planDoorMove, planPoiMove } from '@/components/gm/views/deckplan/deckplanEditorActions';
+import { resolveDoorWall } from '@/components/domain/encounter/doors/doorWall';
 import { applyTextEdits } from '@/components/gm/views/deckplan/__tests__/applyTextEdits';
 import { ROOM_T, shipRootRotationY } from '../../scene/contract';
 import { groundPointAt } from '../../ui/roomPick';
 import { projectToScreen } from '../../ui/ScenePicker';
-import { editorDragKey, parseEditorDragKey, poiDropVerdict } from '../editorDrag';
+import { doorDragVerdict, editorDragKey, parseEditorDragKey, poiDropVerdict } from '../editorDrag';
 
 const SIZE = { width: 800, height: 600 };
 /** An asymmetric ship centre, so a missing unrotation changes the answer. */
@@ -170,5 +171,130 @@ decks:
     const cell = verdict.cell;
     expect(cell).toBeDefined();
     expect(cell).not.toEqual({ x: 6, y: 1 });
+  });
+});
+
+/** Two rect rooms sharing the vertical wall x = 6 from y = 0 to y = 6 (run length 6). */
+const DOOR_ROOMS: GridRoom[] = [
+  { id: 'a', name: 'A', rects: [{ x: 0, y: 0, w: 6, h: 6 }] },
+  { id: 'b', name: 'B', rects: [{ x: 6, y: 0, w: 6, h: 6 }] },
+];
+const DOOR = { rooms: ['a', 'b'], position: { x: 6, y: 3 }, width: 1 };
+
+describe('doorDragVerdict', () => {
+  const wall = resolveDoorWall(DOOR, DOOR_ROOMS)!;
+
+  it('resolves the test wall (the fixture is the run x = 6, length 6)', () => {
+    expect(wall).not.toBeNull();
+    expect(wall.length).toBeCloseTo(6, 9);
+  });
+
+  it('commits the 0.5 snap of the pointer along the wall and keeps the wall-normal coordinate', () => {
+    const v = doorDragVerdict({ ground: { x: 3, z: 1.3 }, centre: CENTRE, wall, width: 1 });
+    expect(v).toEqual({ verdict: 'commit', x: 6, y: 3.5, t: 3.5 });
+  });
+
+  it('puts a pointer on the other side of the wall on the same wall line', () => {
+    const v = doorDragVerdict({ ground: { x: -1, z: 1.3 }, centre: CENTRE, wall, width: 1 });
+    expect(v).toEqual({ verdict: 'commit', x: 6, y: 3.5, t: 3.5 });
+  });
+
+  it('clamps to the end stops with the whole door width inside the run', () => {
+    const lo = doorDragVerdict({ ground: { x: 3, z: -50 }, centre: CENTRE, wall, width: 2 });
+    const hi = doorDragVerdict({ ground: { x: 3, z: 50 }, centre: CENTRE, wall, width: 2 });
+    expect(lo).toEqual({ verdict: 'commit', x: 6, y: 1, t: 1 });
+    expect(hi).toEqual({ verdict: 'commit', x: 6, y: 5, t: 5 });
+  });
+
+  it('never leaves the wall, whatever the pointer does', () => {
+    for (let gx = -30; gx <= 30; gx += 7.3) {
+      for (let gz = -30; gz <= 30; gz += 3.7) {
+        const v = doorDragVerdict({ ground: { x: gx, z: gz }, centre: CENTRE, wall, width: 1 });
+        expect(v.verdict).toBe('commit');
+        if (v.verdict !== 'commit') continue;
+        expect(v.x).toBe(6);
+        expect(v.y).toBeGreaterThanOrEqual(0.5);
+        expect(v.y).toBeLessThanOrEqual(5.5);
+        expect((v.y * 2) % 1).toBe(0);
+      }
+    }
+  });
+
+  it('refuses no-ground for a null or non-finite ground point', () => {
+    expect(doorDragVerdict({ ground: null, centre: CENTRE, wall, width: 1 })).toEqual({
+      verdict: 'refuse',
+      reason: 'no-ground',
+    });
+    expect(doorDragVerdict({ ground: { x: Number.NaN, z: 0 }, centre: CENTRE, wall, width: 1 })).toEqual({
+      verdict: 'refuse',
+      reason: 'no-ground',
+    });
+  });
+
+  it('refuses no-wall for a null wall and for a door wider than its run', () => {
+    expect(doorDragVerdict({ ground: { x: 3, z: 1.3 }, centre: CENTRE, wall: null, width: 1 })).toEqual({
+      verdict: 'refuse',
+      reason: 'no-wall',
+    });
+    expect(doorDragVerdict({ ground: { x: 3, z: 1.3 }, centre: CENTRE, wall, width: 8 })).toEqual({
+      verdict: 'refuse',
+      reason: 'no-wall',
+    });
+  });
+});
+
+describe('rotation goldens: a door drag on a rotated deck writes deck-space numbers (A7, T-42-19, T-42-24)', () => {
+  const doorYaml = (deg: number): string => `# rotated deck with a door
+decks:
+- id: d1   # deck one
+  rotation: ${deg}   # rotated
+  rooms:
+  - {id: a, name: A, rects: [{x: 0, y: 0, w: 6, h: 6}]}
+  - {id: b, name: B, rects: [{x: 6, y: 0, w: 6, h: 6}]}
+  doors:   # doors list
+  - {id: door_1, rooms: [a, b], position: {x: 6, y: 3, angle: 90}, width: 1, type: standard, status: closed}   # the door
+`;
+  const doorPos = (text: string) =>
+    (parseYaml(text) as { decks: { doors: { id: string; position: unknown }[] }[] }).decks[0].doors[0].position;
+  const wall = resolveDoorWall(DOOR, DOOR_ROOMS)!;
+
+  /** Drive a pointer at grid point (gx, gy) through the rotated root, the verdict and the edit plan. */
+  function drag(deg: number, gx: number, gy: number, width = 1) {
+    const cam = orthoDown();
+    const root = rootFor(deg);
+    const screen = screenOfGrid(gx, gy, root, cam);
+    const ground = groundPointAt(screen, cam, SIZE, root, ROOM_T);
+    const verdict = doorDragVerdict({ ground, centre: CENTRE, wall, width });
+    if (verdict.verdict !== 'commit') return { verdict, out: null as string | null };
+    const text = doorYaml(deg);
+    const plan = planDoorMove(text, 'd1', 'door_1', { x: verdict.x, y: verdict.y });
+    return { verdict, out: plan ? applyTextEdits(text, plan) : null };
+  }
+
+  it.each([90, 270])('a pointer 2 cells off the wall and 0.3 along it snaps on the wall at %i degrees', (deg) => {
+    for (const gx of [8, 4]) {
+      const { verdict, out } = drag(deg, gx, 3.3);
+      expect(verdict).toEqual({ verdict: 'commit', x: 6, y: 3.5, t: 3.5 });
+      expect(out).not.toBeNull();
+      expect(doorPos(out!)).toEqual({ x: 6, y: 3.5, angle: 90 });
+    }
+  });
+
+  it.each([90, 270])('a drag far past each end commits the end stop at %i degrees', (deg) => {
+    const lo = drag(deg, 8, -5);
+    const hi = drag(deg, 8, 10);
+    expect(lo.verdict).toEqual({ verdict: 'commit', x: 6, y: 0.5, t: 0.5 });
+    expect(hi.verdict).toEqual({ verdict: 'commit', x: 6, y: 5.5, t: 5.5 });
+    expect(doorPos(lo.out!)).toEqual({ x: 6, y: 0.5, angle: 90 });
+    expect(doorPos(hi.out!)).toEqual({ x: 6, y: 5.5, angle: 90 });
+  });
+
+  it.each([90, 270])('negative control: dropping the root at %i degrees puts the door elsewhere', (deg) => {
+    const cam = orthoDown();
+    const root = rootFor(deg);
+    const screen = screenOfGrid(8, 3.3, root, cam);
+    const wrong = groundPointAt(screen, cam, SIZE, null, ROOM_T);
+    const v = doorDragVerdict({ ground: wrong, centre: CENTRE, wall, width: 1 });
+    expect(v).not.toEqual({ verdict: 'commit', x: 6, y: 3.5, t: 3.5 });
   });
 });

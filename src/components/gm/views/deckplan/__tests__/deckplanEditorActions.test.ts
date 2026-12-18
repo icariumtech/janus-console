@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import { buildAddPoiEdit, buildPositionEdit } from '../deckplanYamlEdits';
-import { planPoiAdd, planPoiMove } from '../deckplanEditorActions';
+import { planDoorMove, planPoiAdd, planPoiMove } from '../deckplanEditorActions';
 import { applyTextEdits } from './applyTextEdits';
 
 const DECK_YAML = `# vessel file
@@ -137,5 +137,51 @@ describe('planPoiAdd: D-02', () => {
     expect(planPoiAdd(DECK_YAML, 'nope', { x: 5, y: 2 }, 'poi_new')).toBeNull();
     expect(planPoiAdd('decks: [unclosed\n  - {', 'd1', { x: 5, y: 2 }, 'poi_new')).toBeNull();
     expect(planPoiAdd(DECK_YAML, 'd1', { x: Number.NaN, y: 2 }, 'poi_new')).toBeNull();
+  });
+});
+
+describe('planDoorMove: D-07', () => {
+  const DOOR_YAML = `# door vessel
+decks:
+- id: d1   # deck one
+  rotation: 90   # rotated
+  rooms:
+  - {id: a, name: A, rects: [{x: 0, y: 0, w: 6, h: 6}]}
+  - {id: b, name: B, rects: [{x: 6, y: 0, w: 6, h: 6}]}
+  doors:   # doors list
+  - {id: door_flow, rooms: [a, b], position: {x: 6, y: 3, angle: 90}, width: 1, type: standard, status: closed}   # flow door
+  - id: door_along   # along door
+    rooms: [a, b]
+    along: {room: a, side: east}
+    type: standard
+    status: closed
+`;
+  const doorOf = (text: string, id: string) =>
+    (parseYaml(text) as { decks: { doors: { id: string; position?: unknown }[] }[] }).decks[0].doors.find((d) => d.id === id);
+
+  it('writes only the changed scalar and keeps the angle, every other line byte-identical', () => {
+    const plan = planDoorMove(DOOR_YAML, 'd1', 'door_flow', { x: 6, y: 3.5 })!;
+    expect(plan).not.toBeNull();
+    const out = applyTextEdits(DOOR_YAML, plan);
+    expect(doorOf(out, 'door_flow')?.position).toEqual({ x: 6, y: 3.5, angle: 90 });
+    const before = DOOR_YAML.split('\n');
+    const after = out.split('\n');
+    expect(after).toHaveLength(before.length);
+    const changed = after.map((l, i) => (l === before[i] ? -1 : i)).filter((i) => i >= 0);
+    expect(changed).toHaveLength(1);
+    expect(after[changed[0]]).toContain('# flow door');
+    expect(after[changed[0]]).toContain('angle: 90');
+  });
+
+  it('is null for an along door, an unknown door or deck and an unparseable buffer', () => {
+    expect(planDoorMove(DOOR_YAML, 'd1', 'door_along', { x: 6, y: 3.5 })).toBeNull();
+    expect(planDoorMove(DOOR_YAML, 'd1', 'nope', { x: 6, y: 3.5 })).toBeNull();
+    expect(planDoorMove(DOOR_YAML, 'nope', 'door_flow', { x: 6, y: 3.5 })).toBeNull();
+    expect(planDoorMove('decks: [unclosed\n  - {', 'd1', 'door_flow', { x: 6, y: 3.5 })).toBeNull();
+  });
+
+  it('is null for a drop at the door current position and for a non-finite position', () => {
+    expect(planDoorMove(DOOR_YAML, 'd1', 'door_flow', { x: 6, y: 3 })).toBeNull();
+    expect(planDoorMove(DOOR_YAML, 'd1', 'door_flow', { x: Number.NaN, y: 3.5 })).toBeNull();
   });
 });
