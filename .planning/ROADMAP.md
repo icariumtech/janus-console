@@ -322,21 +322,35 @@ Plans:
   1. Editing a deckplan in the editor updates a 3D top-down preview, and the deck tabs and click-to-jump still work
   2. Dragging an existing POI or adding a new one in the preview changes only that POI's text in the YAML; comments and formatting elsewhere are untouched
   3. Dragging a door along its wall in the preview writes the door's fixed position to the YAML as a surgical patch and the door stays on its wall
-**Plans**: 5 plans
+**Plans**: 11 plans
 
 Plans:
 **Wave 1**
-- [ ] 42-01-PLAN.md — Editor 3D preview tracer (pan-only top-down camera, client grid centre, editor option plumbing), pure pick rules, and the blocking iPad and desktop touch-picking gate (EDIT-07)
-- [ ] 42-02-PLAN.md — Surgical builders and geometry: footprint-aware room membership, `buildDoorPositionEdit`, door wall-run clamp, with goldens (EDIT-07, EDIT-08)
+- [ ] 42-01-PLAN.md — Tracer: the editor pane shows the active deck as a 3D top-down preview, with the client grid centre and shared golden vectors (EDIT-07)
+- [ ] 42-02-PLAN.md — Pure builders and geometry: footprint-aware room membership, `buildDoorPositionEdit`, door wall-run clamp, with goldens (EDIT-07, EDIT-08)
+- [ ] 42-03-PLAN.md — Pan-only top-down camera and the GM-only editor option plumbing, with the fault-screen guard (EDIT-07)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 42-03-PLAN.md — Editor surface lifecycle: one Canvas per file, last-good input, 2D fallbacks, fault gate, parse signal, caption, grid-centre golden vectors (EDIT-07)
+- [ ] 42-04-PLAN.md — Pick rules (drawn-label proxies, 44 px targets, tap and drag gestures), the dev-only gesture probe and the pane enabling pan-only (EDIT-07, EDIT-08)
+- [ ] 42-05-PLAN.md — Pure drop rules: POI and door verdicts with 90 and 270 degree rotation goldens, edit plans, ghost hold machine, parse signal (EDIT-07, EDIT-08)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 42-04-PLAN.md — POI drag, floor-tap add, pick and highlight with click-to-jump, ghost slide-home and hold until re-parse (EDIT-07)
+- [ ] 42-06-PLAN.md — Blocking iPad and desktop touch-picking gate (checkpoint only) (EDIT-07, EDIT-08)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 42-05-PLAN.md — Door drag along its wall, 3D-only boundary, PARITY rows 48 to 53 and glb lines, full phase gate (EDIT-08, EDIT-07)
+- [ ] 42-07-PLAN.md — Editor lifecycle: one Canvas per file, last-good input, 2D fallbacks, `3D PREVIEW` caption (EDIT-07)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 42-08-PLAN.md — POI drag layer: ghost, target marker, slide-home and hold until the re-parse; replaces the probe (EDIT-07)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 42-09-PLAN.md — Pick, highlight and click-to-jump; floor-tap add; highlight lifetime incl. Escape and bare-space clear (EDIT-07)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 42-10-PLAN.md — Door drag along its wall: ghost bar, wall-run marker, 3D-only boundary (EDIT-08)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 42-11-PLAN.md — PARITY rows 48 to 53 and glb lines, codemap note, full phase gate (EDIT-07, EDIT-08)
 
 **UI hint**: yes
 **Reuses**: The `deckplanYamlEdits.ts` builders (`buildPositionEdit`, `buildAddPoiEdit`) plus a new `buildDoorPositionEdit`, the deck selector, click-to-jump, and the editor's private local camera mode.

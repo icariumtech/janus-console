@@ -9,7 +9,7 @@ created: "2026-12-17"
 
 # Phase 42 — Validation Strategy
 
-> Per-phase validation contract for feedback sampling during execution. Source: 42-RESEARCH.md `## Validation Architecture`.
+> Per-phase validation contract for feedback sampling during execution. Source: 42-RESEARCH.md `## Validation Architecture`. Revised after plan-check iteration 1: the five plans were split into eleven plans in eight waves, so the task IDs below follow the new numbering.
 
 ---
 
@@ -37,37 +37,46 @@ created: "2026-12-17"
 
 ## Per-Task Verification Map
 
-Filled by the planner from each task's `<automated>` command. Every test file is created RED-first inside the task that owns it (`tdd="true"`), so no task has a missing automated verify and no separate Wave 0 plan is needed. "File Exists" is therefore false until the task's RED step runs.
+Filled by the planner from each task's `<automated>` command. Every test file is created RED-first inside the task that owns it (`tdd="true"`), so no task has a missing automated verify and no separate Wave 0 plan is needed. "File Exists" is therefore false until the task's RED step runs. Plan 42-06 is a checkpoint-only gate plan with no automated command by design.
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------|-------------------|-------------|--------|
-| 42-01-01 | 01 | 1 | EDIT-07 | T-42-03 | unit + integration (mocked MapPreview and Ship3DView) | `pnpm run typecheck && pnpm vitest run src/components/gm/views/deckplan/__tests__/editorSceneInput.test.ts src/components/gm/views/deckplan/__tests__/DeckplanPreviewPane.3d.test.tsx src/components/domain/ship3d/camera/__tests__/cameraControls.actions.test.ts src/components/domain/ship3d/__tests__/ShipMapSurface.test.tsx` | no (W0 in task) | pending |
-| 42-01-02 | 01 | 1 | EDIT-07 | none | unit (pure) | `pnpm vitest run src/components/domain/ship3d/ui/__tests__/editorPick.test.ts` | no (W0 in task) | pending |
-| 42-01-03 | 01 | 1 | EDIT-07 | T-42-01, T-42-02 | typecheck + existing hologram and pane suites + comparator grep | `pnpm run typecheck && pnpm vitest run src/components/domain/ship3d src/components/gm/views/deckplan && test "$(grep -c "prev.editor === next.editor" src/components/domain/ship3d/EncounterHologram.tsx)" -ge 2` | yes | pending |
-| 42-01-04 | 01 | 1 | EDIT-07, EDIT-08 | none | manual device gate (`blocking-human`) | none: iPad and desktop check, outcome recorded in `42-01-SUMMARY.md` | n/a | pending |
+| 42-01-01 | 01 | 1 | EDIT-07 | T-42-03 | unit + integration (mocked MapPreview and Ship3DView) | `pnpm run typecheck && pnpm vitest run src/components/gm/views/deckplan/__tests__/editorSceneInput.test.ts src/components/gm/views/deckplan/__tests__/DeckplanPreviewPane.3d.test.tsx src/components/domain/ship3d/scene/__tests__/gridCentre.test.ts` | no (W0 in task) | pending |
+| 42-01-02 | 01 | 1 | EDIT-07 | T-42-10 | unit + Python golden | `SECRET_KEY=ci-test-secret-key .venv/bin/python manage.py test core.tests.test_ship_scene && pnpm vitest run src/components/domain/ship3d/scene/__tests__/gridCentre.test.ts` | no (W0 in task) | pending |
 | 42-02-01 | 02 | 1 | EDIT-07 | T-42-05, T-42-08 | unit (goldens) | `pnpm vitest run src/components/domain/encounter/geometry/__tests__/roomMembership.test.ts src/components/gm/views/deckplan/__tests__/deckplanYamlEdits.test.ts src/components/domain/ship3d/ui/__tests__/roomPick.test.ts && test "$(grep -c "from 'three'" src/components/domain/encounter/geometry/roomMembership.ts)" = 0` | no (W0 in task) | pending |
 | 42-02-02 | 02 | 1 | EDIT-08 | T-42-05, T-42-06, T-42-07 | unit (goldens) | `pnpm vitest run src/components/gm/views/deckplan/__tests__/deckplanDoorEdit.test.ts src/components/gm/views/deckplan/__tests__/deckplanYamlEdits.test.ts` | no (W0 in task) | pending |
 | 42-02-03 | 02 | 1 | EDIT-08 | T-42-16 | unit (pure) | `pnpm vitest run src/components/domain/encounter/doors && pnpm run typecheck` | no (W0 in task) | pending |
-| 42-03-01 | 03 | 2 | EDIT-07 | T-42-09, T-42-11 | integration (mocked R3F) | `pnpm vitest run src/components/gm/views/deckplan/__tests__/DeckplanPreviewPane.3d.test.tsx src/components/domain/ship3d/__tests__/Ship3DView.test.tsx src/components/gm/views/deckplan/__tests__/editorSceneInput.test.ts && pnpm run typecheck` | partial | pending |
-| 42-03-02 | 03 | 2 | EDIT-07 | T-42-10 | unit + Python golden | `SECRET_KEY=ci-test-secret-key .venv/bin/python manage.py test core.tests.test_ship_scene && pnpm vitest run src/components/domain/ship3d/scene/__tests__/gridCentre.test.ts` | no (W0 in task) | pending |
-| 42-03-03 | 03 | 2 | EDIT-07 | T-42-01 | unit | `pnpm vitest run src/components/domain/ship3d/editor src/components/domain/ship3d/ui/__tests__/EncounterOverlayUi.test.tsx src/components/gm/views/deckplan/__tests__/DeckplanPreviewPane.3d.test.tsx && pnpm run typecheck` | partial | pending |
-| 42-04-01 | 04 | 3 | EDIT-07 | T-42-12, T-42-14, T-42-15 | unit + layer (mocked useThree) | `pnpm vitest run src/components/domain/ship3d/editor src/components/gm/views/deckplan/__tests__/deckplanEditorActions.test.ts` | no (W0 in task) | pending |
-| 42-04-02 | 04 | 3 | EDIT-07 | T-42-13 | unit + layer (fake clock) | `pnpm vitest run src/components/domain/ship3d/editor src/components/gm/views/deckplan/__tests__/deckplanEditorActions.test.ts` | partial | pending |
-| 42-04-03 | 04 | 3 | EDIT-07 | T-42-14 | layer + pane + suite | `pnpm run typecheck && pnpm vitest run src/components/domain/ship3d src/components/gm/views/deckplan && test ! -e src/components/domain/ship3d/editor/EditorGestureProbe.tsx` | partial | pending |
-| 42-05-01 | 05 | 4 | EDIT-08 | T-42-16, T-42-17 | unit + layer | `pnpm vitest run src/components/domain/ship3d/editor src/components/gm/views/deckplan/__tests__/deckplanEditorActions.test.ts src/components/domain/encounter/doors` | partial | pending |
-| 42-05-02 | 05 | 4 | EDIT-08 | T-42-16 | layer + pane | `pnpm vitest run src/components/domain/ship3d/editor src/components/gm/views/deckplan/__tests__/deckplanEditorActions.test.ts src/components/domain/encounter/doors` | partial | pending |
-| 42-05-03 | 05 | 4 | EDIT-07, EDIT-08 | T-42-18 | full gate + end-of-phase human check | `pnpm run typecheck && pnpm vitest run src/components/gm/views/deckplan src/components/domain/ship3d src/components/domain/encounter/doors && SECRET_KEY=ci-test-secret-key .venv/bin/python manage.py test core.tests.test_ship_scene core.tests.test_payload_builder core.tests.test_model_settings && pnpm run build` | yes | pending |
+| 42-03-01 | 03 | 1 | EDIT-07 | T-42-02 | unit (pure camera action map) + surface test | `pnpm run typecheck && pnpm vitest run src/components/domain/ship3d/camera/__tests__/cameraControls.actions.test.ts src/components/domain/ship3d/__tests__/ShipMapSurface.test.tsx` | partial | pending |
+| 42-03-02 | 03 | 1 | EDIT-07 | T-42-02, T-42-11 | typecheck + hologram and fault-screen suites + comparator grep | `pnpm run typecheck && pnpm vitest run src/components/domain/ship3d && test "$(grep -c "prev.editor === next.editor" src/components/domain/ship3d/EncounterHologram.tsx)" -ge 2` | partial | pending |
+| 42-04-01 | 04 | 2 | EDIT-07, EDIT-08 | T-42-01, T-42-04 | unit (pure pick rules incl. overlapping labels) + pane | `pnpm run typecheck && pnpm vitest run src/components/domain/ship3d/ui/__tests__/editorPick.test.ts src/components/gm/views/deckplan/__tests__/DeckplanPreviewPane.3d.test.tsx src/components/domain/ship3d/ui/__tests__/RoomLabelLayer.test.tsx && test "$(grep -c "export function labelBoxFor" src/components/domain/ship3d/ui/RoomLabelLayer.tsx)" = 1` | no (W0 in task) | pending |
+| 42-04-02 | 04 | 2 | EDIT-07, EDIT-08 | T-42-01 | unit (gesture boundaries 5 px, 10 px, 300 ms) | `pnpm run typecheck && pnpm vitest run src/components/domain/ship3d src/components/gm/views/deckplan` | partial | pending |
+| 42-05-01 | 05 | 2 | EDIT-07 | T-42-12, T-42-19 | unit (verdict, edit plan, rotation goldens 0, 90, 270) | `pnpm vitest run src/components/domain/ship3d/editor/__tests__/editorDrag.test.ts src/components/gm/views/deckplan/__tests__/deckplanEditorActions.test.ts && test "$(grep -c "from 'three'" src/components/domain/ship3d/editor/editorDrag.ts)" = 0` | no (W0 in task) | pending |
+| 42-05-02 | 05 | 2 | EDIT-08 | T-42-16, T-42-19 | unit (door verdict, edit plan, rotation goldens 90, 270) | `pnpm vitest run src/components/domain/ship3d/editor/__tests__/editorDrag.test.ts src/components/gm/views/deckplan/__tests__/deckplanEditorActions.test.ts src/components/domain/encounter/doors` | partial | pending |
+| 42-05-03 | 05 | 2 | EDIT-07 | none | unit (ghost hold, slide-home, parse signal) | `pnpm vitest run src/components/domain/ship3d/editor` | partial | pending |
+| 42-06-01 | 06 | 3 | EDIT-07, EDIT-08 | T-42-21 | manual device gate (`blocking-human`) | none: iPad and desktop check with `?editorProbe=1`; outcome recorded in `42-06-SUMMARY.md` | n/a | pending |
+| 42-07-01 | 07 | 4 | EDIT-07 | T-42-09 | integration (mocked R3F: mount count, last good, lease refused) | `pnpm vitest run src/components/gm/views/deckplan/__tests__/DeckplanPreviewPane.3d.test.tsx src/components/gm/views/deckplan/__tests__/editorSceneInput.test.ts && pnpm run typecheck` | partial | pending |
+| 42-07-02 | 07 | 4 | EDIT-07 | T-42-01 | unit (overlay caption) + pane | `pnpm vitest run src/components/domain/ship3d/ui/__tests__/EncounterOverlayUi.test.tsx src/components/gm/views/deckplan/__tests__/DeckplanPreviewPane.3d.test.tsx && pnpm run typecheck` | partial | pending |
+| 42-08-01 | 08 | 5 | EDIT-07 | T-42-12, T-42-13, T-42-14, T-42-15 | layer (mocked useThree, rotated root 90 and 270) + pane | `pnpm run typecheck && pnpm vitest run src/components/domain/ship3d src/components/gm/views/deckplan && test ! -e src/components/domain/ship3d/editor/EditorGestureProbe.tsx` | no (W0 in task) | pending |
+| 42-08-02 | 08 | 5 | EDIT-07 | T-42-13 | layer (fake clock, controllable parse signal) + pane revision count | `pnpm vitest run src/components/domain/ship3d/editor src/components/gm/views/deckplan/__tests__/DeckplanPreviewPane.3d.test.tsx && pnpm run typecheck` | partial | pending |
+| 42-09-01 | 09 | 6 | EDIT-07 | T-42-14 | layer (pick, highlight, drawn-label proxies) + store unit | `pnpm vitest run src/components/domain/ship3d/editor src/components/gm/views/deckplan/__tests__/DeckplanPreviewPane.3d.test.tsx && pnpm run typecheck` | partial | pending |
+| 42-09-02 | 09 | 6 | EDIT-07 | T-42-15, T-42-20 | layer (floor add, clear, Escape rules, rotated deck) + pane | `pnpm run typecheck && pnpm vitest run src/components/domain/ship3d src/components/gm/views/deckplan` | partial | pending |
+| 42-10-01 | 10 | 7 | EDIT-08 | T-42-16, T-42-17 | layer (door drag, rotated root 90 and 270, 2D exclusion) + pane | `pnpm run typecheck && pnpm vitest run src/components/domain/ship3d/editor src/components/gm/views/deckplan src/components/domain/encounter/doors` | partial | pending |
+| 42-10-02 | 10 | 7 | EDIT-08 | T-42-16 | layer (ghost bar and wall-run marker styles) | `pnpm run typecheck && pnpm vitest run src/components/domain/ship3d/editor` | partial | pending |
+| 42-11-01 | 11 | 8 | EDIT-07, EDIT-08 | T-42-18 | document grep (rows 48 to 53, glb lines, no schema change) | `for n in 48 49 50 51 52 53; do grep -q "^| $n |" .planning/PARITY.md || exit 1; done && test "$(grep -c "(Phase 42" .planning/PARITY.md)" -ge 3 && test -z "$(git diff --name-only -- docs/schemas)"` | yes | pending |
+| 42-11-02 | 11 | 8 | EDIT-07, EDIT-08 | T-42-18 | full gate + end-of-phase human check | `pnpm run typecheck && pnpm vitest run src/components/gm/views/deckplan src/components/domain/ship3d src/components/domain/encounter/doors && SECRET_KEY=ci-test-secret-key .venv/bin/python manage.py test core.tests.test_ship_scene core.tests.test_payload_builder core.tests.test_model_settings && pnpm run build` | yes | pending |
 
 Requirement coverage targets (from research), each mapped above:
 
 | Requirement | Behavior | Test Type | Task |
 |-------------|----------|-----------|------|
-| EDIT-07 | POI drop / add writes only that POI's text; rect, circle, hole room membership; verdict and builder agree on edge cells | unit | 42-02-01, 42-04-01 |
-| EDIT-07 | Editor takes one lease, 2D fallback keeps callbacks, no Canvas remount on keystroke, fault gate | integration (mocked R3F) | 42-03-01 |
-| EDIT-07 | Client gridCentre equals `compute_grid_center` on shared vectors | unit + Python | 42-03-02 |
-| EDIT-07 | Pan-only top-down camera, pick priority, tap and drag thresholds | unit (pure) | 42-01-01, 42-01-02 |
+| EDIT-07 | POI drop / add writes only that POI's text; rect, circle, hole room membership; verdict and builder agree on edge cells | unit | 42-02-01, 42-05-01 |
+| EDIT-07 | A drop and a floor tap on a deck rotated 90 or 270 degrees report the cell under the pointer in deck coordinates | unit + layer | 42-05-01, 42-08-01, 42-09-02 |
+| EDIT-07 | Editor takes one lease, 2D fallback keeps callbacks, no Canvas remount on keystroke, fault gate | integration (mocked R3F) | 42-03-02, 42-07-01 |
+| EDIT-07 | Client gridCentre equals `compute_grid_center` on shared vectors | unit + Python | 42-01-02 |
+| EDIT-07 | Pan-only top-down camera, pick priority, drawn-label proxies, tap and drag thresholds | unit (pure) | 42-03-01, 42-04-01, 42-04-02 |
+| EDIT-07 | Pick highlight lifetime (next pick, add, Escape, bare-space click, deck change, element gone) | layer | 42-09-01, 42-09-02 |
 | EDIT-08 | `buildDoorPositionEdit` writes only x and y, keeps angle, comments, key order; refuses `along` | unit | 42-02-02 |
-| EDIT-08 | Door clamp stays on its wall run, step, diagonal axis | unit (pure) | 42-02-03, 42-05-01 |
+| EDIT-08 | Door clamp stays on its wall run, step, diagonal axis; door drag on rotated decks | unit (pure) + layer | 42-02-03, 42-05-02, 42-10-01 |
 
 ---
 
@@ -78,14 +87,16 @@ Each file is created RED-first inside the named task; there is no standalone Wav
 - [ ] `deckplanDoorEdit.test.ts` — `buildDoorPositionEdit` goldens (42-02-02)
 - [ ] `deckplanYamlEdits.test.ts` extensions — `buildPoiRoomMoveEdit`, rect/circle/hole membership (42-02-01)
 - [ ] `roomMembership.test.ts` — footprint membership (42-02-01)
-- [ ] `core/tests/fixtures/grid_center_vectors.json` + Python and TS tests (42-03-02)
+- [ ] `core/tests/fixtures/grid_center_vectors.json` + Python and TS tests (42-01-02)
 - [ ] `doors/__tests__/doorWall.test.ts` — wall-run clamp (42-02-03)
-- [ ] `ship3d/ui/__tests__/editorPick.test.ts` — pick priority and tap rules (42-01-02)
-- [ ] `ship3d/editor/__tests__/editorDrag.test.ts`, `EditorInteractionLayer.test.tsx`, `editorSignals.test.ts` (42-04-01, 42-03-03)
-- [ ] `deckplanEditorActions.test.ts` — pure edit plans (42-04-01, 42-05-01)
-- [ ] `editorSceneInput.test.ts`, `DeckplanPreviewPane.3d.test.tsx` — scene3d, lease refusal, no remount, fault gate (42-01-01, 42-03-01)
-- [ ] `ship3d/camera/__tests__/cameraControls.actions.test.ts` extension — pan-only action map (42-01-01)
-- [ ] `.planning/PARITY.md` rows 48-53 and glb lines (42-05-03)
+- [ ] `ship3d/ui/__tests__/editorPick.test.ts` — pick priority, drawn-label proxies, gesture rules (42-04-01, 42-04-02)
+- [ ] `ship3d/editor/__tests__/editorDrag.test.ts` — verdicts, rotation goldens 90 and 270, ghost hold (42-05-01 to 42-05-03)
+- [ ] `ship3d/editor/__tests__/editorSignals.test.ts` — parse signal and highlight store (42-05-03, 42-09-01)
+- [ ] `ship3d/editor/__tests__/EditorInteractionLayer.test.tsx` — POI drag, pick, floor add, door drag layers (42-08-01 to 42-10-02)
+- [ ] `deckplanEditorActions.test.ts` — pure edit plans (42-05-01, 42-05-02)
+- [ ] `editorSceneInput.test.ts`, `DeckplanPreviewPane.3d.test.tsx` — scene3d, lease refusal, no remount, last good (42-01-01, 42-07-01)
+- [ ] `ship3d/camera/__tests__/cameraControls.actions.test.ts` extension — pan-only action map (42-03-01)
+- [ ] `.planning/PARITY.md` rows 48-53 and glb lines (42-11-01)
 
 ---
 
@@ -93,14 +104,14 @@ Each file is created RED-first inside the named task; there is no standalone Wav
 
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
-| Touch picking and drag at 44 px proxies on a tablet | EDIT-07, EDIT-08 | Real touch hardware needed; gated prototype | Task 42-01-04 (`blocking-human`): run with `?editorProbe=1`, record outcome in `42-01-SUMMARY.md` |
-| Door stays on wall visually; POI drag feel; ghost hold; deck tab switch; Ctrl+Z | EDIT-07, EDIT-08 | Visual WebGL | Task 42-05-03 `<human-check>`: `pnpm run build`, hard refresh, drive editor on desktop and iPad |
+| Touch picking and drag at 44 px proxies on a tablet | EDIT-07, EDIT-08 | Real touch hardware needed; gated prototype | Task 42-06-01 (`blocking-human`): run with `?editorProbe=1`, record outcome in `42-06-SUMMARY.md` |
+| Door stays on wall visually; POI drag feel; ghost hold; Escape and bare-space clear; rotated deck drags; deck tab crossfade keeps pose; Ctrl+Z | EDIT-07, EDIT-08 | Visual WebGL | Task 42-11-02 `<human-check>`: `pnpm run build`, hard refresh, drive editor on desktop and iPad |
 
 ---
 
 ## Validation Sign-Off
 
-- [x] All tasks have `<automated>` verify or Wave 0 dependencies (task 42-01-04 is a human gate by design)
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies (task 42-06-01 is a human gate by design)
 - [x] Sampling continuity: no 3 consecutive tasks without automated verify
 - [x] Wave 0 covers all MISSING references (each created RED-first in its task)
 - [x] No watch-mode flags

@@ -485,17 +485,19 @@ The formula is `[VERIFIED: core/ship_scene.py:99-102]` (quoted in B3): the midpo
 
 **If this table were empty:** it is not. Items A1 to A4 and A11 need user confirmation before the plan locks, because they touch CONTEXT wording or device behaviour.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Membership for rect and circle rooms (B1).** Recommend extending the builder to the same footprint rule as `roomAtGrid`. Confirm that moving that pure logic to a three-free module is acceptable. Blocking for cronus.
-2. **Membership point (B6, A2).** Recommend the cell centre. Confirm, because it changes the 2D fallback's add behaviour on edge cells.
-3. **Element tap time limit (B5, A3).** Recommend no time limit for element picks, matching CONTEXT's "Phase 40 token rule" reading.
-4. **POI without `position` (B8, A4).** Recommend refusing. Confirm.
-5. **Door snap to quarter values (A1).** Confirm 0.5 steps; decide whether a clamp may land on a quarter value.
-6. **Explicit `dev3d` literal vs a surface flag (A5).** Recommend the literal with a comment; confirm.
-7. **Zero-room state (B9, A9).** Confirm what the editor shows for a deck with no rooms; the UI-SPEC copy is not on this path.
-8. **Centre during drag (Pitfall 9, A10).** Confirm freeze or cancel.
-9. **Caption (`3D PREVIEW`, UI-SPEC OI 7).** Confirm wording and that it is ungated.
+Each question below is resolved by a recorded default that the plans apply. Every default is user-vetoable: the veto point names the one place a change would be made, and the assumption ID matches the Assumptions table of the plan that implements it.
+
+1. **Membership for rect and circle rooms (B1).** RESOLVED. Recorded default: extend the builder to the same footprint rule as `roomAtGrid`, in a three-free `roomMembership.ts`. Implemented in plan 42-02 task 1 (blocker fix, no separate assumption ID). User-vetoable; veto point: `_findRoomForPoint` in `deckplanYamlEdits.ts` and `roomMembership.ts`.
+2. **Membership point (B6, A2).** RESOLVED. Recorded default: the cell centre (A2). Implemented in plan 42-02 (assumption A2) and relied on by plan 42-05 `poiDropVerdict`. User-vetoable; veto point: `membershipPoint` and `MEMBERSHIP_OFFSET` in `roomMembership.ts`.
+3. **Element tap time limit (B5, A3).** RESOLVED. Recorded default: no time limit for a door or POI pick, a 10 px and 300 ms limit for a bare-floor add, a clear outside every room (A3, the same default as plan assumption UI-9). Implemented in plan 42-04 (UI-9) and consumed by plan 42-09. User-vetoable; veto point: `editorGesture`, `EDITOR_TAP_MAX_MOVE_PX` and `EDITOR_FLOOR_TAP_MAX_MS` in `editorPick.ts`.
+4. **POI without `position` (B8, A4).** RESOLVED. Recorded default: refuse the drop and slide the ghost home (A4, the same default as plan assumption B8). Implemented in plans 42-05 and 42-08. User-vetoable; veto point: `planPoiMove` returning null in `deckplanEditorActions.ts`.
+5. **Door snap to quarter values (A1).** RESOLVED. Recorded default: 0.5 cell steps, and the end clamp wins over the snap, so a quarter value can occur at an end stop (A1, the same default as plan assumption UI-3). Implemented in plan 42-02 and consumed by plans 42-05 and 42-10. User-vetoable; veto point: `DOOR_STEP_CELLS` and `clampAlongWall` in `doorWall.ts`.
+6. **Explicit `dev3d` literal vs a surface flag (A5).** RESOLVED. Recorded default: the explicit literal with a comment (A5). Implemented in plan 42-01 (assumption A5). User-vetoable; veto point: `EDITOR_SCENE_DEV3D` in `editorSceneInput.ts`.
+7. **Zero-room state (B9, A9).** RESOLVED. Recorded default: a clean deck with zero rooms shows the unchanged 2D fallback body and the editor does not hold the last good scene for it (A9). Implemented in plan 42-07 (assumption A9). User-vetoable; veto point: `chooseEditorInput` in `editorSceneInput.ts`.
+8. **Centre during drag (Pitfall 9, A10).** RESOLVED. Recorded default: a change of the ship centre mid-drag cancels the drag (A10). Implemented in plan 42-08 (assumption A10). User-vetoable; veto point: the drag view key in `EditorInteractionLayer.tsx`.
+9. **Caption (`3D PREVIEW`, UI-SPEC OI 7).** RESOLVED. Recorded default: the wording `3D PREVIEW`, ungated (UI-7). Implemented in plan 42-07 task 2. User-vetoable; veto point: `EDITOR_CAPTION` in `editorOptions.ts`.
 
 ## Environment Availability
 
