@@ -1,18 +1,14 @@
 ---
-status: testing
+status: complete
 phase: 41-map-surfaces-on-3d
 source: [41-VERIFICATION.md, 41-DEVICE-CHECK.md]
 started: 2026-12-16T20:20:18Z
-updated: 2026-12-17T01:00:00Z
+updated: 2026-12-18T03:09:13.813Z
 ---
 
 ## Current Test
 
-number: 7
-name: Console shows no too-many-contexts warning (confirms assumption A2)
-expected: |
-  No WebGL too-many-contexts warning after sustained cycling; guard cleanup precedes R3F teardown
-awaiting: user response
+[testing complete]
 
 ## Tests
 
@@ -45,14 +41,14 @@ result: pass
 
 ### 7. Console shows no too-many-contexts warning (confirms assumption A2)
 expected: No WebGL too-many-contexts warning after sustained cycling; guard cleanup precedes R3F teardown
-result: [pending]
+result: pass
 
 ## Summary
 
 total: 7
-passed: 5
+passed: 6
 issues: 0
-pending: 1
+pending: 0
 skipped: 1
 blocked: 0
 
