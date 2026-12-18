@@ -56,12 +56,14 @@ vi.mock('../EncounterHologram', () => ({
     mapIdentity?: string;
     tokens?: { tokens: Record<string, unknown> };
     shafts?: { input: { activeDeckId: string }; onDeckJump?: (deckId: string) => void };
+    editor?: object;
   }) => (
     <div
       data-testid="encounter-hologram"
       data-tokens={props.tokens ? Object.keys(props.tokens.tokens).join(',') : ''}
       data-shafts={props.shafts ? props.shafts.input.activeDeckId : ''}
       data-jump={String(props.shafts?.onDeckJump !== undefined)}
+      data-editor={props.editor ? 'yes' : ''}
       data-key={props.model.key}
       data-nodes={String(props.model.nodes.length)}
       data-rooms={props.rooms.map((r) => r.id).join(',')}
@@ -429,6 +431,31 @@ describe('Ship3DView: the encounter surface (Phase 39 plans 01 and 12)', () => {
     expect(hologram(view)).toBeNull();
     expectNothingMounted(view);
   });
+
+  it('forwards the editor option to the hologram, and only when the surface carries it (Phase 42 plan 03)', async () => {
+    const editor = { probe: true };
+    const withIt = await mount({ input: playerInput(), isGM: true, encounter: surface({ editor }) });
+    expect(hologram(withIt)?.getAttribute('data-editor')).toBe('yes');
+    const without = await mount({ input: playerInput(), isGM: true, encounter: surface() });
+    expect(hologram(without)?.getAttribute('data-editor')).toBe('');
+  });
+
+  it.each(['rotation_structure_fault', 'door_structure_fault'])(
+    'a faulty deckplan (%s) with an editor option shows DECKPLAN DATA CORRUPT and never mounts the hologram (D-10, T-42-11)',
+    async (flag) => {
+      const view = await mount({
+        input: playerInput((d) => {
+          d.map.current_deck[flag] = true;
+        }),
+        isGM: true,
+        encounter: surface({ editor: { probe: true } }),
+      });
+      expect(byId(view, 'deckplan-fault')).not.toBeNull();
+      expect(view.textContent).toContain('DECKPLAN DATA CORRUPT');
+      expect(hologram(view)).toBeNull();
+      expectNothingMounted(view);
+    },
+  );
 
   it('judges the fault gate on every deck before narrowing: a flag stamped on the neighbour deck still wins', async () => {
     const input = twoDeckInput();

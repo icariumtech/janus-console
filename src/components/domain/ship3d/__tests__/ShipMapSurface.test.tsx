@@ -294,6 +294,22 @@ describe('behaviour options reach the encounter surface unchanged', () => {
     expect(latest().encounter.camera.panOnly).toBeFalsy();
   });
 
+  it('a GM surface forwards the editor option with its identity (Phase 42 T-42-02)', async () => {
+    const editor = { probe: true };
+    await render(props({ isGM: true, editor }));
+    expect(latest().encounter.editor).toBe(editor);
+  });
+
+  it('a player surface never receives the editor option (T-42-02)', async () => {
+    await render(props({ isGM: false, editor: { probe: true } }));
+    expect('editor' in latest().encounter).toBe(false);
+  });
+
+  it('absent editor stays absent on a GM surface', async () => {
+    await render(props({ isGM: true }));
+    expect('editor' in latest().encounter).toBe(false);
+  });
+
   it('the three kinds give three different slugs for one id', async () => {
     const seen: string[] = [];
     for (const kind of ['bridge', 'status', 'preview'] as const) {
