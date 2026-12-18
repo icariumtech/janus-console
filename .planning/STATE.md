@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 42
 current_phase_name: Editor Preview on 3D
 status: executing
-stopped_at: Completed 42-02-PLAN.md
-last_updated: "2026-12-18T18:08:03.086Z"
+stopped_at: Completed 42-03-PLAN.md
+last_updated: "2026-12-18T18:11:20.012Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 42 execution started
-state_head: be8ca6c2eff1be0b90f117108baa077717ff6d81
+state_head: f7ca8d5b4a3dbabd20a2c772a5d0ce2d2421889d
 progress:
   total_phases: 11
   completed_phases: 5
   total_plans: 80
-  completed_plans: 71
+  completed_plans: 72
   percent: 45
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 42 (Editor Preview on 3D) — EXECUTING
-Plan: 3 of 11
+Plan: 4 of 11
 Status: Ready to execute
 Last activity: 2026-12-18 — Phase 42 execution started
 
@@ -155,9 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-18T18:08:02.511Z
-Stopped at: Completed 42-02-PLAN.md
-Next step: execute 42-03-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
+Last session: 2026-12-18T18:11:19.314Z
+Stopped at: Completed 42-03-PLAN.md
+Next step: execute 42-04-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
 
 ## Performance Metrics
 
@@ -272,6 +272,7 @@ Next step: execute 42-03-PLAN.md (Phase 40 and 39 verify-work browser items also
 | Phase 41 P08 | 12 min | 3 tasks | 4 files |
 | Phase 42 P01 | 15 min | 2 tasks | 8 files |
 | Phase 42 P02 | 7 min | 3 tasks | 9 files |
+| Phase 42 P03 | 4 min | 2 tasks | 9 files |
 
 ## Operator Next Steps
 
@@ -428,6 +429,7 @@ Next step: execute 42-03-PLAN.md (Phase 40 and 39 verify-work browser items also
 - [Phase 42]: UI-3: door step along a wall is 0.5 cell; end clamp wins over the snap
 - [Phase 42]: Door slides along its wall run direction; angle is never edited; wall resolved once at press time
 - [Phase 42]: buildDoorPositionEdit patches only x and y scalar ranges and drops edits equal to the old numeric value
+- [Phase 42]: D-09: panOnly is its own behaviour flag, not localMode (localMode adds the ORBIT VIEW button); SceneLayers declares editor but destructures it in plan 04
 
 ### Blockers
 
