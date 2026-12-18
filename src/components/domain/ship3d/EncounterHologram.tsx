@@ -69,6 +69,7 @@ import { tokenContentKey, tokenVisibleTo, visibleTokens } from './tokens/tokenVi
 import { AnchorTracker } from './ui/AnchorTracker';
 import { EncounterOverlayUi, type RoomLookup } from './ui/EncounterOverlayUi';
 import { RoomLabelLayer } from './ui/RoomLabelLayer';
+import { EditorGestureProbe } from './editor/EditorGestureProbe';
 import { ScenePicker, type PickableAnchor, type ScenePick } from './ui/ScenePicker';
 import { roomLabelAnchors } from './ui/labelAnchors';
 import { roomAnchors, type RoomPickInput } from './ui/roomPick';
@@ -313,7 +314,7 @@ interface SceneLayersProps {
   /** Phase 41: no picker on a passive surface; no label layer when labels are off. */
   passive: boolean;
   roomLabels: boolean;
-  /** Phase 42: the editor option. Received here; plan 04 destructures it and mounts the probe from it. */
+  /** Phase 42: the editor option; `probe` mounts the throwaway gesture probe (plan 04). */
   editor?: EditorSurfaceOptions;
 }
 
@@ -345,6 +346,7 @@ function SceneLayers({
   onDeckJump,
   passive,
   roomLabels,
+  editor,
 }: SceneLayersProps) {
   const { drawnRoomIds, doors, root } = ctx;
   const centre = model.centre;
@@ -519,6 +521,19 @@ function SceneLayers({
         />
       )}
       {roomLabels && <RoomLabelLayer root={root} labels={labels} />}
+      {/* Phase 42 plan 04: the throwaway touch-picking probe, only with the editorProbe URL flag (plan 08 deletes it). */}
+      {editor?.probe === true && (
+        <EditorGestureProbe
+          root={root}
+          doors={doors}
+          pois={pois}
+          labels={labels}
+          rooms={rooms}
+          centre={centre}
+          floorY={floorY}
+          dragLock={dragLock}
+        />
+      )}
       <TrackedSelection
         root={root}
         doors={doors}

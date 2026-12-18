@@ -31,6 +31,7 @@ import { DEFAULT_VIEW_ORIENTATION } from '@/components/domain/encounter/geometry
 import type { ShipMapSurfaceBehaviour } from '@/components/domain/ship3d/ShipMapSurface';
 import type { SceneInput } from '@/components/domain/ship3d/scene/sceneInput';
 import { EDITOR_SCENE_DEV3D, editorSceneInput } from './editorSceneInput';
+import type { EditorSurfaceOptions } from '@/components/domain/ship3d/editor/editorOptions';
 import type { GridEncounterMapData } from '@/types/encounterMap';
 
 const FONT_FAMILY = "'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace";
@@ -41,13 +42,14 @@ const EDITOR_MAP_ID = 'deckplan-editor';
 
 /**
  * How the editor's 3D surface behaves. `passive` turns the stock ScenePicker off (the editor has its own pick
- * layer, A14). `localMode` is deliberately absent: it would add the ORBIT VIEW button (D-09 seam); the pan-only
- * camera of D-09 is added by later plans.
+ * layer, A14). `panOnly` is the D-09 pan and zoom camera (no orbit, yaw or twist). `localMode` is deliberately
+ * absent: it would add the ORBIT VIEW button (D-09 seam).
  */
 const EDITOR_SURFACE_BEHAVIOUR: ShipMapSurfaceBehaviour = Object.freeze({
   passive: true,
   roomLabels: true,
   twist: false,
+  panOnly: true,
 });
 
 interface DeckplanPreviewPaneProps {
@@ -222,6 +224,15 @@ export function DeckplanPreviewPane({
     setMapData(withFaults(deckToMapData(parsed, selectedDeckId), parsed));
   }, [selectedDeckId]);
 
+  // The one GM-only editor option (T-42-02). Stable for the life of the pane: the hologram memo compares it by
+  // identity. `probe` is the throwaway touch-picking probe, on only with `?editorProbe=1` (removed by plan 08).
+  const editor = useMemo<EditorSurfaceOptions>(
+    () => ({
+      probe: typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('editorProbe') === '1',
+    }),
+    [],
+  );
+
   // The 3D surface of the preview: 3D always, the 2D map as its fallback (D-08). Absent until a good parse.
   const scene3d = useMemo<MapPreviewScene3D | undefined>(
     () =>
@@ -235,9 +246,10 @@ export function DeckplanPreviewPane({
             activeDeckId: selectedDeckId ?? undefined,
             orientation: DEFAULT_VIEW_ORIENTATION,
             behaviour: EDITOR_SURFACE_BEHAVIOUR,
+            editor,
           }
         : undefined,
-    [sceneInput, selectedDeckId],
+    [sceneInput, selectedDeckId, editor],
   );
 
   // Empty state: show only if we have never successfully parsed this file

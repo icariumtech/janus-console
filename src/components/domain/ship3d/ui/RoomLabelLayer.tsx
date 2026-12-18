@@ -49,8 +49,11 @@ const BASE_STYLE: CSSProperties = {
   userSelect: 'none',
 };
 
-/** Estimated box of a possibly multi-line label: widest line by line count. */
-function boxFor(text: string): { width: number; height: number } {
+/**
+ * Estimated box of a possibly multi-line label: widest line by line count. Exported so the editor's pick proxies
+ * (Phase 42) and the drawn labels share one estimate.
+ */
+export function labelBoxFor(text: string): { width: number; height: number } {
   const lines = text.split('\n');
   const widest = lines.reduce((a, b) => (b.length > a.length ? b : a), '');
   const one = estimateLabelSize(widest);
@@ -81,7 +84,7 @@ export function RoomLabelLayer({ root, labels }: RoomLabelLayerProps) {
       const s = projectToScreen(scratch, camera, size);
       if (!s || s.x < 0 || s.y < 0 || s.x > size.width || s.y > size.height) continue;
       screens.set(l.id, s);
-      inputs.push({ id: l.id, x: s.x, y: s.y, ...boxFor(l.text) });
+      inputs.push({ id: l.id, x: s.x, y: s.y, ...labelBoxFor(l.text) });
     }
     const { visible } = placeLabels(inputs);
     for (const l of labels) {

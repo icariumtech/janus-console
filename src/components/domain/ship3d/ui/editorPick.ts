@@ -26,17 +26,61 @@ export interface EditorPickTarget {
   halfH?: number;
 }
 
+const KIND_RANK: Record<EditorTargetKind, number> = { door: 0, poi: 1, room: 2 };
+
+const isFinitePoint = (t: { x: number; y: number }): boolean => Number.isFinite(t.x) && Number.isFinite(t.y);
+
+/**
+ * What a press at `pointer` lands on, or null (bare floor). Door beats POI beats room label; inside one kind the
+ * nearest anchor wins and an exact tie goes to the earlier entry. The test is a box (the 44 px square proxy of
+ * UI-SPEC), not the circle of `pickNearest`. A target or pointer with a non-finite coordinate is ignored.
+ */
 export function pickEditorTarget(
-  _targets: readonly EditorPickTarget[],
-  _pointer: { x: number; y: number },
+  targets: readonly EditorPickTarget[],
+  pointer: { x: number; y: number },
 ): EditorPickTarget | null {
-  return null;
+  if (!isFinitePoint(pointer)) return null;
+  let best: EditorPickTarget | null = null;
+  let bestRank = Infinity;
+  let bestD = Infinity;
+  for (const t of targets) {
+    if (!isFinitePoint(t)) continue;
+    const dx = Math.abs(t.x - pointer.x);
+    const dy = Math.abs(t.y - pointer.y);
+    if (dx > (t.halfW ?? EDITOR_PROXY_HALF_PX) || dy > (t.halfH ?? EDITOR_PROXY_HALF_PX)) continue;
+    const rank = KIND_RANK[t.kind];
+    const d = dx * dx + dy * dy;
+    if (rank < bestRank || (rank === bestRank && d < bestD)) {
+      best = t;
+      bestRank = rank;
+      bestD = d;
+    }
+  }
+  return best;
 }
 
+/**
+ * One `room` target per label that is DRAWN (A15). Labels whose centre is off the canvas are dropped first (the
+ * filter RoomLabelLayer applies), then the Phase 39 greedy overlap rule culls the rest, so a culled label has no
+ * proxy. A proxy is the label box wide and at least 44 px tall.
+ */
 export function labelProxyTargets(
-  _labels: readonly LabelInput[],
-  _canvas: { width: number; height: number },
+  labels: readonly LabelInput[],
+  canvas: { width: number; height: number },
 ): EditorPickTarget[] {
-  void placeLabels;
-  return [];
+  const onCanvas = labels.filter((l) => l.x >= 0 && l.y >= 0 && l.x <= canvas.width && l.y <= canvas.height);
+  const { visible } = placeLabels(onCanvas);
+  const out: EditorPickTarget[] = [];
+  for (const l of onCanvas) {
+    if (!visible.has(l.id)) continue;
+    out.push({
+      kind: 'room',
+      id: l.id,
+      x: l.x,
+      y: l.y,
+      halfW: l.width / 2,
+      halfH: Math.max(l.height / 2, EDITOR_PROXY_HALF_PX),
+    });
+  }
+  return out;
 }
