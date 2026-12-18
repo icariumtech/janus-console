@@ -1,0 +1,144 @@
+/**
+ * DeckplanPreviewPane 3D preview (Phase 42 plan 01, EDIT-07, D-08, A5, A14, D-09 seam).
+ *
+ * MapPreview is stubbed with a component that records the props it gets, so the test reads `scene3d`
+ * and the unchanged 2D fallback callbacks without a WebGL context.
+ */
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import { createRoot, type Root } from 'react-dom/client';
+import { act, useState } from 'react';
+import { DeckplanPreviewPane } from '../DeckplanPreviewPane';
+
+type Recorded = Record<string, unknown> & {
+  scene3d?: {
+    dev3d: unknown;
+    kind: unknown;
+    isGM: unknown;
+    mapId: unknown;
+    activeDeckId: unknown;
+    orientation: { projection: string };
+    input: { settings: { gridCenter: unknown } };
+    behaviour: Record<string, unknown>;
+  };
+};
+
+const h = vi.hoisted(() => ({ last: null as null | Record<string, unknown> }));
+
+vi.mock('@/components/gm/MapPreview', async () => {
+  const react = await import('react');
+  return {
+    MapPreview: (props: Record<string, unknown>) => {
+      h.last = props;
+      return react.createElement('div', { 'data-testid': 'map-stub' });
+    },
+  };
+});
+
+const TWO_ROOMS = `
+name: Test Ship
+decks:
+  - id: a
+    name: Lower Deck
+    level: 1
+    rooms:
+      - {id: r1, name: One, rects: [{x: 0, y: 0, w: 4, h: 4}]}
+      - {id: r2, name: Two, rects: [{x: 4, y: 0, w: 4, h: 4}]}
+    doors: []
+`;
+const BROKEN = 'decks: [unclosed\n  - : :';
+
+const handlers = {
+  onPoiMove: vi.fn(),
+  onEmptyCellClick: vi.fn(),
+  onDoorClick: vi.fn(),
+  onPoiClick: vi.fn(),
+  onRoomClick: vi.fn(),
+};
+
+function Harness({ yaml }: { yaml: string }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  return <DeckplanPreviewPane yamlText={yaml} selectedDeckId={selected} onDeckSelect={setSelected} {...handlers} />;
+}
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeAll(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  h.last = null;
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.useRealTimers();
+});
+
+function show(yaml: string) {
+  act(() => {
+    root.render(<Harness yaml={yaml} />);
+  });
+  act(() => {
+    vi.advanceTimersByTime(300);
+  });
+}
+
+describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
+  it('passes scene3d with dev3d exactly true, kind preview, isGM true and the selected deck', () => {
+    show(TWO_ROOMS);
+    const scene = (h.last as Recorded).scene3d;
+    expect(scene).toBeDefined();
+    expect(scene!.dev3d).toBe(true);
+    expect(scene!.kind).toBe('preview');
+    expect(scene!.isGM).toBe(true);
+    expect(scene!.activeDeckId).toBe('a');
+    expect(scene!.orientation.projection).toBe('top-down');
+  });
+
+  it('the scene input carries a client-computed centre', () => {
+    show(TWO_ROOMS);
+    const scene = (h.last as Recorded).scene3d!;
+    expect(Array.isArray(scene.input.settings.gridCenter)).toBe(true);
+    expect(scene.input.settings.gridCenter).toEqual([4, 2]);
+  });
+
+  it('the behaviour is passive, labelled, twist off and has NO localMode key', () => {
+    show(TWO_ROOMS);
+    const behaviour = (h.last as Recorded).scene3d!.behaviour;
+    expect(behaviour.passive).toBe(true);
+    expect(behaviour.roomLabels).toBe(true);
+    expect(behaviour.twist).toBe(false);
+    expect('localMode' in behaviour).toBe(false);
+  });
+
+  it('a buffer that fails to parse leaves the previous scene3d input in place', () => {
+    show(TWO_ROOMS);
+    const before = (h.last as Recorded).scene3d!.input;
+    act(() => {
+      root.render(<Harness yaml={BROKEN} />);
+    });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    const after = (h.last as Recorded).scene3d;
+    expect(after).toBeDefined();
+    expect(after!.input).toBe(before);
+  });
+
+  it('keeps the 2D fallback callbacks unchanged', () => {
+    show(TWO_ROOMS);
+    const props = h.last as Recorded;
+    expect(props.onPoiMove).toBe(handlers.onPoiMove);
+    expect(props.onEmptyCellClick).toBe(handlers.onEmptyCellClick);
+    expect(props.onDoorClick).toBe(handlers.onDoorClick);
+    expect(props.onPoiClick).toBe(handlers.onPoiClick);
+    expect(props.onRoomClick).toBe(handlers.onRoomClick);
+  });
+});
