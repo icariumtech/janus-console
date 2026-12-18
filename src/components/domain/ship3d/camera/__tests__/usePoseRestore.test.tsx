@@ -241,6 +241,25 @@ describe('usePoseRestore: reporting the pose to the server (Phase 41, the GM Pla
     expect(onReport).toHaveBeenLastCalledWith(null);
   });
 
+  it('reports a wheel zoom once the camera rests (the wheel emits no controlend), and not a programmatic move', async () => {
+    const { controls } = makeControls();
+    const onReport = vi.fn();
+    await mount({ controls, storage: memoryStorage(), onReport, viewHeight: 700 });
+    // A programmatic move that rests reports nothing.
+    controls.dispatchEvent({ type: 'rest' } as never);
+    expect(onReport).not.toHaveBeenCalled();
+    // A wheel on the element marks a gesture; the report waits for the rest, then carries the settled zoom.
+    (controls as unknown as { _domElement: HTMLElement })._domElement.dispatchEvent(new Event('wheel'));
+    expect(onReport).not.toHaveBeenCalled();
+    controls.zoomTo(3, false);
+    controls.update(0);
+    controls.dispatchEvent({ type: 'rest' } as never);
+    expect(onReport).toHaveBeenCalledTimes(1);
+    expect(onReport.mock.calls[0][0].pose.zoom).toBeCloseTo(3, 5);
+    controls.dispatchEvent({ type: 'rest' } as never);
+    expect(onReport).toHaveBeenCalledTimes(1);
+  });
+
   it('reports a pose it restored, so a reloaded terminal tells the server again', async () => {
     const storage = memoryStorage();
     savePose(storage, WIRE, POSE);

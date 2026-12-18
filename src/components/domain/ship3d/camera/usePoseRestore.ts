@@ -66,7 +66,7 @@ export function usePoseRestore({ controls, storage, wire, onRestored, onReport, 
     }
   }, [controls, storage]);
 
-  // Save at the end of each user gesture. A wheel or pinch zoom ends while the camera is still easing to its zoom, so
+  // Save at the end of each user gesture. A zoom ends while the camera is still easing to its zoom, so
   // the pose is read again when the camera comes to rest; only after a gesture, never after a programmatic move.
   useEffect(() => {
     if (!controls || !storage) return undefined;
@@ -97,11 +97,20 @@ export function usePoseRestore({ controls, storage, wire, onRestored, onReport, 
       pending = false;
       capture();
     };
+    // The mouse wheel emits neither `controlstart` nor `controlend` (camera-controls docs), so it is noticed on the
+    // element itself; the pose is then captured when the camera comes to rest.
+    // camera-controls keeps its element private; this is the one it listens on for the wheel.
+    const element = (controls as unknown as { _domElement?: HTMLElement })._domElement;
+    const onWheel = () => {
+      pending = true;
+    };
     controls.addEventListener('controlend', onEnd);
     controls.addEventListener('rest', onRest);
+    element?.addEventListener('wheel', onWheel, { passive: true });
     return () => {
       controls.removeEventListener('controlend', onEnd);
       controls.removeEventListener('rest', onRest);
+      element?.removeEventListener('wheel', onWheel);
     };
   }, [controls, storage]);
 
