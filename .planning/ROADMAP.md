@@ -335,7 +335,7 @@ Plans:
 - [x] 42-05-PLAN.md — Pure drop rules: POI and door verdicts with 90 and 270 degree rotation goldens, edit plans, ghost hold machine, parse signal (EDIT-07, EDIT-08)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 42-06-PLAN.md — Blocking iPad and desktop touch-picking gate (checkpoint only) (EDIT-07, EDIT-08)
+- [ ] 42-06-PLAN.md — Blocking GM touch-screen and laptop-pointer picking gate (checkpoint only) (EDIT-07, EDIT-08)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 42-07-PLAN.md — Editor lifecycle: one Canvas per file, last-good input, 2D fallbacks, `3D PREVIEW` caption (EDIT-07)

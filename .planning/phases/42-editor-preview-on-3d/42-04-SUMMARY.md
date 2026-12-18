@@ -84,7 +84,7 @@ coverage:
         status: pass
     human_judgment: false
   - id: D4
-    description: "On a real iPad and on desktop the probe resolves presses as expected, a door or POI press never pans the camera and a pan never picks, and the 44 px proxy and 5 and 10 px thresholds feel right under a finger"
+    description: "On the GM touch screen and with the laptop pointer the probe resolves presses as expected, a door or POI press never pans the camera and a pan never picks, and the 44 px proxy and 5 and 10 px thresholds feel right under a finger"
     requirement: EDIT-08
     verification: []
     human_judgment: true
@@ -159,7 +159,7 @@ None. `jq` and ruff are not installed here; no Python and no `docs/schemas/*` fi
 
 ## Next Phase Readiness
 
-Plan 06 can open the editor with `?editorProbe=1` on a real iPad and on desktop and read the `PRESS`, `TAP`, `DRAG-*`, `PICK`, `ADD`, `CLEAR`, `DEAD` and `CAMERA MOVED` lines to decide the 44 px proxy and the 5 px and 10 px thresholds (change points: `EDITOR_PROXY_HALF_PX`, `EDITOR_TAP_MAX_MOVE_PX`, `EDITOR_FLOOR_TAP_MAX_MS`). Plan 08 deletes the probe and builds the real layer on `editorPick.ts`.
+Plan 06 can open the editor with `?editorProbe=1` on the GM touch screen and with the laptop pointer and read the `PRESS`, `TAP`, `DRAG-*`, `PICK`, `ADD`, `CLEAR`, `DEAD` and `CAMERA MOVED` lines to decide the 44 px proxy and the 5 px and 10 px thresholds (change points: `EDITOR_PROXY_HALF_PX`, `EDITOR_TAP_MAX_MOVE_PX`, `EDITOR_FLOOR_TAP_MAX_MS`). Plan 08 deletes the probe and builds the real layer on `editorPick.ts`.
 
 ## Self-Check: PASSED
 
