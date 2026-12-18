@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 42
 current_phase_name: Editor Preview on 3D
 status: executing
-stopped_at: Completed 42-04-PLAN.md
-last_updated: "2026-12-18T18:16:25.949Z"
+stopped_at: Completed 42-05-PLAN.md
+last_updated: "2026-12-18T18:24:24.183Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 42 execution started
-state_head: fc0418cba5e1385c9205d2f18b3c7f04ff507584
+state_head: f5dee5a25309b9a3a726ec67d9dcf95a2d439642
 progress:
   total_phases: 11
   completed_phases: 5
   total_plans: 80
-  completed_plans: 73
+  completed_plans: 74
   percent: 45
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 42 (Editor Preview on 3D) — EXECUTING
-Plan: 5 of 11
+Plan: 6 of 11
 Status: Ready to execute
 Last activity: 2026-12-18 — Phase 42 execution started
 
@@ -155,9 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-18T18:16:25.226Z
-Stopped at: Completed 42-03-PLAN.md
-Next step: execute 42-04-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
+Last session: 2026-12-18T18:24:23.464Z
+Stopped at: Completed 42-05-PLAN.md
+Next step: execute 42-06-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
 
 ## Performance Metrics
 
@@ -274,6 +274,7 @@ Next step: execute 42-04-PLAN.md (Phase 40 and 39 verify-work browser items also
 | Phase 42 P02 | 7 min | 3 tasks | 9 files |
 | Phase 42 P03 | 4 min | 2 tasks | 9 files |
 | Phase 42 P04 | 6 min | 2 tasks | 7 files |
+| Phase 42 P05 | 6 min | 3 tasks | 7 files |
 
 ## Operator Next Steps
 
@@ -433,6 +434,10 @@ Next step: execute 42-04-PLAN.md (Phase 40 and 39 verify-work browser items also
 - [Phase 42]: D-09: panOnly is its own behaviour flag, not localMode (localMode adds the ORBIT VIEW button); SceneLayers declares editor but destructures it in plan 04
 - [Phase 42]: 42-04 A15: editor room-label pick proxies come from the labels that are drawn (greedy overlap rule); a culled label is unpickable
 - [Phase 42]: 42-04 UI-9: door/POI under 5 px is a pick (no time limit), 5 px+ a drag; room label within 10 px a pick; bare floor within 10 px and under 300 ms is floor-add inside a room / clear outside; held floor press is dead
+- [Phase 42]: A7 confirmed from code and pinned by 0/90/270 degree goldens (null-root negative controls): verdicts take deck-space ground from groundPointAt and never unrotate
+- [Phase 42]: D03-route: planPoiMove always calls buildPoiRoomMoveEdit; same-room and no-room result deep-equals [buildPositionEdit(...)] (pinned)
+- [Phase 42]: Plans and verdicts refuse a non-finite cell or position (builders do not); a POI with no position key gets no plan (B8)
+- [Phase 42]: Ghost hold is a pure machine with injected times; release comes from the parse signal, 1000 ms is only a backstop; parse signal is an imperative stable store
 
 ### Blockers
 
