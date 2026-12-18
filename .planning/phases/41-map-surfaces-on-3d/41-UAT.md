@@ -3,15 +3,15 @@ status: testing
 phase: 41-map-surfaces-on-3d
 source: [41-VERIFICATION.md, 41-DEVICE-CHECK.md]
 started: 2026-12-16T20:20:18Z
-updated: 2026-12-17T00:00:00Z
+updated: 2026-12-17T01:00:00Z
 ---
 
 ## Current Test
 
-number: 2
-name: iPad GM console: Player View card (replaces the Map Preview panel)
+number: 3
+name: iPad player console: BRIDGE / STATUS / MAP tab cycling, star-map back-navigation focus
 expected: |
-  Floating PLAYER VIEW card lower-left, left edge aligned with the caption; GM controls bottom-centre; no add-token text; no RESET VIEW in the card; matches the player screen (deck, rotation, zoom and pan, revealed rooms, doors, vents, tokens); view-only; tactical map never blanks; no context warning
+  Only the active star map is mounted; back navigation (system to galaxy, orbit to system) refocuses the camera; no blank canvas
 awaiting: user response
 
 ## Tests
@@ -24,7 +24,7 @@ note: "No blanking. Per switch the console logs 'ship3d: unknown POI icon "marke
 
 ### 2. iPad GM console: Player View card (replaces the Map Preview panel)
 expected: ENCOUNTER view shows a floating PLAYER VIEW card at the lower left, its left edge lined up with the map caption. The rotate, orbit/top-down and vents buttons are at the bottom centre; no 'add a token' text; no RESET VIEW in the card. It matches the player screen exactly: same deck, rotation, zoom and pan, revealed rooms, doors, vents and tokens, and it follows GM and player changes (pinch or drag on /terminal/ and the card follows). It is view-only. The tactical map never blanks; no context warning
-result: [pending]
+result: pass
 
 ### 3. iPad player console: BRIDGE / STATUS / MAP tab cycling, star-map back-navigation focus
 expected: Only the active star map is mounted; back navigation (system to galaxy, orbit to system) refocuses the camera; no blank canvas
@@ -49,9 +49,9 @@ result: [pending]
 ## Summary
 
 total: 7
-passed: 1
+passed: 2
 issues: 0
-pending: 6
+pending: 5
 skipped: 0
 blocked: 0
 
