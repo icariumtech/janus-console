@@ -322,7 +322,22 @@ Plans:
   1. Editing a deckplan in the editor updates a 3D top-down preview, and the deck tabs and click-to-jump still work
   2. Dragging an existing POI or adding a new one in the preview changes only that POI's text in the YAML; comments and formatting elsewhere are untouched
   3. Dragging a door along its wall in the preview writes the door's fixed position to the YAML as a surgical patch and the door stays on its wall
-**Plans**: TBD
+**Plans**: 5 plans
+
+Plans:
+**Wave 1**
+- [ ] 42-01-PLAN.md — Editor 3D preview tracer (pan-only top-down camera, client grid centre, editor option plumbing), pure pick rules, and the blocking iPad and desktop touch-picking gate (EDIT-07)
+- [ ] 42-02-PLAN.md — Surgical builders and geometry: footprint-aware room membership, `buildDoorPositionEdit`, door wall-run clamp, with goldens (EDIT-07, EDIT-08)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 42-03-PLAN.md — Editor surface lifecycle: one Canvas per file, last-good input, 2D fallbacks, fault gate, parse signal, caption, grid-centre golden vectors (EDIT-07)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 42-04-PLAN.md — POI drag, floor-tap add, pick and highlight with click-to-jump, ghost slide-home and hold until re-parse (EDIT-07)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 42-05-PLAN.md — Door drag along its wall, 3D-only boundary, PARITY rows 48 to 53 and glb lines, full phase gate (EDIT-08, EDIT-07)
+
 **UI hint**: yes
 **Reuses**: The `deckplanYamlEdits.ts` builders (`buildPositionEdit`, `buildAddPoiEdit`) plus a new `buildDoorPositionEdit`, the deck selector, click-to-jump, and the editor's private local camera mode.
 **Notes**: Picking in a top-down 3D view on touch hardware needs a prototype before planning. Door drag depends on Phase 37 (fixed positions only). Finish the parity checklist for the editor here.
