@@ -98,6 +98,7 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
   handleRef,
 ) {
   const size = useThree((state) => state.size);
+  const invalidate = useThree((state) => state.invalidate);
   const set = useThree((state) => state.set);
   const gl = useThree((state) => state.gl);
   const controlsRef = useRef<CameraControlsImpl | null>(null);
@@ -254,14 +255,19 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
   const followedRef = useRef(false);
   useLayoutEffect(() => {
     if (followPose === undefined || !controls) return;
+    // The canvas runs frameloop "demand": a camera move with no transition draws nothing until a frame is requested.
     if (!followPose) {
-      if (followedRef.current) applyRestPoseRef.current(false);
+      if (followedRef.current) {
+        applyRestPoseRef.current(false);
+        invalidate();
+      }
       followedRef.current = false;
       return;
     }
     controls.setLookAt(...followPose.position, ...followPose.target, false);
     if (mode === 'top-down') controls.zoomTo(followPose.zoom * (size.height / followPose.viewHeight), false);
     followedRef.current = true;
+    invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controls, followPose, sharedKey, size.height, mode]);
 
