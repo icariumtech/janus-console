@@ -8,10 +8,10 @@ updated: 2026-12-17T01:00:00Z
 
 ## Current Test
 
-number: 4
-name: iPad player STATUS tab: gestures and panel legibility
+number: 5
+name: Phone GM console cycling (GM console only; /terminal/ is not tested at phone size)
 expected: |
-  Drag/pinch on the 3D backdrop does not trigger panel clicks or page scroll; panels remain legible and tappable over the live map
+  No blank or lost canvas; 2D fallback where no context is available
 awaiting: user response
 
 ## Tests
@@ -32,7 +32,7 @@ result: pass
 
 ### 4. iPad player STATUS tab: gestures and panel legibility
 expected: Drag/pinch on the 3D backdrop does not trigger panel clicks or page scroll; panels remain legible and tappable over the live map
-result: [pending]
+result: pass
 
 ### 5. Phone GM console cycling (GM console only; /terminal/ is not tested at phone size)
 expected: No blank or lost canvas; 2D fallback where no context is available
@@ -49,9 +49,9 @@ result: [pending]
 ## Summary
 
 total: 7
-passed: 3
+passed: 4
 issues: 0
-pending: 4
+pending: 3
 skipped: 0
 blocked: 0
 
