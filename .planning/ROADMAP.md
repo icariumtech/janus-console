@@ -350,7 +350,7 @@ Plans:
 - [ ] 42-10-PLAN.md — Door drag along its wall: ghost bar, wall-run marker, 3D-only boundary (EDIT-08)
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 42-11-PLAN.md — PARITY rows 48 to 53 and glb lines, codemap note, full phase gate (EDIT-07, EDIT-08)
+- [ ] 42-11-PLAN.md — PARITY rows 48 to 53 and glb lines, codemap note, full phase gate, blocking end-of-phase device check (EDIT-07, EDIT-08)
 
 **UI hint**: yes
 **Reuses**: The `deckplanYamlEdits.ts` builders (`buildPositionEdit`, `buildAddPoiEdit`) plus a new `buildDoorPositionEdit`, the deck selector, click-to-jump, and the editor's private local camera mode.
