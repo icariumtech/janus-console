@@ -17,7 +17,6 @@
 import * as THREE from 'three';
 import type { GridRoom } from '@/types/encounterMap';
 import { roomLabelGrid } from '@/components/domain/encounter/geometry/roomGeometry';
-import { pointInPolygon, type Point } from '@/utils/polygon2d';
 import { ROOM_T, gridToWorld, type Centre } from '../scene/contract';
 
 /** Everything the picker needs to resolve a room from a tap. */
@@ -64,93 +63,7 @@ export function groundPointAt(
   return Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null;
 }
 
-const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-
-/** A usable polygon: an array of at least 3 finite [x, y] pairs, as { x, y } points; otherwise null. */
-function toPolygon(raw: unknown): Point[] | null {
-  if (!Array.isArray(raw) || raw.length < 3) return null;
-  const out: Point[] = [];
-  for (const p of raw) {
-    if (!Array.isArray(p) || !finite(p[0]) || !finite(p[1])) return null;
-    out.push({ x: p[0], y: p[1] });
-  }
-  return out;
-}
-
-function shoelaceArea(poly: Point[]): number {
-  let sum = 0;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    sum += poly[j].x * poly[i].y - poly[i].x * poly[j].y;
-  }
-  return Math.abs(sum) / 2;
-}
-
-interface Footprint {
-  rects: { x: number; y: number; w: number; h: number }[];
-  circle: { cx: number; cy: number; r: number } | null;
-  polygon: Point[] | null;
-  holes: Point[][];
-  /** The largest of the rect, circle and polygon floor areas, used to rank overlapping rooms. */
-  area: number;
-}
-
-/** The usable floor shapes of a room, or null for a malformed entry (never throws). */
-function footprintOf(room: GridRoom | undefined | null): Footprint | null {
-  if (!room || typeof room !== 'object' || typeof room.id !== 'string') return null;
-  const rects: Footprint['rects'] = [];
-  if (Array.isArray(room.rects)) {
-    for (const r of room.rects as unknown[]) {
-      if (!r || typeof r !== 'object') continue;
-      const { x, y, w, h } = r as Record<string, unknown>;
-      if (finite(x) && finite(y) && finite(w) && finite(h)) rects.push({ x, y, w, h });
-    }
-  }
-  const c = room.circle as Record<string, unknown> | undefined;
-  const circle = c && finite(c.cx) && finite(c.cy) && finite(c.r) && c.r >= 0 ? { cx: c.cx, cy: c.cy, r: c.r } : null;
-  const polygon = toPolygon(room.polygon);
-  const holes: Point[][] = [];
-  if (Array.isArray(room.holes)) {
-    for (const h of room.holes as unknown[]) {
-      const hole = toPolygon(h);
-      if (hole) holes.push(hole);
-    }
-  }
-  if (rects.length === 0 && !circle && !polygon) return null;
-  const rectArea = rects.reduce((sum, r) => sum + Math.abs(r.w * r.h), 0);
-  const circleArea = circle ? Math.PI * circle.r * circle.r : 0;
-  const polyArea = polygon ? shoelaceArea(polygon) : 0;
-  return { rects, circle, polygon, holes, area: Math.max(rectArea, circleArea, polyArea) };
-}
-
-function holdsPoint(f: Footprint, gx: number, gy: number): boolean {
-  const inRect = f.rects.some((r) => gx >= r.x && gx <= r.x + r.w && gy >= r.y && gy <= r.y + r.h);
-  const inCircle = f.circle !== null && (gx - f.circle.cx) ** 2 + (gy - f.circle.cy) ** 2 <= f.circle.r ** 2;
-  const inPolygon = f.polygon !== null && pointInPolygon({ x: gx, y: gy }, f.polygon);
-  if (!inRect && !inCircle && !inPolygon) return false;
-  return !f.holes.some((hole) => pointInPolygon({ x: gx, y: gy }, hole));
-}
-
-/**
- * The id of the room whose floor holds the grid point (gx, gy), or null. A room holds a point inside any of
- * its rects, its circle (radius inclusive) or its polygon, and outside every hole. Where several rooms hold
- * the point the one with the smallest floor area wins and an equal area goes to the earlier room, so a small
- * room inside a large one stays selectable. A nameless corridor is a normal candidate. Never throws; a
- * malformed room is skipped.
- */
-export function roomAtGrid(rooms: readonly GridRoom[], gx: number, gy: number): string | null {
-  if (!finite(gx) || !finite(gy) || !Array.isArray(rooms)) return null;
-  let bestId: string | null = null;
-  let bestArea = Infinity;
-  for (const room of rooms) {
-    const f = footprintOf(room);
-    if (!f || !holdsPoint(f, gx, gy)) continue;
-    if (f.area < bestArea) {
-      bestId = room.id;
-      bestArea = f.area;
-    }
-  }
-  return bestId;
-}
+export { roomAtGrid } from '@/components/domain/encounter/geometry/roomMembership';
 
 /** Lift above the room slab so the card anchor never sits inside the floor (the label lift of labelAnchors). */
 const ANCHOR_LIFT = 0.02;

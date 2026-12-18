@@ -12,6 +12,7 @@
  */
 
 import { parseDocument, LineCounter, parse as parseYaml, YAMLMap, YAMLSeq, Scalar } from 'yaml';
+import { membershipPoint, roomAtGrid } from '@/components/domain/encounter/geometry/roomMembership';
 import type { DeckplanDoc, DeckplanDeck, DeckplanRoom, RawPoiEntry } from './useDeckplanModel';
 
 /** Union of CST node kinds that carry a `range` — everything but Alias, which we never hit here. */
@@ -62,6 +63,18 @@ export interface TextEdit {
 /** Convert a byte offset + LineCounter to a {line, col} 1-based position. */
 function _lineCol(lineCounter: LineCounter, offset: number): { line: number; col: number } {
   return lineCounter.linePos(offset);
+}
+
+/**
+ * The 1-based position at the end of the line holding `offset` (before its line break), so an inserted line
+ * lands after any trailing `# comment` instead of pulling that comment onto the new line (T-42-07).
+ */
+function _endOfLinePos(yamlText: string, lineCounter: LineCounter, offset: number): { line: number; col: number } {
+  const from = Math.max(0, Math.min(offset, yamlText.length));
+  let nl = yamlText.indexOf('\n', from);
+  if (nl < 0) nl = yamlText.length;
+  else if (nl > 0 && yamlText[nl - 1] === '\r') nl -= 1;
+  return lineCounter.linePos(nl);
 }
 
 /**
@@ -265,7 +278,7 @@ export function buildAddPoiEdit(
       // to keep the new item within this deck's sequence.
       const charAtEnd = yamlText[lastItemValueEnd - 1]; // char just before lastItemValueEnd
       const insertByte = charAtEnd === '\n' ? lastItemValueEnd - 1 : lastItemValueEnd;
-      const lineOfInsert = lineCounter.linePos(insertByte);
+      const lineOfInsert = _endOfLinePos(yamlText, lineCounter, insertByte);
 
       return {
         startLine: lineOfInsert.line,
@@ -327,11 +340,11 @@ export function buildAddPoiEdit(
 
       if (charBefore === '\n' || insertByte >= yamlText.length) {
         // Position at the end of the content (before newline)
-        const pos = lineCounter.linePos(Math.max(0, insertByte));
+        const pos = _endOfLinePos(yamlText, lineCounter, Math.max(0, insertByte));
         insertLine = pos.line;
         insertCol = pos.col;
       } else {
-        const pos = lineCounter.linePos(lastPairValueEnd);
+        const pos = _endOfLinePos(yamlText, lineCounter, lastPairValueEnd);
         insertLine = pos.line;
         insertCol = pos.col;
       }
@@ -356,25 +369,14 @@ export function buildAddPoiEdit(
 // buildPoiRoomMoveEdit
 // ============================================================
 
-/** Ray-casting point-in-polygon test for 2-D grid coordinates. */
-function _pointInPolygon(x: number, y: number, polygon: [number, number][]): boolean {
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const xi = polygon[i][0], yi = polygon[i][1];
-    const xj = polygon[j][0], yj = polygon[j][1];
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
-      inside = !inside;
-    }
-  }
-  return inside;
-}
-
-/** Find the first plain-JS room whose polygon contains (x, y). */
+/**
+ * The room whose footprint (rect, circle or polygon, minus holes) holds the cell (x, y), tested at the cell
+ * centre by the one membership rule shared with the 3D drop verdict (D-02, D-03, A2). Null when none does.
+ */
 function _findRoomForPoint(rooms: DeckplanRoom[], x: number, y: number): DeckplanRoom | null {
-  for (const room of rooms) {
-    if (Array.isArray(room.polygon) && _pointInPolygon(x, y, room.polygon)) return room;
-  }
-  return null;
+  const p = membershipPoint({ x, y });
+  const id = roomAtGrid(rooms, p.x, p.y);
+  return id === null ? null : (rooms.find((r) => r?.id === id) ?? null);
 }
 
 interface PoiOwner {
@@ -502,7 +504,7 @@ function _buildAddPoiToRoomNodeEdit(
     const indent = ' '.repeat(Math.max(0, firstItemCol - 3));
     const charAtEnd  = yamlText[lastEnd - 1];
     const insertByte = charAtEnd === '\n' ? lastEnd - 1 : lastEnd;
-    const pos = lineCounter.linePos(insertByte);
+    const pos = _endOfLinePos(yamlText, lineCounter, insertByte);
     return { startLine: pos.line, startCol: pos.col, endLine: pos.line, endCol: pos.col, text: '\n' + indent + poiItem };
   }
 
@@ -519,7 +521,7 @@ function _buildAddPoiToRoomNodeEdit(
 
   const charBefore = yamlText[lastValEnd - 1];
   const insertByte = charBefore === '\n' ? lastValEnd - 1 : lastValEnd;
-  const pos = lineCounter.linePos(Math.max(0, insertByte));
+  const pos = _endOfLinePos(yamlText, lineCounter, Math.max(0, insertByte));
   return {
     startLine: pos.line, startCol: pos.col,
     endLine:   pos.line, endCol:   pos.col,
