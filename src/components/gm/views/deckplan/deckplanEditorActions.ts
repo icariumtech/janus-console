@@ -12,6 +12,7 @@
 import { parse as parseYaml } from 'yaml';
 import {
   buildAddPoiEdit,
+  buildDoorPositionEdit,
   buildPoiRoomMoveEdit,
   type TextEdit,
 } from './deckplanYamlEdits';
@@ -78,6 +79,14 @@ export function planPoiAdd(text: string, deckId: string, cell: PlanCell, poiId: 
   });
 }
 
-export function planDoorMove(_text: string, _deckId: string, _doorId: string, _to: PlanCell): TextEdit[] | null {
-  return null;
+/**
+ * The edits that move one door to `to` (a position `clampAlongWall` produced), or null when
+ * `buildDoorPositionEdit` refuses: an `along` door, an unknown or duplicate id, an unparseable buffer, a
+ * non-finite number, or a drop at the door's current snapped position (D-07). The id is matched in the
+ * parsed document and never emitted (T-42-17).
+ */
+export function planDoorMove(text: string, deckId: string, doorId: string, to: PlanCell): TextEdit[] | null {
+  if (!isFiniteCell(to)) return null;
+  const edits = buildDoorPositionEdit(text, deckId, doorId, to.x, to.y);
+  return edits.length > 0 ? edits : null;
 }

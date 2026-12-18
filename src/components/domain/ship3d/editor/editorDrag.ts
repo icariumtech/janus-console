@@ -14,7 +14,7 @@ import type { GridRoom } from '@/types/encounterMap';
 import { membershipPoint, roomAtGrid } from '@/components/domain/encounter/geometry/roomMembership';
 import type { Centre } from '../scene/contract';
 import { cellFromGround, type Cell } from '../tokens/tokenDrop';
-import type { DoorWall } from '@/components/domain/encounter/doors/doorWall';
+import { clampAlongWall, type DoorWall } from '@/components/domain/encounter/doors/doorWall';
 
 /** What an editor drag carries: a POI or a door. */
 export type EditorDragKind = 'poi' | 'door';
@@ -81,6 +81,23 @@ export interface DoorDragInput {
   width: number;
 }
 
-export function doorDragVerdict(_input: DoorDragInput): DoorDragVerdict {
-  return { verdict: 'refuse', reason: 'no-ground' };
+/**
+ * Decide a door drag (D-05, D-06, UI-4, T-42-24). The wall is an input resolved once at press time
+ * (`resolveDoorWall`) and never searched for here, so no pointer position can select another wall: this is
+ * where "a door is valid only on its own wall" holds structurally. The grid point under the pointer is
+ * projected onto that wall, snapped to the 0.5 step and clamped so the whole width stays inside the run
+ * (`clampAlongWall`), so a commit always lies on the wall. A null wall, or a door wider than its run, is
+ * refused `no-wall`.
+ */
+export function doorDragVerdict(input: DoorDragInput): DoorDragVerdict {
+  const { ground, centre, wall, width } = input;
+  if (!ground || !Number.isFinite(ground.x) || !Number.isFinite(ground.z)) {
+    return { verdict: 'refuse', reason: 'no-ground' };
+  }
+  if (!wall) return { verdict: 'refuse', reason: 'no-wall' };
+  const grid = { x: ground.x + centre.cx, y: ground.z + centre.cy };
+  if (!Number.isFinite(grid.x) || !Number.isFinite(grid.y)) return { verdict: 'refuse', reason: 'no-ground' };
+  const along = clampAlongWall(wall, grid, width);
+  if (!along) return { verdict: 'refuse', reason: 'no-wall' };
+  return { verdict: 'commit', x: along.x, y: along.y, t: along.t };
 }
