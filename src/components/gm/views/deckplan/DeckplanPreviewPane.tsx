@@ -15,8 +15,8 @@
  *  - Empty state copy: "NO PREVIEW AVAILABLE"
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { MapPreview } from '@/components/gm/MapPreview';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { MapPreview, type MapPreviewScene3D } from '@/components/gm/MapPreview';
 import { parseYamlSafe, deckToMapData, shaftReportFromDoc } from './useDeckplanModel';
 import { DeckSelector, type DeckSelectorDeck } from './DeckSelector';
 import { ShaftWarningStrip } from './ShaftWarningStrip';
@@ -27,10 +27,28 @@ import { RotationWarningStrip } from './RotationWarningStrip';
 import { rotationWarningRows, type RotationWarningRow } from './rotationWarnings';
 import { rotationFaultKind } from '@/components/domain/ship3d/scene/deckRotation';
 import { validateDoorStructure } from '@/components/domain/encounter/doors/doorValidator';
+import { DEFAULT_VIEW_ORIENTATION } from '@/components/domain/encounter/geometry/viewOrientation';
+import type { ShipMapSurfaceBehaviour } from '@/components/domain/ship3d/ShipMapSurface';
+import type { SceneInput } from '@/components/domain/ship3d/scene/sceneInput';
+import { EDITOR_SCENE_DEV3D, editorSceneInput } from './editorSceneInput';
 import type { GridEncounterMapData } from '@/types/encounterMap';
 
 const FONT_FAMILY = "'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace";
 const DEBOUNCE_MS = 200;
+
+/** The map id of the editor surface; plan 07 replaces it with the file identity. */
+const EDITOR_MAP_ID = 'deckplan-editor';
+
+/**
+ * How the editor's 3D surface behaves. `passive` turns the stock ScenePicker off (the editor has its own pick
+ * layer, A14). `localMode` is deliberately absent: it would add the ORBIT VIEW button (D-09 seam); the pan-only
+ * camera of D-09 is added by later plans.
+ */
+const EDITOR_SURFACE_BEHAVIOUR: ShipMapSurfaceBehaviour = Object.freeze({
+  passive: true,
+  roomLabels: true,
+  twist: false,
+});
 
 interface DeckplanPreviewPaneProps {
   /** Raw YAML text from the Monaco buffer. */
@@ -138,6 +156,8 @@ export function DeckplanPreviewPane({
   const [doorRows, setDoorRows] = useState<DoorWarningRow[]>([]);
   // Rotation fault of the whole deckplan from the last good parse (D-02, D-18)
   const [rotationRows, setRotationRows] = useState<RotationWarningRow[]>([]);
+  // Scene input of the 3D preview from the last good parse (EDIT-07); a failed parse leaves it as-is.
+  const [sceneInput, setSceneInput] = useState<SceneInput | null>(null);
 
   // Debounce ref for YAML re-parse
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -171,6 +191,7 @@ export function DeckplanPreviewPane({
     setShaftRows(shaftWarningRows(shaftReportFromDoc(parsed).issues, deckNames));
     setDoorRows(doorWarningRows(parsed, deckNames));
     setRotationRows(rotationWarningRows(parsed));
+    setSceneInput(editorSceneInput(parsed));
 
     if (resolvedId) {
       // If the resolved id differs from current, notify parent
@@ -200,6 +221,24 @@ export function DeckplanPreviewPane({
     const parsed = lastGoodParsedRef.current;
     setMapData(withFaults(deckToMapData(parsed, selectedDeckId), parsed));
   }, [selectedDeckId]);
+
+  // The 3D surface of the preview: 3D always, the 2D map as its fallback (D-08). Absent until a good parse.
+  const scene3d = useMemo<MapPreviewScene3D | undefined>(
+    () =>
+      sceneInput
+        ? {
+            dev3d: EDITOR_SCENE_DEV3D,
+            input: sceneInput,
+            isGM: true,
+            kind: 'preview',
+            mapId: EDITOR_MAP_ID,
+            activeDeckId: selectedDeckId ?? undefined,
+            orientation: DEFAULT_VIEW_ORIENTATION,
+            behaviour: EDITOR_SURFACE_BEHAVIOUR,
+          }
+        : undefined,
+    [sceneInput, selectedDeckId],
+  );
 
   // Empty state: show only if we have never successfully parsed this file
   const showEmptyState = !hasEverParsedRef.current || (parseError && !lastGoodParsedRef.current);
@@ -299,6 +338,7 @@ export function DeckplanPreviewPane({
             isGM
             editable
             viewControl={{ mode: 'local' }}
+            scene3d={scene3d}
             onRoomClick={onRoomClick}
             onDoorClick={onDoorClick}
             onPoiClick={onPoiClick}
