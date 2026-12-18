@@ -99,8 +99,18 @@ export interface EditorGestureInput {
   insideRoom: boolean;
 }
 
-/** RED stub (replaced in the GREEN commit). */
-export function editorGesture(_input: EditorGestureInput): EditorGestureOutcome {
-  void DRAG_THRESHOLD_PX;
+/**
+ * What a finished press means in the editor (assumption UI-9).
+ * - door or POI: under DRAG_THRESHOLD_PX is a pick whatever the time, from there on a drag;
+ * - room label: within EDITOR_TAP_MAX_MOVE_PX is a pick, further is dead;
+ * - bare floor: within EDITOR_TAP_MAX_MOVE_PX and strictly under EDITOR_FLOOR_TAP_MAX_MS is a floor add inside a
+ *   room and a clear outside every room; anything else (held, or moved, which is a camera pan) is dead.
+ */
+export function editorGesture(input: EditorGestureInput): EditorGestureOutcome {
+  const { hit, movedPx, elapsedMs, insideRoom } = input;
+  if (!Number.isFinite(movedPx) || !Number.isFinite(elapsedMs)) return 'dead';
+  if (hit && (hit.kind === 'door' || hit.kind === 'poi')) return movedPx < DRAG_THRESHOLD_PX ? 'pick' : 'drag';
+  if (hit) return movedPx <= EDITOR_TAP_MAX_MOVE_PX ? 'pick' : 'dead';
+  if (movedPx <= EDITOR_TAP_MAX_MOVE_PX && elapsedMs < EDITOR_FLOOR_TAP_MAX_MS) return insideRoom ? 'floor-add' : 'clear';
   return 'dead';
 }
