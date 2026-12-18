@@ -1,0 +1,140 @@
+/**
+ * deckplanEditorActions: the pure plans that turn a cell or a position into TextEdits
+ * (Phase 42 plan 05, D-02, D-03, D-07, B8, A12, T-42-05, T-42-12).
+ */
+import { describe, it, expect } from 'vitest';
+import { parse as parseYaml } from 'yaml';
+import { buildAddPoiEdit, buildPositionEdit } from '../deckplanYamlEdits';
+import { planPoiAdd, planPoiMove } from '../deckplanEditorActions';
+import { applyTextEdits } from './applyTextEdits';
+
+const DECK_YAML = `# vessel file
+name: Edit Vessel   # name comment
+decks:
+- id: d1   # deck one
+  name: Deck One
+  rotation: 90   # as cronus
+  rooms:
+  - id: r1
+    name: Room One   # first room
+    rects: [{x: 3, y: 0, w: 4, h: 3}]
+    poi:
+    - {id: p1, name: Beacon, type: marker, icon: marker, position: {x: 4, y: 1}}   # beacon
+    - {id: p_centred, name: Centred, type: marker, icon: marker}   # no position key
+  - id: r2
+    name: Room Two
+    rects: [{x: 8, y: 0, w: 4, h: 3}]
+    poi:
+    - {id: p2, name: Other, type: marker, icon: marker, position: {x: 9, y: 1}}   # other
+  poi:
+  - {id: p_deck, name: Loose, type: marker, icon: marker, position: {x: 20, y: 20}}   # deck level
+`;
+
+interface PlainPoi {
+  id: string;
+  position?: { x: number; y: number };
+  name?: string;
+  label?: string;
+  type?: string;
+  icon?: string;
+}
+interface PlainDeck {
+  rooms: { id: string; poi?: PlainPoi[] }[];
+  poi?: PlainPoi[];
+}
+const deckOf = (text: string): PlainDeck => (parseYaml(text) as { decks: PlainDeck[] }).decks[0];
+const roomPoi = (text: string, roomId: string): PlainPoi[] =>
+  deckOf(text).rooms.find((r) => r.id === roomId)?.poi ?? [];
+
+describe('planPoiMove: D-03 same-room and no-room drops are the position-only edit', () => {
+  it('deep-equals [buildPositionEdit(...)] for a same-room drop', () => {
+    const plan = planPoiMove(DECK_YAML, 'd1', 'p1', { x: 6, y: 1 });
+    const direct = buildPositionEdit(DECK_YAML, 'd1', 'p1', 6, 1);
+    expect(direct).not.toBeNull();
+    expect(plan).toEqual([direct]);
+  });
+
+  it('deep-equals [buildPositionEdit(...)] for a drop in no room', () => {
+    const plan = planPoiMove(DECK_YAML, 'd1', 'p1', { x: 15, y: 10 });
+    expect(plan).toEqual([buildPositionEdit(DECK_YAML, 'd1', 'p1', 15, 10)]);
+  });
+
+  it('writes the integer cell and changes only the position of that POI (A12)', () => {
+    const plan = planPoiMove(DECK_YAML, 'd1', 'p1', { x: 6, y: 1 })!;
+    const out = applyTextEdits(DECK_YAML, plan);
+    expect(roomPoi(out, 'r1').find((p) => p.id === 'p1')?.position).toEqual({ x: 6, y: 1 });
+    const before = DECK_YAML.split('\n');
+    const after = out.split('\n');
+    expect(after).toHaveLength(before.length);
+    const changed = after.map((l, i) => (l === before[i] ? -1 : i)).filter((i) => i >= 0);
+    expect(changed).toHaveLength(1);
+    expect(after[changed[0]]).toContain('# beacon');
+  });
+});
+
+describe('planPoiMove: a cross-room drop is the delete-and-add pair', () => {
+  it('returns two edits and leaves the POI in the new room list with the new position', () => {
+    const plan = planPoiMove(DECK_YAML, 'd1', 'p1', { x: 9, y: 2 })!;
+    expect(plan).toHaveLength(2);
+    const out = applyTextEdits(DECK_YAML, plan);
+    expect(roomPoi(out, 'r1').map((p) => p.id)).not.toContain('p1');
+    const moved = roomPoi(out, 'r2').find((p) => p.id === 'p1');
+    expect(moved?.position).toEqual({ x: 9, y: 2 });
+    expect(moved?.name).toBe('Beacon');
+    expect(roomPoi(out, 'r2').find((p) => p.id === 'p2')?.position).toEqual({ x: 9, y: 1 });
+  });
+
+  it('moves a deck-level POI into the room it lands in', () => {
+    const plan = planPoiMove(DECK_YAML, 'd1', 'p_deck', { x: 4, y: 1 })!;
+    expect(plan).toHaveLength(2);
+    const out = applyTextEdits(DECK_YAML, plan);
+    expect(roomPoi(out, 'r1').find((p) => p.id === 'p_deck')?.position).toEqual({ x: 4, y: 1 });
+    expect(deckOf(out).poi?.map((p) => p.id) ?? []).not.toContain('p_deck');
+  });
+});
+
+describe('planPoiMove: refusals give no plan', () => {
+  it('is null for an unknown POI and an unknown deck', () => {
+    expect(planPoiMove(DECK_YAML, 'd1', 'nope', { x: 6, y: 1 })).toBeNull();
+    expect(planPoiMove(DECK_YAML, 'nope', 'p1', { x: 6, y: 1 })).toBeNull();
+  });
+
+  it('is null for an unparseable buffer', () => {
+    expect(planPoiMove('decks: [unclosed\n  - {', 'd1', 'p1', { x: 6, y: 1 })).toBeNull();
+    expect(planPoiMove('', 'd1', 'p1', { x: 6, y: 1 })).toBeNull();
+  });
+
+  it('is null for a POI with no position key, even when the drop lands in another room (B8)', () => {
+    expect(planPoiMove(DECK_YAML, 'd1', 'p_centred', { x: 5, y: 1 })).toBeNull();
+    expect(planPoiMove(DECK_YAML, 'd1', 'p_centred', { x: 9, y: 2 })).toBeNull();
+  });
+
+  it('is null for a non-finite cell and never throws', () => {
+    expect(planPoiMove(DECK_YAML, 'd1', 'p1', { x: Number.NaN, y: 1 })).toBeNull();
+    expect(planPoiMove(DECK_YAML, 'd1', 'p1', { x: 1, y: Number.POSITIVE_INFINITY })).toBeNull();
+  });
+});
+
+describe('planPoiAdd: D-02', () => {
+  const OPTS = { id: 'poi_new', name: 'New POI', type: 'marker', icon: 'marker' };
+
+  it('equals buildAddPoiEdit with the marker stub opts', () => {
+    const plan = planPoiAdd(DECK_YAML, 'd1', { x: 5, y: 2 }, 'poi_new');
+    const direct = buildAddPoiEdit(DECK_YAML, 'd1', 5, 2, OPTS);
+    expect(direct).not.toBeNull();
+    expect(plan).toEqual(direct);
+  });
+
+  it('adds the POI to the room whose floor holds the cell, at the integer cell', () => {
+    const plan = planPoiAdd(DECK_YAML, 'd1', { x: 9, y: 2 }, 'poi_new')!;
+    const out = applyTextEdits(DECK_YAML, [plan]);
+    const added = roomPoi(out, 'r2').find((p) => p.id === 'poi_new');
+    expect(added).toMatchObject({ position: { x: 9, y: 2 }, label: 'New POI', type: 'marker', icon: 'marker' });
+  });
+
+  it('is null for an unknown deck, an unparseable buffer and a non-finite cell', () => {
+    expect(planPoiAdd(DECK_YAML, 'nope', { x: 5, y: 2 }, 'poi_new')).toBeNull();
+    expect(planPoiAdd('decks: [unclosed\n  - {', 'd1', { x: 5, y: 2 }, 'poi_new')).toBeNull();
+    expect(planPoiAdd(DECK_YAML, 'd1', { x: Number.NaN, y: 2 }, 'poi_new')).toBeNull();
+  });
+});

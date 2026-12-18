@@ -1,0 +1,174 @@
+/**
+ * editorDrag: pure verdicts and state of the 3D editor drag (Phase 42 plan 05, D-02, D-03, D-12, UI-4, A7,
+ * T-42-12, T-42-19). The rotation goldens drive a real orthographic camera and a rotated ship root through
+ * groundPointAt, so a caller that drops the root fails here.
+ */
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { parse as parseYaml } from 'yaml';
+import type { GridRoom } from '@/types/encounterMap';
+import { planPoiMove } from '@/components/gm/views/deckplan/deckplanEditorActions';
+import { applyTextEdits } from '@/components/gm/views/deckplan/__tests__/applyTextEdits';
+import { ROOM_T, shipRootRotationY } from '../../scene/contract';
+import { groundPointAt } from '../../ui/roomPick';
+import { projectToScreen } from '../../ui/ScenePicker';
+import { editorDragKey, parseEditorDragKey, poiDropVerdict } from '../editorDrag';
+
+const SIZE = { width: 800, height: 600 };
+/** An asymmetric ship centre, so a missing unrotation changes the answer. */
+const CENTRE = { cx: 5, cy: 2 };
+
+/** Orthographic camera straight above the origin, screen up = world -Z (the roomPick.test camera). */
+function orthoDown(): THREE.OrthographicCamera {
+  const cam = new THREE.OrthographicCamera(-10, 10, 7.5, -7.5, 0.1, 100);
+  cam.up.set(0, 0, -1);
+  cam.position.set(0, 20, 0);
+  cam.lookAt(0, 0, 0);
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld(true);
+  return cam;
+}
+
+/** The ship root a deck of `deg` degrees carries. */
+function rootFor(deg: number): THREE.Group {
+  const g = new THREE.Group();
+  g.rotation.y = shipRootRotationY(deg);
+  g.updateMatrixWorld(true);
+  return g;
+}
+
+/** The screen point of a grid point on the slab top, seen through the rotated root. */
+function screenOfGrid(gx: number, gy: number, root: THREE.Object3D, cam: THREE.Camera): { x: number; y: number } {
+  const world = root.localToWorld(new THREE.Vector3(gx - CENTRE.cx, ROOM_T, gy - CENTRE.cy));
+  const screen = projectToScreen(world, cam, SIZE);
+  if (!screen) throw new Error('test point is off screen');
+  return screen;
+}
+
+const ROOMS: GridRoom[] = [
+  { id: 'r1', name: 'Room One', rects: [{ x: 3, y: 0, w: 4, h: 3 }] },
+  { id: 'r2', name: 'Room Two', rects: [{ x: 8, y: 0, w: 4, h: 3 }] },
+];
+
+describe('poiDropVerdict', () => {
+  it('commits a ground point whose cell centre is inside a room, with that cell and room id', () => {
+    const v = poiDropVerdict({ ground: { x: 1.5, z: -0.5 }, centre: CENTRE, rooms: ROOMS });
+    expect(v).toEqual({ verdict: 'commit', cell: { x: 6, y: 1 }, roomId: 'r1' });
+  });
+
+  it('uses the floor of the ground point, so a negative coordinate goes to the lower cell', () => {
+    const rooms: GridRoom[] = [{ id: 'neg', name: 'N', rects: [{ x: -2, y: -2, w: 2, h: 2 }] }];
+    const v = poiDropVerdict({ ground: { x: -0.5, z: -0.5 }, centre: { cx: 0, cy: 0 }, rooms });
+    expect(v).toEqual({ verdict: 'commit', cell: { x: -1, y: -1 }, roomId: 'neg' });
+  });
+
+  it('refuses no-room, carrying the cell, when the cell centre is outside every room', () => {
+    const v = poiDropVerdict({ ground: { x: 20, z: 20 }, centre: CENTRE, rooms: ROOMS });
+    expect(v).toEqual({ verdict: 'refuse', reason: 'no-room', cell: { x: 25, y: 22 } });
+  });
+
+  it('tests the cell centre, not the pointer: a pointer inside a room whose cell centre is outside is refused', () => {
+    const rooms: GridRoom[] = [{ id: 'thin', name: 'T', rects: [{ x: 0, y: 0, w: 1, h: 0.4 }] }];
+    const v = poiDropVerdict({ ground: { x: 0.5, z: 0.2 }, centre: { cx: 0, cy: 0 }, rooms });
+    expect(v).toMatchObject({ verdict: 'refuse', reason: 'no-room' });
+  });
+
+  it('refuses no-ground for a null or non-finite ground point and never throws', () => {
+    expect(poiDropVerdict({ ground: null, centre: CENTRE, rooms: ROOMS })).toEqual({
+      verdict: 'refuse',
+      reason: 'no-ground',
+    });
+    expect(poiDropVerdict({ ground: { x: Number.NaN, z: 0 }, centre: CENTRE, rooms: ROOMS })).toMatchObject({
+      verdict: 'refuse',
+      reason: 'no-ground',
+    });
+    expect(poiDropVerdict({ ground: { x: 0, z: Number.POSITIVE_INFINITY }, centre: CENTRE, rooms: ROOMS })).toMatchObject({
+      verdict: 'refuse',
+      reason: 'no-ground',
+    });
+  });
+});
+
+describe('editorDragKey', () => {
+  it('joins kind and id with a colon and the parser returns the pair', () => {
+    expect(editorDragKey('poi', 'beacon')).toBe('poi:beacon');
+    expect(editorDragKey('door', 'door_1')).toBe('door:door_1');
+    expect(parseEditorDragKey('poi:beacon')).toEqual({ kind: 'poi', id: 'beacon' });
+  });
+
+  it('splits at the first colon only, so an id may contain colons', () => {
+    const key = editorDragKey('door', 'a:b:c');
+    expect(parseEditorDragKey(key)).toEqual({ kind: 'door', id: 'a:b:c' });
+  });
+
+  it('parses nothing from a key with no colon, an unknown kind or an empty id', () => {
+    expect(parseEditorDragKey('poi')).toBeNull();
+    expect(parseEditorDragKey('token:x')).toBeNull();
+    expect(parseEditorDragKey('poi:')).toBeNull();
+    expect(parseEditorDragKey('')).toBeNull();
+  });
+});
+
+describe('rotation goldens: a POI drop on a rotated deck writes the cell under the pointer in deck coordinates (A7, T-42-19)', () => {
+  const deckYaml = (deg: number): string => `# rotated deck
+decks:
+- id: d1   # deck one
+  rotation: ${deg}   # rotated
+  rooms:
+  - id: r1
+    name: Room One   # first room
+    rects: [{x: 3, y: 0, w: 4, h: 3}]
+    poi:
+    - {id: p1, name: Beacon, type: marker, icon: marker, position: {x: 4, y: 1}}   # beacon
+  - id: r2
+    name: Room Two
+    rects: [{x: 8, y: 0, w: 4, h: 3}]
+`;
+  const posOf = (text: string, roomId: string, poiId: string) =>
+    (
+      (parseYaml(text) as { decks: { rooms: { id: string; poi?: { id: string; position: unknown }[] }[] }[] }).decks[0].rooms
+        .find((r) => r.id === roomId)
+        ?.poi?.find((p) => p.id === poiId)?.position
+    );
+
+  it.each([0, 90, 270])('same-room drop at %i degrees commits the cell and writes its position', (deg) => {
+    const cam = orthoDown();
+    const root = rootFor(deg);
+    const screen = screenOfGrid(6.5, 1.5, root, cam);
+    const ground = groundPointAt(screen, cam, SIZE, root, ROOM_T);
+    const verdict = poiDropVerdict({ ground, centre: CENTRE, rooms: ROOMS });
+    expect(verdict).toEqual({ verdict: 'commit', cell: { x: 6, y: 1 }, roomId: 'r1' });
+    if (verdict.verdict !== 'commit') return;
+    const text = deckYaml(deg);
+    const plan = planPoiMove(text, 'd1', 'p1', verdict.cell)!;
+    expect(plan).toHaveLength(1);
+    expect(posOf(applyTextEdits(text, plan), 'r1', 'p1')).toEqual({ x: 6, y: 1 });
+  });
+
+  it.each([90, 270])('cross-room drop at %i degrees lands in the room under the pointer', (deg) => {
+    const cam = orthoDown();
+    const root = rootFor(deg);
+    const screen = screenOfGrid(9.5, 2.5, root, cam);
+    const ground = groundPointAt(screen, cam, SIZE, root, ROOM_T);
+    const verdict = poiDropVerdict({ ground, centre: CENTRE, rooms: ROOMS });
+    expect(verdict).toEqual({ verdict: 'commit', cell: { x: 9, y: 2 }, roomId: 'r2' });
+    if (verdict.verdict !== 'commit') return;
+    const text = deckYaml(deg);
+    const plan = planPoiMove(text, 'd1', 'p1', verdict.cell)!;
+    expect(plan).toHaveLength(2);
+    const out = applyTextEdits(text, plan);
+    expect(posOf(out, 'r1', 'p1')).toBeUndefined();
+    expect(posOf(out, 'r2', 'p1')).toEqual({ x: 9, y: 2 });
+  });
+
+  it.each([90, 270])('negative control: dropping the root at %i degrees gives a different cell', (deg) => {
+    const cam = orthoDown();
+    const root = rootFor(deg);
+    const screen = screenOfGrid(6.5, 1.5, root, cam);
+    const wrong = groundPointAt(screen, cam, SIZE, null, ROOM_T);
+    const verdict = poiDropVerdict({ ground: wrong, centre: CENTRE, rooms: ROOMS });
+    const cell = verdict.cell;
+    expect(cell).toBeDefined();
+    expect(cell).not.toEqual({ x: 6, y: 1 });
+  });
+});
