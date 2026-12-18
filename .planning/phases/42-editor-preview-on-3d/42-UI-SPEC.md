@@ -29,7 +29,7 @@ The codebase and the CONTEXT do not fully agree. Each finding says how this cont
 8. **Phase 40 token drag is the POI drag model (D-01).** Its drag lock, 5 px threshold, ghost, target marker and 200 ms slide-home are reused as they stand.
 
 **Plan order (suggested, planner decides):**
-1. Prototype gate (ROADMAP note): top-down picking of 44 px door and POI proxies with the drag lock, on an iPad and a desktop. The result gates the rest of the plan.
+1. Prototype gate (ROADMAP note): top-down picking of 44 px door and POI proxies with the drag lock, on the GM laptop. The result gates the rest of the plan.
 2. `buildDoorPositionEdit` and the pure snap, clamp and drop rules, with goldens.
 3. The client grid-centre function with shared vectors (Open Item 2).
 4. The editor surface wiring: `ShipMapSurface` in `DeckplanPreviewPane`, mount and lease rules, 2D fallback, fault screen.
@@ -220,7 +220,7 @@ Notes:
 ### Gestures on the camera
 
 - **Mouse:** left-drag on bare floor pans. Wheel zooms, with `preventDefault` on the canvas. No yaw on E1, which deviates from the Phase 39 mouse table (Open Item 6).
-- **Touch:** one-finger drag pans. Two-finger slide and pinch pan and zoom. `touch-action: none` on the canvas element only (Phase 39 D-04). Never on the page.
+- **Pointer:** drag pans. Wheel or two-finger trackpad scroll zooms. `touch-action: none` on the canvas element only (Phase 39 D-04). Never on the page.
 - **Keyboard:** no canvas keyboard gesture. Monaco is the keyboard path. RESET VIEW is a focusable button.
 
 ### Escape and cancel
@@ -358,7 +358,7 @@ Phase 41 ends at row 47. Phase 42 rows start at **48**. Each row names a `glb sh
 
 ## Verification Notes
 
-**Prototype gate (before planning, ROADMAP note).** A throwaway spike on an iPad and a desktop: ground-plane picking of a 44 px door proxy and a 44 px POI proxy with the camera lock, and the 5 px drag start with a 10 px pan. Pass: the element drag never pans the camera, a pan never picks, and a tap picks the intended element. The spike result decides the first plan task.
+**Prototype gate (before planning, ROADMAP note).** A throwaway spike on the GM laptop: ground-plane picking of a 44 px door proxy and a 44 px POI proxy with the camera lock, and the 5 px drag start with a 10 px pan. Pass: the element drag never pans the camera, a pan never picks, and a tap picks the intended element. The spike result decides the first plan task.
 
 **Automated (Vitest, no WebGL for pure modules):**
 1. `buildDoorPositionEdit`: writes only the `position` `x` and `y` scalars; keeps `angle`, `width`, `status`, `rooms`, `id`, comments and key order; returns null for an `along` door, a missing `id` and an unparseable buffer; never emits `along`; a no-op snap returns no edit.
@@ -376,13 +376,13 @@ Phase 41 ends at row 47. Phase 42 rows start at **48**. Each row names a `glb sh
 13. Computed styles: caption and room labels 12 px or larger; RESET VIEW 44 px hit area; `touch-action: none` on the canvas only.
 
 **Real-browser checks (human, required):**
-- **iPad and desktop, the editor.** Drag a door along its wall: it stays on the wall, snaps in 0.5 steps, clamps at the segment ends, and the YAML changes only its `position` line. Drag a POI within a room and across rooms: whole-cell snap, the room move lands in the right list. Tap a floor cell: a POI is added and Monaco jumps to it. Tap a door, a POI and a room label: Monaco jumps and the element highlights.
-- **Pan versus pick.** On a touch screen, a one-finger pan that starts on a door does not drag the door unless it moves 5 px and the drag starts there. Two-finger pinch zooms the map and never the page.
+- **GM laptop, the editor.** Drag a door along its wall: it stays on the wall, snaps in 0.5 steps, clamps at the segment ends, and the YAML changes only its `position` line. Drag a POI within a room and across rooms: whole-cell snap, the room move lands in the right list. Tap a floor cell: a POI is added and Monaco jumps to it. Tap a door, a POI and a room label: Monaco jumps and the element highlights.
+- **Pan versus pick.** With a mouse or trackpad, a pan that starts on a door does not drag the door unless it moves 5 px and the drag starts there. A two-finger trackpad scroll zooms the map and never the page.
 - **Typing.** Type in Monaco: the preview updates without a flash and without the canvas losing its pose.
 - **Refusals.** A refused drop (an `along` door, or unparseable YAML) slides the ghost home and changes no text.
 - **Undo.** Ctrl+Z after an add or a move restores the Monaco text and the preview.
 
-**Not in scope:** phone-size checks (project rule for `/gmconsole/`), iOS context limits beyond the Phase 41 device budget, orbit or perspective in the editor (D-09, deferred), and moving a door to another wall (deferred).
+**Not in scope:** phone-size and touch-device checks (the GM console runs on a laptop), orbit or perspective in the editor (D-09, deferred), and moving a door to another wall (deferred).
 
 ---
 
@@ -407,8 +407,8 @@ Applicable state considerations resolved: 11 covered, 2 backstop, 0 unresolved.
 | zero-one-many | Deck count on E1 (list-collection) | ✅ covered | One deck hides the deck tabs (existing); two or more use the crossfade path |
 | long-text | Room label (static-content) | ✅ covered | Phase 39 label length with ellipsis |
 | long-text | Caption `3D PREVIEW` and RESET VIEW (interactive-control) | ✅ covered | Fixed labels, 44 px target, no reflow |
-| backstop | Ghost, target marker and highlight legibility on a dense deck (static-content) | 🧪 backstop | Visual check on iPad and desktop (Verification Notes, device) |
-| backstop | Touch pick accuracy at 44 px on a dense corner (interactive-control) | 🧪 backstop | Prototype gate (Verification Notes) decides this before planning |
+| backstop | Ghost, target marker and highlight legibility on a dense deck (static-content) | 🧪 backstop | Visual check on the GM laptop (Verification Notes, device) |
+| backstop | Pick accuracy at 44 px on a dense corner (interactive-control) | 🧪 backstop | Prototype gate (Verification Notes) decides this before planning |
 
 Status vocabulary follows the probe: ✅ covered (a plain truth string), 🧪 backstop (verified by a held-out check), ⚠ unresolved (an explicit planner assumption). None remain unresolved.
 
@@ -436,7 +436,7 @@ Each item gives the Default the plans use. The user has not confirmed these. Ite
 10. **Fault behaviour.** **Default applied:** the fault screen shows and no interaction works (D-10, read literally). The 2D map is not shown.
 11. **Stale glb warning in the editor.** **Default applied:** Phase 42 shows none. A YAML geometry edit on a ship with `model.glb` makes the glb stale, and the stale warning is Phase 44 BLND-04. Confirm the gap is acceptable until Phase 44.
 12. **Phase 41 S3 description.** Not a Phase 42 input. PARITY row 45 records the S3 change to a floating Player View card. This contract does not depend on S3.
-13. **Touch picking at 44 px.** **Open, gated by the prototype.** ROADMAP and CONTEXT both name it as needing a prototype before planning. Its result can change the proxy size or the drag start, so the plan's first task is the spike.
+13. **Picking at 44 px.** **Open, gated by the prototype.** ROADMAP and CONTEXT both name it as needing a prototype before planning. Its result can change the proxy size or the drag start, so the plan's first task is the spike.
 
 ---
 

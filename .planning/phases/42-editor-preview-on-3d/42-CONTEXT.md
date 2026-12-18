@@ -25,7 +25,7 @@ Carried from earlier phases (locked): 3D view behind the `MapPreview` / `ShipMap
 - **D-03:** A POI dropped in another room keeps using **`buildPoiRoomMoveEdit`** (moves the POI between a room's `poi:` list and the deck list, as the 2D editor does). Position-only edits use `buildPositionEdit`.
 
 ### Door drag (EDIT-08)
-- **D-04:** The GM **drags the door icon directly** (same 5 px start and camera lock). The touch hit radius must be enlarged (44 px minimum).
+- **D-04:** The GM **drags the door icon directly** (same 5 px start and camera lock). The hit radius must be enlarged (44 px minimum).
 - **D-05:** The door **snaps to a grid step along its wall**, clamped so the door and its width stay on the wall segment.
 - **D-06:** The door **stays on the wall it started on** and clamps at the segment ends; it never jumps to another wall. Moving a door to another wall remains a YAML edit.
 - **D-07:** New builder **`buildDoorPositionEdit`** in `deckplanYamlEdits.ts` writes the door's fixed `position` (never `along`), surgical like the POI builders. Drag target is the door's stable `id` (Phase 37).
@@ -89,7 +89,7 @@ Carried from earlier phases (locked): 3D view behind the `MapPreview` / `ShipMap
 <specifics>
 ## Specific Ideas
 
-- ROADMAP Notes: picking in a top-down 3D view on touch hardware needs a prototype before planning (the plan should include an early prototype or spike task).
+- ROADMAP Notes: picking in a top-down 3D view needs a prototype before planning (the plan should include an early prototype or spike task).
 
 </specifics>
 
