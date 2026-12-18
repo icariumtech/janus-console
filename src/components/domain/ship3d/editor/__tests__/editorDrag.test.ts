@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { parse as parseYaml } from 'yaml';
-import type { GridRoom } from '@/types/encounterMap';
+import type { AuthoredDoor, GridRoom } from '@/types/encounterMap';
 import { planDoorMove, planPoiMove } from '@/components/gm/views/deckplan/deckplanEditorActions';
 import { resolveDoorWall } from '@/components/domain/encounter/doors/doorWall';
 import { applyTextEdits } from '@/components/gm/views/deckplan/__tests__/applyTextEdits';
@@ -179,7 +179,7 @@ const DOOR_ROOMS: GridRoom[] = [
   { id: 'a', name: 'A', rects: [{ x: 0, y: 0, w: 6, h: 6 }] },
   { id: 'b', name: 'B', rects: [{ x: 6, y: 0, w: 6, h: 6 }] },
 ];
-const DOOR = { rooms: ['a', 'b'], position: { x: 6, y: 3 }, width: 1 };
+const DOOR: Pick<AuthoredDoor, 'rooms' | 'position' | 'width'> = { rooms: ['a', 'b'], position: { x: 6, y: 3, angle: 90 }, width: 1 };
 
 describe('doorDragVerdict', () => {
   const wall = resolveDoorWall(DOOR, DOOR_ROOMS)!;
