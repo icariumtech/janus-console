@@ -8,10 +8,10 @@ updated: 2026-12-17T01:00:00Z
 
 ## Current Test
 
-number: 6
-name: Set Ship Location camera snap
+number: 7
+name: Console shows no too-many-contexts warning (confirms assumption A2)
 expected: |
-  Camera snaps on location or deck change and not on routine polls
+  No WebGL too-many-contexts warning after sustained cycling; guard cleanup precedes R3F teardown
 awaiting: user response
 
 ## Tests
@@ -41,7 +41,7 @@ reason: "Not required: neither /terminal/ nor /gmconsole/ is tested at phone siz
 
 ### 6. Set Ship Location camera snap
 expected: Camera snaps on location or deck change and not on routine polls
-result: [pending]
+result: pass
 
 ### 7. Console shows no too-many-contexts warning (confirms assumption A2)
 expected: No WebGL too-many-contexts warning after sustained cycling; guard cleanup precedes R3F teardown
@@ -50,9 +50,9 @@ result: [pending]
 ## Summary
 
 total: 7
-passed: 4
+passed: 5
 issues: 0
-pending: 2
+pending: 1
 skipped: 1
 blocked: 0
 
