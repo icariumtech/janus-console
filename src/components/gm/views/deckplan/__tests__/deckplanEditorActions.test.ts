@@ -80,7 +80,8 @@ describe('planPoiMove: a cross-room drop is the delete-and-add pair', () => {
     expect(roomPoi(out, 'r1').map((p) => p.id)).not.toContain('p1');
     const moved = roomPoi(out, 'r2').find((p) => p.id === 'p1');
     expect(moved?.position).toEqual({ x: 9, y: 2 });
-    expect(moved?.name).toBe('Beacon');
+    // The cross-room builder re-emits the entry with its display text under `label`.
+    expect(moved?.label ?? moved?.name).toBe('Beacon');
     expect(roomPoi(out, 'r2').find((p) => p.id === 'p2')?.position).toEqual({ x: 9, y: 1 });
   });
 

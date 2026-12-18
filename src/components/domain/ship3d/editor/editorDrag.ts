@@ -1,31 +1,68 @@
 /**
- * editorDrag - pure verdicts and state for the 3D editor drag (Phase 42 plan 05).
- * Signature-only stub for the RED step; the GREEN step replaces the bodies.
+ * editorDrag - pure verdicts and state for the 3D editor drag (Phase 42 plan 05, D-01, D-02, D-03, D-12, UI-4,
+ * T-42-12, T-42-19).
+ *
+ * Every drag and tap of the editor layers resolves through here: a ground point (ship-root space, which is
+ * deck space because `groundPointAt` converts through the rotated root) becomes a POI drop verdict by the same
+ * membership rule the YAML builders use, so the room a drag shows is the room the edit writes.
+ *
+ * Pure: no React, no three library, no clock (times arrive as arguments). Never throws; non-finite input is
+ * a refusal. `editorDragKey` wraps the string id slot of the Phase 40 `tokenDrag` machine instead of forking
+ * it (D-01).
  */
 import type { GridRoom } from '@/types/encounterMap';
+import { membershipPoint, roomAtGrid } from '@/components/domain/encounter/geometry/roomMembership';
 import type { Centre } from '../scene/contract';
-import type { Cell } from '../tokens/tokenDrop';
+import { cellFromGround, type Cell } from '../tokens/tokenDrop';
 
+/** What an editor drag carries: a POI or a door. */
 export type EditorDragKind = 'poi' | 'door';
+
+const KINDS: readonly EditorDragKind[] = ['poi', 'door'];
+
+/** The key a drag carries in the string id slot of `tokenDrag`: `kind:id`. */
+export function editorDragKey(kind: EditorDragKind, id: string): string {
+  return `${kind}:${id}`;
+}
+
+/**
+ * The pair a key was built from, or null for a key with no colon, an unknown kind or an empty id. Only the
+ * first colon splits, so an id may contain colons.
+ */
+export function parseEditorDragKey(key: string): { kind: EditorDragKind; id: string } | null {
+  if (typeof key !== 'string') return null;
+  const at = key.indexOf(':');
+  if (at <= 0) return null;
+  const kind = key.slice(0, at) as EditorDragKind;
+  const id = key.slice(at + 1);
+  if (!KINDS.includes(kind) || id.length === 0) return null;
+  return { kind, id };
+}
+
+export type PoiRefuseReason = 'no-ground' | 'no-room';
 
 export type PoiDropVerdict =
   | { verdict: 'commit'; cell: Cell; roomId: string }
-  | { verdict: 'refuse'; reason: 'no-ground' | 'no-room'; cell?: Cell };
+  | { verdict: 'refuse'; reason: PoiRefuseReason; cell?: Cell };
 
 export interface PoiDropInput {
+  /** The ground point under the pointer in ship-root (deck) space, or null when the ray missed the plane. */
   ground: { x: number; z: number } | null;
   centre: Centre;
   rooms: readonly GridRoom[];
 }
 
-export function poiDropVerdict(_input: PoiDropInput): PoiDropVerdict {
-  return { verdict: 'refuse', reason: 'no-ground' };
-}
-
-export function editorDragKey(_kind: EditorDragKind, _id: string): string {
-  return '';
-}
-
-export function parseEditorDragKey(_key: string): { kind: EditorDragKind; id: string } | null {
-  return null;
+/**
+ * Decide a POI drop (UI-4). The cell is the floor of the ground point (`cellFromGround`); the drop is valid
+ * only when that cell's centre lies on a room floor (`roomAtGrid` at `membershipPoint`), the rule
+ * `buildPoiRoomMoveEdit` and `buildAddPoiEdit` apply. A drop outside every room is refused with its cell, so
+ * the ghost can slide home. The 2D editor accepts any cell for a POI; 3D narrows this on purpose.
+ */
+export function poiDropVerdict(input: PoiDropInput): PoiDropVerdict {
+  const cell = input.ground ? cellFromGround(input.ground, input.centre) : null;
+  if (!cell) return { verdict: 'refuse', reason: 'no-ground' };
+  const at = membershipPoint(cell);
+  const roomId = roomAtGrid(input.rooms, at.x, at.y);
+  if (roomId === null) return { verdict: 'refuse', reason: 'no-room', cell };
+  return { verdict: 'commit', cell, roomId };
 }
