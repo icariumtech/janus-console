@@ -99,6 +99,6 @@ by the sync workflow.
 
 - Muted multi-color CRT aesthetic inspired by Alien Romulus (2024)
 - Computer messages: terse, technical, in-character as ship/station AI — sometimes ominous
-- Mobile friendly — players use phones/tablets at the table, but the `/terminal/` display is never tested on a phone (skip phone-size checks in UAT and verification)
+- Mobile friendly — players use phones/tablets at the table, but neither the `/terminal/` display nor `/gmconsole/` is tested on a phone (skip phone-size checks in UAT and verification)
 - Stress system prominent; stats: Strength/Speed/Intellect/Combat; saves: Sanity/Fear/Body
 - Players: read-only access (no modifying without GM approval)

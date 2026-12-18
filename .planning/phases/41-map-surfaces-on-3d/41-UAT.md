@@ -8,10 +8,10 @@ updated: 2026-12-17T01:00:00Z
 
 ## Current Test
 
-number: 5
-name: Phone GM console cycling (GM console only; /terminal/ is not tested at phone size)
+number: 6
+name: Set Ship Location camera snap
 expected: |
-  No blank or lost canvas; 2D fallback where no context is available
+  Camera snaps on location or deck change and not on routine polls
 awaiting: user response
 
 ## Tests
@@ -36,7 +36,8 @@ result: pass
 
 ### 5. Phone GM console cycling (GM console only; /terminal/ is not tested at phone size)
 expected: No blank or lost canvas; 2D fallback where no context is available
-result: [pending]
+result: skipped
+reason: "Not required: neither /terminal/ nor /gmconsole/ is tested at phone size (user, 2026-12-17)"
 
 ### 6. Set Ship Location camera snap
 expected: Camera snaps on location or deck change and not on routine polls
@@ -51,8 +52,8 @@ result: [pending]
 total: 7
 passed: 4
 issues: 0
-pending: 3
-skipped: 0
+pending: 2
+skipped: 1
 blocked: 0
 
 ## Gaps
