@@ -281,6 +281,19 @@ describe('behaviour options reach the encounter surface unchanged', () => {
     expect(enc.camera.twist).toBeUndefined();
   });
 
+  it('behaviour.panOnly reaches camera.panOnly and adds no local mode (Phase 42 D-09)', async () => {
+    await render(props({ behaviour: { panOnly: true } }));
+    const enc = latest().encounter;
+    expect(enc.camera.panOnly).toBe(true);
+    expect(enc.camera.localMode).toBe(false);
+    expect(enc.onProjectionChange).toBeUndefined();
+  });
+
+  it('without behaviour.panOnly the camera flag is falsy', async () => {
+    await render(props());
+    expect(latest().encounter.camera.panOnly).toBeFalsy();
+  });
+
   it('the three kinds give three different slugs for one id', async () => {
     const seen: string[] = [];
     for (const kind of ['bridge', 'status', 'preview'] as const) {

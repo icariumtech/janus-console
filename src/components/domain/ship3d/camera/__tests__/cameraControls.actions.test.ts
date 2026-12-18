@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { CameraControlsImpl } from '@react-three/drei';
-import { TOP_DOWN_POLAR_RAD, controlActionsFor } from '../cameraModes';
+import { TOP_DOWN_POLAR_RAD, controlActionsFor, panOnlyActionsFor } from '../cameraModes';
 
 const { ACTION } = CameraControlsImpl;
 
@@ -32,6 +32,26 @@ describe('controlActionsFor', () => {
   it('returns the same objects on every call, so the rig re-applies identical props each render', () => {
     expect(controlActionsFor('top-down', ACTION)).toBe(controlActionsFor('top-down', ACTION));
     expect(controlActionsFor('orbit', ACTION)).toBe(controlActionsFor('orbit', ACTION));
+  });
+});
+
+describe('panOnlyActionsFor (Phase 42 D-09)', () => {
+  it('left, right and one finger all pan; the wheel and a pinch zoom; nothing rotates', () => {
+    const { mouseButtons, touches } = panOnlyActionsFor(ACTION);
+    expect(mouseButtons).toEqual({ left: ACTION.TRUCK, middle: ACTION.NONE, right: ACTION.TRUCK, wheel: ACTION.ZOOM });
+    expect(touches).toEqual({ one: ACTION.TOUCH_TRUCK, two: ACTION.TOUCH_ZOOM_TRUCK, three: ACTION.TOUCH_TRUCK });
+    const all = [...Object.values(mouseButtons), ...Object.values(touches)];
+    expect(all).not.toContain(ACTION.ROTATE);
+    expect(all).not.toContain(ACTION.TOUCH_ROTATE);
+  });
+
+  it('returns the same object for the same ACTION', () => {
+    expect(panOnlyActionsFor(ACTION)).toBe(panOnlyActionsFor(ACTION));
+  });
+
+  it('leaves the stock top-down map unchanged (left is still ROTATE)', () => {
+    expect(controlActionsFor('top-down', ACTION).mouseButtons.left).toBe(ACTION.ROTATE);
+    expect(panOnlyActionsFor(ACTION)).not.toBe(controlActionsFor('top-down', ACTION));
   });
 });
 
