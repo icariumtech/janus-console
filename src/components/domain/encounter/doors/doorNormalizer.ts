@@ -55,10 +55,10 @@ import {
 // lands in plan 21-01 in a parallel worktree). These are tiny.
 // -----------------------------------------------------------------------------
 
-interface Pt { x: number; y: number; }
-interface Seg { a: Pt; b: Pt; }
+export interface Pt { x: number; y: number; }
+export interface Seg { a: Pt; b: Pt; }
 
-const EPS = 1e-6;
+export const EPS = 1e-6;
 
 function approxEq(a: number, b: number, eps = EPS): boolean {
   return Math.abs(a - b) < eps;
@@ -68,7 +68,7 @@ function distance(a: Pt, b: Pt): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
-function segmentLength(s: Seg): number {
+export function segmentLength(s: Seg): number {
   return distance(s.a, s.b);
 }
 
@@ -103,7 +103,7 @@ function isCollinear(p: Pt, s: Seg): boolean {
 
 /** Project point p onto segment s, returning parameter t (clamped to [0,1])
  *  and the squared perpendicular distance. */
-function projectOntoSeg(p: Pt, s: Seg): { t: number; perpDist: number } {
+export function projectOntoSeg(p: Pt, s: Seg): { t: number; perpDist: number } {
   const dx = s.b.x - s.a.x;
   const dy = s.b.y - s.a.y;
   const len2 = dx * dx + dy * dy;
@@ -245,7 +245,7 @@ function roomBoundary(room: GridRoom): Seg[] {
  * order). `resolvePosition` accepts a door on *any* shared edge, not just the
  * longest one — the door's explicit (x, y, angle) is the author's disambiguator.
  */
-function findAllSharedEdges(roomA: GridRoom, roomB: GridRoom): Seg[] {
+export function findAllSharedEdges(roomA: GridRoom, roomB: GridRoom): Seg[] {
   const aBoundary = roomBoundary(roomA);
   const bBoundary = roomBoundary(roomB);
   const overlaps: Seg[] = [];
@@ -265,7 +265,7 @@ function findAllSharedEdges(roomA: GridRoom, roomB: GridRoom): Seg[] {
  * Merge a set of segments, joining any pair that is collinear and shares an
  * endpoint within epsilon. Returns the maximal connected runs.
  */
-function mergeCollinearAdjacent(segs: Seg[]): Seg[] {
+export function mergeCollinearAdjacent(segs: Seg[]): Seg[] {
   // Group by line (direction + offset). For axis-aligned and general lines.
   const groups = new Map<string, Seg[]>();
   for (const s of segs) {
@@ -319,7 +319,7 @@ function mergeCollinearAdjacent(segs: Seg[]): Seg[] {
  * the space an exterior door's position must lie on, and the basis of the
  * exterior door overlap check.
  */
-function exteriorPolyline(room: GridRoom): Pt[] {
+export function exteriorPolyline(room: GridRoom): Pt[] {
   if (room.polygon && room.polygon.length > 0) {
     const poly = room.polygon.map(([x, y]) => ({ x, y }));
     poly.push(poly[0]);
