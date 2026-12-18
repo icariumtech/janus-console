@@ -4,17 +4,17 @@ milestone: v4.0
 milestone_name: 3D Ships & Encounters
 current_phase: 42
 current_phase_name: Editor Preview on 3D
-status: planning
-stopped_at: Phase 41 complete, ready to plan Phase 42
-last_updated: "2026-12-18T03:27:33.332Z"
-last_activity: 2026-12-17
-last_activity_desc: Phase 41 complete, transitioned to Phase 42
-state_head: add13830eda7c66c738cbdb46ec158eebcd66b76
+status: executing
+stopped_at: Completed 42-01-PLAN.md
+last_updated: "2026-12-18T17:59:33.359Z"
+last_activity: 2026-12-18
+last_activity_desc: Phase 42 execution started
+state_head: 307445a3d325cf3c69a69709f17c046a2c2046c1
 progress:
   total_phases: 11
   completed_phases: 5
-  total_plans: 69
-  completed_plans: 69
+  total_plans: 80
+  completed_plans: 70
   percent: 45
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-02)
 
 **Core value:** Give the GM a single tool that enhances the tabletop experience with atmospheric digital interfaces without interrupting gameplay flow.
-**Current focus:** Phase 41 — Map Surfaces on 3D
+**Current focus:** Phase 42 — Editor Preview on 3D
 
 ## Current Position
 
-Phase: 42 — Editor Preview on 3D
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-17 — Phase 41 complete, transitioned to Phase 42
+Phase: 42 (Editor Preview on 3D) — EXECUTING
+Plan: 2 of 11
+Status: Ready to execute
+Last activity: 2026-12-18 — Phase 42 execution started
 
 Progress: [█████░░░░░] 45% (1/11 phases)
 
@@ -153,11 +153,11 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 ## Session Continuity
 
-**Resume file:** .planning/phases/42-editor-preview-on-3d/42-UI-SPEC.md
+**Resume file:** None
 
-Last session: 2026-12-18T03:27:32.713Z
-Stopped at: Phase 41 complete, ready to plan Phase 42
-Next step: execute 41-08-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
+Last session: 2026-12-18T17:59:32.768Z
+Stopped at: Completed 42-01-PLAN.md
+Next step: execute 42-02-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
 
 ## Performance Metrics
 
@@ -270,6 +270,7 @@ Next step: execute 41-08-PLAN.md (Phase 40 and 39 verify-work browser items also
 | Phase 41 P06 | 10 min | 2 tasks | 8 files |
 | Phase 41 P07 | 55 min | 3 tasks | 9 files |
 | Phase 41 P08 | 12 min | 3 tasks | 4 files |
+| Phase 42 P01 | 15 min | 2 tasks | 8 files |
 
 ## Operator Next Steps
 
@@ -421,6 +422,7 @@ Next step: execute 41-08-PLAN.md (Phase 40 and 39 verify-work browser items also
 - [Phase 41]: 41-06: STATUS map resetToken uses the server current_deck_id plus ship location_slug (not local deck-nav state); tap guard is 10 px / 300 ms with a one-shot click suppression cleared by next pointer down, consumption and 500 ms age
 - [Phase 41]: Plan 07: Map Preview panel appended to ENCOUNTER_TOOLS; MapPreviewCard fill prop keeps the EncounterPanel 2D card natural-size while the tool rail uses the sized 4:3 box; preview token surface omits armed/place/disarm (D-09b)
 - [Phase 41]: Plan 41-08: no production change needed; page budget pinned by surfaceBudget and shipSurfaceDrawBudget tests (measured 15, 24, 48 of 150); parity rows 43 to 47 stay pending until the device UAT passes
+- [Phase 42]: 42-01: editor passes dev3d true via EDITOR_SCENE_DEV3D; client computes ship centre (computeGridCentre) pinned to server by shared golden vectors; EDITOR_SURFACE_BEHAVIOUR is passive with no localMode
 
 ### Blockers
 

@@ -51,7 +51,7 @@
     {
       "number": "42",
       "name": "Editor Preview on 3D",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "43",
@@ -81,8 +81,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step (plan phase 42)",
-    "reason": "Phase 6 of 11 — needs a plan"
+    "label": "Advance to the next step",
+    "reason": "Phase 6 of 11 · 45% · executing"
   },
-  "updated_at": "2026-12-18T03:17:55.058Z"
+  "updated_at": "2026-12-18T17:59:30.647Z"
 }
