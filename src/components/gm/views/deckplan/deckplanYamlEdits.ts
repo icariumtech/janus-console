@@ -586,15 +586,84 @@ export function buildPoiRoomMoveEdit(
 }
 
 // ============================================================
-// buildDoorPositionEdit (signature-only stub, replaced in the GREEN commit)
+// buildDoorPositionEdit
 // ============================================================
 
+/** Largest coordinate magnitude a door position edit may write (T-42-06). */
+const MAX_COORD = 1_000_000;
+
+/**
+ * Text for a coordinate: rounded to 4 decimals, negative zero as 0, plain decimal form. Null (refuse) for a
+ * non-finite or absurd value, or if the result would be written in exponent form.
+ */
+function _formatCoord(n: number): string | null {
+  if (typeof n !== 'number' || !Number.isFinite(n) || Math.abs(n) > MAX_COORD) return null;
+  let r = Math.round(n * 10000) / 10000;
+  if (Object.is(r, -0)) r = 0;
+  const text = String(r);
+  return /e/i.test(text) ? null : text;
+}
+
+/**
+ * Build TextEdits that move one door by patching ONLY the `x` and `y` scalars of its `position`.
+ *
+ * Unlike buildPositionEdit this does not rewrite the position map: angle, extra keys, flow or block style,
+ * spacing and every comment stay byte-for-byte (D-07, T-42-07). The door is found by comparing the parsed
+ * `id` value, never by building text from the id, and only numbers are written (T-42-05, T-42-06).
+ *
+ * Returns [] (no edit) for: an `along` door, an unknown deck, an unknown or duplicate id, a blank or
+ * non-string id, a `position` that is missing or not a map, a missing or non-number x or y, an unparseable
+ * buffer, and a non-finite or absurd coordinate. Values equal to the old ones are dropped. The edits are
+ * ordered last-in-file first; their ranges never overlap. Never throws.
+ */
 export function buildDoorPositionEdit(
-  _yamlText: string,
-  _deckId: string,
-  _doorId: string,
-  _x: number,
-  _y: number,
+  yamlText: string,
+  deckId: string,
+  doorId: string,
+  x: number,
+  y: number,
 ): TextEdit[] {
-  return [];
+  try {
+    if (typeof doorId !== 'string' || doorId.trim() === '' || typeof deckId !== 'string') return [];
+    const newX = _formatCoord(x);
+    const newY = _formatCoord(y);
+    if (newX === null || newY === null) return [];
+
+    const lineCounter = new LineCounter();
+    const doc = parseDocument(yamlText, { lineCounter, keepSourceTokens: true });
+    if (doc.errors.length > 0) return [];
+
+    const decksSeq = doc.get('decks', true) as YAMLSeq | undefined;
+    const deckNode = _findDeckNode(decksSeq, deckId);
+    if (!deckNode) return [];
+
+    const doorsSeq = deckNode.get?.('doors', true) as YAMLSeq | undefined;
+    if (!doorsSeq || !Array.isArray(doorsSeq.items)) return [];
+    const matches = (doorsSeq.items as YAMLMap[]).filter(
+      (d) => d instanceof YAMLMap && d.get('id') === doorId,
+    );
+    if (matches.length !== 1) return [];
+    const doorNode = matches[0];
+    if (_findKeyPair(doorNode, 'along')) return [];
+
+    const posNode = _valueNode(doorNode, 'position');
+    if (!(posNode instanceof YAMLMap)) return [];
+
+    const edits: TextEdit[] = [];
+    for (const [key, text] of [['x', newX], ['y', newY]] as const) {
+      const valueNode = _valueNode(posNode, key);
+      if (!(valueNode instanceof Scalar) || typeof valueNode.value !== 'number' || !Number.isFinite(valueNode.value)) {
+        return [];
+      }
+      if (!valueNode.range) return [];
+      if (valueNode.value === Number(text)) continue; // unchanged: leave the authored text alone
+      const start = _lineCol(lineCounter, valueNode.range[0]);
+      const end = _lineCol(lineCounter, valueNode.range[1]);
+      edits.push({ startLine: start.line, startCol: start.col, endLine: end.line, endCol: end.col, text });
+    }
+    // Last-in-file first so applying them one after another by index stays correct.
+    return edits.sort((a, b) => b.startLine - a.startLine || b.startCol - a.startCol);
+  } catch {
+    return [];
+  }
 }
