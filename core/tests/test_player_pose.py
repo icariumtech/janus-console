@@ -42,10 +42,31 @@ class PlayerPoseStateTests(IsolatedStateMixin, TestCase):
         )
 
     def test_a_pose_for_another_view_is_dropped(self):
-        for stale in (pose(slug='somnus'), pose(deck_id='d2'), pose(projection='iso'), pose(rotation_offset=90)):
+        for stale in (pose(slug='somnus'), pose(projection='iso'), pose(rotation_offset=90)):
             applied, state = encounter_state.set_player_pose(stale)
             self.assertFalse(applied)
             self.assertIsNone(state['encounter_player_pose'])
+
+    def test_a_pose_that_changes_nothing_neither_writes_nor_broadcasts(self):
+        from unittest import mock
+        from core.sse_broadcaster import broadcaster
+
+        encounter_state.set_player_pose(pose())
+        with mock.patch.object(broadcaster, 'announce') as announce, \
+                mock.patch.object(active_view_store, '_write_to_disk') as write:
+            self.assertEqual(encounter_state.set_player_pose(pose(slug='somnus'))[0], False)  # stale
+            self.assertEqual(encounter_state.set_player_pose(pose())[0], True)  # already stored
+            announce.assert_not_called()
+            write.assert_not_called()
+            encounter_state.set_player_pose(None)  # a real clear does write and broadcast
+            self.assertEqual(announce.call_count, 1)
+            encounter_state.set_player_pose(None)  # already clear
+            self.assertEqual(announce.call_count, 1)
+
+    def test_a_deck_switch_keeps_the_pose_because_the_player_camera_survives_it(self):
+        encounter_state.set_player_pose(pose())
+        state = encounter_state.switch_level(2, 'd2')
+        self.assertIsNotNone(encounter_state.visible_player_pose(state))
 
     def test_a_stored_pose_stops_being_visible_when_the_view_changes(self):
         encounter_state.set_player_pose(pose())

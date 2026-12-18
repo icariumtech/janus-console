@@ -143,13 +143,15 @@ def _triple(value):
 
 
 def _pose_wire_matches(pose: dict, state: dict) -> bool:
-    """True when a stored pose was made against the live view: location, projection, rotation and deck."""
-    deck = state.get('encounter_deck_id', '')
+    """True when a stored pose was made against the live view: location, projection and rotation.
+
+    The deck is not part of it: a deck switch keeps the player's camera (Phase 40 D-19), so the pose still describes
+    what the players see. (The terminal's own saved pose does key on the deck; that is local to the terminal.)
+    """
     return (
         pose.get('slug') == state.get('location_slug', '')
         and pose.get('projection') == state.get('encounter_projection')
         and pose.get('rotation_offset') == state.get('encounter_rotation_offset')
-        and (not deck or pose.get('deck_id') == deck)
     )
 
 
@@ -165,9 +167,12 @@ def set_player_pose(pose) -> tuple[bool, dict]:
     """Store (or clear, with None) the player terminal's camera pose. Returns (applied, state).
 
     Raises ValueError for a malformed pose. A well-formed pose made against a view that is no longer live (another
-    location, deck, projection or rotation) is dropped: applied is False and nothing changes or broadcasts.
+    location, projection or rotation) is dropped: applied is False and nothing changes or broadcasts.
     """
     if pose is None:
+        current = get_state()
+        if current.get('encounter_player_pose') is None:
+            return True, current  # already clear: no write, no broadcast
         return True, _sync(encounter_player_pose=None)
     if not isinstance(pose, dict):
         raise ValueError('pose must be an object or null')
@@ -195,6 +200,14 @@ def set_player_pose(pose) -> tuple[bool, dict]:
         'zoom': float(zoom),
         'view_height': float(view_height),
     }
+
+    # The endpoint is public, so a pose that changes nothing must cost nothing: a stale pose, or one already stored
+    # (the terminal reports twice per gesture), neither writes the state file nor wakes every SSE client.
+    current = get_state()
+    if not _pose_wire_matches(clean, current):
+        return False, current
+    if current.get('encounter_player_pose') == clean:
+        return True, current
 
     def _store(state: dict) -> dict:
         return {'encounter_player_pose': clean} if _pose_wire_matches(clean, state) else {}
