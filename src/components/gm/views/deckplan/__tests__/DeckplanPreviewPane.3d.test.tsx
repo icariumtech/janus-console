@@ -19,6 +19,7 @@ type Recorded = Record<string, unknown> & {
     orientation: { projection: string };
     input: { settings: { gridCenter: unknown } };
     behaviour: Record<string, unknown>;
+    editor?: { probe?: boolean };
   };
 };
 
@@ -116,6 +117,30 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
     expect(behaviour.roomLabels).toBe(true);
     expect(behaviour.twist).toBe(false);
     expect('localMode' in behaviour).toBe(false);
+  });
+
+  it('the behaviour turns the pan-only camera on (D-09)', () => {
+    show(TWO_ROOMS);
+    expect((h.last as Recorded).scene3d!.behaviour.panOnly).toBe(true);
+  });
+
+  it('passes one stable editor option, probe off, across a re-parse (T-42-02)', () => {
+    show(TWO_ROOMS);
+    const before = (h.last as Recorded).scene3d!.editor;
+    expect(before).toBeDefined();
+    expect(before!.probe).toBe(false);
+    show(TWO_ROOMS.replace('Test Ship', 'Other Ship'));
+    expect((h.last as Recorded).scene3d!.editor).toBe(before);
+  });
+
+  it('editorProbe=1 in the URL turns the probe on', () => {
+    window.history.pushState({}, '', '/?editorProbe=1');
+    try {
+      show(TWO_ROOMS);
+      expect((h.last as Recorded).scene3d!.editor!.probe).toBe(true);
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
   });
 
   it('a buffer that fails to parse leaves the previous scene3d input in place', () => {
