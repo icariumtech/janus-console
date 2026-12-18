@@ -82,7 +82,7 @@ See `.planning/milestones/v3.0-ROADMAP.md` for full phase details.
 - [x] **Phase 38: Scene Contract and 3D Generation** - Any deckplan without a model renders as a stacked 3D ship (floors, doors, default hull from hull polygons) generated in the browser (completed 2026-12-06)
 - [x] **Phase 39: 3D Encounter View (Camera, Fog, Doors, POIs)** - Players and GM see the active deck in 3D with camera modes, room reveal, door status, vents and POIs, behind a flag (completed 2026-12-09)
 - [x] **Phase 40: 3D Encounter View (Tokens, Decks, Shafts)** - Token placement and movement, deck switching with a crossfade (no ghost decks), shaft markers on the active deck and reconnect restore in 3D (completed 2026-12-15)
-- [ ] **Phase 41: Map Surfaces on 3D** - The BRIDGE ship map, STATUS tab and GM map preview move to 3D without exhausting WebGL contexts
+- [x] **Phase 41: Map Surfaces on 3D** - The BRIDGE ship map, STATUS tab and GM map preview move to 3D without exhausting WebGL contexts (completed 2026-12-17)
 - [ ] **Phase 42: Editor Preview on 3D** - The deckplan editor previews in 3D top-down; POI drag/add and new door drag stay surgical YAML edits
 - [ ] **Phase 43: Blender Authoring Pipeline** - Import and re-import a `ship.blend` that keeps hand-shaped hull and props; export `model.glb` and write geometry back to `deckplan.yaml`
 - [ ] **Phase 44: Ship Models in the 3D View** - Blender-built models show in 3D with YAML-driven rooms and doors, a stale-model warning, safe upload and gzip serving
@@ -290,9 +290,9 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. The BRIDGE tab shows the ship map in 3D, and the GM's set-ship-location still moves it
   2. The ship STATUS tab shows the 3D map behind its dual terminal panels, and the panels stay readable and usable
-  3. The GM map preview side panel shows the 3D view (no thumbnails; dropped by user decision)
+  3. The GM console shows a floating, read-only Player View card on the ENCOUNTER view that mirrors exactly what the players see (deck, rotation, zoom, pan, revealed rooms), in 3D (no thumbnails; dropped by user decision)
   4. With the encounter view, bridge, status and previews all in play on an iPad or phone, switching tabs and views repeatedly never leaves a blank or lost canvas
-**Plans**: 8/8 plans executed
+**Plans**: 8/8 plans complete
 
 Plans:
 **Wave 1**
@@ -406,7 +406,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 38. Scene Contract and 3D Generation | v4.0 | 16/16 | Complete    | 2026-12-06 |
 | 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 18/18 | Complete    | 2026-12-09 |
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 13/13 | Complete    | 2026-12-15 |
-| 41. Map Surfaces on 3D | v4.0 | 8/8 | In Progress | - |
+| 41. Map Surfaces on 3D | v4.0 | 8/8 | Complete    | 2026-12-17 |
 | 42. Editor Preview on 3D | v4.0 | 0/TBD | Not started | - |
 | 43. Blender Authoring Pipeline | v4.0 | 0/TBD | Not started | - |
 | 44. Ship Models in the 3D View | v4.0 | 0/TBD | Not started | - |
