@@ -23,6 +23,7 @@ import { playerShaftInput } from '../ship3d/scene/shaftInput';
 import { playerSceneInput } from '../ship3d/scene/sceneInput';
 import { buildableOf, deckCountOf, hasCentreOf, show3DEncounter } from '../ship3d/surfaceChoice';
 import type { TokenSurface } from '../ship3d/tokens/tokenSurface';
+import type { FollowPose, PoseReport } from '../ship3d/camera/poseStore';
 import { DEFAULT_VIEW_ORIENTATION, type ViewOrientation } from './geometry/viewOrientation';
 import type { StarMapData } from '../../../types/starMap';
 import type { RoomVisibilityState, DoorStatusState, TokenState, TokenStatus } from '../../../types/encounterMap';
@@ -98,6 +99,10 @@ interface EncounterViewProps {
    * Player View card) passes its own, so it never reads or writes the first one's saved local pose.
    */
   poseKey?: string;
+  /** The terminal passes this so the server learns its camera pose (zoom, pan, orbit); the GM card mirrors it. */
+  onPoseReport?: (report: PoseReport | null) => void;
+  /** The GM Player View card passes the terminal's reported pose to mirror. Absent: no mirroring. */
+  followPose?: FollowPose | null;
   /** Token callbacks */
   onTokenMove?: (id: string, x: number, y: number, roomId: string) => void;
   onTokenRemove?: (id: string) => void;
@@ -147,6 +152,8 @@ export function EncounterView({
   tokens,
   isGM = false,
   poseKey,
+  onPoseReport,
+  followPose,
   onTokenMove,
   onTokenRemove,
   onTokenStatusToggle,
@@ -249,6 +256,11 @@ export function EncounterView({
     [viewMode, dev3d, locationData, currentDeckId],
   );
   const shaftSurface = useMemo(() => (shaftInput ? { input: shaftInput } : undefined), [shaftInput]);
+  // Stable while the callback and the followed pose are: the memoised hologram compares them.
+  const cameraOptions = useMemo(
+    () => (onPoseReport || followPose !== undefined ? { onPoseReport, followPose } : undefined),
+    [onPoseReport, followPose],
+  );
   const modelUrl = locationData?.model_url;
   const showShip3D =
     viewMode === 'map' &&
@@ -310,6 +322,7 @@ export function EncounterView({
             mapIdentity: poseKey ?? locationSlug ?? '',
             tokens: tokenSurface,
             shafts: shaftSurface,
+            camera: cameraOptions,
           }}
         />
       )}

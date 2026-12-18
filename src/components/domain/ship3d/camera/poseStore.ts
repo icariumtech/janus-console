@@ -39,6 +39,21 @@ export interface StoredPose {
   zoom: number;
 }
 
+/**
+ * A pose as the terminal reports it to the server so the GM Player View card can mirror it. `viewHeight` is the
+ * canvas height in CSS px: an orthographic zoom is px per grid cell, so a smaller canvas scales it by its own height.
+ */
+export interface PoseReport {
+  wire: PoseWire;
+  pose: StoredPose;
+  viewHeight: number;
+}
+
+/** What the card applies: the reported pose and the canvas height it was made on. */
+export interface FollowPose extends StoredPose {
+  viewHeight: number;
+}
+
 const VERSION = 1;
 /** Longest raw stored value accepted or written, in characters. */
 const MAX_RAW_CHARS = 2000;

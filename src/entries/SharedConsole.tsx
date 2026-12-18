@@ -26,6 +26,7 @@ import { NPCPortraitOverlay } from '@components/domain/encounter/NPCPortraitOver
 import { janusApi } from '@/services/janusApi';
 import { terminalApi } from '@/services/terminalApi';
 import { encounterApi } from '@/services/encounterApi';
+import type { PoseReport } from '@/components/domain/ship3d/camera/poseStore';
 import { applyTokenMove, positionOf, revertTokenMove } from '@/components/domain/encounter/tokenMoveState';
 import { toViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
 import { useTransitionGuard } from '@hooks/useDebounce';
@@ -179,6 +180,11 @@ function SharedConsole() {
   // Player token move handler — optimistic update to prevent poll snap-back
   const encounterTokensRef = useRef(encounterTokens);
   encounterTokensRef.current = encounterTokens;
+  // The terminal reports its camera pose so the GM Player View card can mirror it. A failure only costs the mirror.
+  const handlePoseReport = useCallback((report: PoseReport | null) => {
+    encounterApi.reportPlayerPose(report).catch(() => {});
+  }, []);
+
   const handleTokenMove = useCallback(async (id: string, x: number, y: number, roomId: string) => {
     // Optimistic update: move token locally before API responds
     const previous = positionOf(encounterTokensRef.current, id);
@@ -1086,6 +1092,7 @@ function SharedConsole() {
           tokens={encounterTokens}
           isGM={false}
           onTokenMove={handleTokenMove}
+          onPoseReport={handlePoseReport}
         />
       )}
 

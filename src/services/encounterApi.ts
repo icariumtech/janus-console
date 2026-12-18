@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { PoseReport } from '@/components/domain/ship3d/camera/poseStore';
 import {
   MapDataResponse,
   RoomVisibilityState,
@@ -205,6 +206,27 @@ async function placeToken(
 /**
  * Move an existing token to a new position (GM only)
  */
+/**
+ * The player terminal reports its camera pose (null clears it). Public like the player token move; the GM Player
+ * View card mirrors it. Fire and forget: a failed report only means the card shows the shared pose.
+ */
+async function reportPlayerPose(report: PoseReport | null): Promise<void> {
+  await api.post('/encounter/player-pose/', {
+    pose: report
+      ? {
+          slug: report.wire.slug,
+          deck_id: report.wire.deckId,
+          projection: report.wire.projection,
+          rotation_offset: report.wire.rotationOffset,
+          position: report.pose.position,
+          target: report.pose.target,
+          zoom: report.pose.zoom,
+          view_height: report.viewHeight,
+        }
+      : null,
+  });
+}
+
 async function moveToken(tokenId: string, x: number, y: number, roomId?: string): Promise<TokenResponse> {
   const response = await api.post<TokenResponse>('/gm/encounter/move-token/', {
     token_id: tokenId,
@@ -312,6 +334,7 @@ export const encounterApi = {
   setProjection,
   placeToken,
   moveToken,
+  reportPlayerPose,
   removeToken,
   updateTokenStatus,
   clearAllTokens,

@@ -70,6 +70,14 @@ export interface NpcPortraitData {
   met: boolean;      // true = players have met this NPC; shown in their Personnel section
 }
 
+/** The terminal's camera pose as it travels on the wire (`view_height` is the terminal canvas height in CSS px). */
+export interface PlayerCameraPose {
+  position: [number, number, number];
+  target: [number, number, number];
+  zoom: number;
+  view_height: number;
+}
+
 export interface ActiveView {
   location_slug: string;
   view_type: string;
@@ -95,6 +103,8 @@ export interface ActiveView {
   encounter_vents_visible: boolean;
   encounter_projection?: string;
   encounter_rotation_offset?: number;
+  /** The player terminal's reported camera pose; null when none, or when it no longer matches the live view. */
+  encounter_player_pose?: PlayerCameraPose | null;
   /** Retired GM toggle. The server still sends it; the client ignores it until Phase 47 removes it. */
   encounter_hologram?: boolean;
   /** Dev switch (JANUS_DEV_3D on the server): when on, maps with decks or a model.glb are drawn in 3D. */

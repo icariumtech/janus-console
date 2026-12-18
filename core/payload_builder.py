@@ -155,6 +155,7 @@ class PayloadBuilder:
             'encounter_projection': state.get('encounter_projection', 'top-down'),
             'encounter_rotation_offset': state.get('encounter_rotation_offset', 0),
             'encounter_hologram': state.get('encounter_hologram', False),
+            'encounter_player_pose': encounter_state.visible_player_pose(state),
             # Phase 38 D-07: read at call time so tests can override it; the legacy field above stays until Phase 47.
             'dev_3d': bool(settings.JANUS_DEV_3D),
             'encounter_tokens': encounter_state.get_tokens_for_location(

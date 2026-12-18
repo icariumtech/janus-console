@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
 import type { CameraControlsImpl } from '@react-three/drei';
-import { clearPose, loadPose, savePose, type PoseWire, type StorageLike } from './poseStore';
+import { clearPose, loadPose, savePose, type PoseReport, type PoseWire, type StorageLike } from './poseStore';
 
 export interface UsePoseRestoreOptions {
   controls: CameraControlsImpl | null;
@@ -23,6 +23,13 @@ export interface UsePoseRestoreOptions {
   wire: PoseWire;
   /** Called after a stored pose was applied, so the rig can report the divergence from the shared pose. */
   onRestored?: () => void;
+  /**
+   * The terminal reports its pose after each gesture and after a restore, and `null` when it is cleared, so the GM
+   * card can mirror it. Absent (the GM console, the BRIDGE and STATUS maps): nothing is reported.
+   */
+  onReport?: (report: PoseReport | null) => void;
+  /** The canvas height in CSS px, sent with a report. */
+  viewHeight?: number;
 }
 
 export interface PoseRestore {
@@ -33,11 +40,15 @@ export interface PoseRestore {
 const isOrthographic = (camera: unknown): camera is THREE.OrthographicCamera =>
   (camera as THREE.OrthographicCamera | undefined)?.isOrthographicCamera === true;
 
-export function usePoseRestore({ controls, storage, wire, onRestored }: UsePoseRestoreOptions): PoseRestore {
+export function usePoseRestore({ controls, storage, wire, onRestored, onReport, viewHeight = 1 }: UsePoseRestoreOptions): PoseRestore {
   const wireRef = useRef(wire);
   wireRef.current = wire;
   const onRestoredRef = useRef(onRestored);
   onRestoredRef.current = onRestored;
+  const onReportRef = useRef(onReport);
+  onReportRef.current = onReport;
+  const viewHeightRef = useRef(viewHeight);
+  viewHeightRef.current = viewHeight;
   const scratch = useRef({ position: new THREE.Vector3(), target: new THREE.Vector3() });
 
   // Restore once per controls instance, before the next paint.
@@ -49,6 +60,7 @@ export function usePoseRestore({ controls, storage, wire, onRestored }: UsePoseR
       controls.setLookAt(...pose.position, ...pose.target, false);
       if (isOrthographic(controls.camera)) controls.zoomTo(pose.zoom, false);
       onRestoredRef.current?.();
+      onReportRef.current?.({ wire: { ...wireRef.current }, pose, viewHeight: viewHeightRef.current });
     } catch {
       // a refused restore leaves the shared pose on screen
     }
@@ -63,11 +75,13 @@ export function usePoseRestore({ controls, storage, wire, onRestored }: UsePoseR
         controls.getPosition(position, true);
         controls.getTarget(target, true);
         const zoom = controls.camera.zoom;
-        savePose(storage, wireRef.current, {
-          position: [position.x, position.y, position.z],
-          target: [target.x, target.y, target.z],
+        const pose = {
+          position: [position.x, position.y, position.z] as [number, number, number],
+          target: [target.x, target.y, target.z] as [number, number, number],
           zoom,
-        });
+        };
+        savePose(storage, wireRef.current, pose);
+        onReportRef.current?.({ wire: { ...wireRef.current }, pose, viewHeight: viewHeightRef.current });
       } catch {
         // an unwritable storage only costs the restore
       }
@@ -77,6 +91,7 @@ export function usePoseRestore({ controls, storage, wire, onRestored }: UsePoseR
   }, [controls, storage]);
 
   const clear = useCallback(() => {
+    onReportRef.current?.(null);
     if (!storage || wireRef.current.slug === '') return;
     try {
       clearPose(storage, wireRef.current.slug);

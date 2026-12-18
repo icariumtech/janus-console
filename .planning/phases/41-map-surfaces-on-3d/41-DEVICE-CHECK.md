@@ -33,9 +33,9 @@ Why human: WebGL context exhaustion on iPad Safari is hardware and browser behav
 
 ## Check 2: GM ENCOUNTER, Player View card (iPad, `/gmconsole/`)
 
-Steps: ENCOUNTER view on a location with a deckplan. The PLAYER VIEW card floats at the top left under the map caption. Switch decks, rotate, reveal and hide rooms, change doors and vents, move a token, switch location, and hard-reload 3 times, comparing the card with the `/terminal/` display each time.
+Steps: ENCOUNTER view on a location with a deckplan. The PLAYER VIEW card floats at the top left under the map caption. Switch decks, rotate, reveal and hide rooms, change doors and vents, move a token, switch location, and hard-reload 3 times, pinch, drag and orbit on the `/terminal/` display, comparing the card with it each time. Reload `/terminal/` once and confirm the card keeps the player's zoom.
 
-Expected: the card matches the player screen exactly (deck, rotation, revealed rooms only, doors, vents, tokens, default framing). It is view-only: drag, pinch and tap do nothing. The tactical map never goes blank. No blank or lost canvas at any point.
+Expected: the card matches the player screen exactly (deck, rotation, zoom and pan, revealed rooms only, doors, vents, tokens). It is view-only: drag, pinch and tap do nothing. The tactical map never goes blank. No blank or lost canvas at any point.
 
 Why human: two canvases on one iPad page is the budget case; only a device shows context loss.
 

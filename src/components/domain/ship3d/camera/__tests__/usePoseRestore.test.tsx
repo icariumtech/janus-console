@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { CameraControlsImpl } from '@react-three/drei';
-import { POSE_KEY_PREFIX, loadPose, savePose, type PoseWire, type StorageLike } from '../poseStore';
+import { POSE_KEY_PREFIX, loadPose, savePose, type PoseReport, type PoseWire, type StorageLike } from '../poseStore';
 import { usePoseRestore } from '../usePoseRestore';
 
 CameraControlsImpl.install({
@@ -69,12 +69,26 @@ afterEach(async () => {
   api = null;
 });
 
-function Harness(props: { controls: CameraControlsImpl | null; storage: StorageLike | null; wire: PoseWire; onRestored?: () => void }) {
+function Harness(props: {
+  controls: CameraControlsImpl | null;
+  storage: StorageLike | null;
+  wire: PoseWire;
+  onRestored?: () => void;
+  onReport?: (report: PoseReport | null) => void;
+  viewHeight?: number;
+}) {
   api = usePoseRestore(props);
   return null;
 }
 
-async function mount(props: { controls: CameraControlsImpl | null; storage: StorageLike | null; wire?: PoseWire; onRestored?: () => void }) {
+async function mount(props: {
+  controls: CameraControlsImpl | null;
+  storage: StorageLike | null;
+  wire?: PoseWire;
+  onRestored?: () => void;
+  onReport?: (report: PoseReport | null) => void;
+  viewHeight?: number;
+}) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
@@ -205,5 +219,42 @@ describe('usePoseRestore: a hostile storage (Test 6, T-40-39)', () => {
     expect(positionOf(controls).y).toBeCloseTo(100, 3);
     expect(() => end(controls)).not.toThrow();
     expect(() => api?.clear()).not.toThrow();
+  });
+});
+
+describe('usePoseRestore: reporting the pose to the server (Phase 41, the GM Player View card)', () => {
+  it('reports the pose with its wire and canvas height after a gesture, and reports null when cleared', async () => {
+    const { controls } = makeControls();
+    const onReport = vi.fn();
+    await mount({ controls, storage: memoryStorage(), onReport, viewHeight: 1080 });
+    controls.setLookAt(3, 80, 4, 3, 0, 4, false);
+    controls.zoomTo(2.5, false);
+    controls.update(0);
+    end(controls);
+    expect(onReport).toHaveBeenCalledTimes(1);
+    const report = onReport.mock.calls[0][0] as PoseReport;
+    expect(report.wire).toEqual(WIRE);
+    expect(report.viewHeight).toBe(1080);
+    expect(report.pose.zoom).toBeCloseTo(2.5, 5);
+    expect(report.pose.position.map(Math.round)).toEqual([3, 80, 4]);
+    await act(async () => api!.clear());
+    expect(onReport).toHaveBeenLastCalledWith(null);
+  });
+
+  it('reports a pose it restored, so a reloaded terminal tells the server again', async () => {
+    const storage = memoryStorage();
+    savePose(storage, WIRE, POSE);
+    const { controls } = makeControls();
+    const onReport = vi.fn();
+    await mount({ controls, storage, onReport, viewHeight: 900 });
+    expect(onReport).toHaveBeenCalledTimes(1);
+    expect((onReport.mock.calls[0][0] as PoseReport).viewHeight).toBe(900);
+  });
+
+  it('reports nothing without a callback (the GM console and the other surfaces)', async () => {
+    const { controls } = makeControls();
+    await mount({ controls, storage: memoryStorage() });
+    end(controls);
+    await act(async () => api!.clear());
   });
 });

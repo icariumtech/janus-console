@@ -159,6 +159,8 @@ No save is refused because of rotation: re-orienting a ship takes several writes
 The 3D ship rotates about the centre of the whole location's bounds (`model_settings.grid_center`), so
 every deck and the hull turn together. The 3D encounter view follows `encounter_projection` and `encounter_rotation_offset` from the wire exactly as the 2D map does, so an authored `default_view` applies in 3D on location change: the authored deck `rotation` is applied at the ship root and the wire offset is added to it. The glb hologram path keeps ignoring the wire view until Phase 44 retires it. `default_view.rotation_offset` and deck `rotation` stay different things (P3).
 
+**Player camera pose (`encounter_player_pose`).** A player's look-around (orbit, zoom, pan) is local to the terminal, so the terminal reports it: `POST /api/encounter/player-pose/` (public, csrf-exempt, like the player token move) with `{pose: null}` to clear or `{pose: {slug, deck_id, projection, rotation_offset, position[3], target[3], zoom, view_height}}`. The server validates it (finite numbers, |n| ≤ 1e6, `zoom` and `view_height` > 0, `projection` and `rotation_offset` in their enums) and drops it (`applied: false`) when it was made against a view that is not live. The payload carries `encounter_player_pose: {position, target, zoom, view_height} | null`, and `null` whenever the stored pose's location, projection, rotation or deck no longer match the live view (a stale pose never shows). `view_height` is the terminal canvas height in CSS px: an orthographic `zoom` is px per grid cell, so the GM Player View card scales it by its own height to frame the same area.
+
 The Blender scripts (`tools/blender/`) ignore `rotation` today and adopt this rule in Phase 43.
 
 ---

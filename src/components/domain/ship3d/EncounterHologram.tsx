@@ -41,7 +41,7 @@ import { EncounterOverlays } from './EncounterOverlays';
 import { EncounterScene, type SceneContext } from './EncounterScene';
 import { CameraRig, type CameraRigHandle } from './camera/CameraRig';
 import { createDragLock, type DragLock } from './camera/dragLock';
-import type { StorageLike } from './camera/poseStore';
+import type { FollowPose, PoseReport, StorageLike } from './camera/poseStore';
 import { cameraModeFor, rotatedExtent } from './camera/cameraModes';
 import { sceneExtent, sceneFloorY } from './scene/activeDeck';
 import { ROOM_T } from './scene/contract';
@@ -85,6 +85,10 @@ export interface HologramCameraOptions {
   onReset?: () => void;
   /** Appended to the rig's shared key: a change snaps the camera to the shared pose and clears the stored pose. */
   resetToken?: string;
+  /** The player terminal reports its camera pose here, so the GM Player View card can mirror it. */
+  onPoseReport?: (report: PoseReport | null) => void;
+  /** A reported pose to mirror (the GM Player View card); null shows the shared pose. */
+  followPose?: FollowPose | null;
 }
 
 /** Canvas options of a map surface (Phase 41, opt in): see `EncounterSurface.canvas`. */
@@ -793,6 +797,17 @@ function OverlayHost({ store, lookups, rigRef, doorStatus, onAfterReset, ...ui }
 // The composition
 // ---------------------------------------------------------------------------------------------------------------------
 
+function sameFollow(a?: FollowPose | null, b?: FollowPose | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.zoom === b.zoom &&
+    a.viewHeight === b.viewHeight &&
+    a.position.every((v, i) => v === b.position[i]) &&
+    a.target.every((v, i) => v === b.target[i])
+  );
+}
+
 function sameHologram(prev: EncounterHologramProps, next: EncounterHologramProps): boolean {
   return (
     prev.model.key === next.model.key &&
@@ -817,6 +832,8 @@ function sameHologram(prev: EncounterHologramProps, next: EncounterHologramProps
     prev.camera?.localDiverged === next.camera?.localDiverged &&
     prev.camera?.onReset === next.camera?.onReset &&
     prev.camera?.resetToken === next.camera?.resetToken &&
+    prev.camera?.onPoseReport === next.camera?.onPoseReport &&
+    sameFollow(prev.camera?.followPose, next.camera?.followPose) &&
     prev.canvas?.transparent === next.canvas?.transparent &&
     prev.canvas?.onContextLost === next.canvas?.onContextLost &&
     prev.canvas?.onRenderError === next.canvas?.onRenderError &&
@@ -1031,6 +1048,8 @@ export const EncounterHologram = memo(function EncounterHologram({
           dragLock={dragLock}
           pose={poseContext}
           twist={camera?.twist}
+          onPoseReport={camera?.onPoseReport}
+          followPose={camera?.followPose}
         />
       }
       overlay={

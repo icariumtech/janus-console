@@ -300,6 +300,15 @@ describe('GM Player View card (Phase 41, SURF-03 amended)', () => {
     expect(lastPlayer().poseKey).not.toBe('cronus');
   });
 
+  it('Test 3c: the card follows the terminal\'s reported pose, and follows nothing when there is none', async () => {
+    await render(activeView('cronus', { dev_3d: true }));
+    expect(lastPlayer().followPose).toBeNull();
+    const reported = { position: [1, 80, 2], target: [1, 0, 2], zoom: 30, view_height: 1080 };
+    await render(activeView('cronus', { dev_3d: true, encounter_player_pose: reported } as Partial<ActiveView>));
+    expect(lastPlayer().followPose).toEqual({ position: [1, 80, 2], target: [1, 0, 2], zoom: 30, viewHeight: 1080 });
+    expect(lastPlayer().onPoseReport).toBeUndefined();
+  });
+
   it('Test 4: the card makes no fetch and no write', async () => {
     await render(activeView('cronus', { dev_3d: true }));
     expect(fetchSpy).not.toHaveBeenCalled();

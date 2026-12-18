@@ -38,6 +38,7 @@ import { useTwistGesture } from './useTwistGesture';
 import type { DragLock } from './dragLock';
 import type { PoseWire, StorageLike } from './poseStore';
 import { usePoseRestore } from './usePoseRestore';
+import type { FollowPose, PoseReport } from './poseStore';
 
 /** Stands in when no drag lock is given: never locked, nothing to subscribe to. */
 const NO_LOCK_SUBSCRIBE = () => () => {};
@@ -71,6 +72,13 @@ export interface CameraRigProps {
    * `storage` is null when the browser refuses sessionStorage.
    */
   pose?: { storage: StorageLike | null; wire: PoseWire };
+  /** The terminal reports its pose here (see `usePoseRestore`). Absent: nothing is reported. */
+  onPoseReport?: (report: PoseReport | null) => void;
+  /**
+   * A pose to mirror (the GM Player View card): applied over the shared rest pose, with the orthographic zoom scaled
+   * to this canvas. Null: the shared rest pose. Absent: no mirroring.
+   */
+  followPose?: FollowPose | null;
 }
 
 /** Imperative handle of the rig: the RESET VIEW button of the overlay UI calls `resetView`. */
@@ -86,7 +94,7 @@ const { ACTION } = CameraControlsImpl;
 export const RESET_SMOOTH_TIME_S = 0.5;
 
 export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function CameraRig(
-  { mode, extent, floorY, sharedKey, onPoseDiverged, dragLock, pose, twist = true },
+  { mode, extent, floorY, sharedKey, onPoseDiverged, dragLock, pose, twist = true, onPoseReport, followPose },
   handleRef,
 ) {
   const size = useThree((state) => state.size);
@@ -221,6 +229,8 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
     storage: pose?.storage ?? null,
     wire: restoreWire,
     onRestored: () => evaluatePoseRef.current(),
+    onReport: onPoseReport,
+    viewHeight: size.height,
   });
 
   // Snap to the rest pose on a GM change (D-02): no transition, and a GM change always ends a local look-around,
@@ -237,6 +247,23 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
     if (previous !== null && previous !== sharedKey) clearStoredPose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharedKey]);
+
+  // Mirror a reported pose (the GM Player View card). The shared rest pose is applied first (above), then the pose
+  // on top of it with no transition; a null pose, or a shared-view change, returns to the rest pose. An orthographic
+  // zoom is px per grid cell, so it is scaled by this canvas' height over the reporting canvas' height.
+  const followedRef = useRef(false);
+  useLayoutEffect(() => {
+    if (followPose === undefined || !controls) return;
+    if (!followPose) {
+      if (followedRef.current) applyRestPoseRef.current(false);
+      followedRef.current = false;
+      return;
+    }
+    controls.setLookAt(...followPose.position, ...followPose.target, false);
+    if (mode === 'top-down') controls.zoomTo(followPose.zoom * (size.height / followPose.viewHeight), false);
+    followedRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [controls, followPose, sharedKey, size.height, mode]);
 
   useImperativeHandle(
     handleRef,

@@ -121,6 +121,89 @@ def set_projection(projection: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Player camera pose (Phase 41: the GM Player View card mirrors the terminal's zoom, pan and orbit)
+# ---------------------------------------------------------------------------
+
+_POSE_MAX_ABS = 1e6
+
+
+def _finite_number(value) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and value == value
+        and abs(value) <= _POSE_MAX_ABS
+    )
+
+
+def _triple(value):
+    if isinstance(value, list) and len(value) == 3 and all(_finite_number(v) for v in value):
+        return [float(v) for v in value]
+    return None
+
+
+def _pose_wire_matches(pose: dict, state: dict) -> bool:
+    """True when a stored pose was made against the live view: location, projection, rotation and deck."""
+    deck = state.get('encounter_deck_id', '')
+    return (
+        pose.get('slug') == state.get('location_slug', '')
+        and pose.get('projection') == state.get('encounter_projection')
+        and pose.get('rotation_offset') == state.get('encounter_rotation_offset')
+        and (not deck or pose.get('deck_id') == deck)
+    )
+
+
+def visible_player_pose(state: dict):
+    """The player pose for the wire: `{position, target, zoom, view_height}`, or None when absent or stale."""
+    pose = state.get('encounter_player_pose')
+    if not isinstance(pose, dict) or not _pose_wire_matches(pose, state):
+        return None
+    return {key: pose[key] for key in ('position', 'target', 'zoom', 'view_height')}
+
+
+def set_player_pose(pose) -> tuple[bool, dict]:
+    """Store (or clear, with None) the player terminal's camera pose. Returns (applied, state).
+
+    Raises ValueError for a malformed pose. A well-formed pose made against a view that is no longer live (another
+    location, deck, projection or rotation) is dropped: applied is False and nothing changes or broadcasts.
+    """
+    if pose is None:
+        return True, _sync(encounter_player_pose=None)
+    if not isinstance(pose, dict):
+        raise ValueError('pose must be an object or null')
+    position, target = _triple(pose.get('position')), _triple(pose.get('target'))
+    zoom, view_height = pose.get('zoom'), pose.get('view_height')
+    projection, rotation = pose.get('projection'), pose.get('rotation_offset')
+    slug, deck_id = pose.get('slug'), pose.get('deck_id', '')
+    if position is None or target is None:
+        raise ValueError('position and target must be three finite numbers')
+    if not _finite_number(zoom) or zoom <= 0 or not _finite_number(view_height) or view_height <= 0:
+        raise ValueError('zoom and view_height must be positive finite numbers')
+    if not (isinstance(projection, str) and projection in PROJECTIONS):
+        raise ValueError('invalid projection')
+    if isinstance(rotation, bool) or not isinstance(rotation, int) or rotation not in ROTATION_OFFSETS:
+        raise ValueError('invalid rotation_offset')
+    if not isinstance(slug, str) or not slug or len(slug) > 200 or not isinstance(deck_id, str) or len(deck_id) > 200:
+        raise ValueError('invalid slug or deck_id')
+    clean = {
+        'slug': slug,
+        'deck_id': deck_id,
+        'projection': projection,
+        'rotation_offset': rotation,
+        'position': position,
+        'target': target,
+        'zoom': float(zoom),
+        'view_height': float(view_height),
+    }
+
+    def _store(state: dict) -> dict:
+        return {'encounter_player_pose': clean} if _pose_wire_matches(clean, state) else {}
+
+    new_state = _sync_fn(_store)
+    return new_state.get('encounter_player_pose') == clean, new_state
+
+
+# ---------------------------------------------------------------------------
 # Tokens
 # ---------------------------------------------------------------------------
 

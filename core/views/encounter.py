@@ -643,3 +643,21 @@ def api_terminal_data(request, location_slug, terminal_slug):
 # =============================================================================
 # JANUS Channel Management (Multi-Channel Support)
 # =============================================================================
+
+
+@csrf_exempt
+@post_json
+def api_encounter_player_pose(request, data):
+    """
+    The player terminal reports its camera pose so the GM Player View card can mirror it. Public, like the
+    player token move: the terminal is not logged in. The pose is validated and dropped if it was made against a
+    view that is no longer live. POST: { pose: null } clears it, or
+    { pose: { slug, deck_id, projection, rotation_offset, position[3], target[3], zoom, view_height } }
+    """
+    if not isinstance(data, dict) or 'pose' not in data:
+        return JsonResponse({'error': 'pose is required (an object, or null to clear)'}, status=400)
+    try:
+        applied, _state = enc.set_player_pose(data['pose'])
+    except ValueError as e:
+        return JsonResponse({'error': str(e)}, status=400)
+    return JsonResponse({'success': True, 'applied': applied})
