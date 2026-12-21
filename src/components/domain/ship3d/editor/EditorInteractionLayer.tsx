@@ -9,11 +9,14 @@
  *
  * Flow: a capture-phase `pointerdown` on the canvas parent projects the POI and door anchors and picks the element
  * under the press. A POI press takes the camera drag lock synchronously, before camera-controls reads the same press,
- * captures the pointer and listens on the window until the press ends. A door press is recognised (so a door wins
- * over a POI under it) but takes no lock in this plan: the camera pans. Moving 5 CSS px starts the drag; each move
+ * captures the pointer and listens on the window until the press ends. A door press wins over a POI under it; a
+ * door with a wall to slide on (`editor.doorWallOf`, read once at press, plan 10) takes the same lock and starts a door
+ * drag, and a door without one is a tap target and the camera pans. Moving 5 CSS px starts the drag; each move
  * casts the pointer onto the slab plane with the ship root passed to `groundPointAt` (the root undoes the deck
  * rotation, A7), and shows the ghost under the pointer and an outline of the cell under it. Releasing over a room
  * cell calls `editor.onPoiDrop(poiId, cell)` once; every other outcome calls nothing.
+ * A door drag shows the ghost at the position `doorDragVerdict` snaps to on the held wall and calls
+ * `editor.onDoorDrop(doorId, position)` once for a drop at a new snapped position (D-05, D-06, D-07).
  *
  * After a release the ghost stays honest (D-12, D-13): a refusal (outside every room, a handler that returns false or
  * throws, the POI's own cell) slides it back to the press point over 200 ms (instant under reduced motion). An applied
@@ -33,10 +36,12 @@ import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import type { GridRoom } from '@/types/encounterMap';
+import type { DoorWall } from '@/components/domain/encounter/doors/doorWall';
 import { prefersReducedMotion } from '../../encounter/useOrientationTransition';
 import type { DragLock } from '../camera/dragLock';
 import type { PointerSample } from '../camera/gestures';
 import { poiColour, type PoiAnchor } from '../scene/overlayContent';
+import { doorIconSpec } from '../scene/generate/doorIcons';
 import type { DoorAnchor } from '../scene/buildEncounterContent';
 import { ROOM_T, type Centre } from '../scene/contract';
 import type { LabelInput } from '../camera/labelOverlap';
@@ -54,7 +59,15 @@ import { groundPointAt } from '../ui/roomPick';
 import { projectToScreen } from '../ui/ScenePicker';
 import { IDLE, cancelDrag, moveDrag, pressToken, releaseDrag, shouldCancelOnViewChange, type CancelReason, type DragState } from '../tokens/tokenDrag';
 import type { Cell } from '../tokens/tokenDrop';
-import { createGhostHold, editorDragKey, poiDropVerdict, slideHomeProgress, type PoiDropVerdict } from './editorDrag';
+import {
+  createGhostHold,
+  doorDragVerdict,
+  editorDragKey,
+  poiDropVerdict,
+  slideHomeProgress,
+  type EditorDragKind,
+  type PoiDropVerdict,
+} from './editorDrag';
 import type { EditorSurfaceOptions } from './editorOptions';
 import type { EditorHighlight } from './editorSignals';
 
@@ -113,10 +126,23 @@ type GhostAnim =
       framesLeft: number | null;
     };
 
+/** A door drag's own state: the wall and width are read ONCE at press and held for the whole drag (T-42-25). */
+interface DoorDrag {
+  wall: DoorWall;
+  width: number;
+  /** Height of the door bar's centre in ship-root space: the ghost is placed at it. */
+  anchorY: number;
+  /** Where the door is now, snapped as a drop would snap it; a drop here is a no-op. Null when it is not on its wall. */
+  current: { x: number; y: number } | null;
+}
+
 interface Session {
-  poiId: string;
+  kind: EditorDragKind;
+  id: string;
   pointerId: number;
   press: PointerSample;
+  /** Set for a door drag, null for a POI drag. */
+  door: DoorDrag | null;
   /** Remove the window listeners. */
   detach: () => void;
 }
@@ -272,6 +298,13 @@ function createController(read: () => Env) {
   const colourGhost = (anchor: PoiAnchor): void => {
     const el = read().ghost();
     if (el) el.style.borderColor = poiColour(anchor.poi.type);
+  };
+
+  /** The door ghost wears the status colour of the door it stands for (UI-SPEC). */
+  const colourDoorGhost = (doorId: string): void => {
+    const el = read().ghost();
+    const anchor = read().props.doors.find((d) => d.id === doorId);
+    if (el && anchor) el.style.borderColor = doorIconSpec(anchor.status).colour;
   };
 
   /** Stop the frame loop and the parse subscription; the ghost itself is left as it is. */
@@ -462,6 +495,43 @@ function createController(read: () => Env) {
     else hideMarker();
   };
 
+  /**
+   * The door drag of a press, or null when the door cannot be dragged. The wall comes from `doorWallOf`, which is read
+   * exactly once, here, and never again for this drag: a re-parse mid-drag cannot move the wall (T-42-25).
+   */
+  const beginDoor = (doorId: string): DoorDrag | null => {
+    const { props } = read();
+    const anchor = props.doors.find((d) => d.id === doorId);
+    if (!anchor || !props.editor.onDoorDrop) return null;
+    let found: ReturnType<NonNullable<EditorSurfaceOptions['doorWallOf']>> = null;
+    try {
+      found = props.editor.doorWallOf?.(doorId) ?? null;
+    } catch {
+      // A wall that cannot be resolved makes the door a tap target only.
+    }
+    if (!found) return null;
+    const { wall, width } = found;
+    const at = doorDragVerdict({ ground: { x: anchor.position[0], z: anchor.position[2] }, centre: props.centre, wall, width });
+    return { wall, width, anchorY: anchor.position[1], current: at.verdict === 'commit' ? { x: at.x, y: at.y } : null };
+  };
+
+  const doorVerdictAt = (screen: { x: number; y: number }, door: DoorDrag) =>
+    doorDragVerdict({ ground: groundAt(screen), centre: read().props.centre, wall: door.wall, width: door.width });
+
+  /** Ship-root-local point of a door position (grid x, y) at the door bar's height. */
+  const doorLocal = (door: DoorDrag, x: number, y: number): [number, number, number] => {
+    const { centre } = read().props;
+    return [x - centre.cx, door.anchorY, y - centre.cy];
+  };
+
+  /** Show the ghost at the snapped position the pointer would drop on, not at the pointer itself (D-05). */
+  const showDoorAt = (screen: { x: number; y: number }, door: DoorDrag): void => {
+    const verdict = doorVerdictAt(screen, door);
+    if (verdict.verdict !== 'commit') return; // a ray that missed the slab plane: the ghost stays where it was
+    const at = projectLocal(doorLocal(door, verdict.x, verdict.y));
+    if (at) showGhost(at.x, at.y);
+  };
+
   /** The parse the drop caused has been published: release after two frames, or slide home when it failed (D-13). */
   const onSignal = (signal: NonNullable<EditorSurfaceOptions['parseSignal']>): void => {
     if (anim?.kind !== 'hold') return;
@@ -474,11 +544,10 @@ function createController(read: () => Env) {
     } else if (action === 'slide-home') slideHome(home);
   };
 
-  /** Hold the ghost at the written grid point until the re-parse lands. `revAtDrop` was read before the edit was applied. */
-  const startHold = (cell: Cell, home: { x: number; y: number }, revAtDrop: number): void => {
+  /** Hold the ghost at the written point (ship-root space) until the re-parse lands. `revAtDrop` was read before the edit was applied. */
+  const startHold = (local: [number, number, number], home: { x: number; y: number }, revAtDrop: number): void => {
     const { props } = read();
     stopAnim();
-    const local: [number, number, number] = [cell.x - props.centre.cx, props.floorY + ROOM_T, cell.y - props.centre.cy];
     hold.begin(revAtDrop, performance.now());
     anim = { kind: 'hold', local, home, framesLeft: null };
     const at = projectLocal(local);
@@ -518,7 +587,41 @@ function createController(read: () => Env) {
       // A handler that throws made no edit: the same as a refusal.
       applied = false;
     }
-    if (applied) startHold(verdict.cell, home, revAtDrop);
+    if (applied) startHold([verdict.cell.x - props.centre.cx, props.floorY + ROOM_T, verdict.cell.y - props.centre.cy], home, revAtDrop);
+    else slideHome(home);
+  };
+
+  /**
+   * The release of a started door drag: one callback for a drop that lands on a new snapped position of its own wall,
+   * nothing for a no-op or a refusal (D-07). The ghost slides home to the door, or is held at the written position.
+   */
+  const finishDoorDrop = (doorId: string, door: DoorDrag, press: PointerSample, release: PointerSample): void => {
+    const { props } = read();
+    const anchor = props.doors.find((d) => d.id === doorId);
+    hideMarker();
+    if (!anchor) {
+      // The door left the scene mid-drag (an edit re-parsed): there is nothing to write or slide back to.
+      clearGhost();
+      return;
+    }
+    const home = projectLocal(anchor.position) ?? { x: press.x, y: press.y };
+    const verdict = doorVerdictAt(release, door);
+    const same =
+      verdict.verdict === 'commit' && door.current !== null && Math.abs(verdict.x - door.current.x) < 1e-6 && Math.abs(verdict.y - door.current.y) < 1e-6;
+    if (verdict.verdict !== 'commit' || same || !props.editor.onDoorDrop) {
+      slideHome(home);
+      return;
+    }
+    // Read the revision BEFORE the call, so a parse that lands between the call and the subscription is still seen.
+    const revAtDrop = props.editor.parseSignal?.get().rev ?? 0;
+    let applied = false;
+    try {
+      applied = props.editor.onDoorDrop(doorId, { x: verdict.x, y: verdict.y });
+    } catch {
+      // A handler that throws made no edit: the same as a refusal.
+      applied = false;
+    }
+    if (applied) startHold(doorLocal(door, verdict.x, verdict.y), home, revAtDrop);
     else slideHome(home);
   };
 
@@ -541,15 +644,18 @@ function createController(read: () => Env) {
 
     const press = sampleOf(pe);
     const hit = pickEditorTarget(targetsAt(), press);
-    // A door, label or bare-floor press takes no lock: the camera pans, and the release decides whether it was a tap.
-    if (!hit || hit.kind !== 'poi') {
+    // A door beats a POI under it. A door with a wall to slide on is a drag target; one without is a tap target.
+    const door = hit?.kind === 'door' ? beginDoor(hit.id) : null;
+    // A label, bare-floor or undraggable-door press takes no lock: the camera pans, and the release decides whether it was a tap.
+    if (!hit || hit.kind === 'room' || (hit.kind === 'door' && !door)) {
       beginTap(pe, press, hit);
       return;
     }
     const { props, canvas } = read();
-    const anchor = props.pois.find((p) => p.id === hit.id);
-    if (!anchor) return;
-    const next = pressToken(IDLE, editorDragKey('poi', hit.id), press);
+    const kind: EditorDragKind = hit.kind === 'door' ? 'door' : 'poi';
+    const anchor = kind === 'poi' ? props.pois.find((p) => p.id === hit.id) : undefined;
+    if (kind === 'poi' && !anchor) return;
+    const next = pressToken(IDLE, editorDragKey(kind, hit.id), press);
     if (next.phase === 'idle') return;
 
     const onMove = (ev: Event): void => {
@@ -558,20 +664,25 @@ function createController(read: () => Env) {
       const at = sampleOf(m);
       const moved = moveDrag(drag, at);
       drag = moved.state;
-      if (drag.phase === 'dragging') showAt(at);
+      if (drag.phase === 'dragging') {
+        if (session.door) showDoorAt(at, session.door);
+        else showAt(at);
+      }
     };
     const onUp = (ev: Event): void => {
       const u = ev as PointerEvent;
       if (!session || u.pointerId !== session.pointerId) return;
-      const { poiId, press: down } = session;
+      const { kind: ended, id, press: down, door: doorDrag } = session;
       const at = sampleOf(u);
       const released = releaseDrag(drag, at);
       endSession();
-      if (released.outcome === 'drop') finishDrop(poiId, down, at);
-      else if (released.outcome === 'tap') {
+      if (released.outcome === 'drop') {
+        if (doorDrag) finishDoorDrop(id, doorDrag, down, at);
+        else finishDrop(id, down, at);
+      } else if (released.outcome === 'tap') {
         clearGhost();
         hideMarker();
-        pick('poi', poiId);
+        pick(ended, id);
       } else {
         clearGhost();
         hideMarker();
@@ -589,9 +700,10 @@ function createController(read: () => Env) {
       for (const [type, fn] of listeners) window.removeEventListener(type, fn);
     };
 
-    colourGhost(anchor);
+    if (anchor) colourGhost(anchor);
+    else if (door) colourDoorGhost(hit.id);
     drag = next;
-    session = { poiId: hit.id, pointerId: pe.pointerId, press, detach };
+    session = { kind, id: hit.id, pointerId: pe.pointerId, press, door, detach };
     // Lock first, synchronously, so the controls are off before camera-controls reads this same press.
     props.dragLock.lock();
     try {

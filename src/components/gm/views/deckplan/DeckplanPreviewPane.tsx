@@ -27,6 +27,7 @@ import { RotationWarningStrip } from './RotationWarningStrip';
 import { rotationWarningRows, type RotationWarningRow } from './rotationWarnings';
 import { rotationFaultKind } from '@/components/domain/ship3d/scene/deckRotation';
 import { validateDoorStructure } from '@/components/domain/encounter/doors/doorValidator';
+import { resolveDoorWall } from '@/components/domain/encounter/doors/doorWall';
 import { DEFAULT_VIEW_ORIENTATION } from '@/components/domain/encounter/geometry/viewOrientation';
 import type { ShipMapSurfaceBehaviour } from '@/components/domain/ship3d/ShipMapSurface';
 import type { SceneInput } from '@/components/domain/ship3d/scene/sceneInput';
@@ -157,6 +158,7 @@ export function DeckplanPreviewPane({
   onDoorClick,
   onPoiClick,
   onPoiMove,
+  onDoorMove,
   onEmptyCellClick,
   fileKey,
 }: DeckplanPreviewPaneProps) {
@@ -269,6 +271,12 @@ export function DeckplanPreviewPane({
   const onPoiMoveRef = useRef(onPoiMove);
   onPoiMoveRef.current = onPoiMove;
 
+  // The latest door move handler and the deck on screen, read by the stable `onDoorDrop` and `doorWallOf` wrappers (plan 10).
+  const onDoorMoveRef = useRef(onDoorMove);
+  onDoorMoveRef.current = onDoorMove;
+  const selectedDeckIdRef = useRef(selectedDeckId);
+  selectedDeckIdRef.current = selectedDeckId;
+
   // The latest click-to-jump and add handlers, read by the stable `onPick` and `onFloorAdd` wrappers (plan 09).
   const pickRef = useRef({ onRoomClick, onDoorClick, onPoiClick, onEmptyCellClick });
   pickRef.current = { onRoomClick, onDoorClick, onPoiClick, onEmptyCellClick };
@@ -285,6 +293,21 @@ export function DeckplanPreviewPane({
     () => ({
       caption: EDITOR_CAPTION,
       onPoiDrop: (poiId, cell) => onPoiMoveRef.current?.(poiId, cell.x, cell.y) !== false,
+      // The wall run a door stands on, from the LAST GOOD parse of the deck on screen (never from a failed one), and the
+      // door's width. Null for an `along` door, an unknown door or a door with no resolvable wall: it is then a tap
+      // target only (plan 10, D-05, D-06). The layer reads it once, at press time.
+      doorWallOf: (doorId) => {
+        const parsed = lastGoodParsedRef.current;
+        if (!parsed) return null;
+        const deckId = resolveSelectedDeckId(extractDecks(parsed), selectedDeckIdRef.current);
+        const deck = deckId ? deckToMapData(parsed as Parameters<typeof deckToMapData>[0], deckId) : null;
+        const door = deck?.doors?.find((d) => d?.id === doorId);
+        if (!deck || !door || 'along' in door) return null;
+        const wall = resolveDoorWall(door, deck.rooms);
+        return wall ? { wall, width: door.width ?? 1 } : null;
+      },
+      // A 3D door drop forwards to `onDoorMove`; anything but an explicit true (no handler, nothing returned) is a refusal.
+      onDoorDrop: (doorId, position) => onDoorMoveRef.current?.(doorId, position.x, position.y) === true,
       onPick: (kind, id) => {
         const handlers = pickRef.current;
         if (kind === 'door') handlers.onDoorClick?.(id);

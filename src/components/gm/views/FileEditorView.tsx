@@ -12,7 +12,7 @@ import { gmConsoleApi } from '@/services/gmConsoleApi';
 import { DeckplanPreviewPane } from './deckplan/DeckplanPreviewPane';
 import { buildIdRangeMap } from './deckplan/useDeckplanModel';
 import type { TextEdit } from './deckplan/deckplanYamlEdits';
-import { planPoiAdd, planPoiMove } from './deckplan/deckplanEditorActions';
+import { planDoorMove, planPoiAdd, planPoiMove } from './deckplan/deckplanEditorActions';
 import './FileEditorView.css';
 
 const MONOSPACE_FONT = "'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace";
@@ -292,6 +292,28 @@ export function FileEditorView() {
   }, [applyDeckplanEdit]);
 
   /**
+   * Door drag along its wall (EDIT-08, D-07): surgically replace the door's `position` x and y scalars.
+   *
+   * 3D preview only; the 2D map has no door drag. No confirmation dialog: Ctrl+Z undoes it. Reads the live model at
+   * drop time (T-42-15), so a keystroke between press and drop cannot be written over. `planDoorMove` decides what is
+   * safe to write: an `along` door, an unknown or duplicate id, an unparseable buffer or a drop at the current position
+   * writes nothing (T-42-17).
+   *
+   * Returns true when edits were applied and false when none were (or the editor is not ready), so the 3D preview can
+   * slide its ghost home on a refusal.
+   */
+  const onDoorMove = useCallback((doorId: string, x: number, y: number): boolean => {
+    const editor = editorRef.current;
+    const deckId = selectedDeckIdRef.current;
+    if (!editor || !monacoRef.current || !deckId) return false;
+    const liveText = editor.getModel()?.getValue() ?? '';
+    const edits = planDoorMove(liveText, deckId, doorId, { x, y });
+    if (!edits) return false;
+    applyDeckplanEdit(edits);
+    return true;
+  }, [applyDeckplanEdit]);
+
+  /**
    * Empty-cell click-to-add POI (EDIT-06, D-02): insert a POI stub into the deck's poi: list.
    *
    * Defaults: name "New POI", type/icon "marker" (UI-SPEC).
@@ -460,6 +482,7 @@ export function FileEditorView() {
               onDoorClick={(doorId) => jumpToElement('door', doorId)}
               onPoiClick={(poiId) => jumpToElement('poi', poiId)}
               onPoiMove={onPoiMove}
+              onDoorMove={onDoorMove}
               onEmptyCellClick={onEmptyCellClick}
             />
           </div>
