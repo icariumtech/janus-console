@@ -15,6 +15,13 @@
  * rotation, A7), and shows the ghost under the pointer and an outline of the cell under it. Releasing over a room
  * cell calls `editor.onPoiDrop(poiId, cell)` once; every other outcome calls nothing.
  *
+ * After a release the ghost stays honest (D-12, D-13): a refusal (outside every room, a handler that returns false or
+ * throws, the POI's own cell) slides it back to the press point over 200 ms (instant under reduced motion). An applied
+ * drop holds it at the written grid point until the debounced re-parse lands (`parseSignal`), then removes it two
+ * animation frames later, because the scene input commits in the React tree and the canvas draws a frame after that;
+ * a failed parse slides it home, and with no signal `HOLD_SAFETY_MS` releases it. The frame loop runs only while a
+ * slide or a hold is active (the canvas is `frameloop="demand"` and the ghost is DOM, so it needs no invalidate).
+ *
  * Every exit goes through `endSession`, the one place that removes the listeners, releases the pointer capture and
  * unlocks the camera, so the camera is never left locked. Pointer-move work is imperative (refs and DOM writes,
  * as `RoomLabelLayer` does): a drag never re-renders the canvas.
@@ -26,9 +33,10 @@ import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import type { GridRoom } from '@/types/encounterMap';
+import { prefersReducedMotion } from '../../encounter/useOrientationTransition';
 import type { DragLock } from '../camera/dragLock';
 import type { PointerSample } from '../camera/gestures';
-import type { PoiAnchor } from '../scene/overlayContent';
+import { poiColour, type PoiAnchor } from '../scene/overlayContent';
 import type { DoorAnchor } from '../scene/buildEncounterContent';
 import { ROOM_T, type Centre } from '../scene/contract';
 import { pickEditorTarget, type EditorPickTarget } from '../ui/editorPick';
@@ -36,7 +44,7 @@ import { groundPointAt } from '../ui/roomPick';
 import { projectToScreen } from '../ui/ScenePicker';
 import { IDLE, cancelDrag, moveDrag, pressToken, releaseDrag, shouldCancelOnViewChange, type CancelReason, type DragState } from '../tokens/tokenDrag';
 import type { Cell } from '../tokens/tokenDrop';
-import { editorDragKey, poiDropVerdict, type PoiDropVerdict } from './editorDrag';
+import { createGhostHold, editorDragKey, poiDropVerdict, slideHomeProgress, type PoiDropVerdict } from './editorDrag';
 import type { EditorSurfaceOptions } from './editorOptions';
 
 /** Ghost ring diameter in CSS px (UI-SPEC). */
@@ -74,6 +82,19 @@ interface Env {
   marker: () => SVGPolygonElement | null;
 }
 
+/** What the ghost is doing after a release: sliding home, or held at the written grid point. */
+type GhostAnim =
+  | { kind: 'slide'; from: { x: number; y: number }; to: { x: number; y: number }; start: number }
+  | {
+      kind: 'hold';
+      /** The written grid point in ship-root space; re-projected every frame so a camera pan keeps the ghost on it. */
+      local: [number, number, number];
+      /** Where a failed parse slides the ghost back to: the press point. */
+      home: { x: number; y: number };
+      /** Frames left before removal once the re-parse landed; null while waiting for it. */
+      framesLeft: number | null;
+    };
+
 interface Session {
   poiId: string;
   pointerId: number;
@@ -91,6 +112,12 @@ function createController(read: () => Env) {
   let drag: DragState = IDLE;
   let session: Session | null = null;
   let prevViewKey = viewKeyOf(read().props);
+  let anim: GhostAnim | null = null;
+  let hold = createGhostHold();
+  let unsubscribe: (() => void) | null = null;
+  let frame: number | null = null;
+  /** Where the ghost is on screen now (written by `showGhost`), the start of a slide. */
+  let ghostAt: { x: number; y: number } | null = null;
 
   const sampleOf = (e: PointerEvent): PointerSample => {
     const rect = read().canvas.getBoundingClientRect();
@@ -137,12 +164,82 @@ function createController(read: () => Env) {
   const showGhost = (x: number, y: number): void => {
     const el = read().ghost();
     if (!el) return;
+    ghostAt = { x, y };
     el.style.display = 'block';
     el.style.transform = `translate(${(x - GHOST_PX / 2).toFixed(1)}px, ${(y - GHOST_PX / 2).toFixed(1)}px)`;
   };
   const hideGhost = (): void => {
+    ghostAt = null;
     const el = read().ghost();
     if (el) el.style.display = 'none';
+  };
+  /** The ghost wears the colour of the POI type it stands for (UI-SPEC). */
+  const colourGhost = (anchor: PoiAnchor): void => {
+    const el = read().ghost();
+    if (el) el.style.borderColor = poiColour(anchor.poi.type);
+  };
+
+  /** Stop the frame loop and the parse subscription; the ghost itself is left as it is. */
+  const stopAnim = (): void => {
+    if (frame !== null) {
+      cancelAnimationFrame(frame);
+      frame = null;
+    }
+    unsubscribe?.();
+    unsubscribe = null;
+    anim = null;
+    hold = createGhostHold();
+  };
+  /** Remove the ghost at once: no slide, no hold, nothing waiting. */
+  const clearGhost = (): void => {
+    stopAnim();
+    hideGhost();
+  };
+
+  const tick = (): void => {
+    frame = null;
+    if (!anim) return;
+    const t = performance.now();
+    if (anim.kind === 'slide') {
+      const k = slideHomeProgress(t - anim.start, false);
+      if (k >= 1) {
+        clearGhost();
+        return;
+      }
+      showGhost(anim.from.x + (anim.to.x - anim.from.x) * k, anim.from.y + (anim.to.y - anim.from.y) * k);
+    } else {
+      const s = projectLocal(anim.local);
+      if (s) showGhost(s.x, s.y);
+      if (anim.framesLeft !== null) {
+        anim.framesLeft -= 1;
+        if (anim.framesLeft <= 0) {
+          clearGhost();
+          return;
+        }
+      } else if (hold.onTick(t) === 'release') {
+        // No parse signal arrived (the edit may have changed nothing): the backstop releases the hold.
+        clearGhost();
+        return;
+      }
+    }
+    frame = requestAnimationFrame(tick);
+  };
+  const runLoop = (): void => {
+    if (frame === null) frame = requestAnimationFrame(tick);
+  };
+
+  /** Slide the ghost from where it is to `to`, then remove it. Instant under reduced motion or with no ghost. */
+  const slideHome = (to: { x: number; y: number }): void => {
+    const from = ghostAt;
+    const { props } = read();
+    const reduced = props.reducedMotion ?? prefersReducedMotion();
+    stopAnim();
+    if (!from || reduced) {
+      hideGhost();
+      return;
+    }
+    anim = { kind: 'slide', from, to, start: performance.now() };
+    runLoop();
   };
 
   const hideMarker = (): void => {
@@ -199,7 +296,7 @@ function createController(read: () => Env) {
   const cancel = (reason: CancelReason): void => {
     drag = cancelDrag(drag, reason);
     endSession();
-    hideGhost();
+    clearGhost();
     hideMarker();
   };
 
@@ -211,19 +308,64 @@ function createController(read: () => Env) {
     else hideMarker();
   };
 
+  /** The parse the drop caused has been published: release after two frames, or slide home when it failed (D-13). */
+  const onSignal = (signal: NonNullable<EditorSurfaceOptions['parseSignal']>): void => {
+    if (anim?.kind !== 'hold') return;
+    const home = anim.home;
+    const action = hold.onSignal(signal.get(), performance.now());
+    if (action === 'release') {
+      anim.framesLeft = 2;
+      unsubscribe?.();
+      unsubscribe = null;
+    } else if (action === 'slide-home') slideHome(home);
+  };
+
+  /** Hold the ghost at the written grid point until the re-parse lands. `revAtDrop` was read before the edit was applied. */
+  const startHold = (cell: Cell, home: { x: number; y: number }, revAtDrop: number): void => {
+    const { props } = read();
+    stopAnim();
+    const local: [number, number, number] = [cell.x - props.centre.cx, props.floorY + ROOM_T, cell.y - props.centre.cy];
+    hold.begin(revAtDrop, performance.now());
+    anim = { kind: 'hold', local, home, framesLeft: null };
+    const at = projectLocal(local);
+    if (at) showGhost(at.x, at.y);
+    const signal = props.editor.parseSignal;
+    if (signal) {
+      unsubscribe = signal.subscribe(() => onSignal(signal));
+      // A parse that landed between the edit and this subscription is still seen.
+      if (signal.get().rev > revAtDrop) onSignal(signal);
+    }
+    if (anim) runLoop();
+  };
+
   /** The release of a started drag: one callback for a drop inside a room, nothing for any refusal. */
-  const finishDrop = (poiId: string, release: PointerSample): void => {
+  const finishDrop = (poiId: string, press: PointerSample, release: PointerSample): void => {
     const { props } = read();
     const verdict = verdictAt(release);
     const anchor = props.pois.find((p) => p.id === poiId);
+    const home = { x: press.x, y: press.y };
     hideMarker();
-    // A POI that left the scene mid-drag, a refused cell, or the POI's own cell: nothing to write.
-    if (verdict.verdict !== 'commit' || !anchor || sameCell(verdict.cell, anchor.poi.position)) {
-      hideGhost();
+    if (!anchor) {
+      // The POI left the scene mid-drag (an edit re-parsed): there is nothing to write or slide back to.
+      clearGhost();
       return;
     }
-    hideGhost();
-    props.editor.onPoiDrop?.(poiId, verdict.cell);
+    // A refused cell or the POI's own cell: nothing is written and the ghost goes home.
+    if (verdict.verdict !== 'commit' || sameCell(verdict.cell, anchor.poi.position) || !props.editor.onPoiDrop) {
+      slideHome(home);
+      return;
+    }
+    // Read the revision BEFORE the call, so a parse that lands between the call and the subscription is still seen.
+    const revAtDrop = props.editor.parseSignal?.get().rev ?? 0;
+    let applied = false;
+    try {
+      applied = props.editor.onPoiDrop(poiId, verdict.cell);
+    } catch {
+      // A handler that throws made no edit: the same as a refusal.
+      applied = false;
+    }
+    if (applied) startHold(verdict.cell, home, revAtDrop);
+    else slideHome(home);
   };
 
   const onDown = (e: Event): void => {
@@ -236,13 +378,16 @@ function createController(read: () => Env) {
     if (pe.isPrimary === false || (pe.button ?? 0) !== 0) return;
     // A new primary press of the same pointer means the old one ended without this layer seeing its release.
     if (session) cancel('pointer-cancel');
+    // A new press removes a held or sliding ghost at once.
+    clearGhost();
 
     const press = sampleOf(pe);
     const hit = pickEditorTarget(targetsAt(), press);
     // Only a POI press is draggable here; a door press is recognised (it wins over a POI under it) but pans.
     if (!hit || hit.kind !== 'poi') return;
     const { props, canvas } = read();
-    if (!props.pois.some((p) => p.id === hit.id)) return;
+    const anchor = props.pois.find((p) => p.id === hit.id);
+    if (!anchor) return;
     const next = pressToken(IDLE, editorDragKey('poi', hit.id), press);
     if (next.phase === 'idle') return;
 
@@ -257,13 +402,13 @@ function createController(read: () => Env) {
     const onUp = (ev: Event): void => {
       const u = ev as PointerEvent;
       if (!session || u.pointerId !== session.pointerId) return;
-      const { poiId } = session;
+      const { poiId, press: down } = session;
       const at = sampleOf(u);
       const released = releaseDrag(drag, at);
       endSession();
-      if (released.outcome === 'drop') finishDrop(poiId, at);
+      if (released.outcome === 'drop') finishDrop(poiId, down, at);
       else {
-        hideGhost();
+        clearGhost();
         hideMarker();
       }
     };
@@ -283,6 +428,7 @@ function createController(read: () => Env) {
       for (const [type, fn] of listeners) window.removeEventListener(type, fn);
     };
 
+    colourGhost(anchor);
     drag = next;
     session = { poiId: hit.id, pointerId: pe.pointerId, press, detach };
     // Lock first, synchronously, so the controls are off before camera-controls reads this same press.
@@ -301,9 +447,12 @@ function createController(read: () => Env) {
     /** The camera mode, yaw, deck or ship centre changed: an active drag is cancelled with no callback (A10). */
     viewChanged(): void {
       const next = viewKeyOf(read().props);
+      const changed = next !== prevViewKey;
       const cancelling = shouldCancelOnViewChange(prevViewKey, next, drag);
       prevViewKey = next;
       if (cancelling) cancel('view-change');
+      // A ghost waiting for a re-parse belongs to the old view: it would sit in the wrong place in the new one.
+      else if (changed && session === null) clearGhost();
     },
     /** Unmount: end any press with the lock released and nothing left showing. */
     dispose(): void {

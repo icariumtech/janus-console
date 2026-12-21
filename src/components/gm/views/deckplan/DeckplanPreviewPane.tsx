@@ -34,6 +34,7 @@ import { EDITOR_SCENE_DEV3D, chooseEditorInput, editorSceneInput } from './edito
 import { editorOverlayInput } from './editorOverlayInput';
 import { overlayContentKey, type EncounterOverlayInput } from '@/components/domain/ship3d/scene/overlayInput';
 import { EDITOR_CAPTION, type EditorSurfaceOptions } from '@/components/domain/ship3d/editor/editorOptions';
+import { createEditorParseSignal } from '@/components/domain/ship3d/editor/editorSignals';
 import type { GridEncounterMapData } from '@/types/encounterMap';
 
 const FONT_FAMILY = "'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace";
@@ -172,12 +173,20 @@ export function DeckplanPreviewPane({
   // The scene input the preview last showed: a half-typed edit that cannot be built keeps it (chooseEditorInput).
   const lastGoodSceneRef = useRef<SceneInput | null>(null);
 
+  // The outcome of the latest debounced parse and a counter that changes once per parse. The editor's parse signal
+  // is published from an effect on the counter, so the ghost of a 3D drag is released only after React has committed
+  // the new scene input (plan 08, D-13), never from inside `doParse`.
+  const lastOkRef = useRef(true);
+  const [parseTick, setParseTick] = useState(0);
+
   // Debounce ref for YAML re-parse
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const doParse = useCallback((text: string, currentDeckId: string | null) => {
     const parsed = parseYamlSafe(text);
     if (!parsed) {
+      lastOkRef.current = false;
+      setParseTick((t) => t + 1);
       setParseError(true);
       // Keep last-good state — only show empty if we never had a good parse
       if (lastGoodParsedRef.current && hasEverParsedRef.current) {
@@ -187,6 +196,8 @@ export function DeckplanPreviewPane({
     }
 
     // Successful parse
+    lastOkRef.current = true;
+    setParseTick((t) => t + 1);
     lastGoodParsedRef.current = parsed as ParsedDeckplan;
     hasEverParsedRef.current = true;
     setParseError(false);
@@ -241,6 +252,13 @@ export function DeckplanPreviewPane({
     setSceneInput(chosen);
   }, [selectedDeckId]);
 
+  // One imperative parse signal for the life of the pane (it never changes identity, so a parse never re-renders the canvas).
+  const parseSignal = useMemo(() => createEditorParseSignal(), []);
+  useEffect(() => {
+    // Tick 0 is "no parse yet". A deck switch does not touch the tick, so it publishes nothing.
+    if (parseTick > 0) parseSignal.publish(lastOkRef.current);
+  }, [parseTick, parseSignal]);
+
   // The latest POI move handler, read by the stable `onPoiDrop` wrapper below so the option never changes identity.
   const onPoiMoveRef = useRef(onPoiMove);
   onPoiMoveRef.current = onPoiMove;
@@ -253,8 +271,9 @@ export function DeckplanPreviewPane({
       caption: EDITOR_CAPTION,
       probe: typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('editorProbe') === '1',
       onPoiDrop: (poiId, cell) => onPoiMoveRef.current?.(poiId, cell.x, cell.y) !== false,
+      parseSignal,
     }),
-    [],
+    [parseSignal],
   );
 
   // The active deck's overlay (POI decals, details, vents). It follows `mapData`, which changes only on a good
