@@ -45,9 +45,16 @@ src/
 │   │   │       ├── useDeckplanModel.ts      # Pure: YAML→GridEncounterMapData adapter
 │   │   │       │                            #   + buildIdRangeMap (id→Monaco line/col
 │   │   │       │                            #   for click-to-jump)
-│   │   │       └── deckplanYamlEdits.ts     # Pure surgical TextEdit builders (POI
-│   │   │                                    #   move/add) — never re-stringifies the
-│   │   │                                    #   whole doc; Monaco-agnostic, unit-tested
+│   │   │       ├── deckplanYamlEdits.ts     # Pure surgical TextEdit builders (POI
+│   │   │       │                            #   move/add, door position) — never
+│   │   │       │                            #   re-stringifies the whole doc;
+│   │   │       │                            #   Monaco-agnostic, unit-tested
+│   │   │       ├── editorSceneInput.ts      # Pure: deck -> `scene3d` input for the
+│   │   │       │                            #   3D preview (client-side grid centre)
+│   │   │       ├── editorOverlayInput.ts    # Pure: `scene3d.overlay` (POI decals,
+│   │   │       │                            #   details, vents of the active deck)
+│   │   │       └── deckplanEditorActions.ts # Pure edit plans for drag / add / door
+│   │   │                                    #   drops (live buffer read at drop time)
 │   │   ├── panels/             # SlideOutPanel contents: LocationTree, Documents,
 │   │   │                       #   NpcPortraits, Terminals, TokenPalette
 │   │   ├── MapPreview.tsx      # GM map preview — REUSES EncounterMapRenderer
@@ -285,6 +292,21 @@ localStorage). Two-way wiring:
   → `editor.executeEdits` (never a whole-document re-stringify)
 - Monaco buffer change → debounced parse → preview re-render (last-good parse
   kept on error)
+
+**3D preview (phase 42, EDIT-07/EDIT-08):** the pane mounts `ShipMapSurface` with
+`scene3d` (pan-only top-down, GM-only `editor` option, `scene3d.overlay` for POI
+decals) and falls back to the 2D `MapPreview` on no WebGL, zero rooms or a lost
+context. Ungated by `dev_3d`; one Canvas per open file, kept across keystrokes.
+- `ship3d/editor/` — interaction layer (`EditorInteractionLayer`: POI and door
+  drag, pick and highlight, floor-tap add), `editorDrag.ts` (pure drop verdicts and
+  ghost hold), `editorSignals.ts` (parse signal and highlight store),
+  `editorOptions.ts` (the `editor` option)
+- `ship3d/ui/editorPick.ts` — pick priority and gesture rules (door, POI, room
+  label, floor; 5 px element drag, 10 px / 300 ms floor tap)
+- `encounter/doors/doorWall.ts` — door wall math; YAML builder is
+  `buildDoorPositionEdit` (writes the fixed `position`, never `along`)
+- `encounter/geometry/roomMembership.ts` — the one room-membership rule shared by
+  the YAML builders and the 3D drop verdict
 
 ## State Management
 
