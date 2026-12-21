@@ -31,6 +31,8 @@ import { DEFAULT_VIEW_ORIENTATION } from '@/components/domain/encounter/geometry
 import type { ShipMapSurfaceBehaviour } from '@/components/domain/ship3d/ShipMapSurface';
 import type { SceneInput } from '@/components/domain/ship3d/scene/sceneInput';
 import { EDITOR_SCENE_DEV3D, editorSceneInput } from './editorSceneInput';
+import { editorOverlayInput } from './editorOverlayInput';
+import { overlayContentKey, type EncounterOverlayInput } from '@/components/domain/ship3d/scene/overlayInput';
 import type { EditorSurfaceOptions } from '@/components/domain/ship3d/editor/editorOptions';
 import type { GridEncounterMapData } from '@/types/encounterMap';
 
@@ -233,6 +235,18 @@ export function DeckplanPreviewPane({
     [],
   );
 
+  // The active deck's overlay (POI decals, details, vents). It follows `mapData`, which changes only on a good
+  // parse or a deck switch, so a failed parse leaves the last overlay. A re-parse that changes no overlay content
+  // keeps the previous object (keyed by content), so the decals are not rebuilt on every keystroke.
+  const overlayRef = useRef<{ key: string; value: EncounterOverlayInput | null } | null>(null);
+  const overlay = useMemo(() => {
+    const next = editorOverlayInput(mapData);
+    const key = overlayContentKey(next);
+    if (overlayRef.current && overlayRef.current.key === key) return overlayRef.current.value;
+    overlayRef.current = { key, value: next };
+    return next;
+  }, [mapData]);
+
   // The 3D surface of the preview: 3D always, the 2D map as its fallback (D-08). Absent until a good parse.
   const scene3d = useMemo<MapPreviewScene3D | undefined>(
     () =>
@@ -247,9 +261,10 @@ export function DeckplanPreviewPane({
             orientation: DEFAULT_VIEW_ORIENTATION,
             behaviour: EDITOR_SURFACE_BEHAVIOUR,
             editor,
+            overlay,
           }
         : undefined,
-    [sceneInput, selectedDeckId, editor],
+    [sceneInput, selectedDeckId, editor, overlay],
   );
 
   // Empty state: show only if we have never successfully parsed this file

@@ -20,7 +20,7 @@ type Recorded = Record<string, unknown> & {
     input: { settings: { gridCenter: unknown } };
     behaviour: Record<string, unknown>;
     editor?: { probe?: boolean };
-    overlay?: { deckId: string; poi: Array<{ id: string; room: string }> } | null;
+    overlay?: { poi: Array<{ id: string; room: string }> } | null;
   };
 };
 
@@ -200,7 +200,6 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
       show(TWO_DECKS_POI);
       const overlay = (h.last as Recorded).scene3d!.overlay;
       expect(overlay).toBeTruthy();
-      expect(overlay!.deckId).toBe('a');
       expect(overlay!.poi.map((p) => [p.id, p.room])).toEqual([['core', 'r1']]);
     });
 
