@@ -443,6 +443,7 @@ export function FileEditorView() {
           {/* Bottom pane: live deck preview wired to Monaco edit callbacks (EDIT-04..06) */}
           <div className="gm-file-editor-view__split-preview">
             <DeckplanPreviewPane
+              fileKey={selectedPath}
               yamlText={content}
               selectedDeckId={selectedDeckId}
               onDeckSelect={setSelectedDeckId}

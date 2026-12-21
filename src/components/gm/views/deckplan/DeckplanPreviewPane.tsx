@@ -30,7 +30,7 @@ import { validateDoorStructure } from '@/components/domain/encounter/doors/doorV
 import { DEFAULT_VIEW_ORIENTATION } from '@/components/domain/encounter/geometry/viewOrientation';
 import type { ShipMapSurfaceBehaviour } from '@/components/domain/ship3d/ShipMapSurface';
 import type { SceneInput } from '@/components/domain/ship3d/scene/sceneInput';
-import { EDITOR_SCENE_DEV3D, editorSceneInput } from './editorSceneInput';
+import { EDITOR_SCENE_DEV3D, chooseEditorInput, editorSceneInput } from './editorSceneInput';
 import { editorOverlayInput } from './editorOverlayInput';
 import { overlayContentKey, type EncounterOverlayInput } from '@/components/domain/ship3d/scene/overlayInput';
 import type { EditorSurfaceOptions } from '@/components/domain/ship3d/editor/editorOptions';
@@ -39,7 +39,7 @@ import type { GridEncounterMapData } from '@/types/encounterMap';
 const FONT_FAMILY = "'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace";
 const DEBOUNCE_MS = 200;
 
-/** The map id of the editor surface; plan 07 replaces it with the file identity. */
+/** The map id of the editor surface when the caller names no file. */
 const EDITOR_MAP_ID = 'deckplan-editor';
 
 /**
@@ -67,6 +67,11 @@ interface DeckplanPreviewPaneProps {
   onPoiClick?: (poiId: string) => void;
   onPoiMove?: (poiId: string, x: number, y: number) => void;
   onEmptyCellClick?: (x: number, y: number) => void;
+  /**
+   * The identity of the open file. It is the `mapId` of the 3D surface, so the Canvas and the camera pose live per
+   * file and never per keystroke (Phase 42 plan 07). Absent: the constant `deckplan-editor`.
+   */
+  fileKey?: string;
 }
 
 interface ParsedDeckplan {
@@ -145,6 +150,7 @@ export function DeckplanPreviewPane({
   onPoiClick,
   onPoiMove,
   onEmptyCellClick,
+  fileKey,
 }: DeckplanPreviewPaneProps) {
   // Last successfully parsed deckplan (kept on parse error — Pitfall 2)
   const lastGoodParsedRef = useRef<ParsedDeckplan | null>(null);
@@ -162,6 +168,8 @@ export function DeckplanPreviewPane({
   const [rotationRows, setRotationRows] = useState<RotationWarningRow[]>([]);
   // Scene input of the 3D preview from the last good parse (EDIT-07); a failed parse leaves it as-is.
   const [sceneInput, setSceneInput] = useState<SceneInput | null>(null);
+  // The scene input the preview last showed: a half-typed edit that cannot be built keeps it (chooseEditorInput).
+  const lastGoodSceneRef = useRef<SceneInput | null>(null);
 
   // Debounce ref for YAML re-parse
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -195,7 +203,9 @@ export function DeckplanPreviewPane({
     setShaftRows(shaftWarningRows(shaftReportFromDoc(parsed).issues, deckNames));
     setDoorRows(doorWarningRows(parsed, deckNames));
     setRotationRows(rotationWarningRows(parsed));
-    setSceneInput(editorSceneInput(parsed));
+    const chosen = chooseEditorInput(editorSceneInput(parsed), lastGoodSceneRef.current, resolvedId ?? undefined);
+    lastGoodSceneRef.current = chosen;
+    setSceneInput(chosen);
 
     if (resolvedId) {
       // If the resolved id differs from current, notify parent
@@ -224,6 +234,10 @@ export function DeckplanPreviewPane({
     if (!lastGoodParsedRef.current || !selectedDeckId) return;
     const parsed = lastGoodParsedRef.current;
     setMapData(withFaults(deckToMapData(parsed, selectedDeckId), parsed));
+    // The zero-room rule is per deck: re-choose for the newly selected deck.
+    const chosen = chooseEditorInput(editorSceneInput(parsed), lastGoodSceneRef.current, selectedDeckId);
+    lastGoodSceneRef.current = chosen;
+    setSceneInput(chosen);
   }, [selectedDeckId]);
 
   // The one GM-only editor option (T-42-02). Stable for the life of the pane: the hologram memo compares it by
@@ -256,7 +270,7 @@ export function DeckplanPreviewPane({
             input: sceneInput,
             isGM: true,
             kind: 'preview',
-            mapId: EDITOR_MAP_ID,
+            mapId: fileKey ?? EDITOR_MAP_ID,
             activeDeckId: selectedDeckId ?? undefined,
             orientation: DEFAULT_VIEW_ORIENTATION,
             behaviour: EDITOR_SURFACE_BEHAVIOUR,
@@ -264,7 +278,7 @@ export function DeckplanPreviewPane({
             overlay,
           }
         : undefined,
-    [sceneInput, selectedDeckId, editor, overlay],
+    [sceneInput, selectedDeckId, editor, overlay, fileKey],
   );
 
   // Empty state: show only if we have never successfully parsed this file
