@@ -121,17 +121,30 @@ interface Session {
   detach: () => void;
 }
 
-/** A press that is not a POI drag: a door or room-label press, decided when it ends (plan 09). It takes no lock. */
+/**
+ * A press that is not a POI drag: a door, room-label or bare-floor press, decided when it ends (plan 09). It takes no
+ * lock, so the camera pans under it.
+ */
 interface TapSession {
   pointerId: number;
   press: PointerSample;
-  /** What the press landed on. */
-  hit: EditorPickTarget;
+  /** What the press landed on; null for bare floor. */
+  hit: EditorPickTarget | null;
+  /** For a bare-floor press: the cell under the press and whether it is a room floor (UI-4). Taken at press time. */
+  floor: PoiDropVerdict | null;
   /** Remove the window listeners. */
   detach: () => void;
 }
 
 const viewKeyOf = (props: EditorInteractionLayerProps): string => `${props.viewKey}|${props.centre.cx},${props.centre.cy}`;
+
+/** Typed text goes to these; a window Escape listener must leave them alone (T-42-20). Includes Monaco's own textarea. */
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target.closest('input, textarea, select')) return true;
+  const editable = target.closest('[contenteditable]');
+  return editable !== null && editable.getAttribute('contenteditable') !== 'false';
+}
 
 const sameCell = (a: Cell, b: { x: number; y: number }): boolean => a.x === b.x && a.y === b.y;
 
@@ -141,6 +154,11 @@ function createController(read: () => Env) {
   let session: Session | null = null;
   let tap: TapSession | null = null;
   let prevViewKey = viewKeyOf(read().props);
+  let prevDeck = read().props.deckId;
+  /** The parse revision that was current when the highlight was last set (UI-SPEC Open Item 8). */
+  let highlightRev = 0;
+  /** Animation frames of the element-gone checks that are waiting for a parse to be drawn. */
+  const goneFrames = new Set<number>();
   let anim: GhostAnim | null = null;
   let hold = createGhostHold();
   let unsubscribe: (() => void) | null = null;
@@ -376,24 +394,41 @@ function createController(read: () => Env) {
     ended?.detach();
   };
 
-  /** The release of a door or label press: `editorGesture` decides (UI-9). A door dragged 5 px or more is plan 10's. */
-  const finishTap = (press: PointerSample, hit: EditorPickTarget, release: PointerSample): void => {
+  /** A quick tap on a room floor adds a POI; the one it returns is marked, a null return marks nothing (D-02). */
+  const floorAdd = (cell: Cell): void => {
+    const { props } = read();
+    if (!props.editor.onFloorAdd) return;
+    let id: string | null = null;
+    try {
+      id = props.editor.onFloorAdd(cell);
+    } catch {
+      // A handler that cannot add (no editor yet) adds nothing; the press is simply over.
+    }
+    if (id) mark({ kind: 'poi', id });
+  };
+
+  /** The release of a door, label or floor press: `editorGesture` decides (UI-9). A door dragged 5 px or more is plan 10's. */
+  const finishTap = (press: PointerSample, hit: EditorPickTarget | null, floor: PoiDropVerdict | null, release: PointerSample): void => {
+    // A floor press whose ray missed the slab plane has no cell: neither an add nor a clear.
+    if (!hit && (!floor || (floor.verdict === 'refuse' && floor.reason === 'no-ground'))) return;
     const outcome = editorGesture({
       hit,
       movedPx: Math.hypot(release.x - press.x, release.y - press.y),
       elapsedMs: release.t - press.t,
-      insideRoom: false,
+      insideRoom: floor?.verdict === 'commit',
     });
-    if (outcome === 'pick') pick(hit.kind, hit.id);
+    if (outcome === 'pick' && hit) pick(hit.kind, hit.id);
+    else if (outcome === 'floor-add' && floor?.verdict === 'commit') floorAdd(floor.cell);
+    else if (outcome === 'clear') read().props.editor.highlight?.clear();
   };
 
-  const beginTap = (pe: PointerEvent, press: PointerSample, hit: EditorPickTarget): void => {
+  const beginTap = (pe: PointerEvent, press: PointerSample, hit: EditorPickTarget | null): void => {
     const onUp = (ev: Event): void => {
       const u = ev as PointerEvent;
       if (!tap || u.pointerId !== tap.pointerId) return;
-      const { press: down, hit: target } = tap;
+      const { press: down, hit: target, floor } = tap;
       endTap();
-      finishTap(down, target, sampleOf(u));
+      finishTap(down, target, floor, sampleOf(u));
     };
     const onCancel = (ev: Event): void => {
       if (tap && (ev as PointerEvent).pointerId === tap.pointerId) endTap();
@@ -406,7 +441,8 @@ function createController(read: () => Env) {
       for (const [type, fn] of listeners) window.removeEventListener(type, fn);
     };
     for (const [type, fn] of listeners) window.addEventListener(type, fn);
-    tap = { pointerId: pe.pointerId, press, hit, detach };
+    // The cell is read where the press began: a camera pan under a tap would move the ground under the pointer.
+    tap = { pointerId: pe.pointerId, press, hit, floor: hit ? null : verdictAt(press), detach };
   };
 
   /** Cancel with no callback: everything shown is removed at once. */
@@ -505,9 +541,8 @@ function createController(read: () => Env) {
 
     const press = sampleOf(pe);
     const hit = pickEditorTarget(targetsAt(), press);
-    if (!hit) return;
-    // A door or label press takes no lock: the camera pans, and the release decides whether it was a tap.
-    if (hit.kind !== 'poi') {
+    // A door, label or bare-floor press takes no lock: the camera pans, and the release decides whether it was a tap.
+    if (!hit || hit.kind !== 'poi') {
       beginTap(pe, press, hit);
       return;
     }
@@ -545,14 +580,10 @@ function createController(read: () => Env) {
     const onCancel = (ev: Event): void => {
       if (session && (ev as PointerEvent).pointerId === session.pointerId) cancel('pointer-cancel');
     };
-    const onKey = (ev: Event): void => {
-      if (session && (ev as KeyboardEvent).key === 'Escape') cancel('escape');
-    };
     const listeners: [string, (ev: Event) => void][] = [
       ['pointermove', onMove],
       ['pointerup', onUp],
       ['pointercancel', onCancel],
-      ['keydown', onKey],
     ];
     const detach = (): void => {
       for (const [type, fn] of listeners) window.removeEventListener(type, fn);
@@ -572,9 +603,62 @@ function createController(read: () => Env) {
     }
   };
 
+  /** Whether the scene still has the element: by its anchor, whether or not that is on screen. */
+  const hasAnchor = (el: EditorHighlight): boolean => {
+    const { props } = read();
+    if (el.kind === 'door') return props.doors.some((d) => d.id === el.id);
+    if (el.kind === 'poi') return props.pois.some((p) => p.id === el.id);
+    return props.labels.some((l) => l.id === el.id);
+  };
+
   return {
     onDown,
     syncRing,
+    /**
+     * The window `keydown` listener (one for the layer's life). Escape cancels a drag and nothing else; with no drag it
+     * clears the highlight, unless the key was typed into an editable element such as Monaco, whose own Escape (the
+     * find widget, say) is none of this layer's business. It never calls preventDefault or stopPropagation (T-42-20).
+     */
+    onKey(ev: Event): void {
+      if ((ev as KeyboardEvent).key !== 'Escape') return;
+      if (session) {
+        cancel('escape');
+        return;
+      }
+      if (isEditableTarget(ev.target)) return;
+      read().props.editor.highlight?.clear();
+    },
+    /** The highlight changed: remember the parse revision it was set at, then place the ring. */
+    highlightChanged(): void {
+      const { props } = read();
+      if (props.editor.highlight?.get()) highlightRev = props.editor.parseSignal?.get().rev ?? 0;
+      syncRing();
+    },
+    /** A parse was published: once a good parse has landed after the mark, a vanished element loses its mark. */
+    parsed(signal: NonNullable<EditorSurfaceOptions['parseSignal']>): void {
+      const status = signal.get();
+      const marked = read().props.editor.highlight?.get();
+      if (!marked || !status.ok || status.rev <= highlightRev) return;
+      // The scene input commits in the React tree and the canvas draws a frame after that (as the ghost hold waits).
+      const first = requestAnimationFrame(() => {
+        goneFrames.delete(first);
+        const second = requestAnimationFrame(() => {
+          goneFrames.delete(second);
+          const { props } = read();
+          const now = props.editor.highlight?.get();
+          if (now && now.kind === marked.kind && now.id === marked.id && !hasAnchor(now)) props.editor.highlight?.clear();
+        });
+        goneFrames.add(second);
+      });
+      goneFrames.add(first);
+    },
+    /** The deck on screen changed: the mark belongs to the old deck. */
+    deckChanged(): void {
+      const next = read().props.deckId;
+      if (next === prevDeck) return;
+      prevDeck = next;
+      read().props.editor.highlight?.clear();
+    },
     /** The camera mode, yaw, deck or ship centre changed: an active drag is cancelled with no callback (A10). */
     viewChanged(): void {
       const next = viewKeyOf(read().props);
@@ -589,6 +673,10 @@ function createController(read: () => Env) {
     /** Unmount: end any press with the lock released and nothing left showing. */
     dispose(): void {
       cancel('unmount');
+      for (const id of goneFrames) cancelAnimationFrame(id);
+      goneFrames.clear();
+      // The ring goes with the layer, so the mark does too: a layer that mounts again starts clean.
+      read().props.editor.highlight?.clear();
     },
   };
 }
@@ -662,9 +750,9 @@ export function EditorInteractionLayer(props: EditorInteractionLayerProps) {
   const invalidate = useThree((s) => s.invalidate);
   const highlight = props.editor.highlight;
   useEffect(() => {
-    drag.syncRing();
+    drag.highlightChanged();
     return highlight?.subscribe(() => {
-      drag.syncRing();
+      drag.highlightChanged();
       invalidate();
     });
   }, [drag, highlight, invalidate]);
@@ -672,6 +760,25 @@ export function EditorInteractionLayer(props: EditorInteractionLayerProps) {
     drag.syncRing();
   }, [drag, props.doors, props.pois, props.labels, key]);
   useFrame(() => drag.syncRing());
+
+  // Escape clears the highlight (and cancels a drag): one window listener for the life of the layer, removed on unmount.
+  useEffect(() => {
+    window.addEventListener('keydown', drag.onKey);
+    return () => window.removeEventListener('keydown', drag.onKey);
+  }, [drag]);
+
+  // A good parse after which the marked element has no anchor clears the mark (UI-SPEC Open Item 8).
+  const parseSignal = props.editor.parseSignal;
+  useEffect(() => {
+    if (!parseSignal) return;
+    return parseSignal.subscribe(() => drag.parsed(parseSignal));
+  }, [drag, parseSignal]);
+
+  // A deck change clears the mark.
+  const deckId = props.deckId;
+  useEffect(() => {
+    drag.deckChanged();
+  }, [drag, deckId]);
 
   useEffect(() => () => drag.dispose(), [drag]);
 

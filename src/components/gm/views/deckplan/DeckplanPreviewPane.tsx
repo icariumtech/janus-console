@@ -264,9 +264,9 @@ export function DeckplanPreviewPane({
   const onPoiMoveRef = useRef(onPoiMove);
   onPoiMoveRef.current = onPoiMove;
 
-  // The latest click-to-jump handlers, read by the stable `onPick` wrapper (plan 09).
-  const pickRef = useRef({ onRoomClick, onDoorClick, onPoiClick });
-  pickRef.current = { onRoomClick, onDoorClick, onPoiClick };
+  // The latest click-to-jump and add handlers, read by the stable `onPick` and `onFloorAdd` wrappers (plan 09).
+  const pickRef = useRef({ onRoomClick, onDoorClick, onPoiClick, onEmptyCellClick });
+  pickRef.current = { onRoomClick, onDoorClick, onPoiClick, onEmptyCellClick };
 
   // The marked element of the 3D preview: its own store, not the stock selection store, whose selection opens the
   // POI, door and room cards the editor must not show (plan 09, UI-8). One for the life of the pane.
@@ -275,6 +275,7 @@ export function DeckplanPreviewPane({
   // The one GM-only editor option (T-42-02). Stable for the life of the pane: the hologram memo compares it by
   // identity. `onPoiDrop` forwards a 3D POI drop to the pane's `onPoiMove` prop: false only when that prop returned false.
   // `onPick` forwards a tap on a door, POI or room label to the same click-to-jump props the 2D map uses (D-11).
+  // `onFloorAdd` forwards a floor tap to `onEmptyCellClick` and returns the id of the POI it added.
   const editor = useMemo<EditorSurfaceOptions>(
     () => ({
       caption: EDITOR_CAPTION,
@@ -285,6 +286,8 @@ export function DeckplanPreviewPane({
         else if (kind === 'poi') handlers.onPoiClick?.(id);
         else handlers.onRoomClick?.(id);
       },
+      // A floor tap adds a POI through the same handler the 2D map uses; its result is the new id, or null (D-02).
+      onFloorAdd: (cell) => pickRef.current.onEmptyCellClick?.(cell.x, cell.y) ?? null,
       highlight,
       parseSignal,
     }),

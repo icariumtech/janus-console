@@ -608,14 +608,24 @@ describe('EditorInteractionLayer: the ghost after a drop (D-12, D-13, UI-4)', ()
 
   it('unsubscribes from the parse signal when the hold ends and on unmount', async () => {
     const signal = createEditorParseSignal();
-    const unsubscribe = vi.fn();
-    const subscribe = vi.spyOn(signal, 'subscribe').mockImplementation(() => unsubscribe);
+    // Every subscription gets its own unsubscribe spy: the layer holds one for the highlight (plan 09) from mount on,
+    // and the ghost hold takes another for as long as it waits for the re-parse.
+    const unsubscribes: ReturnType<typeof vi.fn>[] = [];
+    const subscribe = vi.spyOn(signal, 'subscribe').mockImplementation(() => {
+      const off = vi.fn();
+      unsubscribes.push(off);
+      return off;
+    });
     const h = await mountLayer({ reducedMotion: false, editor: { onPoiDrop: vi.fn(() => true), parseSignal: signal } });
     clock();
+    const beforeDrop = subscribe.mock.calls.length;
     dropAt(h, 6, 1);
-    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(subscribe.mock.calls.length).toBe(beforeDrop + 1);
+    const holdOff = unsubscribes[unsubscribes.length - 1];
+    expect(holdOff).not.toHaveBeenCalled();
     await h.unmount();
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(holdOff).toHaveBeenCalledTimes(1);
+    expect(unsubscribes.every((off) => off.mock.calls.length >= 1)).toBe(true);
   });
 
   it('the ghost takes the colour of the POI type it stands for', async () => {
@@ -1173,14 +1183,21 @@ describe('EditorInteractionLayer: the highlight lifetime (plan 09, UI-SPEC Open 
       expect(visible(h.ring())).toBe(false);
     });
 
-    it('a parse older than the mark does not clear it', async () => {
+    it('a signal that is not newer than the mark does not clear it', async () => {
       const signal = createEditorParseSignal();
       signal.publish(true);
       signal.publish(true);
+      let notify: (() => void) | null = null;
+      const real = signal.subscribe.bind(signal);
+      vi.spyOn(signal, 'subscribe').mockImplementation((listener) => {
+        notify = listener;
+        return real(listener);
+      });
       const h = await mountLayer({ editor: { parseSignal: signal }, pois: [] });
       act(() => h.highlight.set(marked));
       clock();
-      // Nothing is published after the mark, so the revision never passes the one current when it was set.
+      // The listener fires with revision 2, the one current when the mark was set: it says nothing about the mark.
+      act(() => notify?.());
       vi.advanceTimersByTime(FRAMES);
       expect(h.highlight.get()).toEqual(marked);
     });

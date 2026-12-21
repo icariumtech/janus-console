@@ -11,8 +11,8 @@ import { DataFileTree } from '../DataFileTree';
 import { gmConsoleApi } from '@/services/gmConsoleApi';
 import { DeckplanPreviewPane } from './deckplan/DeckplanPreviewPane';
 import { buildIdRangeMap } from './deckplan/useDeckplanModel';
-import { buildAddPoiEdit, type TextEdit } from './deckplan/deckplanYamlEdits';
-import { planPoiMove } from './deckplan/deckplanEditorActions';
+import type { TextEdit } from './deckplan/deckplanYamlEdits';
+import { planPoiAdd, planPoiMove } from './deckplan/deckplanEditorActions';
 import './FileEditorView.css';
 
 const MONOSPACE_FONT = "'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace";
@@ -292,35 +292,35 @@ export function FileEditorView() {
   }, [applyDeckplanEdit]);
 
   /**
-   * Empty-cell click-to-add POI (EDIT-06): insert a POI stub into the deck's poi: list.
+   * Empty-cell click-to-add POI (EDIT-06, D-02): insert a POI stub into the deck's poi: list.
    *
    * Defaults: name "New POI", type/icon "marker" (UI-SPEC).
-   * After inserting, highlights the new stub's line so the GM can immediately edit it.
-   * Reads the live model at interaction time (Pitfall 4).
+   * After inserting, jumps to the new stub's line so the GM can immediately edit it.
+   * Reads the live model at interaction time (Pitfall 4, T-42-23): the plan is computed from the text as it is at tap
+   * time, so a keystroke between tap and add cannot be written over. `planPoiAdd` decides what is safe to write; a
+   * null plan (unknown deck, unparseable buffer) adds nothing.
+   *
+   * Returns the generated POI id, or null when nothing was added, so the 3D preview can mark the new POI. The 2D
+   * fallback calls this too and ignores the result.
    */
-  const onEmptyCellClick = useCallback((x: number, y: number) => {
+  const onEmptyCellClick = useCallback((x: number, y: number): string | null => {
     const editor = editorRef.current;
     const deckId = selectedDeckIdRef.current;
-    if (!editor || !deckId) return;
+    if (!editor || !monacoRef.current || !deckId) return null;
 
     // Generate the id before building the edit so we can jump to it after insertion
     const poiId = `poi_${Date.now()}`;
     const liveText = editor.getModel()?.getValue() ?? '';
-    const edit = buildAddPoiEdit(liveText, deckId, x, y, {
-      id: poiId,
-      name: 'New POI',
-      type: 'marker',
-      icon: 'marker',
-    });
+    const edit = planPoiAdd(liveText, deckId, { x, y }, poiId);
+    if (!edit) return null;
 
     applyDeckplanEdit(edit);
 
-    if (edit) {
-      // Let Monaco process the executeEdits before jumping; rAF ensures the model is settled
-      requestAnimationFrame(() => {
-        jumpToElement('poi', poiId);
-      });
-    }
+    // Let Monaco process the executeEdits before jumping; rAF ensures the model is settled
+    requestAnimationFrame(() => {
+      jumpToElement('poi', poiId);
+    });
+    return poiId;
   }, [applyDeckplanEdit, jumpToElement]);
 
   // Breadcrumb rendering
