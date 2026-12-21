@@ -1787,6 +1787,24 @@ describe('EditorInteractionLayer: door drag (plan 10, EDIT-08, D-05, D-06, D-07,
       expect(visible(wallMarker(h))).toBe(false);
     });
 
+    it('a held ghost bar follows the camera on every frame of the hold (it is re-projected, not left where it was drawn)', async () => {
+      const signal = createEditorParseSignal();
+      const { h } = await mountDoor({ reducedMotion: false, editor: { parseSignal: signal } });
+      vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] });
+      const to = gridScreen(h.props.root.current!, 9, 1.8);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      const heldLen = parseFloat(doorGhost(h)!.style.width);
+      state.camera.zoom = 2;
+      state.camera.updateProjectionMatrix();
+      state.camera.updateMatrixWorld(true);
+      vi.advanceTimersByTime(40);
+      expect(parseFloat(doorGhost(h)!.style.width)).toBeCloseTo(heldLen * 2, 0);
+      const written = screenOfLocal(h.props.root.current!, [7 - CENTRE.cx, 0.5, 2 - CENTRE.cy]);
+      expect(ghostAtPoint(h)!.x).toBeCloseTo(written.x, 0);
+      expect(ghostAtPoint(h)!.y).toBeCloseTo(written.y, 0);
+    });
+
     it('a door drag shows the bar and no POI ring', async () => {
       const { h } = await mountDoor();
       dragDoor(h, gridScreen(h.props.root.current!, 9, 1.8));

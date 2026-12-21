@@ -82,6 +82,12 @@ const MARKER_INVALID = '#8b5555';
 const MARKER_OPACITY = 0.8;
 /** The pick ring: 2 px solid teal, never amber (UI-8). */
 const RING_COLOUR = '#7ab8b8';
+/**
+ * The door ghost bar is this thick in CSS px and the wall-run marker this wide: the stock door bar is hard to see at the
+ * default zoom, and the ghost and the run it slides on have to be clear (the stock door rendering is not changed).
+ */
+const DOOR_BAR_PX = 10;
+const WALL_STROKE_PX = 3;
 
 export interface EditorInteractionLayerProps {
   /** The ship root whose local space the anchors live in; its rotation is the deck rotation (A7). */
@@ -111,6 +117,9 @@ interface Env {
   ghost: () => HTMLElement | null;
   marker: () => SVGPolygonElement | null;
   ring: () => HTMLElement | null;
+  /** The door ghost bar and the wall-run marker of a door drag (plan 10). */
+  bar: () => HTMLElement | null;
+  wall: () => SVGPolylineElement | null;
 }
 
 /** What the ghost is doing after a release: sliding home, or held at the written grid point. */
@@ -191,6 +200,15 @@ function createController(read: () => Env) {
   let frame: number | null = null;
   /** Where the ghost is on screen now (written by `showGhost`), the start of a slide. */
   let ghostAt: { x: number; y: number } | null = null;
+  /**
+   * The door whose bar the ghost is, from the press until the ghost is removed (the hold and the slide home outlive the
+   * session). While it is set the ghost is the door bar and the POI ring is hidden; null means the POI ring.
+   */
+  let ghostDoor: DoorDrag | null = null;
+  /** Length and angle in CSS px and radians of the door bar as projected now. */
+  let barShape: { len: number; angle: number } | null = null;
+  /** The verdict last drawn for the active door drag, so a camera frame can draw it again. */
+  let doorVerdict: ReturnType<typeof doorDragVerdict> | null = null;
 
   const sampleOf = (e: PointerEvent): PointerSample => {
     const rect = read().canvas.getBoundingClientRect();
@@ -282,17 +300,35 @@ function createController(read: () => Env) {
     }
   };
 
+  /** Place the ghost centred on a screen point: the door bar for a door drag, the POI ring otherwise. */
   const showGhost = (x: number, y: number): void => {
-    const el = read().ghost();
-    if (!el) return;
+    const { ghost, bar } = read();
+    const ring = ghost();
+    const barEl = bar();
     ghostAt = { x, y };
-    el.style.display = 'block';
-    el.style.transform = `translate(${(x - GHOST_PX / 2).toFixed(1)}px, ${(y - GHOST_PX / 2).toFixed(1)}px)`;
+    if (ghostDoor && barShape) {
+      if (ring) ring.style.display = 'none';
+      if (!barEl) return;
+      barEl.style.display = 'block';
+      barEl.style.width = `${barShape.len.toFixed(1)}px`;
+      barEl.style.height = `${DOOR_BAR_PX}px`;
+      barEl.style.transform = `translate(${(x - barShape.len / 2).toFixed(1)}px, ${(y - DOOR_BAR_PX / 2).toFixed(1)}px) rotate(${barShape.angle.toFixed(4)}rad)`;
+      return;
+    }
+    if (barEl) barEl.style.display = 'none';
+    if (!ring) return;
+    ring.style.display = 'block';
+    ring.style.transform = `translate(${(x - GHOST_PX / 2).toFixed(1)}px, ${(y - GHOST_PX / 2).toFixed(1)}px)`;
   };
   const hideGhost = (): void => {
     ghostAt = null;
-    const el = read().ghost();
-    if (el) el.style.display = 'none';
+    ghostDoor = null;
+    barShape = null;
+    const { ghost, bar } = read();
+    const ring = ghost();
+    const barEl = bar();
+    if (ring) ring.style.display = 'none';
+    if (barEl) barEl.style.display = 'none';
   };
   /** The ghost wears the colour of the POI type it stands for (UI-SPEC). */
   const colourGhost = (anchor: PoiAnchor): void => {
@@ -300,11 +336,24 @@ function createController(read: () => Env) {
     if (el) el.style.borderColor = poiColour(anchor.poi.type);
   };
 
-  /** The door ghost wears the status colour of the door it stands for (UI-SPEC). */
-  const colourDoorGhost = (doorId: string): void => {
-    const el = read().ghost();
+  /** Length and angle of the door bar: the door width laid along the wall axis at `local`, projected (so it follows the camera). */
+  const updateBarShape = (door: DoorDrag, local: [number, number, number]): void => {
+    const half = door.width / 2;
+    const { dir } = door.wall;
+    const a = projectLocal([local[0] - dir.x * half, local[1], local[2] - dir.y * half]);
+    const b = projectLocal([local[0] + dir.x * half, local[1], local[2] + dir.y * half]);
+    if (!a || !b) return;
+    barShape = { len: Math.hypot(b.x - a.x, b.y - a.y), angle: Math.atan2(b.y - a.y, b.x - a.x) };
+  };
+
+  /** The door ghost is the door bar in the status colour of the door it stands for (UI-SPEC). */
+  const startDoorGhost = (doorId: string, door: DoorDrag): void => {
+    const barEl = read().bar();
     const anchor = read().props.doors.find((d) => d.id === doorId);
-    if (el && anchor) el.style.borderColor = doorIconSpec(anchor.status).colour;
+    if (!barEl || !anchor) return;
+    barEl.style.backgroundColor = doorIconSpec(anchor.status).colour;
+    ghostDoor = door;
+    updateBarShape(door, anchor.position);
   };
 
   /** Stop the frame loop and the parse subscription; the ghost itself is left as it is. */
@@ -336,6 +385,7 @@ function createController(read: () => Env) {
       }
       showGhost(anim.from.x + (anim.to.x - anim.from.x) * k, anim.from.y + (anim.to.y - anim.from.y) * k);
     } else {
+      if (ghostDoor) updateBarShape(ghostDoor, anim.local);
       const s = projectLocal(anim.local);
       if (s) showGhost(s.x, s.y);
       if (anim.framesLeft !== null) {
@@ -371,8 +421,28 @@ function createController(read: () => Env) {
   };
 
   const hideMarker = (): void => {
+    doorVerdict = null;
     const el = read().marker();
     if (el) el.style.display = 'none';
+    const wall = read().wall();
+    if (wall) wall.style.display = 'none';
+  };
+  /** Draw the wall run of a door drag: solid teal for a commit verdict, dashed red for a refusal (UI-SPEC). */
+  const showWall = (door: DoorDrag, valid: boolean): void => {
+    const el = read().wall();
+    if (!el) return;
+    const { centre } = read().props;
+    const ends = [door.wall.start, door.wall.end].map((p) => projectLocal([p.x - centre.cx, door.anchorY, p.y - centre.cy]));
+    if (!ends[0] || !ends[1]) {
+      el.style.display = 'none';
+      return;
+    }
+    const colour = valid ? MARKER_VALID : MARKER_INVALID;
+    el.setAttribute('points', ends.map((e) => `${e!.x.toFixed(1)},${e!.y.toFixed(1)}`).join(' '));
+    el.setAttribute('stroke', colour);
+    if (valid) el.removeAttribute('stroke-dasharray');
+    else el.setAttribute('stroke-dasharray', '6 4');
+    el.style.display = 'block';
   };
   /** Outline the four projected corners of `cell`: solid teal when valid, dashed red when refused. */
   const showMarker = (cell: Cell, valid: boolean): void => {
@@ -524,12 +594,19 @@ function createController(read: () => Env) {
     return [x - centre.cx, door.anchorY, y - centre.cy];
   };
 
-  /** Show the ghost at the snapped position the pointer would drop on, not at the pointer itself (D-05). */
-  const showDoorAt = (screen: { x: number; y: number }, door: DoorDrag): void => {
-    const verdict = doorVerdictAt(screen, door);
+  /** Draw a door drag: the wall run, and the ghost bar at the snapped position the verdict gives (D-05). */
+  const drawDoor = (door: DoorDrag, verdict: ReturnType<typeof doorDragVerdict>): void => {
+    doorVerdict = verdict;
+    showWall(door, verdict.verdict === 'commit');
     if (verdict.verdict !== 'commit') return; // a ray that missed the slab plane: the ghost stays where it was
-    const at = projectLocal(doorLocal(door, verdict.x, verdict.y));
+    const local = doorLocal(door, verdict.x, verdict.y);
+    updateBarShape(door, local);
+    const at = projectLocal(local);
     if (at) showGhost(at.x, at.y);
+  };
+
+  const showDoorAt = (screen: { x: number; y: number }, door: DoorDrag): void => {
+    drawDoor(door, doorVerdictAt(screen, door));
   };
 
   /** The parse the drop caused has been published: release after two frames, or slide home when it failed (D-13). */
@@ -701,7 +778,7 @@ function createController(read: () => Env) {
     };
 
     if (anchor) colourGhost(anchor);
-    else if (door) colourDoorGhost(hit.id);
+    else if (door) startDoorGhost(hit.id, door);
     drag = next;
     session = { kind, id: hit.id, pointerId: pe.pointerId, press, door, detach };
     // Lock first, synchronously, so the controls are off before camera-controls reads this same press.
@@ -726,6 +803,11 @@ function createController(read: () => Env) {
   return {
     onDown,
     syncRing,
+    /** A rendered frame: the ring follows the camera, and so do the ghost bar and the wall run of an active door drag. */
+    onFrame(): void {
+      syncRing();
+      if (session?.door && doorVerdict) drawDoor(session.door, doorVerdict);
+    },
     /**
      * The window `keydown` listener (one for the layer's life). Escape cancels a drag and nothing else; with no drag it
      * clears the highlight, unless the key was typed into an editable element such as Monaco, whose own Escape (the
@@ -807,6 +889,17 @@ const GHOST_STYLE: CSSProperties = {
   display: 'none',
   pointerEvents: 'none',
 };
+const BAR_STYLE: CSSProperties = {
+  position: 'absolute',
+  left: 0,
+  top: 0,
+  height: DOOR_BAR_PX,
+  opacity: GHOST_OPACITY,
+  display: 'none',
+  pointerEvents: 'none',
+  transformOrigin: 'center',
+};
+const WALL_STYLE: CSSProperties = { display: 'none' };
 const RING_STYLE: CSSProperties = {
   position: 'absolute',
   left: 0,
@@ -827,6 +920,8 @@ export function EditorInteractionLayer(props: EditorInteractionLayerProps) {
   const ghostRef = useRef<HTMLDivElement | null>(null);
   const markerRef = useRef<SVGPolygonElement | null>(null);
   const ringRef = useRef<HTMLDivElement | null>(null);
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const wallRef = useRef<SVGPolylineElement | null>(null);
   const current = (): Env => ({
     props,
     canvas: gl.domElement,
@@ -835,6 +930,8 @@ export function EditorInteractionLayer(props: EditorInteractionLayerProps) {
     ghost: () => ghostRef.current,
     marker: () => markerRef.current,
     ring: () => ringRef.current,
+    bar: () => barRef.current,
+    wall: () => wallRef.current,
   });
   const env = useRef<Env>(current());
   env.current = current();
@@ -871,7 +968,7 @@ export function EditorInteractionLayer(props: EditorInteractionLayerProps) {
   useEffect(() => {
     drag.syncRing();
   }, [drag, props.doors, props.pois, props.labels, key]);
-  useFrame(() => drag.syncRing());
+  useFrame(() => drag.onFrame());
 
   // Escape clears the highlight (and cancels a drag): one window listener for the life of the layer, removed on unmount.
   useEffect(() => {
@@ -914,8 +1011,19 @@ export function EditorInteractionLayer(props: EditorInteractionLayerProps) {
             strokeOpacity={MARKER_OPACITY}
             points=""
           />
+          <polyline
+            ref={wallRef}
+            data-editor-wall-marker
+            style={WALL_STYLE}
+            fill="none"
+            strokeWidth={WALL_STROKE_PX}
+            strokeOpacity={MARKER_OPACITY}
+            strokeLinecap="round"
+            points=""
+          />
         </svg>
         <div ref={ghostRef} data-editor-ghost style={GHOST_STYLE} />
+        <div ref={barRef} data-editor-door-ghost style={BAR_STYLE} />
         <div ref={ringRef} data-editor-ring style={RING_STYLE} />
       </div>
     </Html>
