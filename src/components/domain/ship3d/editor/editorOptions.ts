@@ -10,7 +10,7 @@
  * must memoise it. Later plans add callbacks and stable signal objects here, never per-render closures.
  */
 import type { Cell } from '../tokens/tokenDrop';
-import type { EditorParseSignal } from './editorSignals';
+import type { EditorHighlightStore, EditorParseSignal } from './editorSignals';
 
 /** The caption of the editor's 3D preview: not gated, so no (DEV) suffix (UI-SPEC, assumption UI-7). */
 export const EDITOR_CAPTION = '3D PREVIEW';
@@ -26,4 +26,11 @@ export interface EditorSurfaceOptions {
   onPoiDrop?(poiId: string, cell: Cell): boolean;
   /** Published after each committed parse (plan 08): the ghost of a drop is held until the re-parse lands (D-13). */
   parseSignal?: EditorParseSignal;
+  /**
+   * A door, a POI or a drawn room label was tapped (plan 09, D-11). The pane maps it to the Monaco jump
+   * (`onDoorClick`, `onPoiClick`, `onRoomClick`). Stable, like `onPoiDrop`.
+   */
+  onPick?(kind: 'door' | 'poi' | 'room', id: string): void;
+  /** The marked element of the 3D preview (plan 09, D-11, UI-8): its own store, never the stock selection store. */
+  highlight?: EditorHighlightStore;
 }

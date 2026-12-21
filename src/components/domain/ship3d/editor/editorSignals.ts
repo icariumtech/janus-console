@@ -50,3 +50,24 @@ export function createEditorParseSignal(): EditorParseSignal {
     },
   };
 }
+
+/** The element the editor's pick ring marks (plan 09, D-11): a door, a POI or a room, by its id. */
+export interface EditorHighlight {
+  kind: 'door' | 'poi' | 'room';
+  id: string;
+}
+
+export interface EditorHighlightStore {
+  /** The marked element, or null; the same object until the next `set` (safe as a store snapshot). */
+  get(): EditorHighlight | null;
+  /** Mark an element and notify the subscribers. */
+  set(next: EditorHighlight): void;
+  /** Unmark; notifies only when something was marked. */
+  clear(): void;
+  /** Listen for a change; returns the unsubscribe function. */
+  subscribe(listener: () => void): () => void;
+}
+
+export function createEditorHighlight(): EditorHighlightStore {
+  return { get: () => null, set() {}, clear() {}, subscribe: () => () => {} };
+}

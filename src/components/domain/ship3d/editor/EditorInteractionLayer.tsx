@@ -40,6 +40,7 @@ import { poiColour, type PoiAnchor } from '../scene/overlayContent';
 import type { DoorAnchor } from '../scene/buildEncounterContent';
 import { ROOM_T, type Centre } from '../scene/contract';
 import { pickEditorTarget, type EditorPickTarget } from '../ui/editorPick';
+import type { LabelAnchor } from '../ui/labelAnchors';
 import { groundPointAt } from '../ui/roomPick';
 import { projectToScreen } from '../ui/ScenePicker';
 import { IDLE, cancelDrag, moveDrag, pressToken, releaseDrag, shouldCancelOnViewChange, type CancelReason, type DragState } from '../tokens/tokenDrag';
@@ -63,6 +64,10 @@ export interface EditorInteractionLayerProps {
   doors: readonly DoorAnchor[];
   pois: readonly PoiAnchor[];
   rooms: readonly GridRoom[];
+  /** The room labels that the label layer draws from (plan 09): the pick proxies come from the DRAWN subset (A15). */
+  labels: readonly LabelAnchor[];
+  /** The deck on screen; a change clears the highlight (UI-SPEC Open Item 8). */
+  deckId?: string | null;
   centre: Centre;
   floorY: number;
   dragLock: DragLock;

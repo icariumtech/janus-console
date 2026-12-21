@@ -529,6 +529,8 @@ function SceneLayers({
           doors={doors}
           pois={pois}
           rooms={rooms}
+          labels={labels}
+          deckId={deckId}
           centre={centre}
           floorY={floorY}
           dragLock={dragLock}

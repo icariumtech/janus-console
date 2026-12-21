@@ -16,15 +16,21 @@ const state: {
   camera: THREE.OrthographicCamera;
   size: { width: number; height: number };
   invalidate: () => void;
+  /** The latest `useFrame` callback the layer registered; a test runs a frame by calling it. */
+  frame: (() => void) | null;
 } = {
   gl: { domElement: document.createElement('canvas') },
   camera: new THREE.OrthographicCamera(-10, 10, 7.5, -7.5, 0.1, 100),
   size: { width: 800, height: 600 },
   invalidate: vi.fn(),
+  frame: null,
 };
 
 vi.mock('@react-three/fiber', () => ({
   useThree: (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state),
+  useFrame: (cb: () => void) => {
+    state.frame = cb;
+  },
 }));
 vi.mock('@react-three/drei', () => ({
   Html: ({ children }: { children?: ReactNode }) => <div data-testid="html">{children}</div>,
@@ -35,7 +41,8 @@ import { ROOM_T, shipRootRotationY, type Centre } from '../../scene/contract';
 import type { DoorAnchor } from '../../scene/buildEncounterContent';
 import { poiColour, type PoiAnchor } from '../../scene/overlayContent';
 import { projectToScreen } from '../../ui/ScenePicker';
-import { createEditorParseSignal, type EditorParseSignal } from '../editorSignals';
+import { createEditorHighlight, createEditorParseSignal, type EditorParseSignal } from '../editorSignals';
+import { roomLabelAnchors, type LabelAnchor } from '../../ui/labelAnchors';
 import { EditorInteractionLayer, type EditorInteractionLayerProps } from '../EditorInteractionLayer';
 
 /** An asymmetric ship centre, so a layer that ignores it reports the wrong cell. */
@@ -45,6 +52,15 @@ const ROOMS: GridRoom[] = [
   { id: 'r2', name: 'Room Two', rects: [{ x: 8, y: 0, w: 4, h: 3 }] } as GridRoom,
 ];
 const DECAL_Y = ROOM_T + 0.03;
+/** The real label anchors of the two rooms, as the label layer is given them. */
+const LABELS: LabelAnchor[] = roomLabelAnchors(ROOMS, CENTRE, () => 0, { presentRoomIds: null, roomVisibility: {} });
+/** A label anchor at a grid point with a short text (a narrow box), for the overlap cases. */
+const labelAt = (id: string, gx: number, gy: number, text = 'AAAA'): LabelAnchor => ({
+  id,
+  text,
+  position: [gx - CENTRE.cx, ROOM_T + 0.02, gy - CENTRE.cy],
+  ghost: false,
+});
 
 const poi = (id: string, gx: number, gy: number, type: PoiAnchor['poi']['type'] = 'item'): PoiAnchor => ({
   id,
@@ -68,6 +84,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   const cam = state.camera;
+  cam.zoom = 1;
   cam.up.set(0, 0, -1);
   cam.position.set(0, 20, 0);
   cam.lookAt(0, 0, 0);
@@ -81,6 +98,7 @@ afterEach(async () => {
     container.remove();
   }
   mounted = [];
+  state.frame = null;
   state.gl.domElement.remove();
   vi.useRealTimers();
 });
@@ -129,28 +147,35 @@ interface Harness {
   container: HTMLDivElement;
   lock: ReturnType<typeof createDragLock>;
   onPoiDrop: ReturnType<typeof vi.fn>;
+  onPick: ReturnType<typeof vi.fn>;
+  highlight: ReturnType<typeof createEditorHighlight>;
   rerender(patch?: Partial<EditorInteractionLayerProps>): Promise<void>;
   unmount(): Promise<void>;
   ghost(): HTMLElement | null;
   marker(): SVGPolygonElement | null;
+  ring(): HTMLElement | null;
 }
 
 async function mountLayer(patch: Partial<EditorInteractionLayerProps> = {}): Promise<Harness> {
   document.body.appendChild(state.gl.domElement);
   const lock = createDragLock();
   const onPoiDrop = vi.fn((_id: string, _cell: { x: number; y: number }) => true);
+  const onPick = vi.fn((_kind: 'door' | 'poi' | 'room', _id: string) => {});
+  const highlight = createEditorHighlight();
   const props: EditorInteractionLayerProps = {
     root: { current: rootFor(0) },
     doors: [],
     pois: [poi('p1', 4, 1)],
     rooms: ROOMS,
+    labels: LABELS,
+    deckId: 'd1',
     centre: CENTRE,
     floorY: 0,
     dragLock: lock,
     viewKey: 'top-down:0:d1',
-    editor: { onPoiDrop },
     reducedMotion: true,
     ...patch,
+    editor: { onPoiDrop, onPick, highlight, ...patch.editor },
   };
   const container = document.createElement('div');
   document.body.appendChild(container);
@@ -163,6 +188,8 @@ async function mountLayer(patch: Partial<EditorInteractionLayerProps> = {}): Pro
     container,
     lock,
     onPoiDrop,
+    onPick,
+    highlight,
     async rerender(next = {}) {
       harness.props = { ...harness.props, ...next };
       await render(harness.props);
@@ -174,6 +201,7 @@ async function mountLayer(patch: Partial<EditorInteractionLayerProps> = {}): Pro
     },
     ghost: () => container.querySelector<HTMLElement>('[data-editor-ghost]'),
     marker: () => container.querySelector<SVGPolygonElement>('[data-editor-marker]'),
+    ring: () => container.querySelector<HTMLElement>('[data-editor-ring]'),
   };
   return harness;
 }
@@ -595,5 +623,227 @@ describe('EditorInteractionLayer: the ghost after a drop (D-12, D-13, UI-4)', ()
     reference.style.borderColor = poiColour('hazard');
     expect(h.ghost()!.style.borderColor).toBe(reference.style.borderColor);
     expect(h.ghost()!.style.borderColor).not.toBe('');
+  });
+});
+
+/** Press and release at one place (or at `to`), `dt` ms apart: the shape of a tap or a short stroke. */
+function tap(at: { x: number; y: number }, opts: { dt?: number; to?: { x: number; y: number }; pointerId?: number } = {}) {
+  const { dt = 100, to = at, pointerId = 1 } = opts;
+  fire('pointerdown', { ...at, pointerId, t: 1000 });
+  fire('pointermove', { ...to, pointerId, t: 1000 + dt / 2 });
+  fire('pointerup', { ...to, pointerId, t: 1000 + dt });
+}
+
+/** The ring's box: centre from its translate and size, as the layer wrote them. */
+function ringBox(h: Harness): { x: number; y: number; w: number; h: number } | null {
+  const el = h.ring();
+  const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(el?.style.transform ?? '');
+  if (!el || !m) return null;
+  const w = parseFloat(el.style.width);
+  const ht = parseFloat(el.style.height);
+  return { x: Number(m[1]) + w / 2, y: Number(m[2]) + ht / 2, w, h: ht };
+}
+
+const labelScreen = (root: THREE.Object3D, l: LabelAnchor) => screenOfLocal(root, l.position);
+
+describe('EditorInteractionLayer: pick and highlight (plan 09, D-11, UI-8, UI-9)', () => {
+  it('a tap on a door calls onPick once, marks the door, takes no lock and starts no drag', async () => {
+    const h = await mountLayer({ doors: [door('d1', 11, 2)] });
+    const at = screenOfLocal(h.props.root.current!, h.props.doors[0].position);
+    fire('pointerdown', { ...at, t: 1000 });
+    expect(h.lock.isLocked()).toBe(false);
+    fire('pointerup', { ...at, t: 1080 });
+    expect(h.onPick).toHaveBeenCalledTimes(1);
+    expect(h.onPick).toHaveBeenCalledWith('door', 'd1');
+    expect(h.highlight.get()).toEqual({ kind: 'door', id: 'd1' });
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+  });
+
+  it('a tap on a POI calls onPick once, marks the POI, and a tap is never a drop', async () => {
+    const h = await mountLayer();
+    const at = poiScreen(h.props.root.current!, h.props.pois[0]);
+    tap(at);
+    expect(h.onPick).toHaveBeenCalledTimes(1);
+    expect(h.onPick).toHaveBeenCalledWith('poi', 'p1');
+    expect(h.highlight.get()).toEqual({ kind: 'poi', id: 'p1' });
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+    expect(h.lock.isLocked()).toBe(false);
+  });
+
+  it('a tap on a drawn room label calls onPick with the room, marks it and takes no lock', async () => {
+    const h = await mountLayer({ pois: [] });
+    const at = labelScreen(h.props.root.current!, LABELS[0]);
+    fire('pointerdown', { ...at, t: 1000 });
+    expect(h.lock.isLocked()).toBe(false);
+    fire('pointerup', { ...at, t: 1100 });
+    expect(h.onPick).toHaveBeenCalledTimes(1);
+    expect(h.onPick).toHaveBeenCalledWith('room', LABELS[0].id);
+    expect(h.highlight.get()).toEqual({ kind: 'room', id: LABELS[0].id });
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+  });
+
+  it('a label press that moves 10 px or less is a pick; one that moves further is a pan and picks nothing', async () => {
+    const h = await mountLayer({ pois: [] });
+    const at = labelScreen(h.props.root.current!, LABELS[0]);
+    tap(at, { to: { x: at.x + 9, y: at.y } });
+    expect(h.onPick).toHaveBeenCalledTimes(1);
+    tap(at, { to: { x: at.x + 14, y: at.y } });
+    expect(h.onPick).toHaveBeenCalledTimes(1);
+  });
+
+  it('a door press that moves 5 px or more is a drag outcome and is ignored in this plan', async () => {
+    const h = await mountLayer({ doors: [door('d1', 11, 2)] });
+    const at = screenOfLocal(h.props.root.current!, h.props.doors[0].position);
+    tap(at, { to: { x: at.x + 8, y: at.y } });
+    expect(h.onPick).not.toHaveBeenCalled();
+    expect(h.highlight.get()).toBeNull();
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+    expect(h.lock.isLocked()).toBe(false);
+  });
+
+  it('a POI that is pressed and dragged away is not a pick', async () => {
+    const h = await mountLayer();
+    const root = h.props.root.current!;
+    dragTo(h, h.props.pois[0], cellScreen(root, 0, 0));
+    fire('pointerup', cellScreen(root, 0, 0));
+    expect(h.onPick).not.toHaveBeenCalled();
+    expect(h.highlight.get()).toBeNull();
+  });
+
+  it('with no onPick handler a tap still marks the element and nothing throws', async () => {
+    const h = await mountLayer({ editor: { onPick: undefined } });
+    tap(poiScreen(h.props.root.current!, h.props.pois[0]));
+    expect(h.highlight.get()).toEqual({ kind: 'poi', id: 'p1' });
+  });
+
+  it('a throwing onPick leaves the element marked and the camera unlocked', async () => {
+    const h = await mountLayer({
+      editor: {
+        onPick: () => {
+          throw new Error('jump failed');
+        },
+      },
+    });
+    tap(poiScreen(h.props.root.current!, h.props.pois[0]));
+    expect(h.highlight.get()).toEqual({ kind: 'poi', id: 'p1' });
+    expect(h.lock.isLocked()).toBe(false);
+  });
+
+  describe('overlapping room labels (A15)', () => {
+    // 'b' is 16 px right and 4 px below 'a' at zoom 1: the boxes overlap, so the y-ascending rule draws 'a' and culls 'b'.
+    const OVERLAP = [labelAt('a', 4, 1), labelAt('b', 4.4, 1.1)];
+
+    it('a tap at the hidden label anchor never picks the hidden room', async () => {
+      const h = await mountLayer({ pois: [], labels: OVERLAP });
+      tap(labelScreen(h.props.root.current!, OVERLAP[1]));
+      expect(h.onPick.mock.calls.every(([kind, id]) => !(kind === 'room' && id === 'b'))).toBe(true);
+      expect(h.highlight.get()?.id).not.toBe('b');
+    });
+
+    it('the drawn label is pickable at its own anchor', async () => {
+      const h = await mountLayer({ pois: [], labels: OVERLAP });
+      tap(labelScreen(h.props.root.current!, OVERLAP[0]));
+      expect(h.onPick).toHaveBeenCalledWith('room', 'a');
+    });
+
+    it('once the camera separates the labels both are pickable', async () => {
+      state.camera.zoom = 4;
+      state.camera.updateProjectionMatrix();
+      state.camera.updateMatrixWorld(true);
+      const h = await mountLayer({ pois: [], labels: OVERLAP });
+      tap(labelScreen(h.props.root.current!, OVERLAP[1]));
+      expect(h.onPick).toHaveBeenLastCalledWith('room', 'b');
+      tap(labelScreen(h.props.root.current!, OVERLAP[0]));
+      expect(h.onPick).toHaveBeenLastCalledWith('room', 'a');
+    });
+
+    it('a label whose anchor is off the canvas has no proxy', async () => {
+      const far = labelAt('far', 40, 1);
+      const h = await mountLayer({ pois: [], labels: [far] });
+      const at = labelScreen(h.props.root.current!, far);
+      expect(at.x).toBeGreaterThan(state.size.width);
+      tap({ x: state.size.width - 5, y: at.y });
+      expect(h.onPick).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the ring (UI-8)', () => {
+    const colourOf = (c: string) => {
+      const ref = document.createElement('div');
+      ref.style.borderColor = c;
+      return ref.style.borderColor;
+    };
+
+    it('is a 2 px solid #7ab8b8 box, never amber, hidden until something is marked', async () => {
+      const h = await mountLayer();
+      expect(h.ring()).not.toBeNull();
+      expect(visible(h.ring())).toBe(false);
+      tap(poiScreen(h.props.root.current!, h.props.pois[0]));
+      const ring = h.ring()!;
+      expect(visible(ring)).toBe(true);
+      expect(ring.style.borderStyle).toBe('solid');
+      expect(ring.style.borderWidth).toBe('2px');
+      expect(ring.style.borderColor).toBe(colourOf('#7ab8b8'));
+      expect(ring.style.borderColor).not.toBe(colourOf('#8b7355'));
+    });
+
+    it('sits on a POI as a 44 px square centred on its anchor', async () => {
+      const h = await mountLayer();
+      const at = poiScreen(h.props.root.current!, h.props.pois[0]);
+      tap(at);
+      const box = ringBox(h)!;
+      expect(box.w).toBe(44);
+      expect(box.h).toBe(44);
+      expect(box.x).toBeCloseTo(at.x, 0);
+      expect(box.y).toBeCloseTo(at.y, 0);
+    });
+
+    it('takes the size of a room label proxy: the label box wide, at least 44 px tall', async () => {
+      const h = await mountLayer({ pois: [], labels: [labelAt('a', 4, 1)] });
+      tap(labelScreen(h.props.root.current!, h.props.labels[0]));
+      const box = ringBox(h)!;
+      expect(box.w).toBeCloseTo(4 * 8.2 + 8, 1);
+      expect(box.h).toBe(44);
+    });
+
+    it('follows a camera pan on the next frame', async () => {
+      const h = await mountLayer();
+      const root = h.props.root.current!;
+      tap(poiScreen(root, h.props.pois[0]));
+      state.camera.position.set(1, 20, 0);
+      state.camera.updateMatrixWorld(true);
+      act(() => state.frame?.());
+      const moved = poiScreen(root, h.props.pois[0]);
+      const box = ringBox(h)!;
+      expect(box.x).toBeCloseTo(moved.x, 0);
+      expect(box.y).toBeCloseTo(moved.y, 0);
+    });
+
+    it('is hidden while the marked element has no anchor, and shows when the anchor appears', async () => {
+      const h = await mountLayer({ pois: [] });
+      act(() => h.highlight.set({ kind: 'poi', id: 'later' }));
+      expect(visible(h.ring())).toBe(false);
+      await h.rerender({ pois: [poi('later', 5, 1)] });
+      expect(visible(h.ring())).toBe(true);
+      expect(ringBox(h)!.x).toBeCloseTo(poiScreen(h.props.root.current!, h.props.pois[0]).x, 0);
+    });
+
+    it('a marked room label that the overlap rule hides has no ring until the labels separate', async () => {
+      const OVERLAP = [labelAt('a', 4, 1), labelAt('b', 4.4, 1.1)];
+      const h = await mountLayer({ pois: [], labels: OVERLAP });
+      act(() => h.highlight.set({ kind: 'room', id: 'b' }));
+      expect(visible(h.ring())).toBe(false);
+      state.camera.zoom = 4;
+      state.camera.updateProjectionMatrix();
+      state.camera.updateMatrixWorld(true);
+      act(() => state.frame?.());
+      expect(visible(h.ring())).toBe(true);
+      expect(ringBox(h)!.x).toBeCloseTo(labelScreen(h.props.root.current!, OVERLAP[1]).x, 0);
+    });
+
+    it('is a plain DOM box in the editor layer, so a press on it reaches the canvas (pointer events none)', async () => {
+      const h = await mountLayer();
+      expect(h.ring()!.style.pointerEvents).toBe('none');
+    });
   });
 });

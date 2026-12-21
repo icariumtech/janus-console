@@ -27,6 +27,8 @@ type Recorded = Record<string, unknown> & {
       caption?: string;
       onPoiDrop?: (poiId: string, cell: { x: number; y: number }) => boolean;
       parseSignal?: { get(): { rev: number; ok: boolean }; subscribe(l: () => void): () => void };
+      onPick?: (kind: 'door' | 'poi' | 'room', id: string) => void;
+      highlight?: { get(): { kind: string; id: string } | null; set(h: { kind: string; id: string }): void; clear(): void };
     };
     overlay?: { poi: Array<{ id: string; room: string }> } | null;
   };
@@ -224,7 +226,7 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
     const before = (h.last as Recorded).scene3d!.editor;
     expect(before).toBeDefined();
     expect('probe' in before!).toBe(false);
-    expect(Object.keys(before!).sort()).toEqual(['caption', 'onPoiDrop', 'parseSignal']);
+    expect(Object.keys(before!).sort()).toEqual(['caption', 'highlight', 'onPick', 'onPoiDrop', 'parseSignal']);
     show(TWO_ROOMS.replace('Test Ship', 'Other Ship'));
     expect((h.last as Recorded).scene3d!.editor).toBe(before);
   });
@@ -275,6 +277,58 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
       const before = (h.last as Recorded).scene3d!.editor!.onPoiDrop;
       show(TWO_ROOMS.replace('One', 'Uno'));
       expect((h.last as Recorded).scene3d!.editor!.onPoiDrop).toBe(before);
+    });
+  });
+
+  describe('onPick wrapper and highlight store (plan 09, D-11, UI-8)', () => {
+    beforeEach(() => {
+      handlers.onDoorClick.mockClear();
+      handlers.onPoiClick.mockClear();
+      handlers.onRoomClick.mockClear();
+    });
+
+    it('maps door to onDoorClick, poi to onPoiClick and room to onRoomClick, one call each', () => {
+      show(TWO_ROOMS);
+      const editor = (h.last as Recorded).scene3d!.editor!;
+      editor.onPick!('door', 'd1');
+      expect(handlers.onDoorClick).toHaveBeenCalledTimes(1);
+      expect(handlers.onDoorClick).toHaveBeenCalledWith('d1');
+      editor.onPick!('poi', 'core');
+      expect(handlers.onPoiClick).toHaveBeenCalledTimes(1);
+      expect(handlers.onPoiClick).toHaveBeenCalledWith('core');
+      editor.onPick!('room', 'r1');
+      expect(handlers.onRoomClick).toHaveBeenCalledTimes(1);
+      expect(handlers.onRoomClick).toHaveBeenCalledWith('r1');
+      expect(handlers.onDoorClick).toHaveBeenCalledTimes(1);
+      expect(handlers.onPoiClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps one identity across re-parses and still calls the latest handlers', () => {
+      show(TWO_ROOMS);
+      const before = (h.last as Recorded).scene3d!.editor!.onPick;
+      show(TWO_ROOMS.replace('One', 'Uno'));
+      const after = (h.last as Recorded).scene3d!.editor!;
+      expect(after.onPick).toBe(before);
+      after.onPick!('poi', 'core');
+      expect(handlers.onPoiClick).toHaveBeenCalledWith('core');
+    });
+
+    it('carries one highlight store, empty at first, with the same identity across re-parses', () => {
+      show(TWO_ROOMS);
+      const store = (h.last as Recorded).scene3d!.editor!.highlight!;
+      expect(store.get()).toBeNull();
+      store.set({ kind: 'poi', id: 'core' });
+      show(TWO_ROOMS.replace('One', 'Uno'));
+      expect((h.last as Recorded).scene3d!.editor!.highlight).toBe(store);
+      expect(store.get()).toEqual({ kind: 'poi', id: 'core' });
+    });
+
+    it('the 2D fallback still receives the same three click props unchanged', () => {
+      show(TWO_ROOMS);
+      const props = h.last as Recorded;
+      expect(props.onDoorClick).toBe(handlers.onDoorClick);
+      expect(props.onPoiClick).toBe(handlers.onPoiClick);
+      expect(props.onRoomClick).toBe(handlers.onRoomClick);
     });
   });
 
