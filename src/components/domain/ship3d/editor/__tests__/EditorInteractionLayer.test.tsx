@@ -41,6 +41,7 @@ import { ROOM_T, shipRootRotationY, type Centre } from '../../scene/contract';
 import type { DoorAnchor } from '../../scene/buildEncounterContent';
 import { poiColour, type PoiAnchor } from '../../scene/overlayContent';
 import { projectToScreen } from '../../ui/ScenePicker';
+import { doorIconSpec } from '../../scene/generate/doorIcons';
 import { createEditorHighlight, createEditorParseSignal, type EditorParseSignal } from '../editorSignals';
 import { roomLabelAnchors, type LabelAnchor } from '../../ui/labelAnchors';
 import { EditorInteractionLayer, type EditorInteractionLayerProps } from '../EditorInteractionLayer';
@@ -1279,10 +1280,15 @@ describe('EditorInteractionLayer: door drag (plan 10, EDIT-08, D-05, D-06, D-07,
     fire('pointermove', { ...to, pointerId, t: 1020 });
   }
 
-  /** The door ghost's centre from its translate (the 24 px ghost, until plan 10 task 2 gives the door its own bar). */
+  /** The door ghost bar (its own element, not the POI ring) and the wall-run marker. */
+  const doorGhost = (h: Harness) => h.container.querySelector<HTMLElement>('[data-editor-door-ghost]');
+  const wallMarker = (h: Harness) => h.container.querySelector<SVGPolylineElement>('[data-editor-wall-marker]');
+
+  /** The door ghost bar's centre from its translate and size. */
   function ghostAtPoint(h: Harness): { x: number; y: number } | null {
-    const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(h.ghost()?.style.transform ?? '');
-    return m ? { x: Number(m[1]) + 12, y: Number(m[2]) + 12 } : null;
+    const el = doorGhost(h);
+    const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(el?.style.transform ?? '');
+    return el && m ? { x: Number(m[1]) + parseFloat(el.style.width) / 2, y: Number(m[2]) + parseFloat(el.style.height) / 2 } : null;
   }
 
   describe('the press and the lock (D-04, T-42-13)', () => {
@@ -1330,7 +1336,7 @@ describe('EditorInteractionLayer: door drag (plan 10, EDIT-08, D-05, D-06, D-07,
       const at = doorScreen(h);
       fire('pointerdown', { ...at, t: 1000 });
       fire('pointermove', { x: at.x + 3, y: at.y + 1, t: 1010 });
-      expect(visible(h.ghost())).toBe(false);
+      expect(visible(doorGhost(h))).toBe(false);
       fire('pointerup', { x: at.x + 3, y: at.y + 1, t: 1050 });
       expect(onDoorDrop).not.toHaveBeenCalled();
       expect(h.onPick).toHaveBeenCalledWith('door', 'd1');
@@ -1340,7 +1346,7 @@ describe('EditorInteractionLayer: door drag (plan 10, EDIT-08, D-05, D-06, D-07,
     it('a move of 5 px starts the drag and the ghost shows', async () => {
       const { h } = await mountDoor();
       dragDoor(h, gridScreen(h.props.root.current!, 9, 2.4));
-      expect(visible(h.ghost())).toBe(true);
+      expect(visible(doorGhost(h))).toBe(true);
       expect(h.lock.isLocked()).toBe(true);
     });
 
@@ -1484,12 +1490,12 @@ describe('EditorInteractionLayer: door drag (plan 10, EDIT-08, D-05, D-06, D-07,
       expect(ghostAtPoint(h)!.x).toBeCloseTo(written.x, 0);
       expect(ghostAtPoint(h)!.y).toBeCloseTo(written.y, 0);
       vi.advanceTimersByTime(900);
-      expect(visible(h.ghost())).toBe(true);
+      expect(visible(doorGhost(h))).toBe(true);
       act(() => signal.publish(true));
       vi.advanceTimersByTime(FRAME);
-      expect(visible(h.ghost())).toBe(true);
+      expect(visible(doorGhost(h))).toBe(true);
       vi.advanceTimersByTime(FRAME + 1);
-      expect(visible(h.ghost())).toBe(false);
+      expect(visible(doorGhost(h))).toBe(false);
     });
 
     it('a refused drop (the handler returns false) slides the ghost home over 200 ms and removes it', async () => {
@@ -1502,9 +1508,9 @@ describe('EditorInteractionLayer: door drag (plan 10, EDIT-08, D-05, D-06, D-07,
       const home = doorScreen(h);
       vi.advanceTimersByTime(100);
       expect(dist(ghostAtPoint(h)!, home)).toBeLessThan(dist(snapped, home));
-      expect(visible(h.ghost())).toBe(true);
+      expect(visible(doorGhost(h))).toBe(true);
       vi.advanceTimersByTime(200 + FRAME);
-      expect(visible(h.ghost())).toBe(false);
+      expect(visible(doorGhost(h))).toBe(false);
     });
 
     it('a no-op drop slides the ghost home with no callback', async () => {
@@ -1514,7 +1520,7 @@ describe('EditorInteractionLayer: door drag (plan 10, EDIT-08, D-05, D-06, D-07,
       fire('pointerup', to);
       expect(onDoorDrop).not.toHaveBeenCalled();
       vi.advanceTimersByTime(200 + 2 * FRAME);
-      expect(visible(h.ghost())).toBe(false);
+      expect(visible(doorGhost(h))).toBe(false);
     });
 
     it('a handler that throws is a refusal: the ghost slides home instead of hanging', async () => {
@@ -1525,7 +1531,7 @@ describe('EditorInteractionLayer: door drag (plan 10, EDIT-08, D-05, D-06, D-07,
       dragDoor(h, to);
       fire('pointerup', to);
       vi.advanceTimersByTime(200 + 2 * FRAME);
-      expect(visible(h.ghost())).toBe(false);
+      expect(visible(doorGhost(h))).toBe(false);
       expect(h.lock.isLocked()).toBe(false);
     });
 
@@ -1541,7 +1547,7 @@ describe('EditorInteractionLayer: door drag (plan 10, EDIT-08, D-05, D-06, D-07,
       vi.advanceTimersByTime(100);
       expect(dist(ghostAtPoint(h)!, home)).toBeLessThan(dist(held, home));
       vi.advanceTimersByTime(200 + FRAME);
-      expect(visible(h.ghost())).toBe(false);
+      expect(visible(doorGhost(h))).toBe(false);
     });
   });
 
@@ -1559,7 +1565,7 @@ describe('EditorInteractionLayer: door drag (plan 10, EDIT-08, D-05, D-06, D-07,
       const { h, onDoorDrop, to } = await startDrag();
       fire('keydown', { key: 'Escape' }, window);
       expect(h.lock.isLocked()).toBe(false);
-      expect(visible(h.ghost())).toBe(false);
+      expect(visible(doorGhost(h))).toBe(false);
       fire('pointerup', to);
       expect(onDoorDrop).not.toHaveBeenCalled();
     });
@@ -1589,7 +1595,7 @@ describe('EditorInteractionLayer: door drag (plan 10, EDIT-08, D-05, D-06, D-07,
       const { h, onDoorDrop, to } = await startDrag();
       await h.rerender(patch);
       expect(h.lock.isLocked()).toBe(false);
-      expect(visible(h.ghost())).toBe(false);
+      expect(visible(doorGhost(h))).toBe(false);
       fire('pointerup', to);
       expect(onDoorDrop).not.toHaveBeenCalled();
     });
@@ -1610,4 +1616,183 @@ describe('EditorInteractionLayer: door drag (plan 10, EDIT-08, D-05, D-06, D-07,
       expect(h.lock.isLocked()).toBe(false);
     });
   });
+
+  describe('the ghost bar and the wall-run marker (EDIT-08, D-05, D-06, UI-SPEC door ghost)', () => {
+    /** A colour as the browser normalises it, so a hex and an rgb() form compare equal. */
+    const normalised = (colour: string) => {
+      const el = document.createElement('div');
+      el.style.backgroundColor = colour;
+      return el.style.backgroundColor;
+    };
+    const wallPoints = (h: Harness) =>
+      (wallMarker(h)!.getAttribute('points') ?? '').split(/[ ,]+/).filter(Boolean).map(Number);
+    /** Screen points of the wall run's two ends at the door bar's height. */
+    const wallEnds = (h: Harness, wall: DoorWall) => [
+      screenOfLocal(h.props.root.current!, [wall.start.x - CENTRE.cx, 0.5, wall.start.y - CENTRE.cy]),
+      screenOfLocal(h.props.root.current!, [wall.end.x - CENTRE.cx, 0.5, wall.end.y - CENTRE.cy]),
+    ];
+
+    it('the ghost bar wears the status colour of the dragged door at 0.6 opacity', async () => {
+      const { h } = await mountDoor({ doors: [{ ...door('d1', 7, 1.5), status: 'LOCKED' }] });
+      dragDoor(h, gridScreen(h.props.root.current!, 9, 1.8));
+      expect(doorGhost(h)!.style.backgroundColor).toBe(normalised(doorIconSpec('LOCKED').colour));
+      expect(doorGhost(h)!.style.backgroundColor).not.toBe('');
+      expect(doorGhost(h)!.style.opacity).toBe('0.6');
+    });
+
+    it('a CLOSED door and a LOCKED door get different bar colours (the colour is the door own)', async () => {
+      const closed = await mountDoor();
+      dragDoor(closed.h, gridScreen(closed.h.props.root.current!, 9, 1.8));
+      expect(closed.h.container.querySelector<HTMLElement>('[data-editor-door-ghost]')!.style.backgroundColor).toBe(
+        normalised(doorIconSpec('CLOSED').colour),
+      );
+      expect(normalised(doorIconSpec('CLOSED').colour)).not.toBe(normalised(doorIconSpec('LOCKED').colour));
+    });
+
+    it('the bar lies along the wall axis and is as long as the door width in projected pixels', async () => {
+      const { h } = await mountDoor({}, { width: 2 });
+      dragDoor(h, gridScreen(h.props.root.current!, 9, 1.8));
+      const root = h.props.root.current!;
+      const a = screenOfLocal(root, [7 - CENTRE.cx - 0, 0.5, 2 - 1 - CENTRE.cy]);
+      const b = screenOfLocal(root, [7 - CENTRE.cx + 0, 0.5, 2 + 1 - CENTRE.cy]);
+      const el = doorGhost(h)!;
+      expect(parseFloat(el.style.width)).toBeCloseTo(Math.hypot(b.x - a.x, b.y - a.y), 0);
+      const angle = Number(/rotate\((-?[\d.e-]+)rad\)/.exec(el.style.transform)![1]);
+      expect(angle).toBeCloseTo(Math.atan2(b.y - a.y, b.x - a.x), 2);
+      // The long side is the length, not the thickness.
+      expect(parseFloat(el.style.width)).toBeGreaterThan(parseFloat(el.style.height));
+    });
+
+    it.each([90, 270])('on a deck rotated %i degrees the bar still lies along the projected wall axis', async (deg) => {
+      const root = rootFor(deg);
+      const { h } = await mountDoor({ root: { current: root } });
+      dragDoor(h, gridScreen(root, 9, 1.8));
+      const a = screenOfLocal(root, [7 - CENTRE.cx, 0.5, 2 - 0.5 - CENTRE.cy]);
+      const b = screenOfLocal(root, [7 - CENTRE.cx, 0.5, 2 + 0.5 - CENTRE.cy]);
+      const el = doorGhost(h)!;
+      const angle = Number(/rotate\((-?[\d.e-]+)rad\)/.exec(el.style.transform)![1]);
+      expect(angle).toBeCloseTo(Math.atan2(b.y - a.y, b.x - a.x), 2);
+    });
+
+    it('the wall-run marker follows the wall end points, solid teal at 0.8 opacity on a commit verdict', async () => {
+      const { h } = await mountDoor();
+      expect(visible(wallMarker(h))).toBe(false);
+      dragDoor(h, gridScreen(h.props.root.current!, 9, 1.8));
+      expect(visible(wallMarker(h))).toBe(true);
+      const [a, b] = wallEnds(h, VWALL);
+      const pts = wallPoints(h);
+      expect(pts).toHaveLength(4);
+      expect(pts[0]).toBeCloseTo(a.x, 0);
+      expect(pts[1]).toBeCloseTo(a.y, 0);
+      expect(pts[2]).toBeCloseTo(b.x, 0);
+      expect(pts[3]).toBeCloseTo(b.y, 0);
+      expect(wallMarker(h)!.getAttribute('stroke')).toBe('#7ab8b8');
+      expect(wallMarker(h)!.getAttribute('stroke-dasharray')).toBeNull();
+      expect(wallMarker(h)!.getAttribute('stroke-opacity')).toBe('0.8');
+    });
+
+    it('the wall-run marker is dashed red while the verdict is a refusal (the ray misses the slab plane)', async () => {
+      const { h, onDoorDrop } = await mountDoor();
+      const to = gridScreen(h.props.root.current!, 9, 1.8);
+      dragDoor(h, to);
+      try {
+        // Pull the far plane in front of the slab plane: the door bar is still on screen, the ground under the pointer is not.
+        state.camera.far = 19.7;
+        state.camera.updateProjectionMatrix();
+        state.camera.updateMatrixWorld(true);
+        fire('pointermove', { x: to.x + 1, y: to.y, t: 1030 });
+        expect(wallMarker(h)!.getAttribute('stroke')).toBe('#8b5555');
+        expect(wallMarker(h)!.getAttribute('stroke-dasharray')).not.toBeNull();
+        fire('pointerup', { x: to.x + 1, y: to.y, t: 1040 });
+        expect(onDoorDrop).not.toHaveBeenCalled();
+      } finally {
+        state.camera.far = 100;
+        state.camera.updateProjectionMatrix();
+      }
+    });
+
+    it('the marker goes back to solid when the verdict is a commit again', async () => {
+      const { h } = await mountDoor();
+      const to = gridScreen(h.props.root.current!, 9, 1.8);
+      dragDoor(h, to);
+      try {
+        state.camera.far = 19.7;
+        state.camera.updateProjectionMatrix();
+        state.camera.updateMatrixWorld(true);
+        fire('pointermove', { x: to.x + 1, y: to.y, t: 1030 });
+        expect(wallMarker(h)!.getAttribute('stroke')).toBe('#8b5555');
+      } finally {
+        state.camera.far = 100;
+        state.camera.updateProjectionMatrix();
+        state.camera.updateMatrixWorld(true);
+      }
+      fire('pointermove', { ...to, t: 1040 });
+      expect(wallMarker(h)!.getAttribute('stroke')).toBe('#7ab8b8');
+      expect(wallMarker(h)!.getAttribute('stroke-dasharray')).toBeNull();
+    });
+
+    it('the ghost and the marker follow a camera change on the next frame while the drag is active', async () => {
+      const { h } = await mountDoor();
+      dragDoor(h, gridScreen(h.props.root.current!, 9, 1.8));
+      const before = wallPoints(h);
+      const barBefore = parseFloat(doorGhost(h)!.style.width);
+      state.camera.zoom = 2;
+      state.camera.updateProjectionMatrix();
+      state.camera.updateMatrixWorld(true);
+      act(() => state.frame?.());
+      const after = wallPoints(h);
+      const [a, b] = wallEnds(h, VWALL);
+      expect(after[1]).not.toBeCloseTo(before[1], 0);
+      expect(after[1]).toBeCloseTo(a.y, 0);
+      expect(after[3]).toBeCloseTo(b.y, 0);
+      expect(parseFloat(doorGhost(h)!.style.width)).toBeCloseTo(barBefore * 2, 0);
+    });
+
+    it('the marker is removed after a completed drop and after an Escape, and no frame brings it back', async () => {
+      const { h } = await mountDoor();
+      const to = gridScreen(h.props.root.current!, 9, 1.8);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      expect(visible(wallMarker(h))).toBe(false);
+      act(() => state.frame?.());
+      expect(visible(wallMarker(h))).toBe(false);
+
+      dragDoor(h, to);
+      expect(visible(wallMarker(h))).toBe(true);
+      fire('keydown', { key: 'Escape' }, window);
+      expect(visible(wallMarker(h))).toBe(false);
+      expect(visible(doorGhost(h))).toBe(false);
+    });
+
+    it.each([
+      ['a refused drop', () => false],
+      ['an applied drop that is never parsed (the hold times out)', () => true],
+    ])('no ghost bar or marker is left behind after %s once the ghost has gone', async (_name, drop) => {
+      const { h } = await mountDoor({ reducedMotion: true }, { drop });
+      dragDoor(h, gridScreen(h.props.root.current!, 9, 1.8));
+      fire('pointerup', gridScreen(h.props.root.current!, 9, 1.8));
+      expect(visible(wallMarker(h))).toBe(false);
+      if (!drop()) expect(visible(doorGhost(h))).toBe(false);
+    });
+
+    it('a press after a door drag removes the bar, and a POI drag then shows the POI ring and no bar', async () => {
+      const { h } = await mountDoor({ pois: [poi('p1', 4, 1)] });
+      const to = gridScreen(h.props.root.current!, 9, 1.8);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      const root = h.props.root.current!;
+      dragTo(h, h.props.pois[0], cellScreen(root, 6, 1), 3);
+      expect(visible(h.ghost())).toBe(true);
+      expect(visible(doorGhost(h))).toBe(false);
+      expect(visible(wallMarker(h))).toBe(false);
+    });
+
+    it('a door drag shows the bar and no POI ring', async () => {
+      const { h } = await mountDoor();
+      dragDoor(h, gridScreen(h.props.root.current!, 9, 1.8));
+      expect(visible(doorGhost(h))).toBe(true);
+      expect(visible(h.ghost())).toBe(false);
+    });
+  });
 });
+
