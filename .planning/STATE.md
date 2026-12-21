@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 42
 current_phase_name: Editor Preview on 3D
 status: executing
-stopped_at: Completed 42-07-PLAN.md
-last_updated: "2026-12-21T04:20:07.351Z"
+stopped_at: Completed 42-08-PLAN.md
+last_updated: "2026-12-21T04:32:35.468Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 42 execution started
-state_head: 8a4ef2f74c7d84f95f3e4c350bea6a69bab52dfb
+state_head: e671ffc61952e2b42259f98b51958c04d7509f5c
 progress:
   total_phases: 11
   completed_phases: 5
   total_plans: 81
-  completed_plans: 77
+  completed_plans: 78
   percent: 45
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 42 (Editor Preview on 3D) — EXECUTING
-Plan: 8 of 12
+Plan: 9 of 12
 Status: Ready to execute
-Last activity: 2026-12-20 — 42-07 editor lifecycle and caption complete; next 42-08
+Last activity: 2026-12-21 — 42-08 POI drag layer complete; next 42-09
 
 Progress: [█████░░░░░] 45% (1/11 phases)
 
@@ -155,9 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-21T04:20:06.617Z
-Stopped at: Completed 42-07-PLAN.md
-Next step: execute 42-08-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
+Last session: 2026-12-21T04:32:34.722Z
+Stopped at: Completed 42-08-PLAN.md
+Next step: execute 42-09-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
 
 ## Performance Metrics
 
@@ -277,6 +277,7 @@ Next step: execute 42-08-PLAN.md (Phase 40 and 39 verify-work browser items also
 | Phase 42 P05 | 6 min | 3 tasks | 7 files |
 | Phase 42 P12 | 12 min | 1 tasks | 4 files |
 | Phase 42 P07 | 8 min | 2 tasks | 9 files |
+| Phase 42 P08 | 11 min | 3 tasks | 12 files |
 
 ## Operator Next Steps
 
@@ -443,6 +444,7 @@ Next step: execute 42-08-PLAN.md (Phase 40 and 39 verify-work browser items also
 - [Phase 42]: [42-12] Editor overlay is gmOverlayInput(mapData) memoised on mapData plus content key; A16 confirmed (deckToMapData flatten sets room)
 - [Phase 42]: 42-07: last-good ref holds the last chosen input; a clean zero-room deck shows the 2D fallback and is not resurrected as stale 3D
 - [Phase 42]: 42-07: fileKey (open file path) is scene3d.mapId; EDITOR_CAPTION '3D PREVIEW' (no DEV suffix) rides the memoised editor option into EncounterOverlayUi
+- [Phase 42]: 42-08: a POI drop on its own cell, a throwing handler or an absent onPoiDrop is a refusal (ghost slides home); the held ghost is re-projected each frame from the written grid point and released two frames after a newer parse signal
 
 ### Blockers
 
