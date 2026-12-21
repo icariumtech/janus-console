@@ -20,6 +20,7 @@ type Recorded = Record<string, unknown> & {
     input: { settings: { gridCenter: unknown } };
     behaviour: Record<string, unknown>;
     editor?: { probe?: boolean };
+    overlay?: { deckId: string; poi: Array<{ id: string; room: string }> } | null;
   };
 };
 
@@ -46,6 +47,30 @@ decks:
       - {id: r2, name: Two, rects: [{x: 4, y: 0, w: 4, h: 4}]}
     doors: []
 `;
+const TWO_DECKS_POI = `
+name: Test Ship
+decks:
+  - id: a
+    name: Lower Deck
+    level: 1
+    rooms:
+      - id: r1
+        name: One
+        rects: [{x: 0, y: 0, w: 4, h: 4}]
+        poi:
+          - {id: core, icon: reactor core, type: hazard, position: {x: 1, y: 1}}
+    doors: []
+  - id: b
+    name: Upper Deck
+    level: 2
+    rooms:
+      - id: r2
+        name: Two
+        rects: [{x: 0, y: 0, w: 4, h: 4}]
+        poi:
+          - {id: crate, icon: crate, type: item, position: {x: 2, y: 2}}
+    doors: []
+`;
 const BROKEN = 'decks: [unclosed\n  - : :';
 
 const handlers = {
@@ -56,8 +81,11 @@ const handlers = {
   onRoomClick: vi.fn(),
 };
 
+let selectDeck: (id: string) => void = () => {};
+
 function Harness({ yaml }: { yaml: string }) {
   const [selected, setSelected] = useState<string | null>(null);
+  selectDeck = setSelected;
   return <DeckplanPreviewPane yamlText={yaml} selectedDeckId={selected} onDeckSelect={setSelected} {...handlers} />;
 }
 
@@ -165,5 +193,43 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
     expect(props.onDoorClick).toBe(handlers.onDoorClick);
     expect(props.onPoiClick).toBe(handlers.onPoiClick);
     expect(props.onRoomClick).toBe(handlers.onRoomClick);
+  });
+
+  describe('overlay (plan 12)', () => {
+    it('passes the active deck POIs as scene3d.overlay', () => {
+      show(TWO_DECKS_POI);
+      const overlay = (h.last as Recorded).scene3d!.overlay;
+      expect(overlay).toBeTruthy();
+      expect(overlay!.deckId).toBe('a');
+      expect(overlay!.poi.map((p) => [p.id, p.room])).toEqual([['core', 'r1']]);
+    });
+
+    it('switching the selected deck changes the overlay at once', () => {
+      show(TWO_DECKS_POI);
+      act(() => selectDeck('b'));
+      const overlay = (h.last as Recorded).scene3d!.overlay;
+      expect(overlay!.poi.map((p) => p.id)).toEqual(['crate']);
+    });
+
+    it('a buffer that fails to parse leaves the last overlay', () => {
+      show(TWO_DECKS_POI);
+      const before = (h.last as Recorded).scene3d!.overlay;
+      expect(before).toBeTruthy();
+      act(() => {
+        root.render(<Harness yaml={BROKEN} />);
+      });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect((h.last as Recorded).scene3d!.overlay).toBe(before);
+    });
+
+    it('a re-parse that changes no deck content keeps the same overlay object', () => {
+      show(TWO_DECKS_POI);
+      const before = (h.last as Recorded).scene3d!.overlay;
+      expect(before).toBeTruthy();
+      show(TWO_DECKS_POI.replace('Test Ship', 'Other Ship'));
+      expect((h.last as Recorded).scene3d!.overlay).toBe(before);
+    });
   });
 });
