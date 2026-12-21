@@ -1,13 +1,16 @@
 /**
  * DeckplanPreviewPane 3D preview (Phase 42 plan 01, EDIT-07, D-08, A5, A14, D-09 seam).
  *
- * MapPreview is stubbed with a component that records the props it gets, so the test reads `scene3d`
- * and the unchanged 2D fallback callbacks without a WebGL context.
+ * MapPreview is wrapped by a component that records the props it gets, so the test reads `scene3d`
+ * and the unchanged 2D fallback callbacks without a WebGL context. By default it renders a stub body; the
+ * lifecycle block (plan 07) switches `h.real` on, which renders the REAL MapPreview and ShipMapSurface with
+ * Ship3DView and the 2D body stubbed (they count mounts and record props), as the surface tests do.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act, useState } from 'react';
 import { DeckplanPreviewPane } from '../DeckplanPreviewPane';
+import { MAX_LIVE_CANVASES, liveCanvasCount, takeLease, type LeaseHandle } from '@/components/domain/ship3d/surface/webglLease';
 
 type Recorded = Record<string, unknown> & {
   scene3d?: {
@@ -24,14 +27,53 @@ type Recorded = Record<string, unknown> & {
   };
 };
 
-const h = vi.hoisted(() => ({ last: null as null | Record<string, unknown> }));
+const h = vi.hoisted(() => ({
+  last: null as null | Record<string, unknown>,
+  // True: MapPreview renders for real (ShipMapSurface, then the stubs below).
+  real: false,
+  // Ship3DView stub: mounts, unmounts and every prop set it received, newest last.
+  mounts: 0,
+  unmounts: 0,
+  views: [] as { input: unknown; encounter?: { activeDeckId?: string } }[],
+  // MapPreview2D stub: every prop set it received, newest last.
+  flat: [] as Record<string, unknown>[],
+}));
 
 vi.mock('@/components/gm/MapPreview', async () => {
   const react = await import('react');
+  const actual = await vi.importActual<typeof import('@/components/gm/MapPreview')>('@/components/gm/MapPreview');
   return {
     MapPreview: (props: Record<string, unknown>) => {
       h.last = props;
-      return react.createElement('div', { 'data-testid': 'map-stub' });
+      return h.real
+        ? react.createElement(actual.MapPreview, props as never)
+        : react.createElement('div', { 'data-testid': 'map-stub' });
+    },
+  };
+});
+
+vi.mock('@/components/domain/ship3d/Ship3DView', async () => {
+  const react = await import('react');
+  return {
+    Ship3DView: (props: { input: unknown; encounter?: { activeDeckId?: string } }) => {
+      react.useEffect(() => {
+        h.mounts += 1;
+        return () => {
+          h.unmounts += 1;
+        };
+      }, []);
+      h.views.push(props);
+      return react.createElement('div', { 'data-testid': 'ship3d' });
+    },
+  };
+});
+
+vi.mock('@/components/gm/MapPreview2D', async () => {
+  const react = await import('react');
+  return {
+    MapPreview2D: (props: Record<string, unknown>) => {
+      h.flat.push(props);
+      return react.createElement('div', { 'data-testid': 'map-2d' });
     },
   };
 });
@@ -83,10 +125,18 @@ const handlers = {
 
 let selectDeck: (id: string) => void = () => {};
 
-function Harness({ yaml }: { yaml: string }) {
+function Harness({ yaml, fileKey }: { yaml: string; fileKey?: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   selectDeck = setSelected;
-  return <DeckplanPreviewPane yamlText={yaml} selectedDeckId={selected} onDeckSelect={setSelected} {...handlers} />;
+  return (
+    <DeckplanPreviewPane
+      yamlText={yaml}
+      selectedDeckId={selected}
+      onDeckSelect={setSelected}
+      fileKey={fileKey}
+      {...handlers}
+    />
+  );
 }
 
 let container: HTMLDivElement;
@@ -94,11 +144,22 @@ let root: Root;
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  class ResizeObserverStub {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = ResizeObserverStub;
 });
 
 beforeEach(() => {
   vi.useFakeTimers();
   h.last = null;
+  h.real = false;
+  h.mounts = 0;
+  h.unmounts = 0;
+  h.views.length = 0;
+  h.flat.length = 0;
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -110,9 +171,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function show(yaml: string) {
+function show(yaml: string, fileKey?: string) {
   act(() => {
-    root.render(<Harness yaml={yaml} />);
+    root.render(<Harness yaml={yaml} fileKey={fileKey} />);
   });
   act(() => {
     vi.advanceTimersByTime(300);
@@ -229,6 +290,133 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
       expect(before).toBeTruthy();
       show(TWO_DECKS_POI.replace('Test Ship', 'Other Ship'));
       expect((h.last as Recorded).scene3d!.overlay).toBe(before);
+    });
+  });
+
+  describe('lifecycle (plan 07, T-42-09)', () => {
+    const view = () => container.querySelector('[data-testid="ship3d"]');
+    const flat = () => container.querySelector('[data-testid="map-2d"]');
+    const lastView = () => h.views[h.views.length - 1];
+
+    const THREE_ROOMS = TWO_ROOMS.replace(
+      '      - {id: r2, name: Two, rects: [{x: 4, y: 0, w: 4, h: 4}]}',
+      '      - {id: r2, name: Two, rects: [{x: 4, y: 0, w: 4, h: 4}]}\n      - {id: r3, name: Three, rects: [{x: 8, y: 0, w: 4, h: 4}]}',
+    );
+    // Room r1 loses its rects for a one-point polygon: the scene model builder throws on it.
+    const HALF_POLYGON = TWO_ROOMS.replace('rects: [{x: 0, y: 0, w: 4, h: 4}]', 'polygon: [1, 2]');
+    const NO_ROOMS = TWO_ROOMS.replace(/ {6}- \{id: r1.*\n {6}- \{id: r2.*\n/, '').replace('rooms:\n', 'rooms: []\n');
+
+    let held: LeaseHandle[] = [];
+
+    beforeEach(() => {
+      h.real = true;
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      for (const handle of held) handle.release();
+      held = [];
+      vi.restoreAllMocks();
+    });
+
+    it('mounts one Ship3DView for a good deck and no 2D body', () => {
+      show(TWO_ROOMS);
+      expect(view()).not.toBeNull();
+      expect(flat()).toBeNull();
+      expect(h.mounts).toBe(1);
+    });
+
+    it('three edited re-parses keep one mount and change the input prop each time', () => {
+      show(TWO_ROOMS);
+      const seen = [lastView().input];
+      for (const yaml of [
+        TWO_ROOMS.replace('One', 'Uno'),
+        THREE_ROOMS,
+        THREE_ROOMS.replace('Three', 'Tres'),
+      ]) {
+        show(yaml);
+        const input = lastView().input;
+        expect(seen).not.toContain(input);
+        seen.push(input);
+      }
+      expect(h.mounts).toBe(1);
+      expect(h.unmounts).toBe(0);
+    });
+
+    it('a buffer that fails to parse keeps Ship3DView mounted with the previous input (no 2D flash)', () => {
+      show(TWO_ROOMS);
+      const before = lastView().input;
+      show(BROKEN);
+      expect(view()).not.toBeNull();
+      expect(flat()).toBeNull();
+      expect(lastView().input).toBe(before);
+      expect(h.mounts).toBe(1);
+      expect(h.unmounts).toBe(0);
+    });
+
+    it('an unbuildable edit keeps the previous input and the view; correcting it flows in with no remount', () => {
+      show(TWO_ROOMS);
+      const before = lastView().input;
+      show(HALF_POLYGON);
+      expect(view()).not.toBeNull();
+      expect(flat()).toBeNull();
+      expect(lastView().input).toBe(before);
+      show(THREE_ROOMS);
+      expect(lastView().input).not.toBe(before);
+      expect(view()).not.toBeNull();
+      expect(h.mounts).toBe(1);
+      expect(h.unmounts).toBe(0);
+    });
+
+    it('deleting every room of the deck shows the 2D body and unmounts the view; restoring a room mounts it again', () => {
+      show(TWO_ROOMS);
+      expect(h.mounts).toBe(1);
+      show(NO_ROOMS);
+      expect(view()).toBeNull();
+      expect(flat()).not.toBeNull();
+      expect(h.unmounts).toBe(1);
+      expect(liveCanvasCount()).toBe(0);
+      show(TWO_ROOMS);
+      expect(view()).not.toBeNull();
+      expect(flat()).toBeNull();
+      expect(h.mounts).toBe(2);
+    });
+
+    it('switching the selected deck keeps the view mounted and changes its activeDeckId', () => {
+      show(TWO_DECKS_POI);
+      expect(lastView().encounter?.activeDeckId).toBe('a');
+      act(() => selectDeck('b'));
+      expect(lastView().encounter?.activeDeckId).toBe('b');
+      expect(h.mounts).toBe(1);
+      expect(h.unmounts).toBe(0);
+    });
+
+    it('a refused lease shows the 2D body with the five pane callbacks unchanged', () => {
+      for (let i = liveCanvasCount(); i < MAX_LIVE_CANVASES; i += 1) held.push(takeLease()!);
+      show(TWO_ROOMS);
+      expect(view()).toBeNull();
+      expect(flat()).not.toBeNull();
+      const props = h.flat[h.flat.length - 1];
+      expect(props.onPoiMove).toBe(handlers.onPoiMove);
+      expect(props.onEmptyCellClick).toBe(handlers.onEmptyCellClick);
+      expect(props.onDoorClick).toBe(handlers.onDoorClick);
+      expect(props.onPoiClick).toBe(handlers.onPoiClick);
+      expect(props.onRoomClick).toBe(handlers.onRoomClick);
+    });
+
+    it('mapId is the fileKey prop and does not change across keystrokes', () => {
+      show(TWO_ROOMS, 'data/ships/cronus/deckplan.yaml');
+      expect((h.last as Recorded).scene3d!.mapId).toBe('data/ships/cronus/deckplan.yaml');
+      show(THREE_ROOMS, 'data/ships/cronus/deckplan.yaml');
+      show(THREE_ROOMS.replace('Three', 'Tres'), 'data/ships/cronus/deckplan.yaml');
+      expect((h.last as Recorded).scene3d!.mapId).toBe('data/ships/cronus/deckplan.yaml');
+      expect(h.mounts).toBe(1);
+    });
+
+    it('mapId without a fileKey is the constant deckplan-editor', () => {
+      show(TWO_ROOMS);
+      expect((h.last as Recorded).scene3d!.mapId).toBe('deckplan-editor');
     });
   });
 });
