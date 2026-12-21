@@ -148,6 +148,7 @@ interface Harness {
   lock: ReturnType<typeof createDragLock>;
   onPoiDrop: ReturnType<typeof vi.fn>;
   onPick: ReturnType<typeof vi.fn>;
+  onFloorAdd: ReturnType<typeof vi.fn>;
   highlight: ReturnType<typeof createEditorHighlight>;
   rerender(patch?: Partial<EditorInteractionLayerProps>): Promise<void>;
   unmount(): Promise<void>;
@@ -161,6 +162,7 @@ async function mountLayer(patch: Partial<EditorInteractionLayerProps> = {}): Pro
   const lock = createDragLock();
   const onPoiDrop = vi.fn((_id: string, _cell: { x: number; y: number }) => true);
   const onPick = vi.fn((_kind: 'door' | 'poi' | 'room', _id: string) => {});
+  const onFloorAdd = vi.fn((_cell: { x: number; y: number }): string | null => 'poi_new');
   const highlight = createEditorHighlight();
   const props: EditorInteractionLayerProps = {
     root: { current: rootFor(0) },
@@ -175,7 +177,7 @@ async function mountLayer(patch: Partial<EditorInteractionLayerProps> = {}): Pro
     viewKey: 'top-down:0:d1',
     reducedMotion: true,
     ...patch,
-    editor: { onPoiDrop, onPick, highlight, ...patch.editor },
+    editor: { onPoiDrop, onPick, onFloorAdd, highlight, ...patch.editor },
   };
   const container = document.createElement('div');
   document.body.appendChild(container);
@@ -189,6 +191,7 @@ async function mountLayer(patch: Partial<EditorInteractionLayerProps> = {}): Pro
     lock,
     onPoiDrop,
     onPick,
+    onFloorAdd,
     highlight,
     async rerender(next = {}) {
       harness.props = { ...harness.props, ...next };
@@ -845,6 +848,380 @@ describe('EditorInteractionLayer: pick and highlight (plan 09, D-11, UI-8, UI-9)
     it('is a plain DOM box in the editor layer, so a press on it reaches the canvas (pointer events none)', async () => {
       const h = await mountLayer();
       expect(h.ring()!.style.pointerEvents).toBe('none');
+    });
+  });
+});
+
+describe('EditorInteractionLayer: the floor-tap add (plan 09, D-02, UI-4, UI-9, A7)', () => {
+  // Cell (6, 2) is a room floor of r1 that no door, POI or label proxy covers.
+  const CELL = { x: 6, y: 2 };
+
+  it('a quick tap on bare floor inside a room calls onFloorAdd once with the integer cell and takes no lock', async () => {
+    const h = await mountLayer();
+    const at = cellScreen(h.props.root.current!, CELL.x, CELL.y);
+    fire('pointerdown', { ...at, t: 1000 });
+    expect(h.lock.isLocked()).toBe(false);
+    fire('pointerup', { ...at, t: 1100 });
+    expect(h.onFloorAdd).toHaveBeenCalledTimes(1);
+    expect(h.onFloorAdd).toHaveBeenCalledWith(CELL);
+    expect(h.onPick).not.toHaveBeenCalled();
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+  });
+
+  it('a tap that drifts up to 10 px is still an add, at the cell of the press', async () => {
+    const h = await mountLayer();
+    const at = cellScreen(h.props.root.current!, CELL.x, CELL.y);
+    tap(at, { dt: 120, to: { x: at.x + 7, y: at.y + 2 } });
+    expect(h.onFloorAdd).toHaveBeenCalledTimes(1);
+    expect(h.onFloorAdd).toHaveBeenCalledWith(CELL);
+  });
+
+  it('a slow tap (300 ms or more) adds nothing', async () => {
+    const h = await mountLayer();
+    tap(cellScreen(h.props.root.current!, CELL.x, CELL.y), { dt: 300 });
+    tap(cellScreen(h.props.root.current!, CELL.x, CELL.y), { dt: 900 });
+    expect(h.onFloorAdd).not.toHaveBeenCalled();
+  });
+
+  it('a held press that moved 5 to 10 px adds nothing', async () => {
+    const h = await mountLayer();
+    const at = cellScreen(h.props.root.current!, CELL.x, CELL.y);
+    tap(at, { dt: 700, to: { x: at.x + 8, y: at.y } });
+    expect(h.onFloorAdd).not.toHaveBeenCalled();
+  });
+
+  it('a pan of more than 10 px adds nothing', async () => {
+    const h = await mountLayer();
+    const at = cellScreen(h.props.root.current!, CELL.x, CELL.y);
+    tap(at, { dt: 100, to: { x: at.x + 30, y: at.y } });
+    expect(h.onFloorAdd).not.toHaveBeenCalled();
+  });
+
+  it('a tap outside every room adds nothing', async () => {
+    const h = await mountLayer();
+    tap(cellScreen(h.props.root.current!, 0, 0));
+    expect(h.onFloorAdd).not.toHaveBeenCalled();
+  });
+
+  it('a tap on a cell of the gap between two rooms adds nothing', async () => {
+    const h = await mountLayer();
+    tap(cellScreen(h.props.root.current!, 7, 2));
+    expect(h.onFloorAdd).not.toHaveBeenCalled();
+  });
+
+  it.each([0, 90, 180, 270])('on a deck rotated %i degrees a tap at the projected centre of cell (6, 2) reports that deck cell (A7)', async (deg) => {
+    const root = rootFor(deg);
+    const h = await mountLayer({ root: { current: root } });
+    tap(cellScreen(root, CELL.x, CELL.y));
+    expect(h.onFloorAdd).toHaveBeenCalledTimes(1);
+    expect(h.onFloorAdd).toHaveBeenCalledWith(CELL);
+  });
+
+  it('a second finger during a floor press cancels it (a pinch is not a tap)', async () => {
+    const h = await mountLayer();
+    const at = cellScreen(h.props.root.current!, CELL.x, CELL.y);
+    fire('pointerdown', { ...at, pointerId: 1, t: 1000 });
+    fire('pointerdown', { x: at.x + 50, y: at.y, pointerId: 2, isPrimary: false, t: 1010 });
+    fire('pointerup', { ...at, pointerId: 1, t: 1100 });
+    expect(h.onFloorAdd).not.toHaveBeenCalled();
+  });
+
+  it('a pointer cancel ends the floor press without an add', async () => {
+    const h = await mountLayer();
+    const at = cellScreen(h.props.root.current!, CELL.x, CELL.y);
+    fire('pointerdown', { ...at, t: 1000 });
+    fire('pointercancel', { ...at, t: 1050 });
+    fire('pointerup', { ...at, t: 1100 });
+    expect(h.onFloorAdd).not.toHaveBeenCalled();
+  });
+
+  it('a press on an element other than the canvas (a button laid over it) is not a floor press', async () => {
+    const h = await mountLayer();
+    const at = cellScreen(h.props.root.current!, CELL.x, CELL.y);
+    const button = document.createElement('button');
+    document.body.appendChild(button);
+    fire('pointerdown', { ...at, t: 1000 }, button);
+    fire('pointerup', { ...at, t: 1100 });
+    button.remove();
+    expect(h.onFloorAdd).not.toHaveBeenCalled();
+  });
+
+  it('with no onFloorAdd handler a floor tap does nothing and nothing throws', async () => {
+    const h = await mountLayer({ editor: { onFloorAdd: undefined } });
+    expect(() => tap(cellScreen(h.props.root.current!, CELL.x, CELL.y))).not.toThrow();
+  });
+
+  it('a throwing onFloorAdd is swallowed and marks nothing', async () => {
+    const h = await mountLayer({
+      editor: {
+        onFloorAdd: () => {
+          throw new Error('no editor');
+        },
+      },
+    });
+    expect(() => tap(cellScreen(h.props.root.current!, CELL.x, CELL.y))).not.toThrow();
+    expect(h.highlight.get()).toBeNull();
+  });
+
+  it('marks the POI whose id onFloorAdd returns', async () => {
+    const h = await mountLayer();
+    tap(cellScreen(h.props.root.current!, CELL.x, CELL.y));
+    expect(h.highlight.get()).toEqual({ kind: 'poi', id: 'poi_new' });
+  });
+
+  it('a null return marks nothing and leaves an earlier mark alone', async () => {
+    const h = await mountLayer({ editor: { onFloorAdd: vi.fn(() => null) } });
+    act(() => h.highlight.set({ kind: 'door', id: 'd1' }));
+    tap(cellScreen(h.props.root.current!, CELL.x, CELL.y));
+    expect(h.highlight.get()).toEqual({ kind: 'door', id: 'd1' });
+  });
+
+  it('a just-added POI with no anchor yet is hidden, not cleared', async () => {
+    const h = await mountLayer();
+    tap(cellScreen(h.props.root.current!, CELL.x, CELL.y));
+    expect(h.highlight.get()).toEqual({ kind: 'poi', id: 'poi_new' });
+    expect(visible(h.ring())).toBe(false);
+  });
+});
+
+describe('EditorInteractionLayer: the highlight lifetime (plan 09, UI-SPEC Open Item 8, UI-8)', () => {
+  const marked = { kind: 'poi', id: 'p1' } as const;
+
+  it('a quick click on bare space outside every room clears the highlight', async () => {
+    const h = await mountLayer();
+    act(() => h.highlight.set(marked));
+    tap(cellScreen(h.props.root.current!, 0, 0));
+    expect(h.highlight.get()).toBeNull();
+    expect(h.onFloorAdd).not.toHaveBeenCalled();
+  });
+
+  it('a pan that moves over 10 px over bare space does not clear it', async () => {
+    const h = await mountLayer();
+    act(() => h.highlight.set(marked));
+    const at = cellScreen(h.props.root.current!, 0, 0);
+    tap(at, { dt: 100, to: { x: at.x + 40, y: at.y } });
+    expect(h.highlight.get()).toEqual(marked);
+  });
+
+  it('a slow press on bare space outside every room does not clear it', async () => {
+    const h = await mountLayer();
+    act(() => h.highlight.set(marked));
+    tap(cellScreen(h.props.root.current!, 0, 0), { dt: 800 });
+    expect(h.highlight.get()).toEqual(marked);
+  });
+
+  it('a new pick replaces the mark', async () => {
+    const h = await mountLayer({ doors: [door('d1', 11, 2)] });
+    act(() => h.highlight.set(marked));
+    tap(screenOfLocal(h.props.root.current!, h.props.doors[0].position));
+    expect(h.highlight.get()).toEqual({ kind: 'door', id: 'd1' });
+  });
+
+  describe('Escape (T-42-20)', () => {
+    it('with no drag in progress clears the highlight', async () => {
+      const h = await mountLayer();
+      act(() => h.highlight.set(marked));
+      fire('keydown', { key: 'Escape' }, window);
+      expect(h.highlight.get()).toBeNull();
+    });
+
+    it('other keys do not clear it', async () => {
+      const h = await mountLayer();
+      act(() => h.highlight.set(marked));
+      fire('keydown', { key: 'Enter' }, window);
+      fire('keydown', { key: 'a' }, window);
+      expect(h.highlight.get()).toEqual(marked);
+    });
+
+    const editables: [string, () => HTMLElement][] = [
+      ['a textarea (Monaco own input)', () => document.createElement('textarea')],
+      ['an input', () => document.createElement('input')],
+      ['a select', () => document.createElement('select')],
+      [
+        'a contenteditable element',
+        () => {
+          const el = document.createElement('div');
+          el.setAttribute('contenteditable', 'true');
+          return el;
+        },
+      ],
+      [
+        'a child of a contenteditable element',
+        () => {
+          const outer = document.createElement('div');
+          outer.setAttribute('contenteditable', '');
+          const inner = document.createElement('span');
+          outer.appendChild(inner);
+          document.body.appendChild(outer);
+          return inner;
+        },
+      ],
+    ];
+    it.each(editables)('typed in %s it is ignored: the highlight stays and the event is left alone', async (_name, make) => {
+      const h = await mountLayer();
+      act(() => h.highlight.set(marked));
+      const target = make();
+      if (!target.isConnected) document.body.appendChild(target);
+      const ev = fire('keydown', { key: 'Escape' }, target);
+      expect(h.highlight.get()).toEqual(marked);
+      expect(ev.defaultPrevented).toBe(false);
+      expect(ev.cancelBubble).toBe(false);
+      (target.closest('[contenteditable]') ?? target).remove();
+    });
+
+    it('a contenteditable="false" element is not editable: Escape there clears', async () => {
+      const h = await mountLayer();
+      act(() => h.highlight.set(marked));
+      const el = document.createElement('div');
+      el.setAttribute('contenteditable', 'false');
+      document.body.appendChild(el);
+      fire('keydown', { key: 'Escape' }, el);
+      el.remove();
+      expect(h.highlight.get()).toBeNull();
+    });
+
+    it('never calls preventDefault or stopPropagation, even when it clears', async () => {
+      const h = await mountLayer();
+      act(() => h.highlight.set(marked));
+      const ev = fire('keydown', { key: 'Escape' }, window);
+      expect(ev.defaultPrevented).toBe(false);
+      expect(ev.cancelBubble).toBe(false);
+    });
+
+    it('during a drag cancels the drag only and leaves the highlight', async () => {
+      const h = await mountLayer();
+      act(() => h.highlight.set({ kind: 'door', id: 'd1' }));
+      dragTo(h, h.props.pois[0], cellScreen(h.props.root.current!, 6, 1));
+      expect(h.lock.isLocked()).toBe(true);
+      fire('keydown', { key: 'Escape' }, window);
+      expect(h.lock.isLocked()).toBe(false);
+      expect(h.highlight.get()).toEqual({ kind: 'door', id: 'd1' });
+      // With the drag over, the next Escape clears it.
+      fire('keydown', { key: 'Escape' }, window);
+      expect(h.highlight.get()).toBeNull();
+    });
+
+    it('the listener is removed on unmount', async () => {
+      const h = await mountLayer();
+      act(() => h.highlight.set(marked));
+      const removed = vi.spyOn(window, 'removeEventListener');
+      await h.unmount();
+      expect(removed.mock.calls.some(([type]) => type === 'keydown')).toBe(true);
+      removed.mockRestore();
+      h.highlight.set(marked);
+      fire('keydown', { key: 'Escape' }, window);
+      expect(h.highlight.get()).toEqual(marked);
+    });
+  });
+
+  it('clears on a deck change and not on a rerender of the same deck', async () => {
+    const h = await mountLayer();
+    act(() => h.highlight.set(marked));
+    await h.rerender({ deckId: 'd1' });
+    expect(h.highlight.get()).toEqual(marked);
+    await h.rerender({ deckId: 'd2', viewKey: 'top-down:0:d2' });
+    expect(h.highlight.get()).toBeNull();
+  });
+
+  it('clears when the layer unmounts', async () => {
+    const h = await mountLayer();
+    act(() => h.highlight.set(marked));
+    await h.unmount();
+    expect(h.highlight.get()).toBeNull();
+  });
+
+  describe('after a parse that shows the element is gone', () => {
+    const clock = () => vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    const FRAMES = 40;
+
+    async function mountMarked(extra: Partial<EditorInteractionLayerProps> = {}) {
+      const signal = createEditorParseSignal();
+      const h = await mountLayer({ editor: { parseSignal: signal }, ...extra });
+      act(() => h.highlight.set(marked));
+      clock();
+      return { h, signal };
+    }
+
+    it('a good parse after which the POI has no anchor clears the highlight', async () => {
+      const { h, signal } = await mountMarked();
+      await h.rerender({ pois: [] });
+      act(() => signal.publish(true));
+      vi.advanceTimersByTime(FRAMES);
+      expect(h.highlight.get()).toBeNull();
+    });
+
+    it('a good parse after which the element is still there keeps it', async () => {
+      const { h, signal } = await mountMarked();
+      act(() => signal.publish(true));
+      vi.advanceTimersByTime(FRAMES);
+      expect(h.highlight.get()).toEqual(marked);
+    });
+
+    it('a FAILED parse never clears it, even with the anchor gone', async () => {
+      const { h, signal } = await mountMarked();
+      await h.rerender({ pois: [] });
+      act(() => signal.publish(false));
+      vi.advanceTimersByTime(FRAMES);
+      expect(h.highlight.get()).toEqual(marked);
+    });
+
+    it('no parse, no clear: an anchor that vanishes by itself leaves the mark (the ring is simply hidden)', async () => {
+      const { h } = await mountMarked();
+      await h.rerender({ pois: [] });
+      vi.advanceTimersByTime(FRAMES);
+      expect(h.highlight.get()).toEqual(marked);
+      expect(visible(h.ring())).toBe(false);
+    });
+
+    it('a parse older than the mark does not clear it', async () => {
+      const signal = createEditorParseSignal();
+      signal.publish(true);
+      signal.publish(true);
+      const h = await mountLayer({ editor: { parseSignal: signal }, pois: [] });
+      act(() => h.highlight.set(marked));
+      clock();
+      // Nothing is published after the mark, so the revision never passes the one current when it was set.
+      vi.advanceTimersByTime(FRAMES);
+      expect(h.highlight.get()).toEqual(marked);
+    });
+
+    it('a door or room that is gone clears the same way', async () => {
+      const signal = createEditorParseSignal();
+      const h = await mountLayer({ editor: { parseSignal: signal }, doors: [door('d1', 11, 2)] });
+      act(() => h.highlight.set({ kind: 'door', id: 'd1' }));
+      clock();
+      await h.rerender({ doors: [] });
+      act(() => signal.publish(true));
+      vi.advanceTimersByTime(FRAMES);
+      expect(h.highlight.get()).toBeNull();
+
+      act(() => h.highlight.set({ kind: 'room', id: LABELS[0].id }));
+      await h.rerender({ labels: [] });
+      act(() => signal.publish(true));
+      vi.advanceTimersByTime(FRAMES);
+      expect(h.highlight.get()).toBeNull();
+    });
+
+    it('a just-added POI survives the first parse after the add once its anchor exists', async () => {
+      const signal = createEditorParseSignal();
+      const h = await mountLayer({ editor: { parseSignal: signal } });
+      clock();
+      tap(cellScreen(h.props.root.current!, 6, 2));
+      expect(h.highlight.get()).toEqual({ kind: 'poi', id: 'poi_new' });
+      await h.rerender({ pois: [...h.props.pois, poi('poi_new', 6, 2)] });
+      act(() => signal.publish(true));
+      vi.advanceTimersByTime(FRAMES);
+      expect(h.highlight.get()).toEqual({ kind: 'poi', id: 'poi_new' });
+      expect(visible(h.ring())).toBe(true);
+    });
+
+    it('unsubscribes from the parse signal on unmount', async () => {
+      const signal = createEditorParseSignal();
+      const unsubscribe = vi.fn();
+      vi.spyOn(signal, 'subscribe').mockImplementation(() => unsubscribe);
+      const h = await mountLayer({ editor: { parseSignal: signal } });
+      await h.unmount();
+      expect(unsubscribe).toHaveBeenCalled();
     });
   });
 });

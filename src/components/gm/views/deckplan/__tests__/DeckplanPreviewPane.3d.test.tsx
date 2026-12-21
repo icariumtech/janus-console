@@ -28,6 +28,7 @@ type Recorded = Record<string, unknown> & {
       onPoiDrop?: (poiId: string, cell: { x: number; y: number }) => boolean;
       parseSignal?: { get(): { rev: number; ok: boolean }; subscribe(l: () => void): () => void };
       onPick?: (kind: 'door' | 'poi' | 'room', id: string) => void;
+      onFloorAdd?: (cell: { x: number; y: number }) => string | null;
       highlight?: { get(): { kind: string; id: string } | null; set(h: { kind: string; id: string }): void; clear(): void };
     };
     overlay?: { poi: Array<{ id: string; room: string }> } | null;
@@ -226,7 +227,7 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
     const before = (h.last as Recorded).scene3d!.editor;
     expect(before).toBeDefined();
     expect('probe' in before!).toBe(false);
-    expect(Object.keys(before!).sort()).toEqual(['caption', 'highlight', 'onPick', 'onPoiDrop', 'parseSignal']);
+    expect(Object.keys(before!).sort()).toEqual(['caption', 'highlight', 'onFloorAdd', 'onPick', 'onPoiDrop', 'parseSignal']);
     show(TWO_ROOMS.replace('Test Ship', 'Other Ship'));
     expect((h.last as Recorded).scene3d!.editor).toBe(before);
   });
@@ -329,6 +330,45 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
       expect(props.onDoorClick).toBe(handlers.onDoorClick);
       expect(props.onPoiClick).toBe(handlers.onPoiClick);
       expect(props.onRoomClick).toBe(handlers.onRoomClick);
+    });
+  });
+
+  describe('onFloorAdd wrapper (plan 09, D-02)', () => {
+    beforeEach(() => {
+      handlers.onEmptyCellClick.mockReset();
+    });
+
+    it('forwards (cell.x, cell.y) to onEmptyCellClick and returns its string result', () => {
+      show(TWO_ROOMS);
+      handlers.onEmptyCellClick.mockReturnValueOnce('poi_123');
+      const id = (h.last as Recorded).scene3d!.editor!.onFloorAdd!({ x: 3, y: 2 });
+      expect(handlers.onEmptyCellClick).toHaveBeenCalledTimes(1);
+      expect(handlers.onEmptyCellClick).toHaveBeenCalledWith(3, 2);
+      expect(id).toBe('poi_123');
+    });
+
+    it('returns null when the handler returned null', () => {
+      show(TWO_ROOMS);
+      handlers.onEmptyCellClick.mockReturnValueOnce(null);
+      expect((h.last as Recorded).scene3d!.editor!.onFloorAdd!({ x: 3, y: 2 })).toBeNull();
+    });
+
+    it('returns null when the handler returns nothing (a 2D-style handler)', () => {
+      show(TWO_ROOMS);
+      handlers.onEmptyCellClick.mockReturnValueOnce(undefined);
+      expect((h.last as Recorded).scene3d!.editor!.onFloorAdd!({ x: 3, y: 2 })).toBeNull();
+    });
+
+    it('keeps one identity across re-parses and calls the latest prop', () => {
+      show(TWO_ROOMS);
+      const before = (h.last as Recorded).scene3d!.editor!.onFloorAdd;
+      show(TWO_ROOMS.replace('One', 'Uno'));
+      expect((h.last as Recorded).scene3d!.editor!.onFloorAdd).toBe(before);
+    });
+
+    it('the 2D fallback still gets the same handler and ignores its result', () => {
+      show(TWO_ROOMS);
+      expect((h.last as Recorded).onEmptyCellClick).toBe(handlers.onEmptyCellClick);
     });
   });
 

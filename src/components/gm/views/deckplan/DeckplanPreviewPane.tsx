@@ -68,7 +68,8 @@ interface DeckplanPreviewPaneProps {
   onPoiClick?: (poiId: string) => void;
   /** A POI was moved to a cell. The 3D editor reads the result: false means refused, so the ghost slides home (plan 08). */
   onPoiMove?: (poiId: string, x: number, y: number) => boolean | void;
-  onEmptyCellClick?: (x: number, y: number) => void;
+  /** A tap on empty floor. The 3D editor reads the result: the id of the POI that was added, or null (plan 09). */
+  onEmptyCellClick?: (x: number, y: number) => string | null | void;
   /**
    * The identity of the open file. It is the `mapId` of the 3D surface, so the Canvas and the camera pose live per
    * file and never per keystroke (Phase 42 plan 07). Absent: the constant `deckplan-editor`.

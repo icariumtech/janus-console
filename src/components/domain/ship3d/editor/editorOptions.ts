@@ -31,6 +31,11 @@ export interface EditorSurfaceOptions {
    * (`onDoorClick`, `onPoiClick`, `onRoomClick`). Stable, like `onPoiDrop`.
    */
   onPick?(kind: 'door' | 'poi' | 'room', id: string): void;
+  /**
+   * A quick tap on bare floor inside a room (plan 09, D-02). Returns the id of the POI that was added, or null when
+   * nothing was added; the layer marks the returned POI. Stable, like `onPoiDrop`.
+   */
+  onFloorAdd?(cell: Cell): string | null;
   /** The marked element of the 3D preview (plan 09, D-11, UI-8): its own store, never the stock selection store. */
   highlight?: EditorHighlightStore;
 }
