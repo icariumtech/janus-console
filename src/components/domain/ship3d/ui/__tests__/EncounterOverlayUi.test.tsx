@@ -348,3 +348,33 @@ describe('EncounterOverlayUi placement hint and empty state', () => {
     expect(buttons(c)).toEqual([]);
   });
 });
+
+describe('EncounterOverlayUi caption (Phase 42 plan 07, UI-7)', () => {
+  it('renders one non-interactive caption, 12 px, uppercase, inset 16 px top-left', async () => {
+    const c = await mount(createSelectionStore({ doorsAllowed: false }), { caption: '3D PREVIEW' });
+    const all = c.querySelectorAll('[data-editor-caption]');
+    expect(all.length).toBe(1);
+    const el = all[0] as HTMLElement;
+    expect(el.textContent).toBe('3D PREVIEW');
+    expect(el.style.fontSize).toBe('12px');
+    expect(el.style.textTransform).toBe('uppercase');
+    expect(el.style.pointerEvents).toBe('none');
+    expect(el.style.position).toBe('absolute');
+    expect(el.style.top).toBe('16px');
+    expect(el.style.left).toBe('16px');
+  });
+
+  it('renders the caption text as text, never as markup (T-42-01)', async () => {
+    const c = await mount(createSelectionStore({ doorsAllowed: false }), { caption: '<b>x</b>' });
+    const el = c.querySelector('[data-editor-caption]') as HTMLElement;
+    expect(el.textContent).toBe('<b>x</b>');
+    expect(el.querySelector('b')).toBeNull();
+  });
+
+  it('renders no caption element without the prop or with an empty one', async () => {
+    const none = await mount(createSelectionStore({ doorsAllowed: false }));
+    expect(none.querySelector('[data-editor-caption]')).toBeNull();
+    const empty = await mount(createSelectionStore({ doorsAllowed: false }), { caption: '' });
+    expect(empty.querySelector('[data-editor-caption]')).toBeNull();
+  });
+});

@@ -10,6 +10,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { createRoot, type Root } from 'react-dom/client';
 import { act, useState } from 'react';
 import { DeckplanPreviewPane } from '../DeckplanPreviewPane';
+import { EDITOR_CAPTION } from '@/components/domain/ship3d/editor/editorOptions';
 import { MAX_LIVE_CANVASES, liveCanvasCount, takeLease, type LeaseHandle } from '@/components/domain/ship3d/surface/webglLease';
 
 type Recorded = Record<string, unknown> & {
@@ -22,7 +23,7 @@ type Recorded = Record<string, unknown> & {
     orientation: { projection: string };
     input: { settings: { gridCenter: unknown } };
     behaviour: Record<string, unknown>;
-    editor?: { probe?: boolean };
+    editor?: { probe?: boolean; caption?: string };
     overlay?: { poi: Array<{ id: string; room: string }> } | null;
   };
 };
@@ -219,6 +220,16 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
     expect(before).toBeDefined();
     expect(before!.probe).toBe(false);
     show(TWO_ROOMS.replace('Test Ship', 'Other Ship'));
+    expect((h.last as Recorded).scene3d!.editor).toBe(before);
+  });
+
+  it('the editor option carries the 3D PREVIEW caption and keeps its identity across re-parses (plan 07)', () => {
+    show(TWO_ROOMS);
+    const before = (h.last as Recorded).scene3d!.editor!;
+    expect(EDITOR_CAPTION).toBe('3D PREVIEW');
+    expect(before.caption).toBe(EDITOR_CAPTION);
+    show(TWO_ROOMS.replace('One', 'Uno'));
+    show(TWO_ROOMS.replace('One', 'Uno').replace('Two', 'Dos'));
     expect((h.last as Recorded).scene3d!.editor).toBe(before);
   });
 
