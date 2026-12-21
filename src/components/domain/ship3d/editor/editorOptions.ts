@@ -18,8 +18,6 @@ export const EDITOR_CAPTION = '3D PREVIEW';
 export interface EditorSurfaceOptions {
   /** The editor caption line of the surface; the pane sets it to `EDITOR_CAPTION` (plan 07). */
   caption?: string;
-  /** Mounts the picking probe (read by plan 04, removed by plan 08). */
-  probe?: boolean;
   /**
    * A POI was dropped on `cell` (plan 08, D-01, D-03). Returns false when the edit was refused (no edit was made),
    * so the ghost slides home; true (or the pane having no handler) means an edit was applied. Stable: the pane keeps

@@ -11,7 +11,8 @@ import { DataFileTree } from '../DataFileTree';
 import { gmConsoleApi } from '@/services/gmConsoleApi';
 import { DeckplanPreviewPane } from './deckplan/DeckplanPreviewPane';
 import { buildIdRangeMap } from './deckplan/useDeckplanModel';
-import { buildPoiRoomMoveEdit, buildAddPoiEdit, type TextEdit } from './deckplan/deckplanYamlEdits';
+import { buildAddPoiEdit, type TextEdit } from './deckplan/deckplanYamlEdits';
+import { planPoiMove } from './deckplan/deckplanEditorActions';
 import './FileEditorView.css';
 
 const MONOSPACE_FONT = "'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace";
@@ -268,18 +269,26 @@ export function FileEditorView() {
   }, []);
 
   /**
-   * POI drag-to-move (EDIT-05): surgically replace the POI's `position:` value.
+   * POI drag-to-move (EDIT-05, EDIT-07): surgically replace the POI's `position:` value.
    *
    * No confirmation dialog — Ctrl+Z undoes it (UI-SPEC).
-   * Reads the live model at interaction time (Pitfall 4).
+   * Reads the live model at interaction time (Pitfall 4, T-42-15): the plan is computed from the text as it is at
+   * drop time, so a keystroke between press and drop cannot be written over. `planPoiMove` decides what is safe to
+   * write (same-room drop: the position-only edit, D-03); a null plan (unknown POI, unparseable buffer, a POI with no
+   * `position` key) writes nothing.
+   *
+   * Returns true when edits were applied and false when none were (or the editor is not ready), so the 3D preview
+   * can slide its ghost home on a refusal. The 2D fallback calls this too and ignores the result.
    */
-  const onPoiMove = useCallback((poiId: string, x: number, y: number) => {
+  const onPoiMove = useCallback((poiId: string, x: number, y: number): boolean => {
     const editor = editorRef.current;
     const deckId = selectedDeckIdRef.current;
-    if (!editor || !deckId) return;
+    if (!editor || !monacoRef.current || !deckId) return false;
     const liveText = editor.getModel()?.getValue() ?? '';
-    const edits = buildPoiRoomMoveEdit(liveText, deckId, poiId, x, y);
-    if (edits.length > 0) applyDeckplanEdit(edits);
+    const edits = planPoiMove(liveText, deckId, poiId, { x, y });
+    if (!edits) return false;
+    applyDeckplanEdit(edits);
+    return true;
   }, [applyDeckplanEdit]);
 
   /**

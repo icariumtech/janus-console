@@ -264,12 +264,10 @@ export function DeckplanPreviewPane({
   onPoiMoveRef.current = onPoiMove;
 
   // The one GM-only editor option (T-42-02). Stable for the life of the pane: the hologram memo compares it by
-  // identity. `probe` is the throwaway touch-picking probe, on only with `?editorProbe=1` (removed by plan 08).
-  // `onPoiDrop` forwards a 3D POI drop to the pane's `onPoiMove` prop: false only when that prop returned false.
+  // identity. `onPoiDrop` forwards a 3D POI drop to the pane's `onPoiMove` prop: false only when that prop returned false.
   const editor = useMemo<EditorSurfaceOptions>(
     () => ({
       caption: EDITOR_CAPTION,
-      probe: typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('editorProbe') === '1',
       onPoiDrop: (poiId, cell) => onPoiMoveRef.current?.(poiId, cell.x, cell.y) !== false,
       parseSignal,
     }),

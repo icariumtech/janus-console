@@ -433,7 +433,7 @@ describe('Ship3DView: the encounter surface (Phase 39 plans 01 and 12)', () => {
   });
 
   it('forwards the editor option to the hologram, and only when the surface carries it (Phase 42 plan 03)', async () => {
-    const editor = { probe: true };
+    const editor = { caption: 'test' };
     const withIt = await mount({ input: playerInput(), isGM: true, encounter: surface({ editor }) });
     expect(hologram(withIt)?.getAttribute('data-editor')).toBe('yes');
     const without = await mount({ input: playerInput(), isGM: true, encounter: surface() });
@@ -448,7 +448,7 @@ describe('Ship3DView: the encounter surface (Phase 39 plans 01 and 12)', () => {
           d.map.current_deck[flag] = true;
         }),
         isGM: true,
-        encounter: surface({ editor: { probe: true } }),
+        encounter: surface({ editor: { caption: 'test' } }),
       });
       expect(byId(view, 'deckplan-fault')).not.toBeNull();
       expect(view.textContent).toContain('DECKPLAN DATA CORRUPT');

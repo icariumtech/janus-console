@@ -295,13 +295,13 @@ describe('behaviour options reach the encounter surface unchanged', () => {
   });
 
   it('a GM surface forwards the editor option with its identity (Phase 42 T-42-02)', async () => {
-    const editor = { probe: true };
+    const editor = { caption: 'test' };
     await render(props({ isGM: true, editor }));
     expect(latest().encounter.editor).toBe(editor);
   });
 
   it('a player surface never receives the editor option (T-42-02)', async () => {
-    await render(props({ isGM: false, editor: { probe: true } }));
+    await render(props({ isGM: false, editor: { caption: 'test' } }));
     expect('editor' in latest().encounter).toBe(false);
   });
 
