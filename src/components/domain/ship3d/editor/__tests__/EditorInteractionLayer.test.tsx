@@ -33,8 +33,9 @@ vi.mock('@react-three/drei', () => ({
 import { createDragLock } from '../../camera/dragLock';
 import { ROOM_T, shipRootRotationY, type Centre } from '../../scene/contract';
 import type { DoorAnchor } from '../../scene/buildEncounterContent';
-import type { PoiAnchor } from '../../scene/overlayContent';
+import { poiColour, type PoiAnchor } from '../../scene/overlayContent';
 import { projectToScreen } from '../../ui/ScenePicker';
+import { createEditorParseSignal, type EditorParseSignal } from '../editorSignals';
 import { EditorInteractionLayer, type EditorInteractionLayerProps } from '../EditorInteractionLayer';
 
 /** An asymmetric ship centre, so a layer that ignores it reports the wrong cell. */
@@ -404,5 +405,195 @@ describe('EditorInteractionLayer: every exit path releases the lock and calls no
     fire('pointerup', to);
     expect(later).toHaveBeenCalledTimes(1);
     expect(h.onPoiDrop).not.toHaveBeenCalled();
+  });
+});
+
+describe('EditorInteractionLayer: the ghost after a drop (D-12, D-13, UI-4)', () => {
+  /** Fake the frame loop and the clock the layer reads; set up AFTER mounting so React's act is not starved. */
+  const clock = () => vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] });
+  const FRAME = 17;
+
+  /** Mount with motion allowed and a controllable parse signal; the drop handler is `onPoiDrop`. */
+  async function mountWithSignal(result: boolean | (() => boolean) = true) {
+    const signal = createEditorParseSignal();
+    const onPoiDrop = vi.fn((_id: string, _cell: { x: number; y: number }) => (typeof result === 'function' ? result() : result));
+    const h = await mountLayer({ reducedMotion: false, editor: { onPoiDrop, parseSignal: signal } });
+    clock();
+    return { h, signal, onPoiDrop };
+  }
+
+  /** Drag p1 from its decal to (cellX, cellY) and release; returns the press and release screen points. */
+  function dropAt(h: Harness, cellX: number, cellY: number) {
+    const root = h.props.root.current!;
+    const press = poiScreen(root, h.props.pois[0]);
+    const to = cellScreen(root, cellX, cellY);
+    dragTo(h, h.props.pois[0], to);
+    fire('pointerup', to);
+    return { press, to };
+  }
+
+  const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  it('a drop outside every room slides the ghost home over 200 ms and removes it; the lock is released at pointer-up', async () => {
+    const { h, onPoiDrop } = await mountWithSignal();
+    const { press, to } = dropAt(h, 0, 0);
+    expect(h.lock.isLocked()).toBe(false);
+    expect(onPoiDrop).not.toHaveBeenCalled();
+    expect(visible(h.ghost())).toBe(true);
+    expect(visible(h.marker())).toBe(false);
+
+    vi.advanceTimersByTime(100);
+    const mid = ghostCentre(h)!;
+    expect(dist(mid, press)).toBeLessThan(dist(to, press));
+    expect(dist(mid, press)).toBeGreaterThan(1);
+    expect(visible(h.ghost())).toBe(true);
+
+    vi.advanceTimersByTime(200 + FRAME);
+    expect(visible(h.ghost())).toBe(false);
+  });
+
+  it('a drop the handler refuses (false) slides home the same way and the callback was made once', async () => {
+    const { h, onPoiDrop } = await mountWithSignal(false);
+    const { press, to } = dropAt(h, 6, 1);
+    expect(onPoiDrop).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(100);
+    expect(dist(ghostCentre(h)!, press)).toBeLessThan(dist(to, press));
+    vi.advanceTimersByTime(200 + FRAME);
+    expect(visible(h.ghost())).toBe(false);
+  });
+
+  it('a handler that throws is a refusal: the ghost slides home instead of hanging', async () => {
+    const { h } = await mountWithSignal(() => {
+      throw new Error('boom');
+    });
+    dropAt(h, 6, 1);
+    vi.advanceTimersByTime(200 + 2 * FRAME);
+    expect(visible(h.ghost())).toBe(false);
+  });
+
+  it('an applied drop holds the ghost at the written grid point until the re-parse lands, then removes it after two frames', async () => {
+    const { h, signal } = await mountWithSignal(true);
+    const root = h.props.root.current!;
+    dropAt(h, 6, 1);
+    // The written position is the integer grid point (6, 1), where the decal will be drawn (A12), not the cell centre.
+    const written = screenOfLocal(root, [6 - CENTRE.cx, ROOM_T, 1 - CENTRE.cy]);
+    expect(ghostCentre(h)!.x).toBeCloseTo(written.x, 0);
+    expect(ghostCentre(h)!.y).toBeCloseTo(written.y, 0);
+
+    vi.advanceTimersByTime(900);
+    expect(visible(h.ghost())).toBe(true);
+
+    act(() => signal.publish(true));
+    expect(visible(h.ghost())).toBe(true);
+    vi.advanceTimersByTime(FRAME);
+    expect(visible(h.ghost())).toBe(true);
+    vi.advanceTimersByTime(FRAME + 1);
+    expect(visible(h.ghost())).toBe(false);
+  });
+
+  it('an applied drop followed by a FAILED parse slides the ghost home', async () => {
+    const { h, signal } = await mountWithSignal(true);
+    const { press } = dropAt(h, 6, 1);
+    const held = ghostCentre(h)!;
+    vi.advanceTimersByTime(300);
+    signal.publish(false);
+    expect(visible(h.ghost())).toBe(true);
+    vi.advanceTimersByTime(100);
+    expect(dist(ghostCentre(h)!, press)).toBeLessThan(dist(held, press));
+    vi.advanceTimersByTime(200 + FRAME);
+    expect(visible(h.ghost())).toBe(false);
+  });
+
+  it('with no signal the hold is released at 1000 ms (HOLD_SAFETY_MS)', async () => {
+    const { h } = await mountWithSignal(true);
+    dropAt(h, 6, 1);
+    vi.advanceTimersByTime(990 - FRAME);
+    expect(visible(h.ghost())).toBe(true);
+    vi.advanceTimersByTime(FRAME * 2 + 20);
+    expect(visible(h.ghost())).toBe(false);
+  });
+
+  it('a parse that landed inside the drop call is still seen (the revision is read before the call)', async () => {
+    const signal = createEditorParseSignal();
+    const onPoiDrop = vi.fn(() => {
+      signal.publish(true);
+      return true;
+    });
+    const h = await mountLayer({ reducedMotion: false, editor: { onPoiDrop, parseSignal: signal } });
+    clock();
+    dropAt(h, 6, 1);
+    vi.advanceTimersByTime(FRAME * 2 + 5);
+    expect(visible(h.ghost())).toBe(false);
+  });
+
+  it('a parse older than the drop does not release the hold', async () => {
+    const signal = createEditorParseSignal();
+    signal.publish(true);
+    const onPoiDrop = vi.fn(() => true);
+    const h = await mountLayer({ reducedMotion: false, editor: { onPoiDrop, parseSignal: signal } });
+    clock();
+    dropAt(h, 6, 1);
+    vi.advanceTimersByTime(FRAME * 4);
+    expect(visible(h.ghost())).toBe(true);
+  });
+
+  it('reduced motion makes every slide instant', async () => {
+    const signal: EditorParseSignal = createEditorParseSignal();
+    const refused = await mountLayer({ reducedMotion: true, editor: { onPoiDrop: vi.fn(() => true), parseSignal: signal } });
+    dropAt(refused, 0, 0);
+    expect(visible(refused.ghost())).toBe(false);
+    await refused.unmount();
+
+    const failed = await mountLayer({ reducedMotion: true, editor: { onPoiDrop: vi.fn(() => true), parseSignal: signal } });
+    clock();
+    dropAt(failed, 6, 1);
+    expect(visible(failed.ghost())).toBe(true);
+    signal.publish(false);
+    expect(visible(failed.ghost())).toBe(false);
+  });
+
+  it('a new press while a ghost is held removes it at once', async () => {
+    const { h } = await mountWithSignal(true);
+    dropAt(h, 6, 1);
+    expect(visible(h.ghost())).toBe(true);
+    fire('pointerdown', cellScreen(h.props.root.current!, 5, 2));
+    expect(visible(h.ghost())).toBe(false);
+  });
+
+  it('a cancel during the drag removes the ghost at once, with no slide', async () => {
+    const { h } = await mountWithSignal(true);
+    const to = cellScreen(h.props.root.current!, 6, 1);
+    dragTo(h, h.props.pois[0], to);
+    fire('keydown', { key: 'Escape' }, window);
+    expect(visible(h.ghost())).toBe(false);
+  });
+
+  it('a view change while a ghost is held removes it', async () => {
+    const { h } = await mountWithSignal(true);
+    dropAt(h, 6, 1);
+    await h.rerender({ viewKey: 'top-down:0:d2' });
+    expect(visible(h.ghost())).toBe(false);
+  });
+
+  it('unsubscribes from the parse signal when the hold ends and on unmount', async () => {
+    const signal = createEditorParseSignal();
+    const unsubscribe = vi.fn();
+    const subscribe = vi.spyOn(signal, 'subscribe').mockImplementation(() => unsubscribe);
+    const h = await mountLayer({ reducedMotion: false, editor: { onPoiDrop: vi.fn(() => true), parseSignal: signal } });
+    clock();
+    dropAt(h, 6, 1);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    await h.unmount();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('the ghost takes the colour of the POI type it stands for', async () => {
+    const h = await mountLayer({ pois: [poi('p1', 4, 1, 'hazard')] });
+    const to = cellScreen(h.props.root.current!, 6, 1);
+    dragTo(h, h.props.pois[0], to);
+    const reference = document.createElement('div');
+    reference.style.borderColor = poiColour('hazard');
+    expect(h.ghost()!.style.borderColor).toBe(reference.style.borderColor);
+    expect(h.ghost()!.style.borderColor).not.toBe('');
   });
 });

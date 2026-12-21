@@ -27,7 +27,7 @@ type Recorded = Record<string, unknown> & {
       probe?: boolean;
       caption?: string;
       onPoiDrop?: (poiId: string, cell: { x: number; y: number }) => boolean;
-      parseSignal?: { get(): { rev: number; ok: boolean } };
+      parseSignal?: { get(): { rev: number; ok: boolean }; subscribe(l: () => void): () => void };
     };
     overlay?: { poi: Array<{ id: string; room: string }> } | null;
   };
@@ -275,6 +275,51 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
       const before = (h.last as Recorded).scene3d!.editor!.onPoiDrop;
       show(TWO_ROOMS.replace('One', 'Uno'));
       expect((h.last as Recorded).scene3d!.editor!.onPoiDrop).toBe(before);
+    });
+  });
+
+  describe('parse signal (plan 08, D-13)', () => {
+    const signal = () => (h.last as Recorded).scene3d!.editor!.parseSignal!;
+
+    it('publishes one revision per debounced parse: a good parse, a failed parse, a keystroke burst; ok follows the outcome', () => {
+      show(TWO_ROOMS);
+      expect(signal().get()).toEqual({ rev: 1, ok: true });
+      show(TWO_ROOMS.replace('One', 'Uno'));
+      expect(signal().get()).toEqual({ rev: 2, ok: true });
+      show(BROKEN);
+      expect(signal().get()).toEqual({ rev: 3, ok: false });
+      show(TWO_ROOMS);
+      expect(signal().get()).toEqual({ rev: 4, ok: true });
+      // Three keystrokes inside the debounce window are one parse.
+      act(() => root.render(<Harness yaml={TWO_ROOMS.replace('One', 'A')} />));
+      act(() => vi.advanceTimersByTime(50));
+      act(() => root.render(<Harness yaml={TWO_ROOMS.replace('One', 'AB')} />));
+      act(() => vi.advanceTimersByTime(50));
+      act(() => root.render(<Harness yaml={TWO_ROOMS.replace('One', 'ABC')} />));
+      act(() => vi.advanceTimersByTime(300));
+      expect(signal().get().rev).toBe(5);
+    });
+
+    it('a deck switch alone does not publish, and the signal object keeps one identity', () => {
+      show(TWO_DECKS_POI);
+      const before = signal();
+      const rev = before.get().rev;
+      act(() => selectDeck('b'));
+      act(() => vi.advanceTimersByTime(300));
+      expect(signal().get().rev).toBe(rev);
+      expect(signal()).toBe(before);
+    });
+
+    it('publishes after React has committed the new scene input, not inside doParse', () => {
+      show(TWO_ROOMS);
+      const seen: unknown[] = [];
+      const stop = signal().subscribe(() => seen.push((h.last as Recorded).scene3d!.input));
+      act(() => root.render(<Harness yaml={TWO_ROOMS.replace('One', 'Uno')} />));
+      act(() => vi.advanceTimersByTime(300));
+      stop();
+      expect(seen).toHaveLength(1);
+      // The subscriber ran after the pane re-rendered with the new input: the recorded props are the new ones.
+      expect(seen[0]).toBe((h.last as Recorded).scene3d!.input);
     });
   });
 

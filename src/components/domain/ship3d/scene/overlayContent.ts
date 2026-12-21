@@ -77,7 +77,7 @@ export interface BuildOverlayArgs {
 }
 
 /** The POI type colour: the 2D PoiInfoPopup mapping. */
-function poiColour(type: PoiType): string {
+export function poiColour(type: PoiType): string {
   if (type === 'hazard') return COLORS.hazard;
   if (type === 'objective') return COLORS.amber;
   if (type === 'item') return COLORS.tealBright;
