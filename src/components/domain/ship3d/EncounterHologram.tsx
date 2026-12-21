@@ -798,6 +798,8 @@ interface OverlayHostProps {
   /** Phase 41, opt in: the local camera-mode control and its RESET VIEW (see `HologramCameraOptions`). */
   localMode?: boolean;
   localDiverged?: boolean;
+  /** Phase 42: the editor caption line (`editor.caption`); absent on every other surface. */
+  caption?: string;
   /** Runs after the rig reset when RESET VIEW is pressed. */
   onAfterReset?: () => void;
 }
@@ -1103,6 +1105,7 @@ export const EncounterHologram = memo(function EncounterHologram({
           placement={placement}
           localMode={camera?.localMode}
           localDiverged={camera?.localDiverged}
+          caption={editor?.caption}
           onAfterReset={camera?.onReset}
         />
       }

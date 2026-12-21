@@ -33,7 +33,7 @@ import type { SceneInput } from '@/components/domain/ship3d/scene/sceneInput';
 import { EDITOR_SCENE_DEV3D, chooseEditorInput, editorSceneInput } from './editorSceneInput';
 import { editorOverlayInput } from './editorOverlayInput';
 import { overlayContentKey, type EncounterOverlayInput } from '@/components/domain/ship3d/scene/overlayInput';
-import type { EditorSurfaceOptions } from '@/components/domain/ship3d/editor/editorOptions';
+import { EDITOR_CAPTION, type EditorSurfaceOptions } from '@/components/domain/ship3d/editor/editorOptions';
 import type { GridEncounterMapData } from '@/types/encounterMap';
 
 const FONT_FAMILY = "'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace";
@@ -244,6 +244,7 @@ export function DeckplanPreviewPane({
   // identity. `probe` is the throwaway touch-picking probe, on only with `?editorProbe=1` (removed by plan 08).
   const editor = useMemo<EditorSurfaceOptions>(
     () => ({
+      caption: EDITOR_CAPTION,
       probe: typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('editorProbe') === '1',
     }),
     [],

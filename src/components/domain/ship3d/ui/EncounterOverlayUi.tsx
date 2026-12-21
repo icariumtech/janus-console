@@ -83,7 +83,24 @@ export interface EncounterOverlayUiProps {
    */
   localMode?: boolean;
   localDiverged?: boolean;
+  /** Editor caption (Phase 42, UI-7): a quiet non-interactive line at the top-left. Absent or empty: none. */
+  caption?: string;
 }
+
+/** The editor caption: top-left, 16 px inset, 12 px, dimmer than the controls, never hit-tested. */
+const CAPTION_STYLE: CSSProperties = {
+  position: 'absolute',
+  top: '16px',
+  left: '16px',
+  color: '#7ab8b8',
+  opacity: 0.7,
+  fontFamily: "'Cascadia Code', 'Courier New', monospace",
+  fontSize: '12px',
+  lineHeight: 1.2,
+  letterSpacing: '1px',
+  textTransform: 'uppercase',
+  pointerEvents: 'none',
+};
 
 /** Bottom-centre slot of the placement hint, 64 px up so it sits above the centred view controls. */
 const HINT_STYLE: CSSProperties = {
@@ -151,6 +168,7 @@ export function EncounterOverlayUi({
   emptyLine,
   localMode,
   localDiverged,
+  caption,
 }: EncounterOverlayUiProps) {
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -216,6 +234,12 @@ export function EncounterOverlayUi({
         onVentsToggle={onVentsToggle ? handleVents : undefined}
         onCancelPlace={armed ? cancelPlace : undefined}
       />
+
+      {typeof caption === 'string' && caption !== '' && (
+        <div data-editor-caption style={CAPTION_STYLE}>
+          {caption}
+        </div>
+      )}
 
       {armed ? (
         <div data-placement-hint style={HINT_STYLE}>

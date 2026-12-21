@@ -9,8 +9,11 @@
  * Identity matters: the hologram memo compares this object by identity (`prev.editor === next.editor`), so the pane
  * must memoise it. Later plans add callbacks and stable signal objects here, never per-render closures.
  */
+/** The caption of the editor's 3D preview: not gated, so no (DEV) suffix (UI-SPEC, assumption UI-7). */
+export const EDITOR_CAPTION = '3D PREVIEW';
+
 export interface EditorSurfaceOptions {
-  /** The editor caption line of the surface (set by plan 07). */
+  /** The editor caption line of the surface; the pane sets it to `EDITOR_CAPTION` (plan 07). */
   caption?: string;
   /** Mounts the picking probe (read by plan 04, removed by plan 08). */
   probe?: boolean;
