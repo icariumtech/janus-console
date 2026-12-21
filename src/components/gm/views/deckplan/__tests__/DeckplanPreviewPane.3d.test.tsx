@@ -24,7 +24,6 @@ type Recorded = Record<string, unknown> & {
     input: { settings: { gridCenter: unknown } };
     behaviour: Record<string, unknown>;
     editor?: {
-      probe?: boolean;
       caption?: string;
       onPoiDrop?: (poiId: string, cell: { x: number; y: number }) => boolean;
       parseSignal?: { get(): { rev: number; ok: boolean }; subscribe(l: () => void): () => void };
@@ -220,11 +219,12 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
     expect((h.last as Recorded).scene3d!.behaviour.panOnly).toBe(true);
   });
 
-  it('passes one stable editor option, probe off, across a re-parse (T-42-02)', () => {
+  it('passes one stable editor option with no probe field across a re-parse (T-42-02, plan 08)', () => {
     show(TWO_ROOMS);
     const before = (h.last as Recorded).scene3d!.editor;
     expect(before).toBeDefined();
-    expect(before!.probe).toBe(false);
+    expect('probe' in before!).toBe(false);
+    expect(Object.keys(before!).sort()).toEqual(['caption', 'onPoiDrop', 'parseSignal']);
     show(TWO_ROOMS.replace('Test Ship', 'Other Ship'));
     expect((h.last as Recorded).scene3d!.editor).toBe(before);
   });
@@ -239,11 +239,11 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
     expect((h.last as Recorded).scene3d!.editor).toBe(before);
   });
 
-  it('editorProbe=1 in the URL turns the probe on', () => {
+  it('the editorProbe URL flag is gone: it adds nothing to the editor option (plan 08)', () => {
     window.history.pushState({}, '', '/?editorProbe=1');
     try {
       show(TWO_ROOMS);
-      expect((h.last as Recorded).scene3d!.editor!.probe).toBe(true);
+      expect('probe' in (h.last as Recorded).scene3d!.editor!).toBe(false);
     } finally {
       window.history.pushState({}, '', '/');
     }
