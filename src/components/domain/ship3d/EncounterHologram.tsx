@@ -69,7 +69,7 @@ import { tokenContentKey, tokenVisibleTo, visibleTokens } from './tokens/tokenVi
 import { AnchorTracker } from './ui/AnchorTracker';
 import { EncounterOverlayUi, type RoomLookup } from './ui/EncounterOverlayUi';
 import { RoomLabelLayer } from './ui/RoomLabelLayer';
-import { EditorGestureProbe } from './editor/EditorGestureProbe';
+import { EditorInteractionLayer } from './editor/EditorInteractionLayer';
 import { ScenePicker, type PickableAnchor, type ScenePick } from './ui/ScenePicker';
 import { roomLabelAnchors } from './ui/labelAnchors';
 import { roomAnchors, type RoomPickInput } from './ui/roomPick';
@@ -314,7 +314,7 @@ interface SceneLayersProps {
   /** Phase 41: no picker on a passive surface; no label layer when labels are off. */
   passive: boolean;
   roomLabels: boolean;
-  /** Phase 42: the editor option; `probe` mounts the throwaway gesture probe (plan 04). */
+  /** Phase 42: the editor option; its presence mounts the editor interaction layer (plan 08). */
   editor?: EditorSurfaceOptions;
 }
 
@@ -521,17 +521,19 @@ function SceneLayers({
         />
       )}
       {roomLabels && <RoomLabelLayer root={root} labels={labels} />}
-      {/* Phase 42 plan 04: the throwaway touch-picking probe, only with the editorProbe URL flag (plan 08 deletes it). */}
-      {editor?.probe === true && (
-        <EditorGestureProbe
+      {/* Phase 42 plan 08: the editor's press, POI drag and drop layer. GM-only by construction: it exists only when the
+          GM console passes the editor option (T-42-14). It replaces the plan 04 probe, so one layer claims a press. */}
+      {editor && (
+        <EditorInteractionLayer
           root={root}
           doors={doors}
           pois={pois}
-          labels={labels}
           rooms={rooms}
           centre={centre}
           floorY={floorY}
           dragLock={dragLock}
+          viewKey={viewKey}
+          editor={editor}
         />
       )}
       <TrackedSelection

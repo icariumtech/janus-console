@@ -177,6 +177,12 @@ async function mountLayer(patch: Partial<EditorInteractionLayerProps> = {}): Pro
   return harness;
 }
 
+/** The screen centre of the ghost ring, from its translate(x, y) (the ring is 24 px wide). */
+function ghostCentre(h: Harness): { x: number; y: number } | null {
+  const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(h.ghost()?.style.transform ?? '');
+  return m ? { x: Number(m[1]) + 12, y: Number(m[2]) + 12 } : null;
+}
+
 const visible = (el: HTMLElement | SVGElement | null) => !!el && el.style.display !== 'none';
 
 /** Press the POI, move 20 px away (the drag starts) and on to `to`. */
@@ -259,7 +265,8 @@ describe('EditorInteractionLayer: the drag and the drop (D-01, D-03, UI-4)', () 
     const to = cellScreen(root, 5, 1);
     dragTo(h, h.props.pois[0], to);
     expect(visible(h.ghost())).toBe(true);
-    expect(h.ghost()!.style.transform).toContain(`${to.x - 12}px`);
+    expect(ghostCentre(h)!.x).toBeCloseTo(to.x, 0);
+    expect(ghostCentre(h)!.y).toBeCloseTo(to.y, 0);
     expect(visible(h.marker())).toBe(true);
     const nums = h.marker()!.getAttribute('points')!.split(/[ ,]+/).map(Number);
     expect(nums).toHaveLength(8);

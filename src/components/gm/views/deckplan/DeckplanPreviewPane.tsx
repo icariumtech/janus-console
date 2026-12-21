@@ -65,7 +65,8 @@ interface DeckplanPreviewPaneProps {
   onRoomClick?: (roomId: string) => void;
   onDoorClick?: (doorId: string) => void;
   onPoiClick?: (poiId: string) => void;
-  onPoiMove?: (poiId: string, x: number, y: number) => void;
+  /** A POI was moved to a cell. The 3D editor reads the result: false means refused, so the ghost slides home (plan 08). */
+  onPoiMove?: (poiId: string, x: number, y: number) => boolean | void;
   onEmptyCellClick?: (x: number, y: number) => void;
   /**
    * The identity of the open file. It is the `mapId` of the 3D surface, so the Canvas and the camera pose live per
@@ -240,12 +241,18 @@ export function DeckplanPreviewPane({
     setSceneInput(chosen);
   }, [selectedDeckId]);
 
+  // The latest POI move handler, read by the stable `onPoiDrop` wrapper below so the option never changes identity.
+  const onPoiMoveRef = useRef(onPoiMove);
+  onPoiMoveRef.current = onPoiMove;
+
   // The one GM-only editor option (T-42-02). Stable for the life of the pane: the hologram memo compares it by
   // identity. `probe` is the throwaway touch-picking probe, on only with `?editorProbe=1` (removed by plan 08).
+  // `onPoiDrop` forwards a 3D POI drop to the pane's `onPoiMove` prop: false only when that prop returned false.
   const editor = useMemo<EditorSurfaceOptions>(
     () => ({
       caption: EDITOR_CAPTION,
       probe: typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('editorProbe') === '1',
+      onPoiDrop: (poiId, cell) => onPoiMoveRef.current?.(poiId, cell.x, cell.y) !== false,
     }),
     [],
   );
