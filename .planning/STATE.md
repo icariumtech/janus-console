@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 42
 current_phase_name: Editor Preview on 3D
 status: executing
-stopped_at: Completed 42-12-PLAN.md
-last_updated: "2026-12-21T04:13:08.780Z"
-last_activity: 2026-12-18
+stopped_at: Completed 42-07-PLAN.md
+last_updated: "2026-12-21T04:20:07.351Z"
+last_activity: 2026-12-20
 last_activity_desc: Phase 42 execution started
-state_head: 9c7d918fd5f8a53a512fcd919e84df3eb8f26e65
+state_head: 8a4ef2f74c7d84f95f3e4c350bea6a69bab52dfb
 progress:
   total_phases: 11
   completed_phases: 5
   total_plans: 81
-  completed_plans: 75
+  completed_plans: 77
   percent: 45
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 42 (Editor Preview on 3D) — EXECUTING
-Plan: 7 of 12
+Plan: 8 of 12
 Status: Ready to execute
-Last activity: 2026-12-20 — 42-06 picking gate approved; next 42-07
+Last activity: 2026-12-20 — 42-07 editor lifecycle and caption complete; next 42-08
 
 Progress: [█████░░░░░] 45% (1/11 phases)
 
@@ -155,9 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-21T04:13:08.005Z
-Stopped at: Completed 42-12-PLAN.md
-Next step: execute 42-06-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
+Last session: 2026-12-21T04:20:06.617Z
+Stopped at: Completed 42-07-PLAN.md
+Next step: execute 42-08-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
 
 ## Performance Metrics
 
@@ -276,6 +276,7 @@ Next step: execute 42-06-PLAN.md (Phase 40 and 39 verify-work browser items also
 | Phase 42 P04 | 6 min | 2 tasks | 7 files |
 | Phase 42 P05 | 6 min | 3 tasks | 7 files |
 | Phase 42 P12 | 12 min | 1 tasks | 4 files |
+| Phase 42 P07 | 8 min | 2 tasks | 9 files |
 
 ## Operator Next Steps
 
@@ -440,6 +441,8 @@ Next step: execute 42-06-PLAN.md (Phase 40 and 39 verify-work browser items also
 - [Phase 42]: Plans and verdicts refuse a non-finite cell or position (builders do not); a POI with no position key gets no plan (B8)
 - [Phase 42]: Ghost hold is a pure machine with injected times; release comes from the parse signal, 1000 ms is only a backstop; parse signal is an imperative stable store
 - [Phase 42]: [42-12] Editor overlay is gmOverlayInput(mapData) memoised on mapData plus content key; A16 confirmed (deckToMapData flatten sets room)
+- [Phase 42]: 42-07: last-good ref holds the last chosen input; a clean zero-room deck shows the 2D fallback and is not resurrected as stale 3D
+- [Phase 42]: 42-07: fileKey (open file path) is scene3d.mapId; EDITOR_CAPTION '3D PREVIEW' (no DEV suffix) rides the memoised editor option into EncounterOverlayUi
 
 ### Blockers
 
