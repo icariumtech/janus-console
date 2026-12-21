@@ -9,6 +9,9 @@
  * Identity matters: the hologram memo compares this object by identity (`prev.editor === next.editor`), so the pane
  * must memoise it. Later plans add callbacks and stable signal objects here, never per-render closures.
  */
+import type { Cell } from '../tokens/tokenDrop';
+import type { EditorParseSignal } from './editorSignals';
+
 /** The caption of the editor's 3D preview: not gated, so no (DEV) suffix (UI-SPEC, assumption UI-7). */
 export const EDITOR_CAPTION = '3D PREVIEW';
 
@@ -17,4 +20,12 @@ export interface EditorSurfaceOptions {
   caption?: string;
   /** Mounts the picking probe (read by plan 04, removed by plan 08). */
   probe?: boolean;
+  /**
+   * A POI was dropped on `cell` (plan 08, D-01, D-03). Returns false when the edit was refused (no edit was made),
+   * so the ghost slides home; true (or the pane having no handler) means an edit was applied. Stable: the pane keeps
+   * the latest handler in a ref behind this wrapper.
+   */
+  onPoiDrop?(poiId: string, cell: Cell): boolean;
+  /** Published after each committed parse (plan 08): the ghost of a drop is held until the re-parse lands (D-13). */
+  parseSignal?: EditorParseSignal;
 }

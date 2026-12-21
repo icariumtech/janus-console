@@ -1,0 +1,401 @@
+/**
+ * EditorInteractionLayer (Phase 42 plan 08, D-01, D-03, D-12, D-13, A7, A10, UI-4, T-42-13, T-42-14, T-42-15).
+ *
+ * WebGL does not exist in jsdom, so useThree is mocked with a REAL orthographic top-down camera and a real canvas
+ * element, and drei Html renders its children inline. The ground raycast, the pick rules and the drop verdict are
+ * the real modules, so a layer that forgets the ship root fails the rotated-deck cases.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, type ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import * as THREE from 'three';
+import type { GridRoom } from '@/types/encounterMap';
+
+const state: {
+  gl: { domElement: HTMLCanvasElement };
+  camera: THREE.OrthographicCamera;
+  size: { width: number; height: number };
+  invalidate: () => void;
+} = {
+  gl: { domElement: document.createElement('canvas') },
+  camera: new THREE.OrthographicCamera(-10, 10, 7.5, -7.5, 0.1, 100),
+  size: { width: 800, height: 600 },
+  invalidate: vi.fn(),
+};
+
+vi.mock('@react-three/fiber', () => ({
+  useThree: (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state),
+}));
+vi.mock('@react-three/drei', () => ({
+  Html: ({ children }: { children?: ReactNode }) => <div data-testid="html">{children}</div>,
+}));
+
+import { createDragLock } from '../../camera/dragLock';
+import { ROOM_T, shipRootRotationY, type Centre } from '../../scene/contract';
+import type { DoorAnchor } from '../../scene/buildEncounterContent';
+import type { PoiAnchor } from '../../scene/overlayContent';
+import { projectToScreen } from '../../ui/ScenePicker';
+import { EditorInteractionLayer, type EditorInteractionLayerProps } from '../EditorInteractionLayer';
+
+/** An asymmetric ship centre, so a layer that ignores it reports the wrong cell. */
+const CENTRE: Centre = { cx: 5, cy: 2 };
+const ROOMS: GridRoom[] = [
+  { id: 'r1', name: 'Room One', rects: [{ x: 3, y: 0, w: 4, h: 3 }] } as GridRoom,
+  { id: 'r2', name: 'Room Two', rects: [{ x: 8, y: 0, w: 4, h: 3 }] } as GridRoom,
+];
+const DECAL_Y = ROOM_T + 0.03;
+
+const poi = (id: string, gx: number, gy: number, type: PoiAnchor['poi']['type'] = 'item'): PoiAnchor => ({
+  id,
+  position: [gx - CENTRE.cx, DECAL_Y, gy - CENTRE.cy],
+  ghost: false,
+  poi: { id, type, room: 'r1', position: { x: gx, y: gy }, name: id, icon: 'marker' },
+});
+const door = (id: string, gx: number, gy: number): DoorAnchor => ({
+  id,
+  position: [gx - CENTRE.cx, 0.5, gy - CENTRE.cy],
+  status: 'CLOSED',
+  doorType: undefined,
+  roomIds: [],
+});
+
+let mounted: { root: Root; container: HTMLDivElement }[] = [];
+
+beforeAll(() => {
+  (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+
+beforeEach(() => {
+  const cam = state.camera;
+  cam.up.set(0, 0, -1);
+  cam.position.set(0, 20, 0);
+  cam.lookAt(0, 0, 0);
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld(true);
+});
+
+afterEach(async () => {
+  for (const { root, container } of mounted) {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+  mounted = [];
+  state.gl.domElement.remove();
+  vi.useRealTimers();
+});
+
+function rootFor(deg: number): THREE.Group {
+  const g = new THREE.Group();
+  g.rotation.y = shipRootRotationY(deg);
+  g.updateMatrixWorld(true);
+  return g;
+}
+
+/** Canvas CSS px of a ship-root-local point, seen through `root`. */
+function screenOfLocal(root: THREE.Object3D, p: [number, number, number]): { x: number; y: number } {
+  root.updateMatrixWorld(true);
+  const s = projectToScreen(root.localToWorld(new THREE.Vector3(...p)), state.camera, state.size);
+  if (!s) throw new Error('point is off screen');
+  return s;
+}
+/** Canvas CSS px of the middle of a grid cell on the slab top. */
+const cellScreen = (root: THREE.Object3D, x: number, y: number) =>
+  screenOfLocal(root, [x + 0.5 - CENTRE.cx, ROOM_T, y + 0.5 - CENTRE.cy]);
+/** Canvas CSS px of a POI anchor. */
+const poiScreen = (root: THREE.Object3D, p: PoiAnchor) => screenOfLocal(root, p.position);
+
+function fire(
+  type: string,
+  init: { x?: number; y?: number; pointerId?: number; t?: number; key?: string; isPrimary?: boolean; button?: number },
+  target: EventTarget = state.gl.domElement,
+) {
+  const ev = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperties(ev, {
+    clientX: { value: init.x ?? 0 },
+    clientY: { value: init.y ?? 0 },
+    timeStamp: { value: init.t ?? 0 },
+    pointerId: { value: init.pointerId ?? 1 },
+    isPrimary: { value: init.isPrimary },
+    button: { value: init.button ?? 0 },
+    key: { value: init.key },
+  });
+  target.dispatchEvent(ev);
+  return ev;
+}
+
+interface Harness {
+  props: EditorInteractionLayerProps;
+  container: HTMLDivElement;
+  lock: ReturnType<typeof createDragLock>;
+  onPoiDrop: ReturnType<typeof vi.fn>;
+  rerender(patch?: Partial<EditorInteractionLayerProps>): Promise<void>;
+  unmount(): Promise<void>;
+  ghost(): HTMLElement | null;
+  marker(): SVGPolygonElement | null;
+}
+
+async function mountLayer(patch: Partial<EditorInteractionLayerProps> = {}): Promise<Harness> {
+  document.body.appendChild(state.gl.domElement);
+  const lock = createDragLock();
+  const onPoiDrop = vi.fn((_id: string, _cell: { x: number; y: number }) => true);
+  const props: EditorInteractionLayerProps = {
+    root: { current: rootFor(0) },
+    doors: [],
+    pois: [poi('p1', 4, 1)],
+    rooms: ROOMS,
+    centre: CENTRE,
+    floorY: 0,
+    dragLock: lock,
+    viewKey: 'top-down:0:d1',
+    editor: { onPoiDrop },
+    reducedMotion: true,
+    ...patch,
+  };
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  mounted.push({ root, container });
+  const render = (p: EditorInteractionLayerProps) => act(async () => root.render(<EditorInteractionLayer {...p} />));
+  await render(props);
+  const harness: Harness = {
+    props,
+    container,
+    lock,
+    onPoiDrop,
+    async rerender(next = {}) {
+      harness.props = { ...harness.props, ...next };
+      await render(harness.props);
+    },
+    async unmount() {
+      await act(async () => root.unmount());
+      mounted = mounted.filter((m) => m.root !== root);
+      container.remove();
+    },
+    ghost: () => container.querySelector<HTMLElement>('[data-editor-ghost]'),
+    marker: () => container.querySelector<SVGPolygonElement>('[data-editor-marker]'),
+  };
+  return harness;
+}
+
+const visible = (el: HTMLElement | SVGElement | null) => !!el && el.style.display !== 'none';
+
+/** Press the POI, move 20 px away (the drag starts) and on to `to`. */
+function dragTo(h: Harness, p: PoiAnchor, to: { x: number; y: number }, pointerId = 1) {
+  const from = poiScreen(h.props.root.current!, p);
+  fire('pointerdown', { ...from, pointerId });
+  fire('pointermove', { x: from.x + 20, y: from.y, pointerId });
+  fire('pointermove', { ...to, pointerId });
+}
+
+describe('EditorInteractionLayer: the press and the lock (D-01, T-42-13)', () => {
+  it('takes the drag lock synchronously inside the capture-phase press, before a later handler runs', async () => {
+    const h = await mountLayer();
+    let lockedWhenCanvasSawIt: boolean | null = null;
+    const probe = () => {
+      lockedWhenCanvasSawIt = h.lock.isLocked();
+    };
+    state.gl.domElement.addEventListener('pointerdown', probe);
+    const at = poiScreen(h.props.root.current!, h.props.pois[0]);
+    fire('pointerdown', at);
+    state.gl.domElement.removeEventListener('pointerdown', probe);
+    expect(lockedWhenCanvasSawIt).toBe(true);
+    expect(h.lock.isLocked()).toBe(true);
+  });
+
+  it('a press on bare floor takes no lock, so the camera pans', async () => {
+    const h = await mountLayer();
+    fire('pointerdown', cellScreen(h.props.root.current!, 5, 1));
+    expect(h.lock.isLocked()).toBe(false);
+    fire('pointermove', { x: 300, y: 300 });
+    fire('pointerup', { x: 300, y: 300 });
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+  });
+
+  it('a press on a door takes no lock, and a door wins over the POI under it', async () => {
+    const h = await mountLayer({ doors: [door('d1', 4, 1)] });
+    const at = poiScreen(h.props.root.current!, h.props.pois[0]);
+    fire('pointerdown', at);
+    expect(h.lock.isLocked()).toBe(false);
+    fire('pointermove', { x: at.x + 40, y: at.y });
+    fire('pointerup', { x: at.x + 40, y: at.y });
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+  });
+
+  it('a press on a POI far from a door still locks (the door is not under the press)', async () => {
+    const h = await mountLayer({ doors: [door('d1', 11, 2)] });
+    fire('pointerdown', poiScreen(h.props.root.current!, h.props.pois[0]));
+    expect(h.lock.isLocked()).toBe(true);
+  });
+
+  it('captures the pointer and releases the capture when the press ends', async () => {
+    const capture = vi.fn();
+    const release = vi.fn();
+    Object.assign(state.gl.domElement, { setPointerCapture: capture, releasePointerCapture: release, hasPointerCapture: () => true });
+    const h = await mountLayer();
+    const at = poiScreen(h.props.root.current!, h.props.pois[0]);
+    fire('pointerdown', { ...at, pointerId: 7 });
+    expect(capture).toHaveBeenCalledWith(7);
+    fire('pointerup', { ...at, pointerId: 7 });
+    expect(release).toHaveBeenCalledWith(7);
+  });
+});
+
+describe('EditorInteractionLayer: the drag and the drop (D-01, D-03, UI-4)', () => {
+  it('a move under 5 px starts nothing visible and a release is not a drop', async () => {
+    const h = await mountLayer();
+    const at = poiScreen(h.props.root.current!, h.props.pois[0]);
+    fire('pointerdown', at);
+    fire('pointermove', { x: at.x + 3, y: at.y + 1 });
+    expect(visible(h.ghost())).toBe(false);
+    expect(visible(h.marker())).toBe(false);
+    fire('pointerup', { x: at.x + 3, y: at.y + 1 });
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+    expect(h.lock.isLocked()).toBe(false);
+  });
+
+  it('a move of 5 px starts the drag: the ghost follows the pointer and the marker outlines the cell under it', async () => {
+    const h = await mountLayer();
+    const root = h.props.root.current!;
+    const to = cellScreen(root, 5, 1);
+    dragTo(h, h.props.pois[0], to);
+    expect(visible(h.ghost())).toBe(true);
+    expect(h.ghost()!.style.transform).toContain(`${to.x - 12}px`);
+    expect(visible(h.marker())).toBe(true);
+    const nums = h.marker()!.getAttribute('points')!.split(/[ ,]+/).map(Number);
+    expect(nums).toHaveLength(8);
+    expect(nums.every(Number.isFinite)).toBe(true);
+    // The valid marker is solid teal; it is a room cell.
+    expect(h.marker()!.getAttribute('stroke')).toBe('#7ab8b8');
+    expect(h.marker()!.getAttribute('stroke-dasharray')).toBeNull();
+    expect(h.lock.isLocked()).toBe(true);
+  });
+
+  it('a release over a room cell calls onPoiDrop exactly once with the integer cell and unlocks', async () => {
+    const h = await mountLayer();
+    const to = cellScreen(h.props.root.current!, 6, 1);
+    dragTo(h, h.props.pois[0], to);
+    fire('pointerup', to);
+    expect(h.onPoiDrop).toHaveBeenCalledTimes(1);
+    expect(h.onPoiDrop).toHaveBeenCalledWith('p1', { x: 6, y: 1 });
+    expect(h.lock.isLocked()).toBe(false);
+    // The listeners are gone: a second release changes nothing.
+    fire('pointerup', to);
+    expect(h.onPoiDrop).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the refused marker (dashed, red) over a cell outside every room, and a release does not call onPoiDrop', async () => {
+    const h = await mountLayer();
+    const to = cellScreen(h.props.root.current!, 0, 0);
+    dragTo(h, h.props.pois[0], to);
+    expect(h.marker()!.getAttribute('stroke')).toBe('#8b5555');
+    expect(h.marker()!.getAttribute('stroke-dasharray')).not.toBeNull();
+    fire('pointerup', to);
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+    expect(h.lock.isLocked()).toBe(false);
+  });
+
+  it('a drop on the POI own cell is no change: onPoiDrop is not called', async () => {
+    const h = await mountLayer();
+    const to = cellScreen(h.props.root.current!, 4, 1);
+    dragTo(h, h.props.pois[0], to);
+    fire('pointerup', to);
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+    expect(h.lock.isLocked()).toBe(false);
+  });
+
+  it.each([0, 90, 270])(
+    'on a deck rotated %i degrees a release over the projected centre of cell (6, 1) reports that deck cell (A7, T-42-19)',
+    async (deg) => {
+      const root = rootFor(deg);
+      const h = await mountLayer({ root: { current: root } });
+      const to = cellScreen(root, 6, 1);
+      dragTo(h, h.props.pois[0], to);
+      fire('pointerup', to);
+      expect(h.onPoiDrop).toHaveBeenCalledTimes(1);
+      expect(h.onPoiDrop).toHaveBeenCalledWith('p1', { x: 6, y: 1 });
+    },
+  );
+});
+
+describe('EditorInteractionLayer: every exit path releases the lock and calls nothing (T-42-13)', () => {
+  async function startDrag() {
+    const h = await mountLayer();
+    const to = cellScreen(h.props.root.current!, 6, 1);
+    dragTo(h, h.props.pois[0], to);
+    expect(h.lock.isLocked()).toBe(true);
+    return { h, to };
+  }
+
+  it('Escape ends the drag with no callback and no ghost', async () => {
+    const { h, to } = await startDrag();
+    fire('keydown', { key: 'Escape' }, window);
+    expect(h.lock.isLocked()).toBe(false);
+    expect(visible(h.ghost())).toBe(false);
+    fire('pointerup', to);
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+  });
+
+  it('a pointer cancel ends the drag', async () => {
+    const { h, to } = await startDrag();
+    fire('pointercancel', { pointerId: 1 });
+    expect(h.lock.isLocked()).toBe(false);
+    fire('pointerup', to);
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+  });
+
+  it('a second pointer ends the drag (it would be a pinch with the camera locked)', async () => {
+    const { h, to } = await startDrag();
+    fire('pointerdown', { x: 10, y: 10, pointerId: 2, isPrimary: false });
+    expect(h.lock.isLocked()).toBe(false);
+    fire('pointerup', to);
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+  });
+
+  it('a pointer event of another pointer does not move or end the drag', async () => {
+    const { h, to } = await startDrag();
+    fire('pointerup', { ...to, pointerId: 9 });
+    expect(h.lock.isLocked()).toBe(true);
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['camera mode', { viewKey: 'orbit:0:d1' }],
+    ['yaw', { viewKey: 'top-down:90:d1' }],
+    ['deck id', { viewKey: 'top-down:0:d2' }],
+    ['ship centre', { centre: { cx: 6, cy: 2 } }],
+  ] as [string, Partial<EditorInteractionLayerProps>][])('a change of the %s mid-drag cancels with no callback (A10)', async (_name, patch) => {
+    const { h, to } = await startDrag();
+    await h.rerender(patch);
+    expect(h.lock.isLocked()).toBe(false);
+    expect(visible(h.ghost())).toBe(false);
+    fire('pointerup', to);
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+  });
+
+  it('an unrelated prop change mid-drag does not cancel it', async () => {
+    const { h, to } = await startDrag();
+    await h.rerender({ pois: [poi('p1', 4, 1), poi('p2', 9, 1)] });
+    expect(h.lock.isLocked()).toBe(true);
+    fire('pointerup', to);
+    expect(h.onPoiDrop).toHaveBeenCalledTimes(1);
+  });
+
+  it('unmounting mid-drag releases the lock and removes the listeners', async () => {
+    const { h, to } = await startDrag();
+    await h.unmount();
+    expect(h.lock.isLocked()).toBe(false);
+    fire('pointerup', to);
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+  });
+
+  it('the drop calls the latest handler, not the one from the first render', async () => {
+    const h = await mountLayer();
+    const later = vi.fn(() => true);
+    await h.rerender({ editor: { onPoiDrop: later } });
+    const to = cellScreen(h.props.root.current!, 6, 1);
+    dragTo(h, h.props.pois[0], to);
+    fire('pointerup', to);
+    expect(later).toHaveBeenCalledTimes(1);
+    expect(h.onPoiDrop).not.toHaveBeenCalled();
+  });
+});

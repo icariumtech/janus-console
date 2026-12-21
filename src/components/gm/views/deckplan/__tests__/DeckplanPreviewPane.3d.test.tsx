@@ -23,7 +23,12 @@ type Recorded = Record<string, unknown> & {
     orientation: { projection: string };
     input: { settings: { gridCenter: unknown } };
     behaviour: Record<string, unknown>;
-    editor?: { probe?: boolean; caption?: string };
+    editor?: {
+      probe?: boolean;
+      caption?: string;
+      onPoiDrop?: (poiId: string, cell: { x: number; y: number }) => boolean;
+      parseSignal?: { get(): { rev: number; ok: boolean } };
+    };
     overlay?: { poi: Array<{ id: string; room: string }> } | null;
   };
 };
@@ -155,6 +160,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  handlers.onPoiMove.mockReset();
   h.last = null;
   h.real = false;
   h.mounts = 0;
@@ -241,6 +247,35 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
     } finally {
       window.history.pushState({}, '', '/');
     }
+  });
+
+  describe('onPoiDrop wrapper (plan 08, D-01)', () => {
+    it('forwards (poiId, cell.x, cell.y) to the onPoiMove prop and returns true for a true result', () => {
+      show(TWO_ROOMS);
+      handlers.onPoiMove.mockReturnValueOnce(true);
+      const ok = (h.last as Recorded).scene3d!.editor!.onPoiDrop!('core', { x: 3, y: 2 });
+      expect(handlers.onPoiMove).toHaveBeenCalledWith('core', 3, 2);
+      expect(ok).toBe(true);
+    });
+
+    it('returns false exactly when the prop returned false', () => {
+      show(TWO_ROOMS);
+      handlers.onPoiMove.mockReturnValueOnce(false);
+      expect((h.last as Recorded).scene3d!.editor!.onPoiDrop!('core', { x: 3, y: 2 })).toBe(false);
+    });
+
+    it('returns true when the prop returns nothing (a 2D-style handler)', () => {
+      show(TWO_ROOMS);
+      handlers.onPoiMove.mockReturnValueOnce(undefined);
+      expect((h.last as Recorded).scene3d!.editor!.onPoiDrop!('core', { x: 3, y: 2 })).toBe(true);
+    });
+
+    it('the wrapper keeps its identity across re-parses and calls the latest prop', () => {
+      show(TWO_ROOMS);
+      const before = (h.last as Recorded).scene3d!.editor!.onPoiDrop;
+      show(TWO_ROOMS.replace('One', 'Uno'));
+      expect((h.last as Recorded).scene3d!.editor!.onPoiDrop).toBe(before);
+    });
   });
 
   it('a buffer that fails to parse leaves the previous scene3d input in place', () => {
