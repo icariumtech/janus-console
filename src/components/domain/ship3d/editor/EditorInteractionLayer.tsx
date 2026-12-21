@@ -30,7 +30,7 @@
  */
 import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
 import * as THREE from 'three';
-import { useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import type { GridRoom } from '@/types/encounterMap';
 import { prefersReducedMotion } from '../../encounter/useOrientationTransition';
@@ -39,14 +39,24 @@ import type { PointerSample } from '../camera/gestures';
 import { poiColour, type PoiAnchor } from '../scene/overlayContent';
 import type { DoorAnchor } from '../scene/buildEncounterContent';
 import { ROOM_T, type Centre } from '../scene/contract';
-import { pickEditorTarget, type EditorPickTarget } from '../ui/editorPick';
+import type { LabelInput } from '../camera/labelOverlap';
+import {
+  EDITOR_PROXY_HALF_PX,
+  editorGesture,
+  labelProxyTargets,
+  pickEditorTarget,
+  type EditorPickTarget,
+  type EditorTargetKind,
+} from '../ui/editorPick';
 import type { LabelAnchor } from '../ui/labelAnchors';
+import { labelBoxFor } from '../ui/RoomLabelLayer';
 import { groundPointAt } from '../ui/roomPick';
 import { projectToScreen } from '../ui/ScenePicker';
 import { IDLE, cancelDrag, moveDrag, pressToken, releaseDrag, shouldCancelOnViewChange, type CancelReason, type DragState } from '../tokens/tokenDrag';
 import type { Cell } from '../tokens/tokenDrop';
 import { createGhostHold, editorDragKey, poiDropVerdict, slideHomeProgress, type PoiDropVerdict } from './editorDrag';
 import type { EditorSurfaceOptions } from './editorOptions';
+import type { EditorHighlight } from './editorSignals';
 
 /** Ghost ring diameter in CSS px (UI-SPEC). */
 const GHOST_PX = 24;
@@ -57,6 +67,8 @@ const GHOST_NEUTRAL = '#4a6b6b';
 const MARKER_VALID = '#7ab8b8';
 const MARKER_INVALID = '#8b5555';
 const MARKER_OPACITY = 0.8;
+/** The pick ring: 2 px solid teal, never amber (UI-8). */
+const RING_COLOUR = '#7ab8b8';
 
 export interface EditorInteractionLayerProps {
   /** The ship root whose local space the anchors live in; its rotation is the deck rotation (A7). */
@@ -85,6 +97,7 @@ interface Env {
   size: { width: number; height: number };
   ghost: () => HTMLElement | null;
   marker: () => SVGPolygonElement | null;
+  ring: () => HTMLElement | null;
 }
 
 /** What the ghost is doing after a release: sliding home, or held at the written grid point. */
@@ -108,6 +121,16 @@ interface Session {
   detach: () => void;
 }
 
+/** A press that is not a POI drag: a door or room-label press, decided when it ends (plan 09). It takes no lock. */
+interface TapSession {
+  pointerId: number;
+  press: PointerSample;
+  /** What the press landed on. */
+  hit: EditorPickTarget;
+  /** Remove the window listeners. */
+  detach: () => void;
+}
+
 const viewKeyOf = (props: EditorInteractionLayerProps): string => `${props.viewKey}|${props.centre.cx},${props.centre.cy}`;
 
 const sameCell = (a: Cell, b: { x: number; y: number }): boolean => a.x === b.x && a.y === b.y;
@@ -116,6 +139,7 @@ const sameCell = (a: Cell, b: { x: number; y: number }): boolean => a.x === b.x 
 function createController(read: () => Env) {
   let drag: DragState = IDLE;
   let session: Session | null = null;
+  let tap: TapSession | null = null;
   let prevViewKey = viewKeyOf(read().props);
   let anim: GhostAnim | null = null;
   let hold = createGhostHold();
@@ -149,7 +173,21 @@ function createController(read: () => Env) {
     return projectToScreen(world, camera, size);
   };
 
-  /** Door and POI anchors as pick targets in canvas CSS px. */
+  /**
+   * One `room` proxy per label that is DRAWN (A15): the anchors are projected and boxed as `RoomLabelLayer` does, and
+   * `labelProxyTargets` applies the same off-canvas filter and the same overlap rule, so a culled label has no proxy.
+   */
+  const labelTargets = (): EditorPickTarget[] => {
+    const { props, size } = read();
+    const inputs: LabelInput[] = [];
+    for (const l of props.labels) {
+      const s = projectLocal(l.position);
+      if (s) inputs.push({ id: l.id, x: s.x, y: s.y, ...labelBoxFor(l.text) });
+    }
+    return labelProxyTargets(inputs, size);
+  };
+
+  /** Door, POI and drawn room-label anchors as pick targets in canvas CSS px. */
   const targetsAt = (): EditorPickTarget[] => {
     const { props, camera } = read();
     camera.updateMatrixWorld();
@@ -163,7 +201,41 @@ function createController(read: () => Env) {
       const s = projectLocal(p.position);
       if (s) out.push({ kind: 'poi', id: p.id, x: s.x, y: s.y });
     }
+    out.push(...labelTargets());
     return out;
+  };
+
+  /** Mark an element with the pick ring (its own store, UI-8). */
+  const mark = (next: EditorHighlight): void => {
+    read().props.editor.highlight?.set(next);
+  };
+
+  /** Place the ring on the marked element's proxy, or hide it while that element has no anchor. */
+  const syncRing = (): void => {
+    const el = read().ring();
+    if (!el) return;
+    const marked = read().props.editor.highlight?.get();
+    const target = marked ? targetsAt().find((t) => t.kind === marked.kind && t.id === marked.id) : undefined;
+    if (!target) {
+      el.style.display = 'none';
+      return;
+    }
+    const halfW = target.halfW ?? EDITOR_PROXY_HALF_PX;
+    const halfH = target.halfH ?? EDITOR_PROXY_HALF_PX;
+    el.style.width = `${(halfW * 2).toFixed(1)}px`;
+    el.style.height = `${(halfH * 2).toFixed(1)}px`;
+    el.style.transform = `translate(${(target.x - halfW).toFixed(1)}px, ${(target.y - halfH).toFixed(1)}px)`;
+    el.style.display = 'block';
+  };
+
+  /** A tap landed on an element: mark it and jump Monaco to it (D-11). The jump handler may throw; the mark stays. */
+  const pick = (kind: EditorTargetKind, id: string): void => {
+    mark({ kind, id });
+    try {
+      read().props.editor.onPick?.(kind, id);
+    } catch {
+      // A failed jump must not break the press handling; the ring already marks the element.
+    }
   };
 
   const showGhost = (x: number, y: number): void => {
@@ -297,9 +369,50 @@ function createController(read: () => Env) {
     props.dragLock.unlock();
   };
 
+  /** End a door or label press without a verdict: its listeners go. */
+  const endTap = (): void => {
+    const ended = tap;
+    tap = null;
+    ended?.detach();
+  };
+
+  /** The release of a door or label press: `editorGesture` decides (UI-9). A door dragged 5 px or more is plan 10's. */
+  const finishTap = (press: PointerSample, hit: EditorPickTarget, release: PointerSample): void => {
+    const outcome = editorGesture({
+      hit,
+      movedPx: Math.hypot(release.x - press.x, release.y - press.y),
+      elapsedMs: release.t - press.t,
+      insideRoom: false,
+    });
+    if (outcome === 'pick') pick(hit.kind, hit.id);
+  };
+
+  const beginTap = (pe: PointerEvent, press: PointerSample, hit: EditorPickTarget): void => {
+    const onUp = (ev: Event): void => {
+      const u = ev as PointerEvent;
+      if (!tap || u.pointerId !== tap.pointerId) return;
+      const { press: down, hit: target } = tap;
+      endTap();
+      finishTap(down, target, sampleOf(u));
+    };
+    const onCancel = (ev: Event): void => {
+      if (tap && (ev as PointerEvent).pointerId === tap.pointerId) endTap();
+    };
+    const listeners: [string, (ev: Event) => void][] = [
+      ['pointerup', onUp],
+      ['pointercancel', onCancel],
+    ];
+    const detach = (): void => {
+      for (const [type, fn] of listeners) window.removeEventListener(type, fn);
+    };
+    for (const [type, fn] of listeners) window.addEventListener(type, fn);
+    tap = { pointerId: pe.pointerId, press, hit, detach };
+  };
+
   /** Cancel with no callback: everything shown is removed at once. */
   const cancel = (reason: CancelReason): void => {
     drag = cancelDrag(drag, reason);
+    endTap();
     endSession();
     clearGhost();
     hideMarker();
@@ -375,21 +488,29 @@ function createController(read: () => Env) {
 
   const onDown = (e: Event): void => {
     const pe = e as PointerEvent;
-    // A second pointer (a second finger) ends a drag: it would otherwise be a pinch with the camera locked.
-    if (session && (pe.pointerId !== session.pointerId || pe.isPrimary === false)) {
+    // A second pointer (a second finger) ends a drag: it would otherwise be a pinch with the camera locked. It also
+    // ends a door or label press, which a pinch is not.
+    const active = session ?? tap;
+    if (active && (pe.pointerId !== active.pointerId || pe.isPrimary === false)) {
       cancel('pointer-cancel');
       return;
     }
     if (pe.isPrimary === false || (pe.button ?? 0) !== 0) return;
     // A new primary press of the same pointer means the old one ended without this layer seeing its release.
-    if (session) cancel('pointer-cancel');
+    if (active) cancel('pointer-cancel');
+    // A press on anything but the canvas (a button laid over it) is not a press on the scene.
+    if (pe.target !== read().canvas) return;
     // A new press removes a held or sliding ghost at once.
     clearGhost();
 
     const press = sampleOf(pe);
     const hit = pickEditorTarget(targetsAt(), press);
-    // Only a POI press is draggable here; a door press is recognised (it wins over a POI under it) but pans.
-    if (!hit || hit.kind !== 'poi') return;
+    if (!hit) return;
+    // A door or label press takes no lock: the camera pans, and the release decides whether it was a tap.
+    if (hit.kind !== 'poi') {
+      beginTap(pe, press, hit);
+      return;
+    }
     const { props, canvas } = read();
     const anchor = props.pois.find((p) => p.id === hit.id);
     if (!anchor) return;
@@ -412,7 +533,11 @@ function createController(read: () => Env) {
       const released = releaseDrag(drag, at);
       endSession();
       if (released.outcome === 'drop') finishDrop(poiId, down, at);
-      else {
+      else if (released.outcome === 'tap') {
+        clearGhost();
+        hideMarker();
+        pick('poi', poiId);
+      } else {
         clearGhost();
         hideMarker();
       }
@@ -449,12 +574,14 @@ function createController(read: () => Env) {
 
   return {
     onDown,
+    syncRing,
     /** The camera mode, yaw, deck or ship centre changed: an active drag is cancelled with no callback (A10). */
     viewChanged(): void {
       const next = viewKeyOf(read().props);
       const changed = next !== prevViewKey;
       const cancelling = shouldCancelOnViewChange(prevViewKey, next, drag);
       prevViewKey = next;
+      if (changed) endTap();
       if (cancelling) cancel('view-change');
       // A ghost waiting for a re-parse belongs to the old view: it would sit in the wrong place in the new one.
       else if (changed && session === null) clearGhost();
@@ -480,6 +607,15 @@ const GHOST_STYLE: CSSProperties = {
   display: 'none',
   pointerEvents: 'none',
 };
+const RING_STYLE: CSSProperties = {
+  position: 'absolute',
+  left: 0,
+  top: 0,
+  boxSizing: 'border-box',
+  border: `2px solid ${RING_COLOUR}`,
+  display: 'none',
+  pointerEvents: 'none',
+};
 const MARKER_SVG_STYLE: CSSProperties = { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none' };
 const MARKER_STYLE: CSSProperties = { display: 'none' };
 const noop = () => {};
@@ -490,6 +626,7 @@ export function EditorInteractionLayer(props: EditorInteractionLayerProps) {
   const size = useThree((s) => s.size);
   const ghostRef = useRef<HTMLDivElement | null>(null);
   const markerRef = useRef<SVGPolygonElement | null>(null);
+  const ringRef = useRef<HTMLDivElement | null>(null);
   const current = (): Env => ({
     props,
     canvas: gl.domElement,
@@ -497,6 +634,7 @@ export function EditorInteractionLayer(props: EditorInteractionLayerProps) {
     size,
     ghost: () => ghostRef.current,
     marker: () => markerRef.current,
+    ring: () => ringRef.current,
   });
   const env = useRef<Env>(current());
   env.current = current();
@@ -518,6 +656,22 @@ export function EditorInteractionLayer(props: EditorInteractionLayerProps) {
   useEffect(() => {
     drag.viewChanged();
   }, [drag, key]);
+
+  // The ring follows the marked element: on a change of the store, of the anchors it is placed from, and on every
+  // rendered frame (a camera pan or zoom moves the anchors). The canvas is demand-driven, so a change asks for a frame.
+  const invalidate = useThree((s) => s.invalidate);
+  const highlight = props.editor.highlight;
+  useEffect(() => {
+    drag.syncRing();
+    return highlight?.subscribe(() => {
+      drag.syncRing();
+      invalidate();
+    });
+  }, [drag, highlight, invalidate]);
+  useEffect(() => {
+    drag.syncRing();
+  }, [drag, props.doors, props.pois, props.labels, key]);
+  useFrame(() => drag.syncRing());
 
   useEffect(() => () => drag.dispose(), [drag]);
 
@@ -543,6 +697,7 @@ export function EditorInteractionLayer(props: EditorInteractionLayerProps) {
           />
         </svg>
         <div ref={ghostRef} data-editor-ghost style={GHOST_STYLE} />
+        <div ref={ringRef} data-editor-ring style={RING_STYLE} />
       </div>
     </Html>
   );

@@ -758,11 +758,12 @@ describe('EditorInteractionLayer: pick and highlight (plan 09, D-11, UI-8, UI-9)
     });
 
     it('a label whose anchor is off the canvas has no proxy', async () => {
-      const far = labelAt('far', 40, 1);
+      // A wide box, so a proxy built for it would reach well onto the canvas.
+      const far = labelAt('far', 15.5, 1, 'A WIDE ROOM NAME HERE');
       const h = await mountLayer({ pois: [], labels: [far] });
       const at = labelScreen(h.props.root.current!, far);
       expect(at.x).toBeGreaterThan(state.size.width);
-      tap({ x: state.size.width - 5, y: at.y });
+      tap({ x: state.size.width - 20, y: at.y });
       expect(h.onPick).not.toHaveBeenCalled();
     });
   });

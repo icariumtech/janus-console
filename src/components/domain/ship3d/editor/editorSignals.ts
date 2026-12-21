@@ -5,7 +5,7 @@
  * subscribes to learn that the re-parse an edit caused has landed. Imperative and listener-based, like
  * `createDragLock`, so a publish never re-renders the canvas: drags and signals are imperative, and React
  * state here would defeat the scene content memo. The signal object is created once and never changes
- * identity. Plan 09 adds the highlight store to this file.
+ * identity. Plan 09 adds the highlight store (the ring of the picked element) to this file.
  *
  * No React, no three, no clock.
  */
@@ -69,5 +69,36 @@ export interface EditorHighlightStore {
 }
 
 export function createEditorHighlight(): EditorHighlightStore {
-  return { get: () => null, set() {}, clear() {}, subscribe: () => () => {} };
+  let current: EditorHighlight | null = null;
+  const listeners = new Set<() => void>();
+
+  const notify = (): void => {
+    // Copied first so a listener that unsubscribes mid-notify cannot skip a neighbour.
+    for (const listener of [...listeners]) {
+      try {
+        listener();
+      } catch {
+        // One broken subscriber must never stop the others (the ring would stay out of date).
+      }
+    }
+  };
+
+  return {
+    get: () => current,
+    set(next) {
+      current = { kind: next.kind, id: next.id };
+      notify();
+    },
+    clear() {
+      if (current === null) return;
+      current = null;
+      notify();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
 }

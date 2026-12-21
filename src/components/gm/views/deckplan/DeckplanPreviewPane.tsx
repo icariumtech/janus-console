@@ -34,7 +34,7 @@ import { EDITOR_SCENE_DEV3D, chooseEditorInput, editorSceneInput } from './edito
 import { editorOverlayInput } from './editorOverlayInput';
 import { overlayContentKey, type EncounterOverlayInput } from '@/components/domain/ship3d/scene/overlayInput';
 import { EDITOR_CAPTION, type EditorSurfaceOptions } from '@/components/domain/ship3d/editor/editorOptions';
-import { createEditorParseSignal } from '@/components/domain/ship3d/editor/editorSignals';
+import { createEditorHighlight, createEditorParseSignal } from '@/components/domain/ship3d/editor/editorSignals';
 import type { GridEncounterMapData } from '@/types/encounterMap';
 
 const FONT_FAMILY = "'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace";
@@ -263,15 +263,31 @@ export function DeckplanPreviewPane({
   const onPoiMoveRef = useRef(onPoiMove);
   onPoiMoveRef.current = onPoiMove;
 
+  // The latest click-to-jump handlers, read by the stable `onPick` wrapper (plan 09).
+  const pickRef = useRef({ onRoomClick, onDoorClick, onPoiClick });
+  pickRef.current = { onRoomClick, onDoorClick, onPoiClick };
+
+  // The marked element of the 3D preview: its own store, not the stock selection store, whose selection opens the
+  // POI, door and room cards the editor must not show (plan 09, UI-8). One for the life of the pane.
+  const highlight = useMemo(() => createEditorHighlight(), []);
+
   // The one GM-only editor option (T-42-02). Stable for the life of the pane: the hologram memo compares it by
   // identity. `onPoiDrop` forwards a 3D POI drop to the pane's `onPoiMove` prop: false only when that prop returned false.
+  // `onPick` forwards a tap on a door, POI or room label to the same click-to-jump props the 2D map uses (D-11).
   const editor = useMemo<EditorSurfaceOptions>(
     () => ({
       caption: EDITOR_CAPTION,
       onPoiDrop: (poiId, cell) => onPoiMoveRef.current?.(poiId, cell.x, cell.y) !== false,
+      onPick: (kind, id) => {
+        const handlers = pickRef.current;
+        if (kind === 'door') handlers.onDoorClick?.(id);
+        else if (kind === 'poi') handlers.onPoiClick?.(id);
+        else handlers.onRoomClick?.(id);
+      },
+      highlight,
       parseSignal,
     }),
-    [parseSignal],
+    [parseSignal, highlight],
   );
 
   // The active deck's overlay (POI decals, details, vents). It follows `mapData`, which changes only on a good
