@@ -29,6 +29,8 @@ type Recorded = Record<string, unknown> & {
       parseSignal?: { get(): { rev: number; ok: boolean }; subscribe(l: () => void): () => void };
       onPick?: (kind: 'door' | 'poi' | 'room', id: string) => void;
       onFloorAdd?: (cell: { x: number; y: number }) => string | null;
+      doorWallOf?: (doorId: string) => { wall: { start: { x: number; y: number }; end: { x: number; y: number }; dir: { x: number; y: number }; length: number }; width: number } | null;
+      onDoorDrop?: (doorId: string, position: { x: number; y: number }) => boolean;
       highlight?: { get(): { kind: string; id: string } | null; set(h: { kind: string; id: string }): void; clear(): void };
     };
     overlay?: { poi: Array<{ id: string; room: string }> } | null;
@@ -123,8 +125,49 @@ decks:
 `;
 const BROKEN = 'decks: [unclosed\n  - : :';
 
+// Doors on the shared wall x = 4 of r1 and r2 (the wall runs y 0 to 4): a plain door, a wide one, an `along` door, one
+// whose centre is off every wall and one that names a room that does not exist.
+const WALL_DOORS = `
+name: Test Ship
+decks:
+  - id: a
+    name: Lower Deck
+    level: 1
+    rooms:
+      - {id: r1, name: One, rects: [{x: 0, y: 0, w: 4, h: 4}]}
+      - {id: r2, name: Two, rects: [{x: 4, y: 0, w: 4, h: 4}]}
+    doors:
+      - {id: d1, rooms: [r1, r2], position: {x: 4, y: 2, angle: 90}, type: standard, status: CLOSED}
+      - {id: dw, rooms: [r1, r2], position: {x: 4, y: 2, angle: 90}, width: 2, type: standard, status: CLOSED}
+      - {id: old, rooms: [r1, r2], along: 0.5, type: standard, status: CLOSED}
+      - {id: off, rooms: [r1, r2], position: {x: 2, y: 2, angle: 90}, type: standard, status: CLOSED}
+      - {id: ghost, rooms: [r1, nope], position: {x: 4, y: 2, angle: 90}, type: standard, status: CLOSED}
+`;
+// Two decks that both own a door called dx; the shared wall of deck b is only 2 cells long.
+const TWO_DECKS_DX = `
+name: Test Ship
+decks:
+  - id: a
+    name: Lower Deck
+    level: 1
+    rooms:
+      - {id: r1, name: One, rects: [{x: 0, y: 0, w: 4, h: 4}]}
+      - {id: r2, name: Two, rects: [{x: 4, y: 0, w: 4, h: 4}]}
+    doors:
+      - {id: dx, rooms: [r1, r2], position: {x: 4, y: 2, angle: 90}, type: standard, status: CLOSED}
+  - id: b
+    name: Upper Deck
+    level: 2
+    rooms:
+      - {id: r1, name: One, rects: [{x: 0, y: 0, w: 4, h: 4}]}
+      - {id: r2, name: Two, rects: [{x: 4, y: 2, w: 4, h: 4}]}
+    doors:
+      - {id: dx, rooms: [r1, r2], position: {x: 4, y: 3, angle: 90}, type: standard, status: CLOSED}
+`;
+
 const handlers = {
   onPoiMove: vi.fn(),
+  onDoorMove: vi.fn(),
   onEmptyCellClick: vi.fn(),
   onDoorClick: vi.fn(),
   onPoiClick: vi.fn(),
@@ -163,6 +206,7 @@ beforeAll(() => {
 beforeEach(() => {
   vi.useFakeTimers();
   handlers.onPoiMove.mockReset();
+  handlers.onDoorMove.mockReset();
   h.last = null;
   h.real = false;
   h.mounts = 0;
@@ -227,7 +271,7 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
     const before = (h.last as Recorded).scene3d!.editor;
     expect(before).toBeDefined();
     expect('probe' in before!).toBe(false);
-    expect(Object.keys(before!).sort()).toEqual(['caption', 'highlight', 'onFloorAdd', 'onPick', 'onPoiDrop', 'parseSignal']);
+    expect(Object.keys(before!).sort()).toEqual(['caption', 'doorWallOf', 'highlight', 'onDoorDrop', 'onFloorAdd', 'onPick', 'onPoiDrop', 'parseSignal']);
     show(TWO_ROOMS.replace('Test Ship', 'Other Ship'));
     expect((h.last as Recorded).scene3d!.editor).toBe(before);
   });
@@ -278,6 +322,82 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
       const before = (h.last as Recorded).scene3d!.editor!.onPoiDrop;
       show(TWO_ROOMS.replace('One', 'Uno'));
       expect((h.last as Recorded).scene3d!.editor!.onPoiDrop).toBe(before);
+    });
+  });
+
+  describe('doorWallOf wrapper (plan 10, D-05, D-06, T-42-25)', () => {
+    const wallOf = (id: string) => (h.last as Recorded).scene3d!.editor!.doorWallOf!(id);
+
+    it('returns the shared wall run and the default width 1 for a door standing on it', () => {
+      show(WALL_DOORS);
+      expect(wallOf('d1')).toEqual({
+        wall: { start: { x: 4, y: 0 }, end: { x: 4, y: 4 }, dir: { x: 0, y: 1 }, length: 4 },
+        width: 1,
+      });
+    });
+
+    it('returns the authored width of a wide door', () => {
+      show(WALL_DOORS);
+      expect(wallOf('dw')?.width).toBe(2);
+    });
+
+    it.each([
+      ['an along door', 'old'],
+      ['an unknown door', 'nobody'],
+      ['a door whose centre is on no wall', 'off'],
+      ['a door that names a room that does not exist', 'ghost'],
+    ])('returns null for %s', (_name, id) => {
+      show(WALL_DOORS);
+      expect(wallOf(id)).toBeNull();
+    });
+
+    it('reads the active deck: the same door id resolves to the wall of the selected deck', () => {
+      show(TWO_DECKS_DX);
+      act(() => selectDeck('a'));
+      expect(wallOf('dx')?.wall.length).toBe(4);
+      act(() => selectDeck('b'));
+      expect(wallOf('dx')?.wall).toEqual({ start: { x: 4, y: 2 }, end: { x: 4, y: 4 }, dir: { x: 0, y: 1 }, length: 2 });
+    });
+
+    it('keeps reading the last good parse while the buffer is broken, and keeps one identity', () => {
+      show(WALL_DOORS);
+      const before = (h.last as Recorded).scene3d!.editor!.doorWallOf;
+      show(BROKEN);
+      expect((h.last as Recorded).scene3d!.editor!.doorWallOf).toBe(before);
+      expect(wallOf('d1')?.width).toBe(1);
+    });
+  });
+
+  describe('onDoorDrop wrapper (plan 10, D-07)', () => {
+    it('forwards (doorId, x, y) to the onDoorMove prop and returns its true', () => {
+      show(WALL_DOORS);
+      handlers.onDoorMove.mockReturnValueOnce(true);
+      const ok = (h.last as Recorded).scene3d!.editor!.onDoorDrop!('d1', { x: 4, y: 2.5 });
+      expect(handlers.onDoorMove).toHaveBeenCalledTimes(1);
+      expect(handlers.onDoorMove).toHaveBeenCalledWith('d1', 4, 2.5);
+      expect(ok).toBe(true);
+    });
+
+    it('returns false when the prop returned false or returned nothing', () => {
+      show(WALL_DOORS);
+      const drop = (h.last as Recorded).scene3d!.editor!.onDoorDrop!;
+      handlers.onDoorMove.mockReturnValueOnce(false);
+      expect(drop('d1', { x: 4, y: 2.5 })).toBe(false);
+      handlers.onDoorMove.mockReturnValueOnce(undefined);
+      expect(drop('d1', { x: 4, y: 2.5 })).toBe(false);
+    });
+
+    it('keeps one identity across re-parses and calls the latest prop', () => {
+      show(WALL_DOORS);
+      const before = (h.last as Recorded).scene3d!.editor!.onDoorDrop;
+      show(WALL_DOORS.replace('Test Ship', 'Other Ship'));
+      expect((h.last as Recorded).scene3d!.editor!.onDoorDrop).toBe(before);
+    });
+
+    it('the 2D map is passed no onDoorMove (UI-5, PARITY row 51)', () => {
+      show(WALL_DOORS);
+      expect(h.last).not.toBeNull();
+      expect('onDoorMove' in (h.last as Record<string, unknown>)).toBe(false);
     });
   });
 
@@ -584,6 +704,8 @@ describe('deckplan preview pane, 3D scene (EDIT-07)', () => {
       expect(flat()).not.toBeNull();
       const props = h.flat[h.flat.length - 1];
       expect(props.onPoiMove).toBe(handlers.onPoiMove);
+      expect(props.onDoorMove).toBeUndefined();
+      expect('onDoorMove' in props).toBe(false);
       expect(props.onEmptyCellClick).toBe(handlers.onEmptyCellClick);
       expect(props.onDoorClick).toBe(handlers.onDoorClick);
       expect(props.onPoiClick).toBe(handlers.onPoiClick);

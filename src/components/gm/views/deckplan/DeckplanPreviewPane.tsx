@@ -68,6 +68,11 @@ interface DeckplanPreviewPaneProps {
   onPoiClick?: (poiId: string) => void;
   /** A POI was moved to a cell. The 3D editor reads the result: false means refused, so the ghost slides home (plan 08). */
   onPoiMove?: (poiId: string, x: number, y: number) => boolean | void;
+  /**
+   * A door was moved along its wall (plan 10). 3D only: it is never passed to the 2D map, which has no door drag.
+   * False means the edit was refused, so the 3D ghost slides home.
+   */
+  onDoorMove?: (doorId: string, x: number, y: number) => boolean;
   /** A tap on empty floor. The 3D editor reads the result: the id of the POI that was added, or null (plan 09). */
   onEmptyCellClick?: (x: number, y: number) => string | null | void;
   /**

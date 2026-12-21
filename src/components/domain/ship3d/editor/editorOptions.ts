@@ -9,6 +9,7 @@
  * Identity matters: the hologram memo compares this object by identity (`prev.editor === next.editor`), so the pane
  * must memoise it. Later plans add callbacks and stable signal objects here, never per-render closures.
  */
+import type { DoorWall } from '@/components/domain/encounter/doors/doorWall';
 import type { Cell } from '../tokens/tokenDrop';
 import type { EditorHighlightStore, EditorParseSignal } from './editorSignals';
 
@@ -38,4 +39,15 @@ export interface EditorSurfaceOptions {
   onFloorAdd?(cell: Cell): string | null;
   /** The marked element of the 3D preview (plan 09, D-11, UI-8): its own store, never the stock selection store. */
   highlight?: EditorHighlightStore;
+  /**
+   * The wall run a door stands on and its width, resolved from the last good parse (plan 10, D-05, D-06). The layer
+   * reads it once, when the door is pressed, and holds it for the whole drag. Null means the door cannot be dragged
+   * (an `along` door, an unknown door, no resolvable wall): a press on it is a plain tap. Stable, like `onPoiDrop`.
+   */
+  doorWallOf?(doorId: string): { wall: DoorWall; width: number } | null;
+  /**
+   * A door was dropped at `position` (a point `doorDragVerdict` produced on its own wall). Returns false when the edit
+   * was refused (no edit was made), so the ghost slides home. Stable, like `onPoiDrop`.
+   */
+  onDoorDrop?(doorId: string, position: { x: number; y: number }): boolean;
 }

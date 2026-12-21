@@ -44,6 +44,7 @@ import { projectToScreen } from '../../ui/ScenePicker';
 import { createEditorHighlight, createEditorParseSignal, type EditorParseSignal } from '../editorSignals';
 import { roomLabelAnchors, type LabelAnchor } from '../../ui/labelAnchors';
 import { EditorInteractionLayer, type EditorInteractionLayerProps } from '../EditorInteractionLayer';
+import type { DoorWall } from '@/components/domain/encounter/doors/doorWall';
 
 /** An asymmetric ship centre, so a layer that ignores it reports the wrong cell. */
 const CENTRE: Centre = { cx: 5, cy: 2 };
@@ -249,7 +250,7 @@ describe('EditorInteractionLayer: the press and the lock (D-01, T-42-13)', () =>
     expect(h.onPoiDrop).not.toHaveBeenCalled();
   });
 
-  it('a press on a door takes no lock, and a door wins over the POI under it', async () => {
+  it('a press on a door with no draggable wall takes no lock, and a door wins over the POI under it', async () => {
     const h = await mountLayer({ doors: [door('d1', 4, 1)] });
     const at = poiScreen(h.props.root.current!, h.props.pois[0]);
     fire('pointerdown', at);
@@ -660,7 +661,7 @@ function ringBox(h: Harness): { x: number; y: number; w: number; h: number } | n
 const labelScreen = (root: THREE.Object3D, l: LabelAnchor) => screenOfLocal(root, l.position);
 
 describe('EditorInteractionLayer: pick and highlight (plan 09, D-11, UI-8, UI-9)', () => {
-  it('a tap on a door calls onPick once, marks the door, takes no lock and starts no drag', async () => {
+  it('a tap on a door with no draggable wall calls onPick once, marks the door, takes no lock and starts no drag', async () => {
     const h = await mountLayer({ doors: [door('d1', 11, 2)] });
     const at = screenOfLocal(h.props.root.current!, h.props.doors[0].position);
     fire('pointerdown', { ...at, t: 1000 });
@@ -704,7 +705,7 @@ describe('EditorInteractionLayer: pick and highlight (plan 09, D-11, UI-8, UI-9)
     expect(h.onPick).toHaveBeenCalledTimes(1);
   });
 
-  it('a door press that moves 5 px or more is a drag outcome and is ignored in this plan', async () => {
+  it('a press on a door with no draggable wall that moves 5 px or more is ignored', async () => {
     const h = await mountLayer({ doors: [door('d1', 11, 2)] });
     const at = screenOfLocal(h.props.root.current!, h.props.doors[0].position);
     tap(at, { to: { x: at.x + 8, y: at.y } });
@@ -1239,6 +1240,374 @@ describe('EditorInteractionLayer: the highlight lifetime (plan 09, UI-SPEC Open 
       const h = await mountLayer({ editor: { parseSignal: signal } });
       await h.unmount();
       expect(unsubscribe).toHaveBeenCalled();
+    });
+  });
+});
+
+describe('EditorInteractionLayer: door drag (plan 10, EDIT-08, D-05, D-06, D-07, A7, T-42-25)', () => {
+  /** A vertical wall at x = 7 from y 0 to 3 (the east side of r1), and a horizontal one at y = 3 from x 3 to 7. */
+  const VWALL: DoorWall = { start: { x: 7, y: 0 }, end: { x: 7, y: 3 }, dir: { x: 0, y: 1 }, length: 3 };
+  const HWALL: DoorWall = { start: { x: 3, y: 3 }, end: { x: 7, y: 3 }, dir: { x: 1, y: 0 }, length: 4 };
+  const clock = () => vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] });
+  const FRAME = 17;
+
+  async function mountDoor(
+    patch: Partial<EditorInteractionLayerProps> = {},
+    opts: { wall?: DoorWall | null; width?: number; drop?: () => boolean } = {},
+  ) {
+    const { wall = VWALL, width = 1, drop = () => true } = opts;
+    const doorWallOf = vi.fn((_id: string) => (wall ? { wall, width } : null));
+    const onDoorDrop = vi.fn((_id: string, _position: { x: number; y: number }) => drop());
+    const h = await mountLayer({
+      doors: [door('d1', 7, 1.5)],
+      pois: [],
+      ...patch,
+      editor: { doorWallOf, onDoorDrop, ...patch.editor },
+    });
+    return { h, doorWallOf, onDoorDrop };
+  }
+
+  /** Canvas CSS px of the grid point (gx, gy) on the slab top, seen through the layer's ship root. */
+  const gridScreen = (root: THREE.Object3D, gx: number, gy: number) => screenOfLocal(root, [gx - CENTRE.cx, ROOM_T, gy - CENTRE.cy]);
+  const doorScreen = (h: Harness, i = 0) => screenOfLocal(h.props.root.current!, h.props.doors[i].position);
+
+  /** Press the door, move 20 px away (the drag starts) and on to `to`. */
+  function dragDoor(h: Harness, to: { x: number; y: number }, pointerId = 1) {
+    const from = doorScreen(h);
+    fire('pointerdown', { ...from, pointerId, t: 1000 });
+    fire('pointermove', { x: from.x + 20, y: from.y, pointerId, t: 1010 });
+    fire('pointermove', { ...to, pointerId, t: 1020 });
+  }
+
+  /** The door ghost's centre from its translate (the 24 px ghost, until plan 10 task 2 gives the door its own bar). */
+  function ghostAtPoint(h: Harness): { x: number; y: number } | null {
+    const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(h.ghost()?.style.transform ?? '');
+    return m ? { x: Number(m[1]) + 12, y: Number(m[2]) + 12 } : null;
+  }
+
+  describe('the press and the lock (D-04, T-42-13)', () => {
+    it('takes the drag lock synchronously inside the capture-phase press, and reads the wall exactly once', async () => {
+      const { h, doorWallOf } = await mountDoor();
+      let lockedWhenCanvasSawIt: boolean | null = null;
+      const probe = () => {
+        lockedWhenCanvasSawIt = h.lock.isLocked();
+      };
+      state.gl.domElement.addEventListener('pointerdown', probe);
+      fire('pointerdown', doorScreen(h));
+      state.gl.domElement.removeEventListener('pointerdown', probe);
+      expect(lockedWhenCanvasSawIt).toBe(true);
+      expect(doorWallOf).toHaveBeenCalledTimes(1);
+      expect(doorWallOf).toHaveBeenCalledWith('d1');
+    });
+
+    it('the wall is held for the whole drag: a later move or drop does not read it again', async () => {
+      const { h, doorWallOf, onDoorDrop } = await mountDoor();
+      const to = gridScreen(h.props.root.current!, 9, 2.4);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      expect(doorWallOf).toHaveBeenCalledTimes(1);
+      expect(onDoorDrop).toHaveBeenCalledTimes(1);
+    });
+
+    it('a door with no resolvable wall takes no lock and a plain tap still picks it', async () => {
+      const { h, onDoorDrop } = await mountDoor({}, { wall: null });
+      const at = doorScreen(h);
+      fire('pointerdown', { ...at, t: 1000 });
+      expect(h.lock.isLocked()).toBe(false);
+      fire('pointerup', { ...at, t: 1080 });
+      expect(h.onPick).toHaveBeenCalledWith('door', 'd1');
+      expect(onDoorDrop).not.toHaveBeenCalled();
+    });
+
+    it('a door press with a drop handler missing is not draggable: no lock', async () => {
+      const { h } = await mountDoor({ editor: { onDoorDrop: undefined } });
+      fire('pointerdown', doorScreen(h));
+      expect(h.lock.isLocked()).toBe(false);
+    });
+
+    it('a move under 5 px starts nothing; the release is a pick, not a drop, and unlocks', async () => {
+      const { h, onDoorDrop } = await mountDoor();
+      const at = doorScreen(h);
+      fire('pointerdown', { ...at, t: 1000 });
+      fire('pointermove', { x: at.x + 3, y: at.y + 1, t: 1010 });
+      expect(visible(h.ghost())).toBe(false);
+      fire('pointerup', { x: at.x + 3, y: at.y + 1, t: 1050 });
+      expect(onDoorDrop).not.toHaveBeenCalled();
+      expect(h.onPick).toHaveBeenCalledWith('door', 'd1');
+      expect(h.lock.isLocked()).toBe(false);
+    });
+
+    it('a move of 5 px starts the drag and the ghost shows', async () => {
+      const { h } = await mountDoor();
+      dragDoor(h, gridScreen(h.props.root.current!, 9, 2.4));
+      expect(visible(h.ghost())).toBe(true);
+      expect(h.lock.isLocked()).toBe(true);
+    });
+
+    it('a door beats a POI under it at press time; the drag moves the door, not the POI', async () => {
+      const { h, onDoorDrop } = await mountDoor(
+        { doors: [door('d1', 4, 1)], pois: [poi('p1', 4, 1)] },
+        { wall: { start: { x: 4, y: 0 }, end: { x: 4, y: 3 }, dir: { x: 0, y: 1 }, length: 3 } },
+      );
+      const to = gridScreen(h.props.root.current!, 6, 2.4);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      expect(onDoorDrop).toHaveBeenCalledTimes(1);
+      expect(h.onPoiDrop).not.toHaveBeenCalled();
+    });
+
+    it('a POI press away from every door still starts a POI drag', async () => {
+      const { h, doorWallOf, onDoorDrop } = await mountDoor({ doors: [door('d1', 7, 1.5)], pois: [poi('p1', 4, 1)] });
+      const root = h.props.root.current!;
+      const to = cellScreen(root, 6, 1);
+      dragTo(h, h.props.pois[0], to);
+      fire('pointerup', to);
+      expect(h.onPoiDrop).toHaveBeenCalledWith('p1', { x: 6, y: 1 });
+      expect(onDoorDrop).not.toHaveBeenCalled();
+      expect(doorWallOf).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the drop (D-05, D-06, D-07)', () => {
+    it('drops onto the wall line at the 0.5 snap, calling onDoorDrop exactly once with finite numbers, and unlocks', async () => {
+      const { h, onDoorDrop } = await mountDoor();
+      const to = gridScreen(h.props.root.current!, 9, 1.8);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      expect(onDoorDrop).toHaveBeenCalledTimes(1);
+      const [id, position] = onDoorDrop.mock.calls[0];
+      expect(id).toBe('d1');
+      expect(Number.isFinite(position.x) && Number.isFinite(position.y)).toBe(true);
+      // The wall-normal coordinate (x) never changes and the along coordinate snaps to 0.5.
+      expect(position.x).toBeCloseTo(7, 6);
+      expect(position.y).toBeCloseTo(2, 6);
+      expect(h.lock.isLocked()).toBe(false);
+      // The listeners are gone: a second release changes nothing.
+      fire('pointerup', to);
+      expect(onDoorDrop).toHaveBeenCalledTimes(1);
+    });
+
+    it('moves along a horizontal wall by its x coordinate and keeps y on the wall', async () => {
+      const { h, onDoorDrop } = await mountDoor({ doors: [door('d1', 5, 3)] }, { wall: HWALL });
+      const to = gridScreen(h.props.root.current!, 6.2, 5);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      expect(onDoorDrop).toHaveBeenCalledTimes(1);
+      const position = onDoorDrop.mock.calls[0][1];
+      expect(position.x).toBeCloseTo(6, 6);
+      expect(position.y).toBeCloseTo(3, 6);
+    });
+
+    it('clamps the whole door width inside the run: an end drop of a wide door stops half a width short', async () => {
+      const { h, onDoorDrop } = await mountDoor({}, { width: 2 });
+      const to = gridScreen(h.props.root.current!, 7, 9);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      expect(onDoorDrop).toHaveBeenCalledTimes(1);
+      expect(onDoorDrop.mock.calls[0][1].x).toBeCloseTo(7, 6);
+      expect(onDoorDrop.mock.calls[0][1].y).toBeCloseTo(2, 6);
+    });
+
+    it('a drop at the door current snapped position is refused as a no-op: no callback', async () => {
+      const { h, onDoorDrop } = await mountDoor();
+      const to = gridScreen(h.props.root.current!, 7.2, 1.6);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      expect(onDoorDrop).not.toHaveBeenCalled();
+      expect(h.lock.isLocked()).toBe(false);
+    });
+
+    it('the drop calls the latest handler, not the one from the first render', async () => {
+      const { h, onDoorDrop } = await mountDoor();
+      const later = vi.fn(() => true);
+      await h.rerender({ editor: { ...h.props.editor, onDoorDrop: later } });
+      const to = gridScreen(h.props.root.current!, 9, 2.4);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      expect(later).toHaveBeenCalledTimes(1);
+      expect(onDoorDrop).not.toHaveBeenCalled();
+    });
+
+    it.each([0, 90, 270])(
+      'on a deck rotated %i degrees a release two cells off the wall and 0.3 along it writes the snapped coordinate on the wall line (A7, T-42-25)',
+      async (deg) => {
+        const root = rootFor(deg);
+        const { h, onDoorDrop } = await mountDoor({ root: { current: root } });
+        const to = gridScreen(root, 9, 1.8);
+        dragDoor(h, to);
+        fire('pointerup', to);
+        expect(onDoorDrop).toHaveBeenCalledTimes(1);
+        const position = onDoorDrop.mock.calls[0][1];
+        expect(position.x).toBeCloseTo(7, 6);
+        expect(position.y).toBeCloseTo(2, 6);
+      },
+    );
+
+    it.each([90, 270])('on a deck rotated %i degrees a horizontal wall keeps its own y (A7, T-42-25)', async (deg) => {
+      const root = rootFor(deg);
+      const { h, onDoorDrop } = await mountDoor({ root: { current: root }, doors: [door('d1', 5, 3)] }, { wall: HWALL });
+      const to = gridScreen(root, 6.2, 5);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      expect(onDoorDrop).toHaveBeenCalledTimes(1);
+      const position = onDoorDrop.mock.calls[0][1];
+      expect(position.x).toBeCloseTo(6, 6);
+      expect(position.y).toBeCloseTo(3, 6);
+    });
+  });
+
+  describe('the ghost (D-12, D-13)', () => {
+    async function mountWithSignal(drop: () => boolean = () => true) {
+      const signal = createEditorParseSignal();
+      const out = await mountDoor({ reducedMotion: false, editor: { parseSignal: signal } }, { drop });
+      clock();
+      return { ...out, signal };
+    }
+    const writtenAt = (h: Harness, x: number, y: number) => screenOfLocal(h.props.root.current!, [x - CENTRE.cx, 0.5, y - CENTRE.cy]);
+    const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+
+    it('the ghost sits at the snapped position under the drag, not at the pointer', async () => {
+      const { h } = await mountDoor();
+      const to = gridScreen(h.props.root.current!, 9, 1.8);
+      dragDoor(h, to);
+      const snapped = writtenAt(h, 7, 2);
+      expect(ghostAtPoint(h)!.x).toBeCloseTo(snapped.x, 0);
+      expect(ghostAtPoint(h)!.y).toBeCloseTo(snapped.y, 0);
+    });
+
+    it('an applied drop holds the ghost at the written position until the re-parse lands, then removes it after two frames', async () => {
+      const { h, signal } = await mountWithSignal();
+      const to = gridScreen(h.props.root.current!, 9, 1.8);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      const written = writtenAt(h, 7, 2);
+      expect(ghostAtPoint(h)!.x).toBeCloseTo(written.x, 0);
+      expect(ghostAtPoint(h)!.y).toBeCloseTo(written.y, 0);
+      vi.advanceTimersByTime(900);
+      expect(visible(h.ghost())).toBe(true);
+      act(() => signal.publish(true));
+      vi.advanceTimersByTime(FRAME);
+      expect(visible(h.ghost())).toBe(true);
+      vi.advanceTimersByTime(FRAME + 1);
+      expect(visible(h.ghost())).toBe(false);
+    });
+
+    it('a refused drop (the handler returns false) slides the ghost home over 200 ms and removes it', async () => {
+      const { h, onDoorDrop } = await mountWithSignal(() => false);
+      const to = gridScreen(h.props.root.current!, 9, 1.8);
+      dragDoor(h, to);
+      const snapped = ghostAtPoint(h)!;
+      fire('pointerup', to);
+      expect(onDoorDrop).toHaveBeenCalledTimes(1);
+      const home = doorScreen(h);
+      vi.advanceTimersByTime(100);
+      expect(dist(ghostAtPoint(h)!, home)).toBeLessThan(dist(snapped, home));
+      expect(visible(h.ghost())).toBe(true);
+      vi.advanceTimersByTime(200 + FRAME);
+      expect(visible(h.ghost())).toBe(false);
+    });
+
+    it('a no-op drop slides the ghost home with no callback', async () => {
+      const { h, onDoorDrop } = await mountWithSignal();
+      const to = gridScreen(h.props.root.current!, 7.2, 1.6);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      expect(onDoorDrop).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(200 + 2 * FRAME);
+      expect(visible(h.ghost())).toBe(false);
+    });
+
+    it('a handler that throws is a refusal: the ghost slides home instead of hanging', async () => {
+      const { h } = await mountWithSignal(() => {
+        throw new Error('boom');
+      });
+      const to = gridScreen(h.props.root.current!, 9, 1.8);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      vi.advanceTimersByTime(200 + 2 * FRAME);
+      expect(visible(h.ghost())).toBe(false);
+      expect(h.lock.isLocked()).toBe(false);
+    });
+
+    it('an applied drop followed by a FAILED parse slides the ghost home', async () => {
+      const { h, signal } = await mountWithSignal();
+      const to = gridScreen(h.props.root.current!, 9, 1.8);
+      dragDoor(h, to);
+      fire('pointerup', to);
+      const held = ghostAtPoint(h)!;
+      const home = doorScreen(h);
+      vi.advanceTimersByTime(300);
+      signal.publish(false);
+      vi.advanceTimersByTime(100);
+      expect(dist(ghostAtPoint(h)!, home)).toBeLessThan(dist(held, home));
+      vi.advanceTimersByTime(200 + FRAME);
+      expect(visible(h.ghost())).toBe(false);
+    });
+  });
+
+  describe('every exit path releases the lock and calls nothing (T-42-13, A10)', () => {
+    async function startDrag(deg = 0) {
+      const root = rootFor(deg);
+      const out = await mountDoor({ root: { current: root } });
+      const to = gridScreen(root, 9, 1.8);
+      dragDoor(out.h, to);
+      expect(out.h.lock.isLocked()).toBe(true);
+      return { ...out, to };
+    }
+
+    it('Escape ends the drag with no callback and no ghost', async () => {
+      const { h, onDoorDrop, to } = await startDrag();
+      fire('keydown', { key: 'Escape' }, window);
+      expect(h.lock.isLocked()).toBe(false);
+      expect(visible(h.ghost())).toBe(false);
+      fire('pointerup', to);
+      expect(onDoorDrop).not.toHaveBeenCalled();
+    });
+
+    it('a pointer cancel ends the drag', async () => {
+      const { h, onDoorDrop, to } = await startDrag();
+      fire('pointercancel', { pointerId: 1 });
+      expect(h.lock.isLocked()).toBe(false);
+      fire('pointerup', to);
+      expect(onDoorDrop).not.toHaveBeenCalled();
+    });
+
+    it('a second pointer ends the drag', async () => {
+      const { h, onDoorDrop, to } = await startDrag();
+      fire('pointerdown', { x: 10, y: 10, pointerId: 2, isPrimary: false });
+      expect(h.lock.isLocked()).toBe(false);
+      fire('pointerup', to);
+      expect(onDoorDrop).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['camera mode', { viewKey: 'orbit:0:d1' }],
+      ['yaw', { viewKey: 'top-down:90:d1' }],
+      ['deck id', { viewKey: 'top-down:0:d2' }],
+      ['ship centre', { centre: { cx: 6, cy: 2 } }],
+    ] as [string, Partial<EditorInteractionLayerProps>][])('a change of the %s mid-drag cancels with no callback', async (_name, patch) => {
+      const { h, onDoorDrop, to } = await startDrag();
+      await h.rerender(patch);
+      expect(h.lock.isLocked()).toBe(false);
+      expect(visible(h.ghost())).toBe(false);
+      fire('pointerup', to);
+      expect(onDoorDrop).not.toHaveBeenCalled();
+    });
+
+    it('unmounting mid-drag releases the lock and removes the listeners', async () => {
+      const { h, onDoorDrop, to } = await startDrag();
+      await h.unmount();
+      expect(h.lock.isLocked()).toBe(false);
+      fire('pointerup', to);
+      expect(onDoorDrop).not.toHaveBeenCalled();
+    });
+
+    it('a door that left the scene mid-drag writes nothing', async () => {
+      const { h, onDoorDrop, to } = await startDrag();
+      await h.rerender({ doors: [] });
+      fire('pointerup', to);
+      expect(onDoorDrop).not.toHaveBeenCalled();
+      expect(h.lock.isLocked()).toBe(false);
     });
   });
 });
