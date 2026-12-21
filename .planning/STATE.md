@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 42
 current_phase_name: Editor Preview on 3D
 status: executing
-stopped_at: Completed 42-05-PLAN.md
-last_updated: "2026-12-18T18:24:24.183Z"
+stopped_at: Completed 42-12-PLAN.md
+last_updated: "2026-12-21T04:13:08.780Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 42 execution started
-state_head: f5dee5a25309b9a3a726ec67d9dcf95a2d439642
+state_head: 9c7d918fd5f8a53a512fcd919e84df3eb8f26e65
 progress:
   total_phases: 11
   completed_phases: 5
-  total_plans: 80
-  completed_plans: 74
+  total_plans: 81
+  completed_plans: 75
   percent: 45
 ---
 
@@ -155,8 +155,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-18T18:24:23.464Z
-Stopped at: Completed 42-05-PLAN.md
+Last session: 2026-12-21T04:13:08.005Z
+Stopped at: Completed 42-12-PLAN.md
 Next step: execute 42-06-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
 
 ## Performance Metrics
@@ -275,6 +275,7 @@ Next step: execute 42-06-PLAN.md (Phase 40 and 39 verify-work browser items also
 | Phase 42 P03 | 4 min | 2 tasks | 9 files |
 | Phase 42 P04 | 6 min | 2 tasks | 7 files |
 | Phase 42 P05 | 6 min | 3 tasks | 7 files |
+| Phase 42 P12 | 12 min | 1 tasks | 4 files |
 
 ## Operator Next Steps
 
@@ -438,6 +439,7 @@ Next step: execute 42-06-PLAN.md (Phase 40 and 39 verify-work browser items also
 - [Phase 42]: D03-route: planPoiMove always calls buildPoiRoomMoveEdit; same-room and no-room result deep-equals [buildPositionEdit(...)] (pinned)
 - [Phase 42]: Plans and verdicts refuse a non-finite cell or position (builders do not); a POI with no position key gets no plan (B8)
 - [Phase 42]: Ghost hold is a pure machine with injected times; release comes from the parse signal, 1000 ms is only a backstop; parse signal is an imperative stable store
+- [Phase 42]: [42-12] Editor overlay is gmOverlayInput(mapData) memoised on mapData plus content key; A16 confirmed (deckToMapData flatten sets room)
 
 ### Blockers
 
