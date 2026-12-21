@@ -322,7 +322,7 @@ Plans:
   1. Editing a deckplan in the editor updates a 3D top-down preview, and the deck tabs and click-to-jump still work
   2. Dragging an existing POI or adding a new one in the preview changes only that POI's text in the YAML; comments and formatting elsewhere are untouched
   3. Dragging a door along its wall in the preview writes the door's fixed position to the YAML as a surgical patch and the door stays on its wall
-**Plans**: 9/12 plans executed
+**Plans**: 10/12 plans executed
 
 Plans:
 **Wave 1**
@@ -347,7 +347,7 @@ Plans:
 - [x] 42-08-PLAN.md — POI drag layer: ghost, target marker, slide-home and hold until the re-parse; replaces the probe (EDIT-07)
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 42-09-PLAN.md — Pick, highlight and click-to-jump; floor-tap add; highlight lifetime incl. Escape and bare-space clear (EDIT-07)
+- [x] 42-09-PLAN.md — Pick, highlight and click-to-jump; floor-tap add; highlight lifetime incl. Escape and bare-space clear (EDIT-07)
 
 **Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 42-10-PLAN.md — Door drag along its wall: ghost bar, wall-run marker, 3D-only boundary (EDIT-08)
@@ -439,7 +439,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 18/18 | Complete    | 2026-12-09 |
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 13/13 | Complete    | 2026-12-15 |
 | 41. Map Surfaces on 3D | v4.0 | 8/8 | Complete    | 2026-12-17 |
-| 42. Editor Preview on 3D | v4.0 | 9/12 | In Progress | - |
+| 42. Editor Preview on 3D | v4.0 | 10/12 | In Progress | - |
 | 43. Blender Authoring Pipeline | v4.0 | 0/TBD | Not started | - |
 | 44. Ship Models in the 3D View | v4.0 | 0/TBD | Not started | - |
 | 45. Scatter Props | v4.0 | 0/TBD | Not started | - |
