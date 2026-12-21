@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 42
 current_phase_name: Editor Preview on 3D
 status: executing
-stopped_at: Completed 42-09-PLAN.md
-last_updated: "2026-12-21T04:45:21.453Z"
+stopped_at: Completed 42-10-PLAN.md
+last_updated: "2026-12-21T04:57:08.161Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 42 execution started
-state_head: 57851221528c7e72a4e47d1ba145a2bc242f3a00
+state_head: bde9d01b69824fb405c47b555937562db180309c
 progress:
   total_phases: 11
   completed_phases: 5
   total_plans: 81
-  completed_plans: 79
+  completed_plans: 80
   percent: 45
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 42 (Editor Preview on 3D) — EXECUTING
-Plan: 10 of 12
+Plan: 11 of 12
 Status: Ready to execute
-Last activity: 2026-12-21 — 42-09 pick, highlight and floor-tap add complete; next 42-10
+Last activity: 2026-12-21 — 42-10 door drag along its wall complete; next 42-11
 
 Progress: [█████░░░░░] 45% (1/11 phases)
 
@@ -155,9 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-21T04:45:20.709Z
-Stopped at: Completed 42-09-PLAN.md
-Next step: execute 42-10-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
+Last session: 2026-12-21T04:57:07.405Z
+Stopped at: Completed 42-10-PLAN.md
+Next step: execute 42-11-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
 
 ## Performance Metrics
 
@@ -279,6 +279,7 @@ Next step: execute 42-10-PLAN.md (Phase 40 and 39 verify-work browser items also
 | Phase 42 P07 | 8 min | 2 tasks | 9 files |
 | Phase 42 P08 | 11 min | 3 tasks | 12 files |
 | Phase 42 P09 | 9 min | 2 tasks | 9 files |
+| Phase 42 P10 | 7 min | 2 tasks | 6 files |
 
 ## Operator Next Steps
 
@@ -448,6 +449,7 @@ Next step: execute 42-10-PLAN.md (Phase 40 and 39 verify-work browser items also
 - [Phase 42]: 42-08: a POI drop on its own cell, a throwing handler or an absent onPoiDrop is a refusal (ghost slides home); the held ghost is re-projected each frame from the written grid point and released two frames after a newer parse signal
 - [Phase 42]: 42-09: A floor press's cell is read where the press began and only a canvas-targeted press is a scene press; the highlight's parse revision is recorded by the layer from the store subscription; element-gone is judged from anchor props, not projection
 - [Phase 42]: 42-09: Escape cancels a drag only, otherwise clears the highlight unless the target is editable (input, textarea, select, contenteditable); the highlight also clears on deck change and unmount
+- [Phase 42]: 42-10: a door is draggable only when doorWallOf yields a wall and onDoorDrop exists; the wall is read once at press and held; the wall-run marker is dashed only for a refusal verdict (a drag passing over the door's own place stays solid); the ghost slides home to the door, not the press point
 
 ### Blockers
 
