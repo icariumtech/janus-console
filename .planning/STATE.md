@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 42 (Editor Preview on 3D) — EXECUTING
-Plan: 6 of 12
+Plan: 7 of 12
 Status: Ready to execute
-Last activity: 2026-12-18 — Phase 42 execution started
+Last activity: 2026-12-20 — 42-06 picking gate approved; next 42-07
 
 Progress: [█████░░░░░] 45% (1/11 phases)
 
