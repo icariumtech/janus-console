@@ -355,6 +355,12 @@ Plans:
 **Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 42-11-PLAN.md — PARITY rows 48 to 53 and glb lines, codemap note, full phase gate, blocking end-of-phase device check (EDIT-07, EDIT-08)
 
+**Gap closure** *(from 42-VERIFICATION.md gaps; four sequential waves because every plan edits `deckplanYamlEdits.ts`)*
+- [ ] 42-13-PLAN.md — Gap 3 (WR-02): a same-room POI drag patches only the x and y scalars through one helper shared with the door builder; non-finite coordinates refused (EDIT-07, EDIT-08)
+- [ ] 42-14-PLAN.md — Gap 2 (CR-03 add half, CR-04): a floor-tap add in a room handles an empty `poi:` key and refuses flow-style rooms and lists (EDIT-07)
+- [ ] 42-15-PLAN.md — Gap 1 (CR-01, CR-02): a cross-room POI drop moves the POI's own source text with only its position patched; block-list sources are deleted by item span (EDIT-07)
+- [ ] 42-16-PLAN.md — Gap 1 (CR-03 delete half): flow-list sources deleted by exact span plus one comma; round-trip matrix, doc comments, review ledger (EDIT-07)
+
 **UI hint**: yes
 **Reuses**: The `deckplanYamlEdits.ts` builders (`buildPositionEdit`, `buildAddPoiEdit`) plus a new `buildDoorPositionEdit`, the deck selector, click-to-jump, and the editor's private local camera mode.
 **Notes**: Picking in a top-down 3D view on touch hardware needs a prototype before planning. Door drag depends on Phase 37 (fixed positions only). Finish the parity checklist for the editor here.
