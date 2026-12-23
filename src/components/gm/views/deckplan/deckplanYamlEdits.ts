@@ -65,16 +65,57 @@ function _lineCol(lineCounter: LineCounter, offset: number): { line: number; col
   return lineCounter.linePos(offset);
 }
 
+/** Offset of the first character of the line holding `offset`. */
+function _lineStartOffset(yamlText: string, offset: number): number {
+  const from = Math.max(0, Math.min(offset, yamlText.length));
+  return from === 0 ? 0 : yamlText.lastIndexOf('\n', from - 1) + 1;
+}
+
+/**
+ * Offset of the line break that ends the line holding `offset` (backed up over a carriage return), or the text
+ * length when the line is the last one.
+ */
+function _lineEndOffset(yamlText: string, offset: number): number {
+  const from = Math.max(0, Math.min(offset, yamlText.length));
+  let nl = yamlText.indexOf('\n', from);
+  if (nl < 0) nl = yamlText.length;
+  else if (nl > 0 && yamlText[nl - 1] === '\r') nl -= 1;
+  return nl;
+}
+
+/**
+ * `end` pulled back over trailing carriage-return and line-feed characters, never before `start`: a CST block
+ * range often ends after the final line break.
+ */
+function _contentEnd(yamlText: string, start: number, end: number): number {
+  let e = Math.min(end, yamlText.length);
+  while (e > start && (yamlText[e - 1] === '\n' || yamlText[e - 1] === '\r')) e -= 1;
+  return Math.max(e, start);
+}
+
+/**
+ * The 0-based column of the `-` of a sequence item whose content starts at `itemStart`: only whitespace, one `-`
+ * and at least one space or tab may precede `itemStart` on its line. Null otherwise (e.g. a nested `- - x`).
+ */
+function _dashColumnOf(yamlText: string, itemStart: number): number | null {
+  const lineStart = _lineStartOffset(yamlText, itemStart);
+  const prefix = yamlText.slice(lineStart, itemStart);
+  return /^[ \t]*-[ \t]+$/.test(prefix) ? prefix.indexOf('-') : null;
+}
+
+/** A `TextEdit` built from two offsets. */
+function _offsetEdit(lineCounter: LineCounter, start: number, end: number, text: string): TextEdit {
+  const a = lineCounter.linePos(start);
+  const b = lineCounter.linePos(end);
+  return { startLine: a.line, startCol: a.col, endLine: b.line, endCol: b.col, text };
+}
+
 /**
  * The 1-based position at the end of the line holding `offset` (before its line break), so an inserted line
  * lands after any trailing `# comment` instead of pulling that comment onto the new line (T-42-07).
  */
 function _endOfLinePos(yamlText: string, lineCounter: LineCounter, offset: number): { line: number; col: number } {
-  const from = Math.max(0, Math.min(offset, yamlText.length));
-  let nl = yamlText.indexOf('\n', from);
-  if (nl < 0) nl = yamlText.length;
-  else if (nl > 0 && yamlText[nl - 1] === '\r') nl -= 1;
-  return lineCounter.linePos(nl);
+  return lineCounter.linePos(_lineEndOffset(yamlText, offset));
 }
 
 /**
@@ -530,9 +571,81 @@ function _buildDeletePoiItemWithCleanup(
   return _buildDeletePoiLineEdit(lineCounter, poiItemNode);
 }
 
+/** True when the Scalar is the empty value of a bare `key:` (null with a zero-width range). */
+function _isEmptyScalar(node: unknown): boolean {
+  if (node === null || node === undefined) return true;
+  if (!(node instanceof Scalar)) return false;
+  const range = node.range;
+  return node.value === null && (!range || range[0] === range[1]);
+}
+
+/**
+ * The edit that inserts one POI item into a block-style room, or null when the room cannot take a block line
+ * safely (flow-style room, flow `poi` list, `poi` set to null/`~`/`[]` or any non-list, unreadable shape).
+ *
+ * `renderItem(dashCol)` returns the complete item text for a dash at 0-based column `dashCol`, every line already
+ * indented, or null to refuse. Three branches: the room has a block `poi` list (append after its last item), the
+ * `poi` key is empty (insert under the key line), or the room has no `poi` key (add the key after the last pair).
+ * The indent always comes from the room's own keys. Never throws.
+ */
+function _roomPoiInsertEdit(
+  yamlText: string,
+  lineCounter: LineCounter,
+  roomNode: YAMLMap,
+  renderItem: (dashCol: number) => string | null,
+): TextEdit | null {
+  try {
+    if (roomNode.flow || !Array.isArray(roomNode.items) || roomNode.items.length === 0) return null;
+    const poiPair = _findKeyPair(roomNode, 'poi');
+
+    if (poiPair) {
+      const value = poiPair.value as AnyNode | null | undefined;
+
+      // (a) block list with items: append after the last line of the last item
+      if (value instanceof YAMLSeq) {
+        if (value.flow || !Array.isArray(value.items) || value.items.length === 0) return null;
+        const first = (value.items[0] as AnyNode | null)?.range;
+        const last = (value.items[value.items.length - 1] as AnyNode | null)?.range;
+        if (!first || !last) return null;
+        const dashCol = _dashColumnOf(yamlText, first[0]);
+        if (dashCol === null) return null;
+        const item = renderItem(dashCol);
+        if (item === null) return null;
+        const at = _lineEndOffset(yamlText, _contentEnd(yamlText, last[0], last[1]));
+        return _offsetEdit(lineCounter, at, at, '\n' + item);
+      }
+
+      // (b) empty key: insert on the line after the key, keeping a key-line comment where it is
+      const keyRange = (poiPair.key as Scalar | undefined)?.range;
+      if (!keyRange || !_isEmptyScalar(value)) return null;
+      const lineEnd = _lineEndOffset(yamlText, keyRange[1]);
+      if (!/^[ \t]*:[ \t]*(#.*)?$/.test(yamlText.slice(keyRange[1], lineEnd))) return null;
+      const keyCol = keyRange[0] - _lineStartOffset(yamlText, keyRange[0]);
+      const item = renderItem(keyCol);
+      if (item === null) return null;
+      return _offsetEdit(lineCounter, lineEnd, lineEnd, '\n' + item);
+    }
+
+    // (c) no poi key: add `poi:` plus the item after the room's last pair, at the column of the room's own keys
+    const firstKey = (roomNode.items[0]?.key as Scalar | undefined)?.range;
+    const lastPair = roomNode.items[roomNode.items.length - 1];
+    const lastKey = (lastPair?.key as Scalar | undefined)?.range;
+    const lastValue = (lastPair?.value as AnyNode | null | undefined)?.range;
+    if (!firstKey || !lastKey || !lastValue) return null;
+    const keyCol = firstKey[0] - _lineStartOffset(yamlText, firstKey[0]);
+    const item = renderItem(keyCol);
+    if (item === null) return null;
+    const valueEnd = lastValue[1] > lastValue[0] ? lastValue[1] : lastKey[1];
+    const at = _lineEndOffset(yamlText, _contentEnd(yamlText, lastKey[0], valueEnd));
+    return _offsetEdit(lineCounter, at, at, '\n' + ' '.repeat(keyCol) + 'poi:\n' + item);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Build a TextEdit inserting a POI entry into a room's poi list.
- * Mirrors buildAddPoiEdit but targets a specific room node.
+ * Mirrors buildAddPoiEdit but targets a specific room node. Null when the room cannot take a block line.
  */
 function _buildAddPoiToRoomNodeEdit(
   yamlText: string,
@@ -549,40 +662,7 @@ function _buildAddPoiToRoomNodeEdit(
   if (label) poiItem += `, label: "${label}"`;
   poiItem += `, type: ${type}, position: {x: ${newX}, y: ${newY}}}`;
 
-  const roomPoiSeq = roomNode.get?.('poi', true) as YAMLSeq | undefined;
-
-  if (roomPoiSeq && Array.isArray(roomPoiSeq.items) && roomPoiSeq.items.length > 0) {
-    // poi-exists: append after last item
-    const lastItem    = roomPoiSeq.items[roomPoiSeq.items.length - 1] as AnyNode;
-    const [, lastEnd] = lastItem.range as [number, number, number];
-    // firstItemCol is 1-based column of `{`; subtract 3 to get 0-based column of `-`
-    const firstItemCol = lineCounter.linePos((roomPoiSeq.items[0] as AnyNode).range![0]).col;
-    const indent = ' '.repeat(Math.max(0, firstItemCol - 3));
-    const charAtEnd  = yamlText[lastEnd - 1];
-    const insertByte = charAtEnd === '\n' ? lastEnd - 1 : lastEnd;
-    const pos = _endOfLinePos(yamlText, lineCounter, insertByte);
-    return { startLine: pos.line, startCol: pos.col, endLine: pos.line, endCol: pos.col, text: '\n' + indent + poiItem };
-  }
-
-  // poi-absent: insert new `poi:\n- item` after the room's last key
-  if (!Array.isArray(roomNode.items) || roomNode.items.length === 0) return null;
-  const lastPair = roomNode.items[roomNode.items.length - 1];
-  const lastPairValue = lastPair?.value as AnyNode | null | undefined;
-  if (!lastPairValue?.range) return null;
-  const [, lastValEnd] = lastPairValue.range;
-
-  const idKey = _idScalar(roomNode);
-  const roomKeyCol = idKey?.range ? lineCounter.linePos(idKey.range[0]).col : 5;
-  const keyIndent  = ' '.repeat(roomKeyCol - 1);
-
-  const charBefore = yamlText[lastValEnd - 1];
-  const insertByte = charBefore === '\n' ? lastValEnd - 1 : lastValEnd;
-  const pos = _endOfLinePos(yamlText, lineCounter, Math.max(0, insertByte));
-  return {
-    startLine: pos.line, startCol: pos.col,
-    endLine:   pos.line, endCol:   pos.col,
-    text: '\n' + keyIndent + 'poi:\n' + keyIndent + poiItem,
-  };
+  return _roomPoiInsertEdit(yamlText, lineCounter, roomNode, (dash) => ' '.repeat(dash) + poiItem);
 }
 
 /**
