@@ -319,16 +319,16 @@ ${ITEM}`,
     expect(out).toContain('    - {id: stay, icon: marker, type: item, position: {x: 2, y: 2}}\n    name: Room One\n');
   });
 
-  it('refuses a flow source list with a position-only edit until plan 42-16 handles it', () => {
+  it('moves the sole item of a flow source list and leaves an empty flow list behind', () => {
     const yaml = room(
       '    poi: [{id: mv, icon: terminal, type: item, position: {x: 1, y: 2}}]\n',
       R2_LIST,
     );
-    const edits = buildPoiRoomMoveEdit(yaml, 'd1', 'mv', 9, 2);
-    expect(edits).toHaveLength(1);
-    const out = applyTextEdits(yaml, edits);
-    assertParses(out);
-    expect(poiIndex(out).get('mv')!.owner).toBe('room:r1');
+    const { edits, out } = move(yaml, 'mv');
+    expect(edits).toHaveLength(2);
+    expectEditsDoNotOverlap(yaml, edits!);
+    expectOnlyPositionChanged(yaml, out, { deckId: 'd1', poiId: 'mv', to: MOVE_TO, toRoomId: 'r2' });
+    expect(out).toContain('    poi: []\n');
   });
 });
 

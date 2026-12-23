@@ -568,12 +568,53 @@ function _pastBreak(yamlText: string, lineEnd: number): number {
 }
 
 /**
- * The offset range to delete so a block-list POI item leaves its list: the item's own lines, widened to the bare
- * `poi:` key line only when the item is the sole item and its first line directly follows the key line (A-15-5).
- * Null for a flow list or any item that does not sit alone on its lines.
+ * The span of a single-line flow-list POI item (`{...}`), as a geometry the block mover can reuse: the item's own
+ * characters, a `- ` dash gap and no tail (a trailing comment belongs to the line of the room or list, not the
+ * item). Null when the item has no range, is empty or spans lines (A-16-2).
+ */
+function _flowItemGeometry(yamlText: string, item: YAMLMap): BlockItemGeometry | null {
+  const range = item.range;
+  if (!range) return null;
+  const start = range[0];
+  const end = _contentEnd(yamlText, start, range[1]);
+  if (end <= start || /[\r\n]/.test(yamlText.slice(start, end))) return null;
+  return { start, end, lineStart: start, lineEnd: end, dashCol: 0, dashGap: '- ', tail: '' };
+}
+
+/**
+ * The offset range to delete so an item of a flow-style `poi` list leaves it: the item's own characters plus one
+ * adjoining comma found on the same line (the comma after it with the spaces that follow, else the comma before
+ * it), or just the characters of a sole item. Null when the item is not alone in the list and no comma touches it
+ * on its own line (A-16-1). Never removes a line break.
+ */
+function _planFlowSourceDelete(yamlText: string, owner: PoiOwner): { start: number; end: number } | null {
+  const geo = _flowItemGeometry(yamlText, owner.poiItemNode);
+  if (!geo) return null;
+  const { start, end } = geo;
+
+  let after = end;
+  while (yamlText[after] === ' ' || yamlText[after] === '\t') after += 1;
+  if (yamlText[after] === ',') {
+    after += 1;
+    while (yamlText[after] === ' ' || yamlText[after] === '\t') after += 1;
+    return { start, end: after };
+  }
+
+  let before = start;
+  while (before > 0 && (yamlText[before - 1] === ' ' || yamlText[before - 1] === '\t')) before -= 1;
+  if (before > 0 && yamlText[before - 1] === ',') return { start: before - 1, end };
+
+  return owner.poiSeq.items.length === 1 ? { start, end } : null;
+}
+
+/**
+ * The offset range to delete so a POI item leaves its list. Block list: the item's own lines, widened to the bare
+ * `poi:` key line only when the item is the sole item and its first line directly follows the key line (A-15-5);
+ * null for an item that does not sit alone on its lines. Flow list: the item's own characters plus one adjoining
+ * comma on the same line (see `_planFlowSourceDelete`).
  */
 function _planSourceDelete(yamlText: string, owner: PoiOwner): { start: number; end: number } | null {
-  if (owner.poiSeq.flow) return null;
+  if (owner.poiSeq.flow) return _planFlowSourceDelete(yamlText, owner);
   const geo = _blockItemGeometry(yamlText, owner.poiItemNode);
   if (!geo) return null;
   const end = _pastBreak(yamlText, geo.lineEnd);
@@ -719,7 +760,7 @@ function _buildAddPoiToRoomNodeEdit(
 }
 
 /**
- * The delete-and-add pair that re-homes a block-list POI into another room's `poi` list: the item's own source text
+ * The delete-and-add pair that re-homes a POI (block-list item or single-line flow-list item) into another room's `poi` list: the item's own source text
  * moves with only its `x` and `y` scalars patched, so every authored key, quote style and the same-line comment
  * survive (D-03, D-07, T-42-34 to T-42-37). Null when the item, its list or the target cannot be edited surgically.
  * Never throws.
@@ -735,7 +776,9 @@ function _buildCrossRoomMove(
   try {
     const patches = _positionScalarPatches(_valueNode(owner.poiItemNode, 'position'), newX, newY);
     if (patches === null) return null;
-    const geo = _blockItemGeometry(yamlText, owner.poiItemNode);
+    const geo = owner.poiSeq.flow
+      ? _flowItemGeometry(yamlText, owner.poiItemNode)
+      : _blockItemGeometry(yamlText, owner.poiItemNode);
     if (!geo) return null;
     const del = _planSourceDelete(yamlText, owner);
     if (!del) return null;
