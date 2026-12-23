@@ -4,17 +4,17 @@ milestone: v4.0
 milestone_name: 3D Ships & Encounters
 current_phase: 42
 current_phase_name: Editor Preview on 3D
-status: executing
-stopped_at: Completed 42-15-PLAN.md
-last_updated: "2026-12-23T22:06:45.743Z"
+status: verifying
+stopped_at: Completed 42-16-PLAN.md
+last_updated: "2026-12-23T22:10:38.762Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 42 execution started
-state_head: cedd00ea9a1651bc1aab19f0dd4ac7d19a4f7f9d
+state_head: e8f7c6191c7c5b866610ffd78b78189e66eadc16
 progress:
   total_phases: 11
   completed_phases: 5
   total_plans: 85
-  completed_plans: 84
+  completed_plans: 85
   percent: 45
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 
 Phase: 42 (Editor Preview on 3D) — READY TO EXECUTE
 Plan: 12 of 12
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-23 — 42-14 room-level POI add (empty poi key, refusals) complete; next 42-15
 
 Progress: [█████░░░░░] 45% (1/11 phases)
@@ -155,9 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-23T22:06:44.207Z
-Stopped at: Completed 42-15-PLAN.md
-Next step: execute 42-16-PLAN.md (gap closure; Phase 40 and 39 verify-work browser items also remain open)
+Last session: 2026-12-23T22:10:37.181Z
+Stopped at: Completed 42-16-PLAN.md
+Next step: re-verify phase 42 gaps (Phase 40 and 39 verify-work browser items also remain open)
 
 ## Performance Metrics
 
@@ -283,6 +283,7 @@ Next step: execute 42-16-PLAN.md (gap closure; Phase 40 and 39 verify-work brows
 | Phase 42 P13 | 20min | 2 tasks | 4 files |
 | Phase 42 P14 | 15min | 2 tasks | 2 files |
 | Phase 42 P15 | 25min | 2 tasks | 4 files |
+| Phase 42 P16 | 12min | 3 tasks | 4 files |
 
 ## Operator Next Steps
 
@@ -456,6 +457,7 @@ Next step: execute 42-16-PLAN.md (gap closure; Phase 40 and 39 verify-work brows
 - [Phase 42]: 42-13: buildPositionEdit returns TextEdit[] of x/y scalar patches via shared _positionScalarPatches; own-cell drop writes no edit
 - [Phase 42]: [42-14] Room-level POI add refuses rooms that cannot take a block line (no deck-level fallback); item dash at the room's poi key column
 - [Phase 42]: 42-15: a refused cross-room re-parent returns the position-only edit; the bare poi key line is removed only for a sole item directly under a comment-free key
+- [Phase 42]: 42-16: flow-list POI delete takes the item span plus one adjoining same-line comma (after, else before, else sole); otherwise refused to position-only
 
 ### Blockers
 
