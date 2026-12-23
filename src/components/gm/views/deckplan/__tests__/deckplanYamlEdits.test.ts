@@ -378,9 +378,11 @@ describe('buildPoiRoomMoveEdit: room membership by footprint (D-03)', () => {
     expect(roomPoiIds(toPoly, 'poly')).toEqual(['p_existing']);
   });
 
-  it('gives one position-only edit for a drop inside the POI own room', () => {
+  it('gives position-only scalar edits (x and y) for a drop inside the POI own room', () => {
     const edits = buildPoiRoomMoveEdit(MEMBERSHIP_YAML, 'd1', 'p_existing', 4, 5);
-    expect(edits).toHaveLength(1);
+    expect(edits).toEqual(buildPositionEdit(MEMBERSHIP_YAML, 'd1', 'p_existing', 4, 5));
+    expect(edits.length).toBeGreaterThan(0);
+    expect(edits.length).toBeLessThanOrEqual(2);
     const patched = applyEdits(MEMBERSHIP_YAML, edits);
     expect(roomPoiIds(patched, 'rect_a')).toEqual(['p_existing']);
     const original = MEMBERSHIP_YAML.split('\n');
@@ -392,9 +394,10 @@ describe('buildPoiRoomMoveEdit: room membership by footprint (D-03)', () => {
     expect(changed[0]).toContain('# existing poi');
   });
 
-  it('gives one position-only edit for a drop outside every room (2D fallback kept)', () => {
+  it('gives position-only scalar edits for a drop outside every room (2D fallback kept)', () => {
     const edits = buildPoiRoomMoveEdit(MEMBERSHIP_YAML, 'd1', 'p_existing', 90, 90);
-    expect(edits).toHaveLength(1);
+    expect(edits).toEqual(buildPositionEdit(MEMBERSHIP_YAML, 'd1', 'p_existing', 90, 90));
+    expect(edits).toHaveLength(2);
     const patched = applyEdits(MEMBERSHIP_YAML, edits);
     expect(roomPoiIds(patched, 'rect_a')).toEqual(['p_existing']);
     expect(patched).toContain('position: {x: 90, y: 90}');
@@ -402,7 +405,8 @@ describe('buildPoiRoomMoveEdit: room membership by footprint (D-03)', () => {
 
   it('treats a drop inside a hole as outside the room', () => {
     const edits = buildPoiRoomMoveEdit(MEMBERSHIP_YAML, 'd1', 'p_existing', 45, 5);
-    expect(edits).toHaveLength(1);
+    expect(edits).toEqual(buildPositionEdit(MEMBERSHIP_YAML, 'd1', 'p_existing', 45, 5));
+    expect(edits).toHaveLength(2);
   });
 
   it('returns [] for an unknown POI, an unknown deck and an unparseable buffer', () => {

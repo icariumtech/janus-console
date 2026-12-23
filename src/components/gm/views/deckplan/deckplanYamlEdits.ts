@@ -7,8 +7,8 @@
  *
  * Design goals:
  * - Never call YAML.stringify() on the whole document (D-12)
- * - Return null on any parse error or not-found case; never throw (Pitfall 2)
- * - Handle both flow-style ({x: 1, y: 2}) and block-style position nodes (Pitfall 5)
+ * - Return null / [] on any parse error or not-found case; never throw (Pitfall 2)
+ * - Position edits patch only the x and y scalars, so flow or block layout and extra keys survive (D-07)
  */
 
 import { parseDocument, LineCounter, parse as parseYaml, YAMLMap, YAMLSeq, Scalar } from 'yaml';
@@ -121,23 +121,91 @@ function _findPoiNode(deckNode: YAMLMap | null, poiId: string): YAMLMap | null {
   return null;
 }
 
+/** Largest coordinate magnitude a position edit may write (T-42-06). */
+const MAX_COORD = 1_000_000;
+
+/**
+ * Text for a coordinate: rounded to 4 decimals, negative zero as 0, plain decimal form. Null (refuse) for a
+ * non-finite or absurd value, or if the result would be written in exponent form.
+ */
+function _formatCoord(n: number): string | null {
+  if (typeof n !== 'number' || !Number.isFinite(n) || Math.abs(n) > MAX_COORD) return null;
+  let r = Math.round(n * 10000) / 10000;
+  if (Object.is(r, -0)) r = 0;
+  const text = String(r);
+  return /e/i.test(text) ? null : text;
+}
+
+/** An absolute-offset text replacement over one YAML scalar's source range. */
+interface ScalarPatch {
+  start: number;
+  end: number;
+  text: string;
+}
+
+/**
+ * Scalar patches for the `x` and `y` of a `position` map: only those two number ranges are replaced, so extra
+ * keys, flow or block layout, spacing and comments stay byte-for-byte (D-07). A scalar already equal to the new
+ * value is skipped. Null (refuse) for a non-finite or absurd coordinate, a `position` that is not a map, or an
+ * `x` or `y` that is missing or not a plain number. An empty list means nothing to change.
+ */
+function _positionScalarPatches(
+  posNode: AnyNode | undefined,
+  newX: number,
+  newY: number,
+): ScalarPatch[] | null {
+  const xText = _formatCoord(newX);
+  const yText = _formatCoord(newY);
+  if (xText === null || yText === null) return null;
+  if (!(posNode instanceof YAMLMap)) return null;
+
+  const patches: ScalarPatch[] = [];
+  for (const [key, text] of [['x', xText], ['y', yText]] as const) {
+    const valueNode = _valueNode(posNode, key);
+    if (!(valueNode instanceof Scalar) || typeof valueNode.value !== 'number' || !Number.isFinite(valueNode.value)) {
+      return null;
+    }
+    if (!valueNode.range) return null;
+    if (valueNode.value === Number(text)) continue; // unchanged: leave the authored text alone
+    patches.push({ start: valueNode.range[0], end: valueNode.range[1], text });
+  }
+  return patches;
+}
+
+/** Convert an offset patch to a 1-based line/col TextEdit. */
+function _patchToTextEdit(lineCounter: LineCounter, patch: ScalarPatch): TextEdit {
+  const start = _lineCol(lineCounter, patch.start);
+  const end = _lineCol(lineCounter, patch.end);
+  return { startLine: start.line, startCol: start.col, endLine: end.line, endCol: end.col, text: patch.text };
+}
+
+/** Patches to TextEdits, last-in-file first so applying them one after another by index stays correct. */
+function _patchesToEdits(lineCounter: LineCounter, patches: ScalarPatch[]): TextEdit[] {
+  return patches
+    .map((p) => _patchToTextEdit(lineCounter, p))
+    .sort((a, b) => b.startLine - a.startLine || b.startCol - a.startCol);
+}
+
 // ============================================================
 // buildPositionEdit
 // ============================================================
 
 /**
- * Build a TextEdit that replaces a POI's `position` value with new {x, y} coords.
+ * Build TextEdits that move a POI by patching ONLY the `x` and `y` scalars of its `position`.
  *
- * Works for both flow-style (`position: {x: 1, y: 2}`) and block-style
- * (`position:\n  x: 1\n  y: 2`) authored values. The block form is collapsed
- * to a single-line flow map on edit — an acceptable scoped reformat (Pitfall 5).
+ * The position map is never rewritten: an extra key (`z`), flow or block layout, spacing and every comment stay
+ * byte-for-byte (D-07, WR-02). Only numbers are written, rounded and range-checked by `_formatCoord` (T-42-27).
+ * The ids are matched against the parsed document and never emitted (T-42-29).
+ *
+ * Returns [] (no edit) for: an unknown deck or POI, an unparseable buffer, a `position` that is missing, not a
+ * map, or without numeric `x` and `y`, a non-finite or absurd coordinate, and a drop at the POI's own cell.
+ * Edits are ordered last-in-file first and never overlap. Never throws.
  *
  * @param yamlText - Raw YAML text (Monaco buffer content)
  * @param deckId - Deck to look in
  * @param poiId - POI whose position to update
  * @param newX - New x grid coordinate
  * @param newY - New y grid coordinate
- * @returns TextEdit replacing the position value, or null if not found / parse error
  */
 export function buildPositionEdit(
   yamlText: string,
@@ -145,36 +213,24 @@ export function buildPositionEdit(
   poiId: string,
   newX: number,
   newY: number,
-): TextEdit | null {
+): TextEdit[] {
   try {
     const lineCounter = new LineCounter();
     const doc = parseDocument(yamlText, { lineCounter, keepSourceTokens: true });
-    if (doc.errors.length > 0) return null;
+    if (doc.errors.length > 0) return [];
 
     const decksSeq = doc.get('decks', true) as YAMLSeq | undefined;
     const deckNode = _findDeckNode(decksSeq, deckId);
-    if (!deckNode) return null;
+    if (!deckNode) return [];
 
     const poiNode = _findPoiNode(deckNode, poiId);
-    if (!poiNode) return null;
+    if (!poiNode) return [];
 
-    // Get the position value node — this is the whole value (flow or block map)
-    const posValue = _valueNode(poiNode, 'position');
-    if (!posValue?.range) return null;
-
-    const [rangeStart, rangeEnd] = posValue.range;
-    const startPos = _lineCol(lineCounter, rangeStart);
-    const endPos = _lineCol(lineCounter, rangeEnd);
-
-    return {
-      startLine: startPos.line,
-      startCol: startPos.col,
-      endLine: endPos.line,
-      endCol: endPos.col,
-      text: `{x: ${newX}, y: ${newY}}`,
-    };
+    const patches = _positionScalarPatches(_valueNode(poiNode, 'position'), newX, newY);
+    if (patches === null) return [];
+    return _patchesToEdits(lineCounter, patches);
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -560,24 +616,24 @@ export function buildPoiRoomMoveEdit(
 
     const targetRoom = _findRoomForPoint(plainDeck.rooms ?? [], newX, newY);
     const poiOwner   = _findPoiOwner(deckNode, poiId);
-    const posEdit    = buildPositionEdit(yamlText, deckId, poiId, newX, newY);
+    const posEdits   = buildPositionEdit(yamlText, deckId, poiId, newX, newY);
 
     // Same room, no target room, or POI not found by id — position-only edit
     if (!targetRoom || !poiOwner || poiOwner.sourceRoomId === targetRoom.id) {
-      return posEdit ? [posEdit] : [];
+      return posEdits;
     }
 
     // Cross-room move
     const existingData = _findPlainPoi(plainDeck, poiId);
-    if (!existingData) return posEdit ? [posEdit] : [];
+    if (!existingData) return posEdits;
 
     const targetRoomNode = _findRoomNodeById(deckNode, targetRoom.id);
-    if (!targetRoomNode) return posEdit ? [posEdit] : [];
+    if (!targetRoomNode) return posEdits;
 
     const deleteEdit = _buildDeletePoiItemWithCleanup(lineCounter, deckNode, poiOwner);
     const addEdit    = _buildAddPoiToRoomNodeEdit(yamlText, lineCounter, targetRoomNode,
       { ...existingData, id: existingData.id ?? poiId }, newX, newY);
-    if (!addEdit) return posEdit ? [posEdit] : [];
+    if (!addEdit) return posEdits;
 
     return [deleteEdit, addEdit];
   } catch {
@@ -589,26 +645,11 @@ export function buildPoiRoomMoveEdit(
 // buildDoorPositionEdit
 // ============================================================
 
-/** Largest coordinate magnitude a door position edit may write (T-42-06). */
-const MAX_COORD = 1_000_000;
-
-/**
- * Text for a coordinate: rounded to 4 decimals, negative zero as 0, plain decimal form. Null (refuse) for a
- * non-finite or absurd value, or if the result would be written in exponent form.
- */
-function _formatCoord(n: number): string | null {
-  if (typeof n !== 'number' || !Number.isFinite(n) || Math.abs(n) > MAX_COORD) return null;
-  let r = Math.round(n * 10000) / 10000;
-  if (Object.is(r, -0)) r = 0;
-  const text = String(r);
-  return /e/i.test(text) ? null : text;
-}
-
 /**
  * Build TextEdits that move one door by patching ONLY the `x` and `y` scalars of its `position`.
  *
- * Unlike buildPositionEdit this does not rewrite the position map: angle, extra keys, flow or block style,
- * spacing and every comment stay byte-for-byte (D-07, T-42-07). The door is found by comparing the parsed
+ * Like buildPositionEdit (same `_positionScalarPatches` helper) this never rewrites the position map: angle,
+ * extra keys, flow or block style, spacing and every comment stay byte-for-byte (D-07, T-42-07). The door is found by comparing the parsed
  * `id` value, never by building text from the id, and only numbers are written (T-42-05, T-42-06).
  *
  * Returns [] (no edit) for: an `along` door, an unknown deck, an unknown or duplicate id, a blank or
@@ -625,9 +666,6 @@ export function buildDoorPositionEdit(
 ): TextEdit[] {
   try {
     if (typeof doorId !== 'string' || doorId.trim() === '' || typeof deckId !== 'string') return [];
-    const newX = _formatCoord(x);
-    const newY = _formatCoord(y);
-    if (newX === null || newY === null) return [];
 
     const lineCounter = new LineCounter();
     const doc = parseDocument(yamlText, { lineCounter, keepSourceTokens: true });
@@ -649,20 +687,9 @@ export function buildDoorPositionEdit(
     const posNode = _valueNode(doorNode, 'position');
     if (!(posNode instanceof YAMLMap)) return [];
 
-    const edits: TextEdit[] = [];
-    for (const [key, text] of [['x', newX], ['y', newY]] as const) {
-      const valueNode = _valueNode(posNode, key);
-      if (!(valueNode instanceof Scalar) || typeof valueNode.value !== 'number' || !Number.isFinite(valueNode.value)) {
-        return [];
-      }
-      if (!valueNode.range) return [];
-      if (valueNode.value === Number(text)) continue; // unchanged: leave the authored text alone
-      const start = _lineCol(lineCounter, valueNode.range[0]);
-      const end = _lineCol(lineCounter, valueNode.range[1]);
-      edits.push({ startLine: start.line, startCol: start.col, endLine: end.line, endCol: end.col, text });
-    }
-    // Last-in-file first so applying them one after another by index stays correct.
-    return edits.sort((a, b) => b.startLine - a.startLine || b.startCol - a.startCol);
+    const patches = _positionScalarPatches(posNode, x, y);
+    if (patches === null) return [];
+    return _patchesToEdits(lineCounter, patches);
   } catch {
     return [];
   }
