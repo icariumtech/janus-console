@@ -370,3 +370,244 @@ decks:
     expect(out).toContain('    - {id: p1, label: "Flow one", position: {x: 9, y: 2}}\n');
   });
 });
+
+/** Assert one moved POI re-homed into r2 with the siblings' text untouched; returns the output. */
+function expectMoved(yaml: string, poiId: string, siblings: string[] = []): string {
+  const { edits, out } = move(yaml, poiId);
+  expect(edits).toHaveLength(2);
+  expectEditsDoNotOverlap(yaml, edits!);
+  expectOnlyPositionChanged(yaml, out, { deckId: 'd1', poiId, to: MOVE_TO, toRoomId: 'r2' });
+  for (const text of siblings) expect(out).toContain(text);
+  return out;
+}
+
+/** Assert a refused re-parent: exactly one position edit, a parsing buffer, the POI still in its own room. */
+function expectRefused(yaml: string, poiId: string, ownerRoom = 'r1'): void {
+  const edits = buildPoiRoomMoveEdit(yaml, 'd1', poiId, MOVE_TO.x, MOVE_TO.y);
+  expect(edits).toHaveLength(1);
+  const out = applyTextEdits(yaml, edits);
+  assertParses(out);
+  const moved = poiIndex(out).get(poiId)!;
+  expect(moved.owner).toBe(`room:${ownerRoom}`);
+  expect(moved.poi.position).toEqual(MOVE_TO);
+  expect([...poiIndex(out).keys()].sort()).toEqual([...poiIndex(yaml).keys()].sort());
+}
+
+describe('cross-room move: flow lists on one line (CR-03 sibling deletion)', () => {
+  const A = '{id: pa, icon: marker, position: {x: 1, y: 1}}';
+  const B = '{id: pb, icon: marker, position: {x: 2, y: 2}}';
+  const C = '{id: pc, icon: marker, position: {x: 3, y: 3}}';
+
+  it('moves the first of two POIs on one line and leaves the second byte-identical', () => {
+    const yaml = room(`    poi: [${A}, ${B}]\n`, R2_LIST);
+    const out = expectMoved(yaml, 'pa', [`    poi: [${B}]\n`]);
+    expect(out).not.toContain('pa, icon: marker, position: {x: 1');
+  });
+
+  it('moves the last of two POIs on one line through the comma before it', () => {
+    const yaml = room(`    poi: [${A}, ${B}]\n`, R2_LIST);
+    expectMoved(yaml, 'pb', [`    poi: [${A}]\n`]);
+  });
+
+  it('moves the middle of three POIs and keeps both neighbours byte-identical', () => {
+    const yaml = room(`    poi: [${A}, ${B}, ${C}]\n`, R2_LIST);
+    expectMoved(yaml, 'pb', [`    poi: [${A}, ${C}]\n`]);
+  });
+
+  it('moves a sole item that has a trailing comma and leaves an empty list', () => {
+    const yaml = room(`    poi: [${A}, ]\n`, R2_LIST);
+    expectMoved(yaml, 'pa', ['    poi: []\n']);
+  });
+
+  it('moves one POI out of a flow room that holds two on its line', () => {
+    const yaml = `name: Flow
+decks:
+- id: d1
+  rooms:
+  - {id: r1, rects: [{x: 0, y: 0, w: 4, h: 4}], poi: [${A}, ${B}]}   # keep
+  - id: r2
+    rects: [{x: 8, y: 0, w: 4, h: 4}]
+${R2_LIST}`;
+    expectMoved(yaml, 'pa', [`poi: [${B}]}   # keep`]);
+  });
+
+  it('moves one item of a deck-level flow list into a room', () => {
+    const yaml = `name: Deck Flow
+decks:
+- id: d1
+  rooms:
+  - id: r2
+    rects: [{x: 8, y: 0, w: 4, h: 4}]
+${R2_LIST}  poi: [${A}, ${B}]
+`;
+    expectMoved(yaml, 'pa', [`  poi: [${B}]\n`]);
+  });
+});
+
+describe('cross-room move: multi-line flow lists', () => {
+  // Every item already sits on row 2, so a refused item's position patch is the single `x` scalar.
+  const list = (id: string, x: number, comma: boolean) =>
+    `      {id: ${id}, icon: marker, position: {x: ${x}, y: 2}}${comma ? ',' : ''}\n`;
+  const MULTI = room(
+    `    poi: [\n${list('fa', 1, true)}${list('fb', 3, true)}${list('fc', 4, false)}    ]\n`,
+    R2_LIST,
+  );
+
+  it('moves the first item (comma on its own line) and leaves the others', () => {
+    const out = expectMoved(MULTI, 'fa', [list('fb', 3, true), list('fc', 4, false)]);
+    expect(out).not.toContain('{id: fa, icon: marker, position: {x: 1');
+  });
+
+  it('moves a middle item', () => {
+    expectMoved(MULTI, 'fb', [list('fa', 1, true), list('fc', 4, false)]);
+  });
+
+  it('refuses the last item because its comma is on the previous line', () => {
+    expectRefused(MULTI, 'fc');
+  });
+
+  it('refuses a flow item that spans lines', () => {
+    const yaml = room(
+      `    poi: [
+      {id: ml,
+       icon: marker, position: {x: 1, y: 2}},
+      {id: other, icon: marker, position: {x: 4, y: 4}}
+    ]\n`,
+      R2_LIST,
+    );
+    expectRefused(yaml, 'ml');
+  });
+});
+
+describe('cross-room move: CRLF buffers', () => {
+  it('moves a sole block item between block lists and keeps every key', () => {
+    const lf = room(
+      `    poi:
+    - {id: mv, icon: terminal, label: "Two words", position: {x: 1, y: 1}}   # note
+`,
+      R2_LIST,
+    );
+    const yaml = lf.replace(/\n/g, '\r\n');
+    const { edits, out } = move(yaml, 'mv');
+    expect(edits).toHaveLength(2);
+    expectOnlyPositionChanged(yaml, out, { deckId: 'd1', poiId: 'mv', to: MOVE_TO, toRoomId: 'r2' });
+    expect(out).toContain('position: {x: 9, y: 2}}   # note');
+  });
+
+  it('moves a flow-list item in a CRLF buffer', () => {
+    const lf = room(
+      `    poi: [{id: pa, icon: marker, position: {x: 1, y: 1}}, {id: pb, icon: marker, position: {x: 2, y: 2}}]\n`,
+      R2_LIST,
+    );
+    const yaml = lf.replace(/\n/g, '\r\n');
+    const { out } = move(yaml, 'pa');
+    expectOnlyPositionChanged(yaml, out, { deckId: 'd1', poiId: 'pa', to: MOVE_TO, toRoomId: 'r2' });
+  });
+});
+
+describe('cross-room move: every source shape by every block destination', () => {
+  type Source = { id: string; build: (r2Poi: string) => string };
+  const ITEM = (id: string) => `{id: ${id}, icon: marker, type: item, position: {x: 1, y: 1}}`;
+
+  const sources: Source[] = [
+    {
+      id: 'p,1',
+      build: (r2) =>
+        room(
+          `    poi:
+    - {id: "p,1", icon: terminal, label: 'Bob "the" thing', description: "Keep", shaft: s1, type: item, position: {x: 1, y: 1}}   # c
+    - ${ITEM('stay')}
+`,
+          r2,
+        ),
+    },
+    {
+      id: 'bp',
+      build: (r2) =>
+        room(
+          `    poi:
+    - id: bp
+      description: |
+        Line one
+          two
+      position:
+        x: 1
+        y: 1
+        z: 5
+`,
+          r2,
+          '    name: Room One\n',
+        ),
+    },
+    {
+      id: 'first',
+      build: (r2) =>
+        room(
+          `    poi:
+    - id: first
+      icon: terminal
+      position: {x: 1, y: 1}
+    - ${ITEM('second')}
+`,
+          r2,
+        ),
+    },
+    {
+      id: 'dp',
+      build: (r2) => `name: Deck
+decks:
+- id: d1
+  rooms:
+  - id: r1
+    rects: [{x: 0, y: 0, w: 4, h: 4}]
+  - id: r2
+    rects: [{x: 8, y: 0, w: 4, h: 4}]
+${r2}  poi:
+  - ${ITEM('dp')}   # deck comment
+`,
+    },
+    {
+      id: 'wide',
+      build: (r2) =>
+        room(
+          `    poi:
+    -   id: wide
+        icon: terminal
+        position: {x: 1, y: 1}
+`,
+          r2,
+        ),
+    },
+    {
+      id: 'fs',
+      build: (r2) => `name: Flow Room
+decks:
+- id: d1
+  rooms:
+  - {id: r1, name: A, rects: [{x: 0, y: 0, w: 4, h: 4}], poi: [${ITEM('fs')}]}   # room line
+  - id: r2
+    rects: [{x: 8, y: 0, w: 4, h: 4}]
+${r2}`,
+    },
+    { id: 'one', build: (r2) => room(`    poi: [${ITEM('one')}, ${ITEM('two')}]\n`, r2) },
+    { id: 'two', build: (r2) => room(`    poi: [${ITEM('one')}, ${ITEM('two')}]\n`, r2) },
+  ];
+
+  const destinations: [string, string][] = [
+    ['an existing list', R2_LIST],
+    ['an empty poi key', '    poi:\n'],
+    ['no poi key', '    name: Two\n'],
+  ];
+
+  const matrix = sources.flatMap((s) => destinations.map(([dn, dp]) => [s.id, dn, s, dp] as const));
+
+  it.each(matrix)('moves %s into %s', (_id, _dn, source, destPoi) => {
+    const yaml = source.build(destPoi);
+    const edits = planPoiMove(yaml, 'd1', source.id, MOVE_TO);
+    expect(edits).not.toBeNull();
+    expect(edits).toHaveLength(2);
+    expectEditsDoNotOverlap(yaml, edits!);
+    const out = applyTextEdits(yaml, edits!);
+    expectOnlyPositionChanged(yaml, out, { deckId: 'd1', poiId: source.id, to: MOVE_TO, toRoomId: 'r2' });
+  });
+});
