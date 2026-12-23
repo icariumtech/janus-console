@@ -6,15 +6,15 @@ current_phase: 42
 current_phase_name: Editor Preview on 3D
 status: executing
 stopped_at: Completed 42-10-PLAN.md
-last_updated: "2026-12-23T21:53:33.883Z"
+last_updated: "2026-12-23T21:58:36.921Z"
 last_activity: 2026-12-21
 last_activity_desc: Phase 42 execution started
-state_head: fdb6ce180b0b63919e06b91d16b7f152fdbb1f77
+state_head: 0e8bce3b3381888b21a5b2ba6cbcc0d4884c3ea7
 progress:
   total_phases: 11
   completed_phases: 5
   total_plans: 85
-  completed_plans: 81
+  completed_plans: 82
   percent: 45
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 42 (Editor Preview on 3D) — READY TO EXECUTE
-Plan: 11 of 12
+Plan: 12 of 12
 Status: Ready to execute
 Last activity: 2026-12-21 — 42-10 door drag along its wall complete; next 42-11
 
@@ -155,7 +155,7 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-21T04:57:07.405Z
+Last session: 2026-12-23T21:58:35.455Z
 Stopped at: Completed 42-10-PLAN.md
 Next step: execute 42-11-PLAN.md (Phase 40 and 39 verify-work browser items also remain open)
 
@@ -280,6 +280,7 @@ Next step: execute 42-11-PLAN.md (Phase 40 and 39 verify-work browser items also
 | Phase 42 P08 | 11 min | 3 tasks | 12 files |
 | Phase 42 P09 | 9 min | 2 tasks | 9 files |
 | Phase 42 P10 | 7 min | 2 tasks | 6 files |
+| Phase 42 P13 | 20min | 2 tasks | 4 files |
 
 ## Operator Next Steps
 
@@ -450,6 +451,7 @@ Next step: execute 42-11-PLAN.md (Phase 40 and 39 verify-work browser items also
 - [Phase 42]: 42-09: A floor press's cell is read where the press began and only a canvas-targeted press is a scene press; the highlight's parse revision is recorded by the layer from the store subscription; element-gone is judged from anchor props, not projection
 - [Phase 42]: 42-09: Escape cancels a drag only, otherwise clears the highlight unless the target is editable (input, textarea, select, contenteditable); the highlight also clears on deck change and unmount
 - [Phase 42]: 42-10: a door is draggable only when doorWallOf yields a wall and onDoorDrop exists; the wall is read once at press and held; the wall-run marker is dashed only for a refusal verdict (a drag passing over the door's own place stays solid); the ghost slides home to the door, not the press point
+- [Phase 42]: 42-13: buildPositionEdit returns TextEdit[] of x/y scalar patches via shared _positionScalarPatches; own-cell drop writes no edit
 
 ### Blockers
 
