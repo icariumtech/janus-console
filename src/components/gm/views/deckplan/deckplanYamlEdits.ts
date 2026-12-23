@@ -310,7 +310,8 @@ export interface AddPoiOpts {
  * @param x - New POI x grid coordinate
  * @param y - New POI y grid coordinate
  * @param opts - Optional overrides for name, type, icon defaults
- * @returns TextEdit inserting the new POI stub, or null if not found / parse error
+ * @returns TextEdit inserting the new POI stub, or null if not found / parse error / non-finite x or y / the
+ *   target room cannot take a block line (flow-style room or poi list, `poi` set to a non-list)
  */
 export function buildAddPoiEdit(
   yamlText: string,
@@ -323,6 +324,8 @@ export function buildAddPoiEdit(
     const lineCounter = new LineCounter();
     const doc = parseDocument(yamlText, { lineCounter, keepSourceTokens: true });
     if (doc.errors.length > 0) return null;
+    // A non-finite cell would be written as the text `NaN` / `Infinity` (T-42-32).
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
 
     const decksSeq = doc.get('decks', true) as YAMLSeq | undefined;
     const deckNode = _findDeckNode(decksSeq, deckId);
