@@ -7,6 +7,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 import { planPoiMove } from '../deckplanEditorActions';
 import { buildPoiRoomMoveEdit } from '../deckplanYamlEdits';
 import { applyTextEdits } from './applyTextEdits';
@@ -328,5 +329,44 @@ ${ITEM}`,
     const out = applyTextEdits(yaml, edits);
     assertParses(out);
     expect(poiIndex(out).get('mv')!.owner).toBe('room:r1');
+  });
+});
+
+describe('cross-room move: flow-list source, tracer (CR-03 delete half, plan 42-16)', () => {
+  const FLOW_ROOM_SRC = `name: Flow Source
+decks:
+- id: d1
+  rooms:
+  - {id: r1, name: A, rects: [{x: 0, y: 0, w: 4, h: 3}], poi: [{id: p1, label: "Flow one", position: {x: 1, y: 1}}]}   # room line
+  - id: r2
+    rects: [{x: 8, y: 0, w: 4, h: 4}]
+    poi:
+    - {id: q1, icon: marker, type: item, position: {x: 9, y: 1}}
+`;
+
+  it('moves the only POI out of a flow-style room and keeps the room, its keys and its comment', () => {
+    const edits = planPoiMove(FLOW_ROOM_SRC, 'd1', 'p1', MOVE_TO);
+    expect(edits).not.toBeNull();
+    expect(edits).toHaveLength(2);
+    expectEditsDoNotOverlap(FLOW_ROOM_SRC, edits!);
+
+    const out = applyTextEdits(FLOW_ROOM_SRC, edits!);
+    expectOnlyPositionChanged(FLOW_ROOM_SRC, out, { deckId: 'd1', poiId: 'p1', to: MOVE_TO, toRoomId: 'r2' });
+
+    // Room r1 survives with its keys, an empty poi list and its trailing comment.
+    const deck = (parseYaml(out) as { decks: { rooms: Record<string, unknown>[] }[] }).decks[0];
+    const r1 = deck.rooms.find((r) => r.id === 'r1')!;
+    expect(r1.name).toBe('A');
+    expect(r1.rects).toEqual([{ x: 0, y: 0, w: 4, h: 3 }]);
+    expect(r1.poi).toEqual([]);
+    expect(out).toContain('poi: []}   # room line');
+
+    // Only the item's own characters left the room line.
+    const before = FLOW_ROOM_SRC.split('\n')[4];
+    const after = out.split('\n')[4];
+    const item = '{id: p1, label: "Flow one", position: {x: 1, y: 1}}';
+    expect(before.replace(item, '')).toBe(after);
+    // The moved item carries its own source text with only the position patched.
+    expect(out).toContain('    - {id: p1, label: "Flow one", position: {x: 9, y: 2}}\n');
   });
 });
