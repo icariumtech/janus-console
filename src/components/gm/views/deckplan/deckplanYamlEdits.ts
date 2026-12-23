@@ -13,7 +13,7 @@
 
 import { parseDocument, LineCounter, parse as parseYaml, YAMLMap, YAMLSeq, Scalar } from 'yaml';
 import { membershipPoint, roomAtGrid } from '@/components/domain/encounter/geometry/roomMembership';
-import type { DeckplanDoc, DeckplanDeck, DeckplanRoom, RawPoiEntry } from './useDeckplanModel';
+import type { DeckplanDoc, DeckplanRoom } from './useDeckplanModel';
 
 /** Union of CST node kinds that carry a `range` — everything but Alias, which we never hit here. */
 type AnyNode = YAMLMap | YAMLSeq | Scalar;
@@ -479,43 +479,39 @@ function _findRoomForPoint(rooms: DeckplanRoom[], x: number, y: number): Deckpla
   return id === null ? null : (rooms.find((r) => r?.id === id) ?? null);
 }
 
+/** A POI item found in the parse, with the list and `poi` key pair that own it. */
 interface PoiOwner {
+  /** The owning room's id, or null for a deck-level POI. */
   sourceRoomId: string | null;
   poiItemNode: YAMLMap;
+  /** The `poi` list that holds the item. */
+  poiSeq: YAMLSeq;
+  /** The `poi` key pair of the map that owns the list (room or deck). */
+  poiPair: NonNullable<ReturnType<typeof _findKeyPair>>;
 }
 
 function _findPoiOwner(deckNode: YAMLMap, poiId: string): PoiOwner | null {
-  const roomsSeq = deckNode.get?.('rooms', true) as YAMLSeq | undefined;
-  if (roomsSeq && Array.isArray(roomsSeq.items)) {
-    for (const roomNode of roomsSeq.items as YAMLMap[]) {
-      const roomId = roomNode?.get?.('id') as string;
-      const roomPoiSeq = roomNode?.get?.('poi', true) as YAMLSeq | undefined;
-      if (roomPoiSeq && Array.isArray(roomPoiSeq.items)) {
-        for (const poiItemNode of roomPoiSeq.items as YAMLMap[]) {
-          if (poiItemNode?.get?.('id') === poiId) return { sourceRoomId: roomId, poiItemNode };
-        }
+  const search = (ownerMap: YAMLMap, sourceRoomId: string | null): PoiOwner | null => {
+    const poiPair = _findKeyPair(ownerMap, 'poi');
+    const poiSeq = poiPair?.value;
+    if (!poiPair || !(poiSeq instanceof YAMLSeq) || !Array.isArray(poiSeq.items)) return null;
+    for (const poiItemNode of poiSeq.items) {
+      if (poiItemNode instanceof YAMLMap && poiItemNode.get('id') === poiId) {
+        return { sourceRoomId, poiItemNode, poiSeq, poiPair };
       }
     }
-  }
-  const deckPoiSeq = deckNode.get?.('poi', true) as YAMLSeq | undefined;
-  if (deckPoiSeq && Array.isArray(deckPoiSeq.items)) {
-    for (const poiItemNode of deckPoiSeq.items as YAMLMap[]) {
-      if (poiItemNode?.get?.('id') === poiId) return { sourceRoomId: null, poiItemNode };
-    }
-  }
-  return null;
-}
+    return null;
+  };
 
-function _findPlainPoi(plainDeck: DeckplanDeck | null | undefined, poiId: string): RawPoiEntry | null {
-  for (const room of plainDeck?.rooms ?? []) {
-    for (const poi of room.poi ?? []) {
-      if (poi?.id === poiId) return poi;
+  const roomsSeq = deckNode.get?.('rooms', true) as YAMLSeq | undefined;
+  if (roomsSeq && Array.isArray(roomsSeq.items)) {
+    for (const roomNode of roomsSeq.items) {
+      if (!(roomNode instanceof YAMLMap)) continue;
+      const found = search(roomNode, roomNode.get('id') as string);
+      if (found) return found;
     }
   }
-  for (const poi of plainDeck?.poi ?? []) {
-    if (poi?.id === poiId) return poi;
-  }
-  return null;
+  return search(deckNode, null);
 }
 
 function _findRoomNodeById(deckNode: YAMLMap, roomId: string): YAMLMap | null {
@@ -527,51 +523,105 @@ function _findRoomNodeById(deckNode: YAMLMap, roomId: string): YAMLMap | null {
   return null;
 }
 
-/**
- * Delete a single-line POI sequence item (`    - {id: ...}\n`).
- * Replaces (startLine, 1) → (startLine+1, 1) with '' to remove the full line.
- */
-function _buildDeletePoiLineEdit(lineCounter: LineCounter, poiItemNode: YAMLMap): TextEdit {
-  const startLine = lineCounter.linePos(poiItemNode.range![0]).line;
-  return { startLine, startCol: 1, endLine: startLine + 1, endCol: 1, text: '' };
+/** Geometry of a block-list POI item that sits alone on its own line(s), measured in buffer offsets. */
+interface BlockItemGeometry {
+  /** Offset where the item's own text (after the dash) starts. */
+  start: number;
+  /** Offset where the item's own text ends (no trailing line break). */
+  end: number;
+  /** Offset of the first character of the item's first line. */
+  lineStart: number;
+  /** Offset of the line break ending the item's last line (or the text length). */
+  lineEnd: number;
+  /** 0-based column of the dash. */
+  dashCol: number;
+  /** The text from the dash up to `start`, e.g. `- ` or `-   `. */
+  dashGap: string;
+  /** The text from `end` to `lineEnd`: spaces and an optional `# comment`. */
+  tail: string;
 }
 
 /**
- * Delete a POI item line and, if it was the last item in its parent poi: list,
- * also remove the poi: key line itself so no empty key is left behind.
- *
- * poiOwner.sourceRoomId === null → POI is at deck level; clean up deck-level poi:.
- * poiOwner.sourceRoomId !== null → POI is room-scoped; clean up that room's poi:.
+ * Where a block-list item lies in the buffer, or null when it does not sit alone on its lines: the dash must open
+ * its first line and only spaces and one `#` comment may follow its last character on its last line. Any doubt
+ * returns null.
  */
-function _buildDeletePoiItemWithCleanup(
-  lineCounter: LineCounter,
-  deckNode: YAMLMap,
-  poiOwner: PoiOwner,
-): TextEdit {
-  const { sourceRoomId, poiItemNode } = poiOwner;
-  const itemLine = lineCounter.linePos(poiItemNode.range![0]).line;
+function _blockItemGeometry(yamlText: string, item: YAMLMap): BlockItemGeometry | null {
+  const range = item.range;
+  if (!range) return null;
+  const start = range[0];
+  const end = _contentEnd(yamlText, start, range[1]);
+  if (end <= start) return null;
+  const dashCol = _dashColumnOf(yamlText, start);
+  if (dashCol === null) return null;
+  const lineStart = _lineStartOffset(yamlText, start);
+  const lineEnd = _lineEndOffset(yamlText, end);
+  const tail = yamlText.slice(end, lineEnd);
+  if (!/^[ \t]*(#.*)?$/.test(tail)) return null;
+  return { start, end, lineStart, lineEnd, dashCol, dashGap: yamlText.slice(lineStart + dashCol, start), tail };
+}
 
-  let poiSeq: YAMLSeq | undefined;
-  let poiPair: ReturnType<typeof _findKeyPair>;
+/** Offset just past the line break that ends the line at `lineEnd` (a carriage return and line feed pair counts as one). */
+function _pastBreak(yamlText: string, lineEnd: number): number {
+  if (yamlText[lineEnd] === '\r' && yamlText[lineEnd + 1] === '\n') return lineEnd + 2;
+  return yamlText[lineEnd] === '\n' ? lineEnd + 1 : lineEnd;
+}
 
-  if (sourceRoomId !== null) {
-    const sourceRoomNode = _findRoomNodeById(deckNode, sourceRoomId);
-    if (sourceRoomNode) {
-      poiSeq = sourceRoomNode.get?.('poi', true) as YAMLSeq | undefined;
-      poiPair = _findKeyPair(sourceRoomNode, 'poi');
+/**
+ * The offset range to delete so a block-list POI item leaves its list: the item's own lines, widened to the bare
+ * `poi:` key line only when the item is the sole item and its first line directly follows the key line (A-15-5).
+ * Null for a flow list or any item that does not sit alone on its lines.
+ */
+function _planSourceDelete(yamlText: string, owner: PoiOwner): { start: number; end: number } | null {
+  if (owner.poiSeq.flow) return null;
+  const geo = _blockItemGeometry(yamlText, owner.poiItemNode);
+  if (!geo) return null;
+  const end = _pastBreak(yamlText, geo.lineEnd);
+  let start = geo.lineStart;
+
+  const keyRange = (owner.poiPair.key as Scalar | undefined)?.range;
+  if (owner.poiSeq.items.length === 1 && keyRange) {
+    const keyLineStart = _lineStartOffset(yamlText, keyRange[0]);
+    const keyLineEnd = _lineEndOffset(yamlText, keyRange[1]);
+    const bareKey =
+      /^[ \t]*$/.test(yamlText.slice(keyLineStart, keyRange[0])) &&
+      /^[ \t]*:[ \t]*$/.test(yamlText.slice(keyRange[1], keyLineEnd));
+    if (bareKey && _pastBreak(yamlText, keyLineEnd) === geo.lineStart) start = keyLineStart;
+  }
+  return { start, end };
+}
+
+/**
+ * The text of a block-list item for its new place: the item's own source with only the position scalars patched,
+ * every continuation line shifted by the change of dash column and the original dash-to-key spacing kept, then
+ * its trailing same-line comment. Null when a patch lies outside the item or a shift would eat non-space text.
+ */
+function _movedItemText(
+  yamlText: string,
+  geo: BlockItemGeometry,
+  patches: ScalarPatch[],
+  destDashCol: number,
+): string | null {
+  let body = yamlText.slice(geo.start, geo.end);
+  for (const patch of [...patches].sort((a, b) => b.start - a.start)) {
+    if (patch.start < geo.start || patch.end > geo.end) return null;
+    body = body.slice(0, patch.start - geo.start) + patch.text + body.slice(patch.end - geo.start);
+  }
+
+  const delta = destDashCol - geo.dashCol;
+  const lines = body.split('\n');
+  for (let i = 1; i < lines.length; i++) {
+    if (/^[ \t\r]*$/.test(lines[i]) || delta === 0) continue;
+    if (delta > 0) {
+      lines[i] = ' '.repeat(delta) + lines[i];
+    } else {
+      const cut = -delta;
+      if (!/^ +/.test(lines[i]) || lines[i].match(/^ */)![0].length < cut) return null;
+      lines[i] = lines[i].slice(cut);
     }
-  } else {
-    poiSeq = deckNode.get?.('poi', true) as YAMLSeq | undefined;
-    poiPair = _findKeyPair(deckNode, 'poi');
   }
-
-  const poiKey = poiPair?.key as Scalar | undefined;
-  if (poiSeq && Array.isArray(poiSeq.items) && poiSeq.items.length === 1 && poiKey?.range) {
-    const poiKeyLine = lineCounter.linePos(poiKey.range[0]).line;
-    return { startLine: poiKeyLine, startCol: 1, endLine: itemLine + 1, endCol: 1, text: '' };
-  }
-
-  return _buildDeletePoiLineEdit(lineCounter, poiItemNode);
+  const tail = /^[ \t]*$/.test(geo.tail) ? '' : geo.tail;
+  return ' '.repeat(destDashCol) + geo.dashGap + lines.join('\n') + tail;
 }
 
 /** True when the Scalar is the empty value of a bare `key:` (null with a zero-width range). */
@@ -669,6 +719,40 @@ function _buildAddPoiToRoomNodeEdit(
 }
 
 /**
+ * The delete-and-add pair that re-homes a block-list POI into another room's `poi` list: the item's own source text
+ * moves with only its `x` and `y` scalars patched, so every authored key, quote style and the same-line comment
+ * survive (D-03, D-07, T-42-34 to T-42-37). Null when the item, its list or the target cannot be edited surgically.
+ * Never throws.
+ */
+function _buildCrossRoomMove(
+  yamlText: string,
+  lineCounter: LineCounter,
+  owner: PoiOwner,
+  targetRoomNode: YAMLMap,
+  newX: number,
+  newY: number,
+): TextEdit[] | null {
+  try {
+    const patches = _positionScalarPatches(_valueNode(owner.poiItemNode, 'position'), newX, newY);
+    if (patches === null) return null;
+    const geo = _blockItemGeometry(yamlText, owner.poiItemNode);
+    if (!geo) return null;
+    const del = _planSourceDelete(yamlText, owner);
+    if (!del) return null;
+    const insert = _roomPoiInsertEdit(yamlText, lineCounter, targetRoomNode, (dash) =>
+      _movedItemText(yamlText, geo, patches, dash),
+    );
+    if (!insert) return null;
+
+    const at = lineCounter.lineStarts[insert.startLine - 1] + insert.startCol - 1;
+    if (at > del.start && at < del.end) return null; // the insertion point sits inside the deleted lines
+    return [_offsetEdit(lineCounter, del.start, del.end, ''), insert];
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Build TextEdits that move a POI to a new position, re-parenting its YAML entry
  * to the containing room when the drop lands in a different room.
  *
@@ -706,19 +790,10 @@ export function buildPoiRoomMoveEdit(
       return posEdits;
     }
 
-    // Cross-room move
-    const existingData = _findPlainPoi(plainDeck, poiId);
-    if (!existingData) return posEdits;
-
+    // Cross-room move: carry the POI's own text; a refused re-parent leaves the position-only edit (A-15-1)
     const targetRoomNode = _findRoomNodeById(deckNode, targetRoom.id);
     if (!targetRoomNode) return posEdits;
-
-    const deleteEdit = _buildDeletePoiItemWithCleanup(lineCounter, deckNode, poiOwner);
-    const addEdit    = _buildAddPoiToRoomNodeEdit(yamlText, lineCounter, targetRoomNode,
-      { ...existingData, id: existingData.id ?? poiId }, newX, newY);
-    if (!addEdit) return posEdits;
-
-    return [deleteEdit, addEdit];
+    return _buildCrossRoomMove(yamlText, lineCounter, poiOwner, targetRoomNode, newX, newY) ?? posEdits;
   } catch {
     return [];
   }
