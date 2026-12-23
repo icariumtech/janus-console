@@ -297,7 +297,10 @@ export interface AddPoiOpts {
 /**
  * Build a TextEdit that inserts a new POI stub into a deck's poi list.
  *
- * Two branches:
+ * A cell inside a room goes into that room's `poi` list (block list, empty `poi:` key, or a new `poi:` key). When
+ * that room cannot take a block line (flow-style room, flow-style list, a `poi` value that is not an empty key or
+ * a block list) the result is null: nothing is added and it never falls back to the deck list. A cell outside
+ * every room goes to the deck-level list, with two branches:
  * - **poi-exists**: Appends a new sequence item at the end of the existing
  *   `poi:` list, matching the first existing item's column for indentation.
  * - **poi-absent**: Inserts a new `poi:` key + first item after the deck's
@@ -799,9 +802,13 @@ function _buildCrossRoomMove(
  * Build TextEdits that move a POI to a new position, re-parenting its YAML entry
  * to the containing room when the drop lands in a different room.
  *
- * - Same room or no containing room: single position-only edit.
- * - Different room: [deleteFromOldRoom, addToNewRoom] — pass both to
- *   editor.executeEdits() so Monaco applies them atomically (bottom-to-top order).
+ * - Same room or no containing room: the single position-only edit (`buildPositionEdit`).
+ * - Different room: [deleteFromOldRoom, addToNewRoom]. The POI's own source text moves with only its `x` and `y`
+ *   scalars patched, so every authored key, quote style and same-line comment survives; the delete removes only
+ *   the item's own lines (block list) or its own characters plus one adjoining comma (single-line flow list).
+ *   Pass both to editor.executeEdits() so Monaco applies them atomically (bottom-to-top order).
+ * - A re-parent that cannot be done safely (flow-style target room or list, multi-line flow item, a flow item
+ *   whose comma is on another line, overlapping edits) returns the position-only edit instead.
  *
  * Returns [] on parse error or when the POI has no indexable id.
  */
