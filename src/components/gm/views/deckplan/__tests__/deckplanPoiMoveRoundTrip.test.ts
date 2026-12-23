@@ -286,3 +286,47 @@ decks:
     expect(poiIndex(out).get('stay')!.poi).toEqual(poiIndex(yaml).get('stay')!.poi);
   });
 });
+
+describe('cross-room move: sole-item key cleanup stays conservative (A-15-5)', () => {
+  const ITEM = '    - {id: mv, icon: terminal, type: item, position: {x: 1, y: 1}}\n';
+
+  it('keeps a poi key line that carries a comment, leaving it empty', () => {
+    const yaml = room(`    poi:   # keep this\n${ITEM}`, R2_LIST);
+    const { edits, out } = move(yaml, 'mv');
+    expect(edits).toHaveLength(2);
+    expectOnlyPositionChanged(yaml, out, { deckId: 'd1', poiId: 'mv', to: MOVE_TO, toRoomId: 'r2' });
+    expect(out).toContain('    poi:   # keep this\n  - id: r2');
+  });
+
+  it('keeps the poi key when a comment line sits between the key and the item', () => {
+    const yaml = room(`    poi:\n    # about the item\n${ITEM}`, R2_LIST);
+    const { out } = move(yaml, 'mv');
+    expectOnlyPositionChanged(yaml, out, { deckId: 'd1', poiId: 'mv', to: MOVE_TO, toRoomId: 'r2' });
+    expect(out).toContain('    poi:\n    # about the item\n  - id: r2');
+  });
+
+  it('leaves the other lines of the source room untouched when the moved item is the last of two', () => {
+    const yaml = room(
+      `    poi:
+    - {id: stay, icon: marker, type: item, position: {x: 2, y: 2}}
+${ITEM}`,
+      R2_LIST,
+      '    name: Room One\n',
+    );
+    const { out } = move(yaml, 'mv');
+    expectOnlyPositionChanged(yaml, out, { deckId: 'd1', poiId: 'mv', to: MOVE_TO, toRoomId: 'r2' });
+    expect(out).toContain('    - {id: stay, icon: marker, type: item, position: {x: 2, y: 2}}\n    name: Room One\n');
+  });
+
+  it('refuses a flow source list with a position-only edit until plan 42-16 handles it', () => {
+    const yaml = room(
+      '    poi: [{id: mv, icon: terminal, type: item, position: {x: 1, y: 2}}]\n',
+      R2_LIST,
+    );
+    const edits = buildPoiRoomMoveEdit(yaml, 'd1', 'mv', 9, 2);
+    expect(edits).toHaveLength(1);
+    const out = applyTextEdits(yaml, edits);
+    assertParses(out);
+    expect(poiIndex(out).get('mv')!.owner).toBe('room:r1');
+  });
+});
