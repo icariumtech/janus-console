@@ -47,16 +47,16 @@ const roomPoi = (text: string, roomId: string): PlainPoi[] =>
   deckOf(text).rooms.find((r) => r.id === roomId)?.poi ?? [];
 
 describe('planPoiMove: D-03 same-room and no-room drops are the position-only edit', () => {
-  it('deep-equals [buildPositionEdit(...)] for a same-room drop', () => {
+  it('deep-equals buildPositionEdit(...) for a same-room drop', () => {
     const plan = planPoiMove(DECK_YAML, 'd1', 'p1', { x: 6, y: 1 });
     const direct = buildPositionEdit(DECK_YAML, 'd1', 'p1', 6, 1);
-    expect(direct).not.toBeNull();
-    expect(plan).toEqual([direct]);
+    expect(direct.length).toBeGreaterThan(0);
+    expect(plan).toEqual(direct);
   });
 
-  it('deep-equals [buildPositionEdit(...)] for a drop in no room', () => {
+  it('deep-equals buildPositionEdit(...) for a drop in no room', () => {
     const plan = planPoiMove(DECK_YAML, 'd1', 'p1', { x: 15, y: 10 });
-    expect(plan).toEqual([buildPositionEdit(DECK_YAML, 'd1', 'p1', 15, 10)]);
+    expect(plan).toEqual(buildPositionEdit(DECK_YAML, 'd1', 'p1', 15, 10));
   });
 
   it('writes the integer cell and changes only the position of that POI (A12)', () => {
@@ -69,6 +69,48 @@ describe('planPoiMove: D-03 same-room and no-room drops are the position-only ed
     const changed = after.map((l, i) => (l === before[i] ? -1 : i)).filter((i) => i >= 0);
     expect(changed).toHaveLength(1);
     expect(after[changed[0]]).toContain('# beacon');
+  });
+});
+
+describe('planPoiMove: a same-room drop patches only the x and y scalars (WR-02)', () => {
+  const FLOW_Z = DECK_YAML.replace(
+    'position: {x: 4, y: 1}}   # beacon',
+    'position: {x: 4, y: 1, z: 7}}   # beacon',
+  );
+  const BLOCK_Z = DECK_YAML.replace(
+    '    - {id: p1, name: Beacon, type: marker, icon: marker, position: {x: 4, y: 1}}   # beacon',
+    ['    - id: p1', '      name: Beacon   # beacon', '      position:', '        x: 4', '        y: 1   # row', '        z: 7'].join('\n'),
+  );
+  const changedLines = (before: string, after: string): number[] => {
+    const b = before.split('\n');
+    const a = after.split('\n');
+    return a.map((l, i) => (l === b[i] ? -1 : i)).filter((i) => i >= 0);
+  };
+
+  it('keeps the z key and every other line of a flow position', () => {
+    expect(FLOW_Z).not.toBe(DECK_YAML);
+    const plan = planPoiMove(FLOW_Z, 'd1', 'p1', { x: 6, y: 2 })!;
+    expect(plan).not.toBeNull();
+    const out = applyTextEdits(FLOW_Z, plan);
+    expect(roomPoi(out, 'r1').find((p) => p.id === 'p1')?.position).toEqual({ x: 6, y: 2, z: 7 });
+    expect(out.split('\n')).toHaveLength(FLOW_Z.split('\n').length);
+    const changed = changedLines(FLOW_Z, out);
+    expect(changed).toHaveLength(1);
+    expect(out.split('\n')[changed[0]]).toContain('# beacon');
+  });
+
+  it('keeps a block position as block with its z key and comments', () => {
+    expect(BLOCK_Z).not.toBe(DECK_YAML);
+    const plan = planPoiMove(BLOCK_Z, 'd1', 'p1', { x: 6, y: 2 })!;
+    expect(plan).not.toBeNull();
+    const out = applyTextEdits(BLOCK_Z, plan);
+    expect(roomPoi(out, 'r1').find((p) => p.id === 'p1')?.position).toEqual({ x: 6, y: 2, z: 7 });
+    expect(out).toContain('      position:\n        x: 6\n        y: 2   # row\n        z: 7');
+    expect(changedLines(BLOCK_Z, out)).toHaveLength(2);
+  });
+
+  it('is null for a drop at the POI own cell (nothing to patch)', () => {
+    expect(planPoiMove(DECK_YAML, 'd1', 'p1', { x: 4, y: 1 })).toBeNull();
   });
 });
 
