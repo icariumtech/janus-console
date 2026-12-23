@@ -11,6 +11,7 @@
 import { describe, it, expect } from 'vitest';
 import { parse as parseYaml, parseDocument } from 'yaml';
 import { applyTextEdits } from './applyTextEdits';
+import { buildAddPoiEdit } from '../deckplanYamlEdits';
 import { planPoiAdd } from '../deckplanEditorActions';
 
 interface ParsedRoom {
@@ -170,5 +171,94 @@ describe('room-level add: existing branches unchanged', () => {
     const rest = leftoverLines(NO_KEY.split('\n'), patched.split('\n'));
     expect(rest).toHaveLength(2);
     expect(rest![0]).toBe('    poi:');
+  });
+});
+
+// ----------------------------------------------------------------
+// Task 2: refusals, indent from the room's own keys, non-finite cells
+// ----------------------------------------------------------------
+
+describe('room-level add: refused shapes write nothing (CR-03 add half, A-14-1)', () => {
+  const deck = (room: string): string => `decks:
+- id: d1
+  poi:
+  - {id: deck_poi, name: Loose, type: marker, icon: marker, position: {x: 70, y: 70}}
+  rooms:
+${room}`;
+
+  const cases: [string, string][] = [
+    ['a flow-style room with no poi key', '  - {id: r1, name: A, rects: [{x: 2, y: 2, w: 4, h: 4}]}\n'],
+    [
+      'a flow-style room with a flow poi list',
+      '  - {id: r1, rects: [{x: 2, y: 2, w: 4, h: 4}], poi: [{id: a, position: {x: 3, y: 3}}]}\n',
+    ],
+    [
+      'a block room whose poi value is a flow list',
+      '  - id: r1\n    rects:\n    - {x: 2, y: 2, w: 4, h: 4}\n    poi: [{id: a, position: {x: 3, y: 3}}]\n',
+    ],
+    ['a block room with poi: null', '  - id: r1\n    rects:\n    - {x: 2, y: 2, w: 4, h: 4}\n    poi: null\n'],
+    ['a block room with poi: ~', '  - id: r1\n    rects:\n    - {x: 2, y: 2, w: 4, h: 4}\n    poi: ~\n'],
+    ['a block room with poi: []', '  - id: r1\n    rects:\n    - {x: 2, y: 2, w: 4, h: 4}\n    poi: []\n'],
+    ['a block room with poi followed by a plain string', '  - id: r1\n    rects:\n    - {x: 2, y: 2, w: 4, h: 4}\n    poi: nothing\n'],
+  ];
+
+  it.each(cases)('refuses a tap inside %s', (_name, room) => {
+    const yaml = deck(room);
+    expect(buildAddPoiEdit(yaml, 'd1', 3, 3, { id: 'new_poi' })).toBeNull();
+    expect(planPoiAdd(yaml, 'd1', { x: 3, y: 3 }, 'new_poi')).toBeNull();
+  });
+
+  it('still adds to the deck list for a cell outside every room', () => {
+    const yaml = deck(cases[0][1]);
+    const edit = buildAddPoiEdit(yaml, 'd1', 90, 90, { id: 'new_poi' });
+    expect(edit).not.toBeNull();
+    const patched = applyTextEdits(yaml, [edit!]);
+    expect(parseDocument(patched).errors).toEqual([]);
+  });
+});
+
+describe('room-level add: indent from the room own keys', () => {
+  const FOUR_SPACE = `decks:
+    - id: d1
+      rooms:
+          - id: deep
+            name: Deep Room
+            rects:
+                - {x: 2, y: 2, w: 4, h: 4}
+            type: cargo
+`;
+
+  it('puts poi: and the item at the column of the room keys and parses the item into that room', () => {
+    const patched = addAt(FOUR_SPACE, 3, 3);
+    expect(parseDocument(patched).errors).toEqual([]);
+    const lines = patched.split('\n');
+    const idCol = lines.find((l) => l.includes('id: deep'))!.indexOf('id:');
+    const poiLine = lines.find((l) => /^\s*poi:/.test(l))!;
+    expect(poiLine.indexOf('poi:')).toBe(idCol);
+    const itemLine = lines.find((l) => l.includes('id: new_poi'))!;
+    expect(itemLine.indexOf('-')).toBe(idCol);
+    expect(roomsOf(patched)[0].poi!.map((p) => p.id)).toEqual(['new_poi']);
+  });
+});
+
+describe('buildAddPoiEdit: non-finite cell (T-42-32)', () => {
+  const YAML = `decks:
+- id: d1
+  rooms:
+  - id: ra
+    rects:
+    - {x: 2, y: 2, w: 4, h: 4}
+`;
+
+  it.each([NaN, Infinity, -Infinity])('returns null when x is %s', (bad) => {
+    expect(buildAddPoiEdit(YAML, 'd1', bad, 3)).toBeNull();
+  });
+
+  it.each([NaN, Infinity, -Infinity])('returns null when y is %s', (bad) => {
+    expect(buildAddPoiEdit(YAML, 'd1', 3, bad)).toBeNull();
+  });
+
+  it('still adds for a finite cell', () => {
+    expect(buildAddPoiEdit(YAML, 'd1', 3, 3, { id: 'new_poi' })).not.toBeNull();
   });
 });
