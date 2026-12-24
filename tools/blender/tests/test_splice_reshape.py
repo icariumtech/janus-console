@@ -566,6 +566,27 @@ class ConversionRefusalTests(unittest.TestCase):
         self.assertRefused({'door:plain_door': shapes.Shape('door', values)}, {'room:cabin': self.poly})
 
 
+class NewlineStyleTests(unittest.TestCase):
+    def test_crlf_text_gets_crlf_in_every_inserted_and_converted_line(self):
+        text = read(RESHAPE).replace('\n', '\r\n')
+        hole = [[[23, 26], [25, 26], [25, 28]]]
+        new = sp.apply_edits(text, {}, {'room:lab': polygon(LAB_POLYGON, hole)})
+        self.assertNotIn('\n', new.replace('\r\n', ''))
+        values = dict(sp.owned_items(text)['room:cabin:polygon']['values'], holes=hole)
+        new = sp.apply_edits(text, {'room:cabin:polygon': shapes.Shape('polygon', values)})
+        self.assertNotIn('\n', new.replace('\r\n', ''))
+
+    def test_a_file_without_a_final_newline_stays_without_one(self):
+        text = read(RESHAPE).rstrip('\n')
+        values = dict(sp.owned_items(text)['door:block_door']['values'], width=2)
+        new = sp.apply_edits(text, {'door:block_door': shapes.Shape('door', values)})
+        self.assertTrue(new.endswith('      angle: 180   # faces south\n    width: 2'))
+        poly = 'decks:\n- id: d\n  rooms:\n  - id: r\n    polygon:\n    - [0, 0]\n    - [4, 0]\n    - [4, 4]'
+        values = dict(sp.owned_items(poly)['room:r:polygon']['values'], holes=[[[1, 1], [2, 1], [2, 2]]])
+        new = sp.apply_edits(poly, {'room:r:polygon': shapes.Shape('polygon', values)})
+        self.assertTrue(new.endswith('    holes:\n    - - [1, 1]\n      - [2, 1]\n      - [2, 2]'))
+
+
 class SourceGuardTests(unittest.TestCase):
     def test_the_module_calls_no_yaml_serialiser_and_only_safe_loaders(self):
         import ast

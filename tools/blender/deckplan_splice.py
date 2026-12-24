@@ -60,6 +60,7 @@ _MERGE_TAG = 'tag:yaml.org,2002:merge'
 
 _LOOP_KINDS = ('polygon', 'hull_polygon')
 _SHAPE_GROUP = ('rects', 'circle', 'polygon', 'holes')   # the keys that together describe one room outline
+_INSERTABLE_KEYS = ('chamfer', 'width', 'angle')   # the only keys a reshape may add to a mapping (D-01, D-03)
 _RECT_FIELDS = ('x', 'y', 'w', 'h', 'chamfer')
 _CIRCLE_FIELDS = ('cx', 'cy', 'r')
 
@@ -497,6 +498,8 @@ def _insert_pair(jid, mapping, key, value, text):
     mapping gets one new line at its key column after the line that holds its last value, so that line's
     trailing comment stays where it is.
     """
+    if key not in _INSERTABLE_KEYS:
+        raise SpliceError(f"{jid}: '{key}' is not a key a reshape may add (only {', '.join(_INSERTABLE_KEYS)})")
     if not isinstance(mapping, yaml.MappingNode):
         raise MissingKeyError(jid, key)
     pair = f'{key}: {shapes.format_number(value)}'
