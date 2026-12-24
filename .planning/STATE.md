@@ -6,15 +6,15 @@ current_phase: 43
 current_phase_name: Blender Authoring Pipeline
 status: executing
 stopped_at: Phase 42 complete, ready to plan Phase 43
-last_updated: "2026-12-24T21:48:08.546Z"
+last_updated: "2026-12-24T21:54:03.522Z"
 last_activity: 2026-12-24
 last_activity_desc: Phase 43 execution started
-state_head: 591ed10b434983e62fbb6fb0f902383ff00076b2
+state_head: e9557ba74b6909299a8373e981be9533d12a332f
 progress:
   total_phases: 11
   completed_phases: 6
   total_plans: 99
-  completed_plans: 86
+  completed_plans: 87
   percent: 55
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 43 (Blender Authoring Pipeline) — EXECUTING
-Plan: 2 of 14
+Plan: 3 of 14
 Status: Ready to execute
 Last activity: 2026-12-24 — Phase 43 execution started
 
@@ -155,7 +155,7 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-24T21:48:07.708Z
+Last session: 2026-12-24T21:54:02.716Z
 Stopped at: Phase 42 complete, ready to plan Phase 43
 Next step: re-verify phase 42 gaps (Phase 40 and 39 verify-work browser items also remain open)
 
@@ -285,6 +285,7 @@ Next step: re-verify phase 42 gaps (Phase 40 and 39 verify-work browser items al
 | Phase 42 P15 | 25min | 2 tasks | 4 files |
 | Phase 42 P16 | 12min | 3 tasks | 4 files |
 | Phase 43 P01 | 30 min | 3 tasks | 5 files |
+| Phase 43 P03 | 30min | 3 tasks | 5 files |
 
 ## Operator Next Steps
 
@@ -461,6 +462,8 @@ Next step: re-verify phase 42 gaps (Phase 40 and 39 verify-work browser items al
 - [Phase 42]: 42-16: flow-list POI delete takes the item span plus one adjoining same-line comma (after, else before, else sole); otherwise refused to position-only
 - [Phase 43]: janus_id scheme: deck:<d>, room:<r>:rect:<i>|polygon|circle, door:<d>, hull:shared|deck:<d>:<i>, hull holes add :hole:<j>, prop:<name>; colon in a part raises IdError
 - [Phase 43]: Shape inverse is fit-or-polygon: a reshape keeps its kind when it fits (rect, chamfered rect, circle) else becomes a polygon aligned to the old outline; only impossible outlines are refused
+- [Phase 43]: [43-03] Geometry fingerprint canonical form frozen by core/tests/fixtures/ship_fingerprint_vectors.json (geometry-only subset, 3-decimal strings, sorted keys, sha256); changing it is a Phase 44 contract change
+- [Phase 43]: [43-03] Public glb extras allowlist per janus_type with exactly one ship root whose node rotation equals the minus-degrees Y quaternion; validators import core.deck_rotation, core.door_contract, core.door_geometry
 
 ### Blockers
 
