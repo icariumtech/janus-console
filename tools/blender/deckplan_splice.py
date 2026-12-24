@@ -18,6 +18,7 @@ returned.
     apply_edits(text, edits) -> new text; edits maps janus_id to a `shapes.Shape`
 """
 
+import difflib
 import math
 import os
 import re
@@ -396,6 +397,14 @@ def _check_scalars(jid, values, required, optional=()):
             raise SpliceError(f"{jid}: the new value of '{field}' is not a finite number ({values[field]!r})")
 
 
+def _check_loop(jid, loop, what):
+    if not isinstance(loop, (list, tuple)) or len(loop) < 3:
+        raise SpliceError(f'{jid}: {what} needs at least 3 points')
+    for point in loop:
+        if not isinstance(point, (list, tuple)) or len(point) != 2 or not all(_finite(c) for c in point):
+            raise SpliceError(f'{jid}: {what} has a point that is not a finite [x, y] pair')
+
+
 def _check_values(jid, kind, values):
     if not isinstance(values, dict):
         raise SpliceError(f'{jid}: the new values are not a mapping')
@@ -405,11 +414,19 @@ def _check_values(jid, kind, values):
         _check_scalars(jid, values, _CIRCLE_FIELDS)
     elif kind == 'door':
         _check_scalars(jid, values, ('x', 'y', 'angle'), ('width',))
-    elif kind not in _LOOP_KINDS:
+    elif kind in _LOOP_KINDS:
+        _check_loop(jid, values.get('polygon'), 'the outline')
+        if kind == 'polygon':
+            holes = values.get('holes') or []
+            if not isinstance(holes, (list, tuple)):
+                raise SpliceError(f'{jid}: the holes are not a list of loops')
+            for index, hole in enumerate(holes):
+                _check_loop(jid, hole, f'hole {index}')
+    else:
         raise SpliceError(f'{jid}: {kind} is not an editable kind')
 
 
-def _plan_pairs(item, values, pairs, fields):
+def _plan_pairs(item, values, pairs):
     spans = []
     for field in shapes.changed_fields(item.kind, item.values, values):
         node = pairs.get(field)
@@ -419,13 +436,233 @@ def _plan_pairs(item, values, pairs, fields):
     return spans
 
 
-def _plan(item, shape):
+def _plan_door(item, values):
+    spans = []
+    for field in shapes.changed_fields('door', item.values, values):
+        pairs = item.nodes['door'] if field == 'width' else item.nodes['position']
+        node = pairs.get(field)
+        if node is None:
+            raise MissingKeyError(item.id, field)
+        spans.append(_replace_number(item.id, field, node, values[field]))
+    return spans
+
+
+# -- loops: vertex lists spliced item by item (A4b)
+def _pair_text(point):
+    return f'[{shapes.format_number(point[0])}, {shapes.format_number(point[1])}]'
+
+
+def _eol(text, index):
+    """(content end, next line start, newline text) of the line holding `index`."""
+    j = text.find('\n', index)
+    if j < 0:
+        return len(text), len(text), '\n'
+    if j > index and text[j - 1] == '\r':
+        return j - 1, j + 1, '\r\n'
+    return j, j + 1, '\n'
+
+
+def _runs(indexes):
+    """Consecutive runs [a, b) of a sorted list of vertex indexes."""
+    runs = []
+    for i in indexes:
+        if runs and runs[-1][1] == i:
+            runs[-1][1] = i + 1
+        else:
+            runs.append([i, i + 1])
+    return runs
+
+
+def _align(old, new):
+    """(replaced {old index: new point}, deleted {old index}, inserts {old index: [points]}).
+
+    An insert at index p goes before old vertex p, that is after vertex p - 1 (before the first for p = 0).
+    """
+    replaced, deleted, inserts = {}, set(), {}
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if tag == 'equal':
+            continue
+        if tag == 'insert':
+            inserts[i1] = new[j1:j2]
+        elif tag == 'delete':
+            deleted.update(range(i1, i2))
+        else:
+            paired = min(i2 - i1, j2 - j1)
+            for t in range(paired):
+                replaced[i1 + t] = new[j1 + t]
+            if i2 - i1 > paired:
+                deleted.update(range(i1 + paired, i2))
+            elif j2 - j1 > paired:
+                inserts[i1 + paired] = new[j1 + paired:j2]
+    return replaced, deleted, inserts
+
+
+def _vertex_spans(jid, vertex, point):
+    spans = []
+    if shapes.quantise(vertex.x) != shapes.quantise(point[0]):
+        spans.append(_replace_number(jid, 'x', vertex.xn, point[0]))
+    if shapes.quantise(vertex.y) != shapes.quantise(point[1]):
+        spans.append(_replace_number(jid, 'y', vertex.yn, point[1]))
+    return spans
+
+
+def _check_plain(jid, loop, text):
+    """A vertex count change needs plain numbers written as one-line [x, y] pairs."""
+    for vertex in loop.verts:
+        if vertex.xn.style is not None or vertex.yn.style is not None:
+            raise SpliceError(f'{jid}: a point is written as a quoted number, so adding or removing points '
+                              'cannot be done safely; change the point count in the file by hand')
+        node = vertex.node
+        if not node.flow_style or '\n' in text[node.start_mark.index:node.end_mark.index]:
+            raise SpliceError(f'{jid}: a point is written over several lines (a block-style vertex), so adding or '
+                              'removing points cannot be done safely; change the point count in the file by hand')
+
+
+def _comment_lines(span, newline):
+    """Each comment found in `span` as a comment-only line at the indentation of the line it was on."""
+    out = []
+    for line in span.split('\n'):
+        line = line.rstrip('\r')
+        comment = _line_comment(line)
+        if comment is not None:
+            out.append(re.match(r'[ \t]*', line).group(0) + comment + newline)
+    return ''.join(out)
+
+
+def _flow_rewrite(jid, loop, new, text):
+    """A flow loop that holds a comment is rewritten whole; its comments follow as comment-only lines."""
+    node = loop.node
+    start, end = node.start_mark.index, node.end_mark.index
+    line_start = text.rfind('\n', 0, start) + 1
+    indent = re.match(r'[ \t]*', text[line_start:]).group(0)
+    content_end, _, newline = _eol(text, end)
+    if not re.fullmatch(r'\s*(#.*)?', text[end:content_end]):
+        raise SpliceError(f'{jid}: the points share their line with other content and hold a comment, so adding or '
+                          'removing points cannot keep the comment; change the point count in the file by hand')
+    spans = [(start, end, '[' + ', '.join(_pair_text(p) for p in new) + ']')]
+    kept = [indent + c + newline for c in comments(text[start:end])]
+    if kept:
+        spans.append((content_end, content_end, newline + ''.join(kept).rstrip('\r\n')))
+    return spans
+
+
+def _flow_changes(loop, deleted, inserts):
+    verts, n = loop.verts, len(loop.verts)
+    spans = []
+    for a, b in _runs(sorted(deleted)):
+        if b < n:
+            spans.append((verts[a].node.start_mark.index, verts[b].node.start_mark.index, ''))
+        else:
+            spans.append((verts[a - 1].node.end_mark.index, verts[b - 1].node.end_mark.index, ''))
+    for p, points in inserts.items():
+        body = ', '.join(_pair_text(q) for q in points)
+        if p < n:
+            at = verts[p].node.start_mark.index
+            spans.append((at, at, body + ', '))
+        else:
+            at = verts[n - 1].node.end_mark.index
+            spans.append((at, at, ', ' + body))
+    return spans
+
+
+def _block_lines(jid, loop, text):
+    """Per vertex (line start, content end, next line start, newline, owns its line)."""
+    info = []
+    for index, vertex in enumerate(loop.verts):
+        start = vertex.node.start_mark.index
+        line_start = text.rfind('\n', 0, start) + 1
+        prefix = text[line_start:start]
+        content_end, next_start, newline = _eol(text, vertex.node.end_mark.index)
+        own = prefix.count('-') == 1
+        if not re.fullmatch(r'[ \t]*(-[ \t]+)+', prefix) or (index > 0 and not own) or \
+                not re.fullmatch(r'\s*(#.*)?', text[vertex.node.end_mark.index:content_end]):
+            raise SpliceError(f'{jid}: point {index} shares its line with other content, so adding or removing '
+                              'points cannot be done safely; change the point count in the file by hand')
+        info.append((line_start, content_end, next_start, newline, own))
+    return info
+
+
+def _block_changes(jid, loop, deleted, inserts, text):
+    verts, n = loop.verts, len(loop.verts)
+    info = _block_lines(jid, loop, text)
+    indent = ' ' * loop.node.start_mark.column
+    spans = []
+    for a, b in _runs(sorted(deleted)):
+        newline = info[a][3]
+        if a == 0 and not info[0][4]:
+            # the first point shares its line with the parent's dash (`- - [x, y]`): keep that prefix
+            start, end = info[0][0], verts[b].node.start_mark.index
+            prefix = text[start:verts[0].node.start_mark.index]
+            spans.append((start, end, _comment_lines(text[start:end], newline) + prefix))
+        else:
+            start, end = info[a][0], info[b - 1][2]
+            spans.append((start, end, _comment_lines(text[start:end], newline)))
+    for p, points in inserts.items():
+        if p == 0:
+            at = verts[0].node.start_mark.index
+            newline = info[0][3]
+            spans.append((at, at, ''.join(f'{_pair_text(q)}{newline}{indent}- ' for q in points)))
+        else:
+            at = info[p - 1][1]
+            newline = info[p - 1][3]
+            spans.append((at, at, ''.join(f'{newline}{indent}- {_pair_text(q)}' for q in points)))
+    return spans
+
+
+def _plan_loop(jid, loop, new_points, text):
+    """Replacements that turn the vertices of `loop` into `new_points`."""
+    old = [(shapes.quantise(v.x), shapes.quantise(v.y)) for v in loop.verts]
+    new = [(shapes.quantise(p[0]), shapes.quantise(p[1])) for p in new_points]
+    if old == new:
+        return []
+    if len(old) == len(new):
+        spans = []
+        for vertex, point in zip(loop.verts, new):
+            spans.extend(_vertex_spans(jid, vertex, point))
+        return spans
+    _check_plain(jid, loop, text)
+    replaced, deleted, inserts = _align(old, new)
+    if loop.node.flow_style and '#' in text[loop.node.start_mark.index:loop.node.end_mark.index]:
+        return _flow_rewrite(jid, loop, new, text)
+    spans = []
+    for index, point in replaced.items():
+        spans.extend(_vertex_spans(jid, loop.verts[index], point))
+    if loop.node.flow_style:
+        spans.extend(_flow_changes(loop, deleted, inserts))
+    else:
+        spans.extend(_block_changes(jid, loop, deleted, inserts, text))
+    return spans
+
+
+def _plan_polygon(item, values, text):
+    spans = []
+    changed = shapes.changed_fields('polygon', item.values, values)
+    if 'polygon' in changed:
+        spans.extend(_plan_loop(item.id, item.nodes['polygon'], values['polygon'], text))
+    if 'holes' in changed:
+        old_loops = item.nodes['holes']
+        new_loops = values.get('holes') or []
+        if len(old_loops) != len(new_loops):
+            raise SpliceError(f'{item.id}: the number of hole loops changed ({len(old_loops)} to {len(new_loops)}); '
+                              'adding or removing a hole loop is not supported by the splicer, edit the file by hand')
+        for loop, points in zip(old_loops, new_loops):
+            if not shapes.loops_equivalent(loop.points(), points):
+                spans.extend(_plan_loop(item.id, loop, points, text))
+    return spans
+
+
+def _plan(item, shape, text):
     _check_values(item.id, item.kind, shape.values)
     if shapes.same_values(item.kind, item.values, shape.values):
         return []
-    if item.kind == 'rect':
-        return _plan_pairs(item, shape.values, item.nodes['pairs'], _RECT_FIELDS)
-    raise SpliceError(f'{item.id}: editing a {item.kind} is not supported yet')
+    values = shape.values
+    if item.kind in ('rect', 'circle'):
+        return _plan_pairs(item, values, item.nodes['pairs'])
+    if item.kind == 'door':
+        return _plan_door(item, values)
+    if item.kind == 'polygon':
+        return _plan_polygon(item, values, text)
+    return _plan_loop(item.id, item.nodes['loop'], values['polygon'], text)
 
 
 def _splice(text, spans):
@@ -517,7 +754,7 @@ def apply_edits(text, edits):
         if getattr(shape, 'kind', None) != item.kind:
             raise SpliceError(f'{jid}: the edit is a {getattr(shape, "kind", None)!r} but the item is a {item.kind!r}; '
                               'a change of kind is not supported here')
-        item_spans = _plan(item, shape)
+        item_spans = _plan(item, shape, text)
         if item_spans:
             spans.extend(item_spans)
             intended[jid] = shape

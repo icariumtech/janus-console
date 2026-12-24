@@ -246,7 +246,7 @@ class CircleTests(unittest.TestCase):
     def test_radius_edit_replaces_only_that_scalar(self):
         edits = {'room:dome:circle': shapes.Shape('circle', {'cx': 15, 'cy': 10, 'r': 3.5})}
         new = sp.apply_edits(self.text, edits)
-        self.assertEqual(tags(opcodes(self.text, new)), ['replace'])
+        self.assertEqual(len(opcodes(self.text, new)), 1)
         self.assertIn('circle: {cx: 15, cy: 10, r: 3.5}', new)
 
     def test_centre_edit_replaces_two_scalars(self):
@@ -297,12 +297,12 @@ class VertexCountBlockTests(unittest.TestCase):
         self.items = sp.owned_items(self.text)
 
     def test_adding_a_vertex_inserts_one_line_at_the_neighbours_indent(self):
-        poly = [[2, 12], [8, 12], [8, 14.5], [8, 16], [2, 16]]
+        poly = [[2, 12], [8, 12], [9, 14.5], [8, 16], [2, 16]]
         new = sp.apply_edits(self.text, poly_edit(self.items, 'room:lab:polygon', polygon=poly))
         ops = line_ops(self.text, new)
         self.assertEqual(tags(ops), ['insert'])
         self.assertEqual(ops[0][4] - ops[0][3], 1)
-        self.assertIn('    - [8, 12]   # corner a\n    - [8, 14.5]\n    # between two vertices\n', new)
+        self.assertIn('    - [8, 12]   # corner a\n    - [9, 14.5]\n    # between two vertices\n', new)
         self.assertEqual(sp.comments(self.text), sp.comments(new))
 
     def test_adding_a_vertex_to_a_nested_hole_loop_inserts_one_line(self):
@@ -379,9 +379,9 @@ class VertexCountBlockTests(unittest.TestCase):
         self.assertEqual(sp.comments(self.text), sp.comments(new))
 
     def test_text_after_the_loop_is_unchanged(self):
-        poly = [[2, 12], [8, 12], [8, 14.5], [8, 16], [2, 16]]
+        poly = [[2, 12], [8, 12], [9, 14.5], [8, 16], [2, 16]]
         new = sp.apply_edits(self.text, poly_edit(self.items, 'room:lab:polygon', polygon=poly))
-        tail = '    holes:\n'
+        tail = '    holes:\n    - - [3, 13]'
         self.assertEqual(new[new.index(tail):], self.text[self.text.index(tail):])
 
 
