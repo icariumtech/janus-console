@@ -215,12 +215,11 @@ class MoveOneRectTests(unittest.TestCase):
             if jid != 'room:bridge:rect:0':
                 self.assertEqual(after[jid], item, jid)
 
-    def test_a_rect_missing_the_chamfer_key_needs_a_key_insertion(self):
+    def test_a_rect_missing_the_chamfer_key_gets_the_key_inserted(self):
         edits = rect_edit(self.items, 'room:bridge:rect:1', chamfer=1)
-        with self.assertRaises(sp.MissingKeyError) as ctx:
-            sp.apply_edits(self.text, edits)
-        self.assertIn('chamfer', str(ctx.exception))
-        self.assertIsInstance(ctx.exception, sp.SpliceError)
+        new = sp.apply_edits(self.text, edits)
+        self.assertIn('{x: 22, y: 9, w: 6, h: 2, chamfer: 1}', new)
+        self.assertEqual(sp.owned_items(new)['room:bridge:rect:1']['values']['chamfer'], 1)
 
     def test_sub_quantum_change_writes_nothing(self):
         edits = rect_edit(self.items, 'room:bridge:rect:0', x=22.0004)
@@ -498,20 +497,17 @@ class DoorTests(unittest.TestCase):
     def test_a_door_without_width_and_a_width_of_one_writes_nothing(self):
         self.assertIs(sp.apply_edits(self.text, self.door_edit('door:lab_door', width=1)), self.text)
 
-    def test_a_door_without_width_and_another_width_needs_the_key(self):
-        with self.assertRaises(sp.MissingKeyError) as ctx:
-            sp.apply_edits(self.text, self.door_edit('door:lab_door', width=2))
-        self.assertEqual(ctx.exception.key, 'width')
-        self.assertIn('door:lab_door', str(ctx.exception))
-        self.assertIn('width', str(ctx.exception))
+    def test_a_door_without_width_and_another_width_gets_the_key_inserted(self):
+        new = sp.apply_edits(self.text, self.door_edit('door:lab_door', width=2))
+        self.assertIn('position: {x: 8, y: 14, angle: 90}, width: 2}', new)
+        self.assertEqual(sp.owned_items(new)['door:lab_door']['values']['width'], 2)
 
-    def test_a_missing_angle_key_is_named(self):
+    def test_a_missing_angle_key_gets_the_key_inserted(self):
         text = self.text.replace('position: {x: 8, y: 14, angle: 90}', 'position: {x: 8, y: 14}')
         items = sp.owned_items(text)
         edits = {'door:lab_door': shapes.Shape('door', {**items['door:lab_door']['values'], 'angle': 90})}
-        with self.assertRaises(sp.MissingKeyError) as ctx:
-            sp.apply_edits(text, edits)
-        self.assertEqual(ctx.exception.key, 'angle')
+        new = sp.apply_edits(text, edits)
+        self.assertIn('position: {x: 8, y: 14, angle: 90}', new)
 
     def test_status_and_rooms_are_never_touched(self):
         new = sp.apply_edits(self.text, self.door_edit('door:lab_door', x=9))
