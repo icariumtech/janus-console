@@ -37,6 +37,10 @@ SPIKE_SCENARIOS = (
     'expr-raise-flag',
     'exit3-after-open',
 )
+AUTOEXEC_SCENARIOS = (
+    'autoexec-enabled-control',
+    'autoexec-disabled-harness',
+)
 
 RAISE_SRC = "raise RuntimeError('spike-boom')\n"
 EXIT3_SRC = "print('SHIP_ERROR boom')\nimport sys\nsys.exit(3)\n"
@@ -45,6 +49,7 @@ SAVE_MASTER_SRC = (
     "path = sys.argv[sys.argv.index('--') + 1]\n"
     "bpy.ops.wm.save_as_mainfile(filepath=path)\n"
 )
+NOOP_SRC = "print('noop ran')\n"
 
 
 def parse_spike_doc(path=SPIKE_DOC):
@@ -93,7 +98,7 @@ class SpikeDocumentTest(unittest.TestCase):
 
     def test_every_scenario_has_an_integer_status(self):
         rows, _ = parse_spike_doc()
-        for name in SPIKE_SCENARIOS:
+        for name in SPIKE_SCENARIOS + AUTOEXEC_SCENARIOS:
             self.assertIn(name, rows, 'no row for scenario ' + name)
             self.assertIsInstance(rows[name], int)
 
@@ -108,6 +113,50 @@ class SpikeDocumentTest(unittest.TestCase):
         rows, _ = parse_spike_doc()
         self.assertEqual(rows['raise-flag'], 1)
         self.assertEqual(rows['raise-noflag'], 0)
+
+
+class CommandLineTest(unittest.TestCase):
+    """Pure: the builder fixes the flag order in one place."""
+
+    def _check_flags(self, cmd):
+        self.assertIn('--python-exit-code', cmd)
+        self.assertIn('--python', cmd)
+        self.assertIn('--disable-autoexec', cmd)
+        i_flag = cmd.index('--python-exit-code')
+        self.assertLess(i_flag, cmd.index('--python'))
+        self.assertEqual(cmd[i_flag + 1], '1')
+        self.assertEqual(cmd.count('--'), 1)
+
+    def test_no_master_uses_factory_startup(self):
+        cmd = bh.blender_cmd('/tmp/x.py', ('a', 'b'))
+        self.assertIn('--factory-startup', cmd)
+        self.assertEqual(cmd[0], bh.BLENDER)
+        self._check_flags(cmd)
+        self.assertEqual(cmd[cmd.index('--') + 1:], ['a', 'b'])
+
+    def test_master_follows_background_without_factory_startup(self):
+        cmd = bh.blender_cmd('/tmp/x.py', master='/tmp/m.blend')
+        self.assertNotIn('--factory-startup', cmd)
+        self.assertEqual(cmd[cmd.index('--background') + 1], bh.to_native('/tmp/m.blend'))
+        self._check_flags(cmd)
+
+    def test_before_args_precede_python_but_follow_exit_flag(self):
+        cmd = bh.blender_cmd('/tmp/x.py', before=('--python', '/tmp/pre.py'))
+        self._check_flags(cmd)
+        python_idx = [i for i, a in enumerate(cmd) if a == '--python']
+        self.assertEqual(len(python_idx), 2)
+        self.assertLess(cmd.index('--python-exit-code'), python_idx[0])
+
+    def test_no_script_args_still_has_one_separator(self):
+        cmd = bh.blender_cmd('/tmp/x.py')
+        self._check_flags(cmd)
+
+    def test_ship_markers_parse(self):
+        out = 'noise\nSHIP_RESULT {"a": 1}\nmore\nSHIP_RESULT {"a": 2}\nSHIP_ERROR boom\nSHIP_ERROR bang\n'
+        self.assertEqual(bh.ship_result(out), {'a': 2})
+        self.assertEqual(bh.ship_errors(out), ['boom', 'bang'])
+        self.assertIsNone(bh.ship_result('nothing here'))
+        self.assertEqual(bh.ship_errors('nothing here'), [])
 
 
 @bh.requires_blender
@@ -166,6 +215,54 @@ class SpikeScenarioTest(unittest.TestCase):
         self.assertEqual(r.returncode, 3, r.output)
         self.assertEqual(r.returncode, self.rows['exit3-after-open'])
         self.assertEqual(_sha(master), before)
+
+
+AUTORUN_BUILD_SRC = '''\
+import bpy, sys
+marker = sys.argv[sys.argv.index('--') + 1]
+out = sys.argv[sys.argv.index('--') + 2]
+src = "open(" + repr(marker) + ", 'w').write('ran')\\n"
+t = bpy.data.texts.new('autorun.py')
+t.write(src)
+t.use_module = True
+bpy.ops.wm.save_as_mainfile(filepath=out)
+'''
+
+
+@bh.requires_blender
+class AutoRunProofTest(unittest.TestCase):
+    """Gated: an embedded script runs under --enable-autoexec and not under the harness."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = self._tmp.name
+        self.rows, _ = parse_spike_doc()
+
+    def _build(self, marker):
+        blend = os.path.join(self.tmp, 'autorun.blend')
+        builder = _write(self.tmp, 'build_autorun.py', AUTORUN_BUILD_SRC)
+        r = bh.run_blender(builder, (bh.to_native(marker), bh.to_native(blend)))
+        self.assertEqual(r.returncode, 0, r.output)
+        self.assertTrue(os.path.isfile(blend))
+        # building the file must not itself have run the script
+        self.assertFalse(os.path.exists(marker), 'the build run executed the embedded script')
+        return blend
+
+    def test_autoexec_control_runs_and_harness_does_not(self):
+        marker = os.path.join(self.tmp, 'marker.txt')
+        blend = self._build(marker)
+
+        control = bh.run_raw(['--background', bh.to_native(blend), '--enable-autoexec'])
+        self.assertEqual(control.returncode, self.rows['autoexec-enabled-control'], control.output)
+        self.assertTrue(os.path.exists(marker), 'control run did not execute the embedded script:\n' + control.output)
+        os.remove(marker)
+
+        noop = _write(self.tmp, 'noop.py', NOOP_SRC)
+        r = bh.run_blender(noop, master=blend)
+        self.assertEqual(r.returncode, self.rows['autoexec-disabled-harness'], r.output)
+        self.assertIn('noop ran', r.output)
+        self.assertFalse(os.path.exists(marker), 'harness run executed the embedded script')
 
 
 if __name__ == '__main__':
