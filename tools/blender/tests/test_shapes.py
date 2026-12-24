@@ -432,5 +432,172 @@ class RoundTripPropertyTests(unittest.TestCase):
                 self.assertTrue(shapes.same_values(kind, result.values, values))
 
 
+DOOR = {'x': 10.0, 'y': 4.0, 'angle': 90.0, 'width': 1.5}
+
+
+def door_raw(x, y, angle_deg, width):
+    a = math.radians(angle_deg)
+    return {'x': x, 'y': y, 'xaxis': [math.cos(a), math.sin(a)], 'width': width}
+
+
+class DoorTests(unittest.TestCase):
+    def test_unmoved_door_returns_the_baseline(self):
+        result = shapes.values_from_raw('door', DOOR, door_raw(10, 4, 90, 1.5))
+        self.assertEqual(result, shapes.Shape('door', DOOR))
+
+    def test_moved_door_changes_only_x(self):
+        result = shapes.values_from_raw('door', DOOR, door_raw(11, 4, 90, 1.5))
+        self.assertEqual(result, shapes.Shape('door', {'x': 11.0, 'y': 4.0, 'angle': 90.0, 'width': 1.5}))
+
+    def test_angle_is_read_from_the_grid_x_axis(self):
+        raw = {'x': 0, 'y': 0, 'xaxis': [1, 1], 'width': 1}
+        result = shapes.values_from_raw('door', {'x': 0, 'y': 0, 'angle': 0, 'width': 1}, raw)
+        self.assertEqual(result.values['angle'], 45.0)
+
+    def test_angle_360_against_computed_0_is_no_change(self):
+        base = {'x': 1.0, 'y': 2.0, 'angle': 360, 'width': 1}
+        result = shapes.values_from_raw('door', base, door_raw(1, 2, 0, 1))
+        self.assertTrue(shapes.same_values('door', result.values, base))
+
+    def test_angle_minus_90_against_computed_270_is_no_change(self):
+        base = {'x': 1.0, 'y': 2.0, 'angle': -90, 'width': 1}
+        result = shapes.values_from_raw('door', base, door_raw(1, 2, -90, 1))
+        self.assertTrue(shapes.same_values('door', result.values, base))
+        self.assertEqual(result.values, base)
+
+    def test_zero_and_one_eighty_are_different(self):
+        self.assertFalse(shapes.same_values('door', {'x': 0, 'y': 0, 'angle': 0, 'width': 1},
+                                            {'x': 0, 'y': 0, 'angle': 180, 'width': 1}))
+
+    def test_a_tiny_negative_angle_normalises_to_zero(self):
+        base = {'x': 0.0, 'y': 0.0, 'angle': 10.0, 'width': 1}
+        raw = {'x': 0, 'y': 0, 'xaxis': [1, -1e-8], 'width': 1}
+        result = shapes.values_from_raw('door', base, raw)
+        self.assertEqual(result.values['angle'], 0.0)
+
+    def test_new_width_is_returned_quantised(self):
+        result = shapes.values_from_raw('door', DOOR, door_raw(10, 4, 90, 2.2504))
+        self.assertEqual(result.kind, 'door')
+        self.assertEqual(result.values['width'], 2.25)
+
+    def test_missing_width_key_against_width_one_is_no_change(self):
+        base = {'x': 10.0, 'y': 4.0, 'angle': 90.0}
+        result = shapes.values_from_raw('door', base, door_raw(10, 4, 90, 1))
+        self.assertTrue(shapes.same_values('door', result.values, base))
+
+    def test_zero_length_axis_is_refused(self):
+        with self.assertRaises(shapes.ShapeError):
+            shapes.values_from_raw('door', DOOR, {'x': 10, 'y': 4, 'xaxis': [0, 0], 'width': 1})
+
+    def test_non_finite_door_values_are_refused(self):
+        with self.assertRaises(shapes.ShapeError):
+            shapes.values_from_raw('door', DOOR, {'x': float('nan'), 'y': 4, 'xaxis': [1, 0], 'width': 1})
+        with self.assertRaises(shapes.ShapeError):
+            shapes.values_from_raw('door', DOOR, {'x': 1, 'y': 4, 'xaxis': [1, 0], 'width': float('inf')})
+
+    def test_a_door_has_no_outline_loop(self):
+        with self.assertRaises(shapes.ShapeError) as cm:
+            shapes.loops_for('door', DOOR)
+        self.assertIn('no outline', str(cm.exception))
+
+    def test_round_trip(self):
+        for angle in (0, 45, 90, 180, 270, 359):
+            base = {'x': 3.5, 'y': -1.25, 'angle': float(angle), 'width': 1.0}
+            with self.subTest(angle=angle):
+                result = shapes.values_from_raw('door', base, door_raw(3.5, -1.25, angle, 1.0))
+                self.assertTrue(shapes.same_values('door', result.values, base))
+
+
+class ChangedFieldsTests(unittest.TestCase):
+    def test_moved_door(self):
+        self.assertEqual(shapes.changed_fields('door', DOOR, dict(DOOR, x=11.0, y=5.0)), ['x', 'y'])
+
+    def test_rect_moved_and_widened(self):
+        self.assertEqual(shapes.changed_fields('rect', RECT, dict(RECT, x=3.0, w=6.0)), ['x', 'w'])
+
+    def test_rect_chamfer_only(self):
+        self.assertEqual(shapes.changed_fields('rect', RECT, dict(RECT, chamfer=1.0)), ['chamfer'])
+
+    def test_circle_radius_only(self):
+        self.assertEqual(shapes.changed_fields('circle', CIRCLE, dict(CIRCLE, r=4.0)), ['r'])
+
+    def test_reshaped_polygon(self):
+        new = {'polygon': [[0, 0], [10, 0], [12, 10], [0, 10]], 'holes': []}
+        self.assertEqual(shapes.changed_fields('polygon', {'polygon': SQUARE, 'holes': []}, new), ['polygon'])
+
+    def test_changed_holes_only(self):
+        new = dict(POLY_HOLES, holes=[POLY_HOLES['holes'][0]])
+        self.assertEqual(shapes.changed_fields('polygon', POLY_HOLES, new), ['holes'])
+
+    def test_collinear_only_difference_is_not_a_change(self):
+        plain = {'polygon': [[0, 0], [10, 0], [10, 10], [0, 10]], 'holes': []}
+        self.assertEqual(shapes.changed_fields('polygon', POLY, plain), [])
+
+    def test_hull_polygon(self):
+        new = {'polygon': [[0, 0], [10, 0], [10, 7], [0, 6]]}
+        self.assertEqual(shapes.changed_fields('hull_polygon', HULL, new), ['polygon'])
+        self.assertEqual(shapes.changed_fields('hull_polygon', HULL, HULL), [])
+
+    def test_no_change_is_an_empty_list(self):
+        self.assertEqual(shapes.changed_fields('rect', RECT, dict(RECT)), [])
+
+    def test_shape_fields_reports_a_kind_change_as_shape(self):
+        poly = shapes.Shape('polygon', {'polygon': [[2, 3], [6, 3], [7, 9], [2, 8]], 'holes': []})
+        self.assertEqual(shapes.shape_fields('rect', RECT, poly), ['shape'])
+
+    def test_shape_fields_lists_changed_fields_for_the_same_kind(self):
+        self.assertEqual(shapes.shape_fields('rect', RECT, shapes.Shape('rect', dict(RECT, x=3.0))), ['x'])
+
+    def test_same_shape(self):
+        self.assertTrue(shapes.same_shape('rect', RECT, shapes.Shape('rect', dict(RECT))))
+        self.assertFalse(shapes.same_shape('rect', RECT, shapes.Shape('rect', dict(RECT, y=9.0))))
+        poly = shapes.Shape('polygon', {'polygon': [[2, 3], [6, 3], [6, 8], [2, 8]], 'holes': []})
+        self.assertFalse(shapes.same_shape('rect', RECT, poly))
+
+
+class RoomPiecesTests(unittest.TestCase):
+    BASE = [{'x': 0.0, 'y': 0.0, 'w': 10.0, 'h': 5.0}, {'x': 0.0, 'y': 5.0, 'w': 5.0, 'h': 5.0}]
+
+    def pieces_of(self, rects):
+        return [shapes.values_from_raw('rect', b, raw_of(shapes.rect_loop(r))) for b, r in zip(self.BASE, rects)]
+
+    def test_unchanged_pieces_return_the_baseline_rects(self):
+        room = shapes.room_shape_from_pieces(self.BASE, self.pieces_of(self.BASE))
+        self.assertEqual(room, shapes.RoomShape('rects', self.BASE))
+
+    def test_every_piece_still_a_rect_stays_rects(self):
+        moved_rects = [dict(self.BASE[0], x=1.0), dict(self.BASE[1], w=6.0)]
+        room = shapes.room_shape_from_pieces(self.BASE, self.pieces_of(moved_rects))
+        self.assertEqual(room.kind, 'rects')
+        self.assertEqual(room.values[0]['x'], 1.0)
+        self.assertEqual(room.values[1]['w'], 6.0)
+
+    def test_a_piece_that_became_a_polygon_gives_the_union_outline(self):
+        pieces = [shapes.Shape('polygon', {'polygon': [[0, 0], [10, 0], [12, 5], [0, 5]], 'holes': []}),
+                  shapes.Shape('rect', self.BASE[1])]
+        union = rotated(list(reversed([(0, 0), (10, 0), (12, 5), (5, 5), (5, 10), (0, 10)])), 2)
+        room = shapes.room_shape_from_pieces(self.BASE, pieces, raw_of(union))
+        self.assertEqual(room.kind, 'polygon')
+        self.assertEqual(room.values['polygon'], [[0, 0], [10, 0], [12, 5], [5, 5], [5, 10], [0, 10]])
+        self.assertEqual(room.values['holes'], [])
+
+    def test_a_polygon_piece_without_a_union_is_an_error_naming_the_union(self):
+        pieces = [shapes.Shape('polygon', {'polygon': [[0, 0], [10, 0], [12, 5], [0, 5]], 'holes': []}),
+                  shapes.Shape('rect', self.BASE[1])]
+        with self.assertRaises(shapes.ShapeError) as cm:
+            shapes.room_shape_from_pieces(self.BASE, pieces)
+        self.assertIn('union', str(cm.exception))
+
+    def test_no_pieces_is_an_error(self):
+        with self.assertRaises(shapes.ShapeError):
+            shapes.room_shape_from_pieces(self.BASE, [])
+
+    def test_union_with_two_outlines_is_refused(self):
+        pieces = [shapes.Shape('polygon', {'polygon': [[0, 0], [4, 0], [4, 4]], 'holes': []})]
+        two = {'outers': [[(0, 0), (4, 0), (4, 4)], [(9, 9), (12, 9), (12, 12)]], 'holes': []}
+        with self.assertRaises(shapes.ShapeError):
+            shapes.room_shape_from_pieces(self.BASE[:1], pieces, two)
+
+
 if __name__ == '__main__':
     unittest.main()
