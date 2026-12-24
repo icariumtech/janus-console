@@ -6,7 +6,8 @@ Conventions for a ship .blend (built from deckplan.yaml + model.yaml by ship.sh 
   (X right, Y up) as  X = x - cx,  Y = cy - y,  where (cx, cy) is the root's
   `grid_center` custom property.
 
-  Ship_<slug>        empty   janus_type=ship, slug, grid_center=[cx, cy]
+  Ship_<slug>        empty   janus_type=ship, janus_format, slug, grid_center=[cx, cy], rotation (degrees),
+                             janus_geometry_fingerprint; rotation_euler.z = -radians(rotation) (the ONE rotation)
    ├ Hull, Hull_*    mesh    janus_type=hull       (ghost shell, optional)
    ├ Engine_*        mesh    janus_type=engine | engine_glow (optional)
    └ Deck_<id>       empty   janus_type=deck, deck_id; its Z location is the deck's floor height
@@ -22,9 +23,18 @@ Names, descriptions, levels, POIs etc. live in the sidecar deckplan.yaml, keyed 
 import bpy, json, math
 from mathutils import Vector
 
-MASTER_FORMAT = 1
+from shapes import CIRCLE_SEGS  # noqa: F401  (one source for the circle segment count; re-exported)
+
+MASTER_FORMAT = 2
 REFUSAL_EXIT = 3  # exit status the spike observed for sys.exit(3) under --python-exit-code 1 (tests/SPIKE_EXIT_CODES.md)
-CIRCLE_SEGS = 48
+
+
+class Refusal(Exception):
+    """A deliberate refusal: the importer prints each message as a SHIP_ERROR line, saves nothing and exits REFUSAL_EXIT."""
+
+    def __init__(self, errors):
+        self.errors = [errors] if isinstance(errors, str) else [str(e) for e in errors]
+        super().__init__('; '.join(self.errors))
 
 
 def srgb(h):

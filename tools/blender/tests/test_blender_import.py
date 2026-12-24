@@ -151,6 +151,7 @@ class FirstImportTest(unittest.TestCase):
                               model=os.path.join(FIXTURES, 'model_two_deck.yaml'))
         snap = run.snapshot()
         root = scene.root
+        self.assertEqual(scene.scenes, ['Ship_fx'])
         self.assertEqual(root['props']['janus_format'], 2)
         self.assertEqual(root['props']['slug'], 'fx')
         self.assertEqual(root['name'], 'Ship_fx')

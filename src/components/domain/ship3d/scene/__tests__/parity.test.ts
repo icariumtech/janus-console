@@ -1,8 +1,9 @@
 /**
  * parity — the TypeScript scene constants against the Blender source text (Phase 38, D-14 (f)).
  *
- * contract.ts mirrors numbers that live in tools/blender/holo_lib.py and deckplan_to_blend.py. The Blender scripts
- * are read, never changed, in this phase (D-03); this file makes silent drift between the two rules a test failure.
+ * contract.ts mirrors numbers that live in tools/blender/shapes.py, ship_builders.py and deckplan_to_blend.py (the
+ * circle segment count, the slab thicknesses, the door marker size and the deck spacing default). This file makes
+ * silent drift between the two rules a test failure.
  * The parser helpers are themselves mutation-tested, so a regex that matches nothing, or ignores the number, or
  * reads a commented line, cannot pass (the doorStatusParity pattern).
  */
@@ -72,35 +73,36 @@ function pythonConstant(text: string, name: string): number | null {
 }
 
 describe('contract constants equal the Blender source text', () => {
-  const holo = readRepoFile('tools/blender/holo_lib.py');
+  const shapes = readRepoFile('tools/blender/shapes.py');
+  const builders = readRepoFile('tools/blender/ship_builders.py');
   const deckplan = readRepoFile('tools/blender/deckplan_to_blend.py');
 
   it('every parser finds its number, so a regex that matches nothing cannot pass', () => {
-    expect(pythonConstant(holo, 'CIRCLE_SEGS')).not.toBeNull();
+    expect(pythonConstant(shapes, 'CIRCLE_SEGS')).not.toBeNull();
     for (const name of ['FLOOR_T', 'ROOM_T', 'DOOR_H', 'DOOR_T']) {
-      expect(pythonConstant(deckplan, name), name).not.toBeNull();
+      expect(pythonConstant(builders, name), name).not.toBeNull();
     }
     expect(pythonGetDefault(deckplan, 'deck_spacing')).not.toBeNull();
   });
 
-  it('CIRCLE_SEGMENTS equals CIRCLE_SEGS in holo_lib.py', () => {
-    expect(CIRCLE_SEGMENTS).toBe(pythonConstant(holo, 'CIRCLE_SEGS'));
+  it('CIRCLE_SEGMENTS equals CIRCLE_SEGS in shapes.py (holo_lib.py re-exports it)', () => {
+    expect(CIRCLE_SEGMENTS).toBe(pythonConstant(shapes, 'CIRCLE_SEGS'));
   });
 
-  it('FLOOR_T equals deckplan_to_blend.py FLOOR_T', () => {
-    expect(FLOOR_T).toBe(pythonConstant(deckplan, 'FLOOR_T'));
+  it('FLOOR_T equals ship_builders.py FLOOR_T', () => {
+    expect(FLOOR_T).toBe(pythonConstant(builders, 'FLOOR_T'));
   });
 
-  it('ROOM_T equals deckplan_to_blend.py ROOM_T', () => {
-    expect(ROOM_T).toBe(pythonConstant(deckplan, 'ROOM_T'));
+  it('ROOM_T equals ship_builders.py ROOM_T', () => {
+    expect(ROOM_T).toBe(pythonConstant(builders, 'ROOM_T'));
   });
 
-  it('DOOR_H equals deckplan_to_blend.py DOOR_H', () => {
-    expect(DOOR_H).toBe(pythonConstant(deckplan, 'DOOR_H'));
+  it('DOOR_H equals ship_builders.py DOOR_H', () => {
+    expect(DOOR_H).toBe(pythonConstant(builders, 'DOOR_H'));
   });
 
-  it('DOOR_T equals deckplan_to_blend.py DOOR_T', () => {
-    expect(DOOR_T).toBe(pythonConstant(deckplan, 'DOOR_T'));
+  it('DOOR_T equals ship_builders.py DOOR_T', () => {
+    expect(DOOR_T).toBe(pythonConstant(builders, 'DOOR_T'));
   });
 
   it('DEFAULT_DECK_SPACING equals the deck_spacing default in deckplan_to_blend.py', () => {
@@ -166,10 +168,11 @@ describe('parity parsers (mutation checks)', () => {
   });
 
   it('a mutated source text breaks parity with the contract (the comparison can fail)', () => {
-    const holo = readRepoFile('tools/blender/holo_lib.py');
-    expect(pythonConstant(holo.replace(/^CIRCLE_SEGS = 48/m, 'CIRCLE_SEGS = 32'), 'CIRCLE_SEGS')).not.toBe(CIRCLE_SEGMENTS);
+    const shapes = readRepoFile('tools/blender/shapes.py');
+    expect(pythonConstant(shapes.replace(/^CIRCLE_SEGS = 48/m, 'CIRCLE_SEGS = 32'), 'CIRCLE_SEGS')).not.toBe(CIRCLE_SEGMENTS);
+    const builders = readRepoFile('tools/blender/ship_builders.py');
+    expect(pythonConstant(builders.replace(/^ROOM_T = 0\.12/m, 'ROOM_T = 0.2'), 'ROOM_T')).not.toBe(ROOM_T);
     const deckplan = readRepoFile('tools/blender/deckplan_to_blend.py');
-    expect(pythonConstant(deckplan.replace(/^ROOM_T = 0\.12/m, 'ROOM_T = 0.2'), 'ROOM_T')).not.toBe(ROOM_T);
     expect(pythonGetDefault(deckplan.replace("'deck_spacing', 3.2", "'deck_spacing', 4.0"), 'deck_spacing')).not.toBe(
       DEFAULT_DECK_SPACING,
     );
