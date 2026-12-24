@@ -467,5 +467,189 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(wide.margin, 2.0)
 
 
+def cylinder(**over):
+    eng = {'name': 'port', 'kind': 'cylinder', 'x': 1, 'y': 2, 'radius': 1.5, 'length': 6}
+    eng.update(over)
+    return eng
+
+
+def pod(**over):
+    eng = {'name': 'fore_port', 'kind': 'pod', 'x': 4, 'y0': 44, 'y1': 81.5, 'z': -2.3, 'r': 6}
+    eng.update(over)
+    return eng
+
+
+class EnginesTests(unittest.TestCase):
+    def parse(self, *engines):
+        return hp.parse_engines({'engines': list(engines)})
+
+    def test_no_engines_key_is_an_empty_list(self):
+        self.assertEqual(hp.parse_engines({}), [])
+        self.assertEqual(hp.parse_engines({'engines': None}), [])
+
+    def test_cylinder_is_normalised_with_default_z_and_no_nozzle(self):
+        (eng,) = self.parse(cylinder())
+        self.assertEqual(eng, {'kind': 'cylinder', 'name': 'port', 'x': 1.0, 'y': 2.0, 'z': 0.9,
+                               'radius': 1.5, 'length': 6.0})
+        self.assertNotIn('nozzle_y', eng)
+
+    def test_cylinder_keeps_authored_z_and_nozzle(self):
+        (eng,) = self.parse(cylinder(z=2, nozzle_y=-3.4))
+        self.assertEqual(eng['z'], 2.0)
+        self.assertEqual(eng['nozzle_y'], -3.4)
+
+    def test_pod_without_ring(self):
+        (eng,) = self.parse(pod())
+        self.assertEqual(eng, {'kind': 'pod', 'name': 'fore_port', 'x': 4.0, 'y0': 44.0, 'y1': 81.5,
+                               'z': -2.3, 'r': 6.0})
+
+    def test_pod_ring_defaults_tube_to_0_6(self):
+        (eng,) = self.parse(pod(ring={'y': 54, 'r': 9}))
+        self.assertEqual(eng['ring'], {'y': 54.0, 'r': 9.0, 'tube': 0.6})
+        (eng,) = self.parse(pod(ring={'y': 54, 'r': 9, 'tube': 0.7}))
+        self.assertEqual(eng['ring']['tube'], 0.7)
+
+    def test_order_and_mixed_kinds_are_kept(self):
+        engines = self.parse(cylinder(name='a'), pod(name='b'), cylinder(name='c'))
+        self.assertEqual([e['name'] for e in engines], ['a', 'b', 'c'])
+        self.assertEqual([e['kind'] for e in engines], ['cylinder', 'pod', 'cylinder'])
+
+    def test_missing_or_unknown_kind_is_refused_and_names_the_engine(self):
+        bad = cylinder()
+        del bad['kind']
+        with self.assertRaises(hp.ProfileError) as ctx:
+            self.parse(bad)
+        self.assertIn('port', str(ctx.exception))
+        self.assertIn('kind', str(ctx.exception))
+        with self.assertRaises(hp.ProfileError) as ctx:
+            self.parse(cylinder(kind='rocket'))
+        self.assertIn('rocket', str(ctx.exception))
+
+    def test_unnamed_engine_is_named_by_list_position(self):
+        with self.assertRaises(hp.ProfileError) as ctx:
+            self.parse(cylinder(name='ok'), {'kind': 'cylinder', 'x': 1, 'y': 2, 'radius': 1, 'length': 3})
+        self.assertIn('engine 1', str(ctx.exception))
+
+    def test_missing_required_field_is_refused_and_names_the_field(self):
+        for field in ('name', 'x', 'y', 'radius', 'length'):
+            bad = cylinder()
+            del bad[field]
+            with self.assertRaises(hp.ProfileError) as ctx:
+                self.parse(bad)
+            self.assertIn(field, str(ctx.exception))
+        for field in ('name', 'x', 'y0', 'y1', 'z', 'r'):
+            bad = pod()
+            del bad[field]
+            with self.assertRaises(hp.ProfileError) as ctx:
+                self.parse(bad)
+            self.assertIn(field, str(ctx.exception))
+
+    def test_ring_needs_y_and_r(self):
+        for ring in ({'r': 9}, {'y': 54}, 'round', {'y': 54, 'r': 9, 'tube': 0}):
+            with self.assertRaises(hp.ProfileError):
+                self.parse(pod(ring=ring))
+
+    def test_non_finite_and_non_positive_numbers_are_refused(self):
+        cases = [cylinder(x=math.nan), cylinder(y=math.inf), cylinder(radius=0), cylinder(radius=-1),
+                 cylinder(length=0), cylinder(nozzle_y=math.nan), cylinder(x='7'), cylinder(x=True),
+                 pod(r=0), pod(r=-2), pod(y0=math.nan), pod(y1=44), pod(ring={'y': 5, 'r': 0}),
+                 cylinder(x=1e9)]
+        for eng in cases:
+            with self.assertRaises(hp.ProfileError, msg=repr(eng)):
+                self.parse(eng)
+
+    def test_unknown_field_is_refused(self):
+        with self.assertRaises(hp.ProfileError) as ctx:
+            self.parse(cylinder(nozle_y=3))
+        self.assertIn('nozle_y', str(ctx.exception))
+        with self.assertRaises(hp.ProfileError):
+            self.parse(pod(radius=3))   # a cylinder field on a pod
+
+    def test_names_are_limited_to_safe_characters_and_64_long(self):
+        for name in ('a b', 'a/b', 'a.b', '', 'x' * 65, 7, None, 'caf\u00e9'):
+            with self.assertRaises(hp.ProfileError, msg=repr(name)):
+                self.parse(cylinder(name=name))
+        for name in ('x' * 64, 'A_b-9'):
+            self.parse(cylinder(name=name))
+
+    def test_duplicate_names_are_refused(self):
+        with self.assertRaises(hp.ProfileError) as ctx:
+            self.parse(cylinder(name='same'), pod(name='same'))
+        self.assertIn('same', str(ctx.exception))
+
+    def test_engines_must_be_a_list_of_mappings_and_not_too_many(self):
+        for bad in ({'engines': 'port'}, {'engines': {'name': 'port'}}, {'engines': ['port']}):
+            with self.assertRaises(hp.ProfileError):
+                hp.parse_engines(bad)
+        with self.assertRaises(hp.ProfileError):
+            self.parse(*[cylinder(name=f'e{i}') for i in range(hp.MAX_ENGINES + 1)])
+
+    def test_legacy_nacelles_key_is_refused_with_migration_advice(self):
+        with self.assertRaises(hp.ProfileError) as ctx:
+            hp.parse_engines({'nacelles': [{'name': 'fore_port', 'x': 4, 'y0': 44, 'y1': 81.5, 'z': -2.3, 'r': 6}]})
+        text = str(ctx.exception)
+        self.assertIn('nacelles', text)
+        self.assertIn('engines', text)
+        self.assertIn('kind: pod', text)
+        with self.assertRaises(hp.ProfileError):
+            hp.parse_engines({'nacelles': []})
+        with self.assertRaises(hp.ProfileError):
+            hp.parse_engines({'engines': [cylinder()], 'nacelles': None})
+
+
+class EnginesCliTests(unittest.TestCase):
+    def check(self, model, deckplan=True):
+        import yaml
+        with tempfile.TemporaryDirectory() as d:
+            if deckplan:
+                with open(os.path.join(d, 'deckplan.yaml'), 'w', encoding='utf-8') as f:
+                    yaml.safe_dump(one_deck_plan(), f)
+            if model is not None:
+                with open(os.path.join(d, 'model.yaml'), 'w', encoding='utf-8') as f:
+                    yaml.safe_dump(model, f)
+            return run_main(['check', 'x', '--ship-dir', d])
+
+    def test_legacy_nacelles_ship_exits_2_with_migration_advice(self):
+        code, out, err = self.check({'nacelles': [pod()]})
+        self.assertEqual(code, 2)
+        self.assertIn('engines', err)
+        self.assertNotIn('OK', out)
+
+    def test_ship_with_neither_engines_nor_profile_exits_0(self):
+        code, out, err = self.check({'deck_spacing': 3.5})
+        self.assertEqual(code, 0, err)
+        self.assertTrue(out.startswith('OK x: no hull_profile'), out)
+
+    def test_ship_with_no_model_file_exits_0(self):
+        code, out, err = self.check(None)
+        self.assertEqual(code, 0, err)
+
+    def test_ship_with_engines_and_no_profile_exits_0(self):
+        code, out, err = self.check({'engines': [cylinder(), pod()]})
+        self.assertEqual(code, 0, err)
+        self.assertIn('2 engines', out)
+
+    def test_engines_without_kind_exit_2(self):
+        bad = cylinder()
+        del bad['kind']
+        code, out, err = self.check({'engines': [bad]})
+        self.assertEqual(code, 2)
+        self.assertIn('kind', err)
+
+    def test_engines_are_checked_together_with_a_fitting_profile(self):
+        code, out, err = self.check({'engines': [cylinder()], 'hull_profile': {'stations': [[0, -1, 5], [30, -1, 5]]}})
+        self.assertEqual(code, 0, err)
+        self.assertIn('hull profile fits', out)
+
+    def test_a_directory_with_no_deckplan_exits_2(self):
+        code, out, err = self.check({'engines': [cylinder()]}, deckplan=False)
+        self.assertEqual(code, 2)
+
+    def test_an_unknown_ship_exits_2(self):
+        code, out, err = run_main(['check', 'no_such_ship'])
+        self.assertEqual(code, 2)
+        self.assertIn('deckplan.yaml', err)
+
+
 if __name__ == '__main__':
     unittest.main()
