@@ -53,6 +53,7 @@ _NUMBER_TAGS = ('tag:yaml.org,2002:int', 'tag:yaml.org,2002:float')
 _MERGE_TAG = 'tag:yaml.org,2002:merge'
 
 _LOOP_KINDS = ('polygon', 'hull_polygon')
+_SHAPE_GROUP = ('rects', 'circle', 'polygon', 'holes')   # the keys that together describe one room outline
 _RECT_FIELDS = ('x', 'y', 'w', 'h', 'chamfer')
 _CIRCLE_FIELDS = ('cx', 'cy', 'r')
 
@@ -179,6 +180,29 @@ class _Item:
         self.id, self.kind, self.deck_id, self.values, self.nodes = jid, kind, deck_id, values, nodes
 
 
+class _Room:
+    """One room mapping: its node, its kind (rects, circle or polygon) and every string-keyed pair in file order."""
+
+    __slots__ = ('id', 'deck_id', 'kind', 'node', 'pairs')
+
+    def __init__(self, room_id, deck_id, kind, node, pairs):
+        self.id, self.deck_id, self.kind, self.node, self.pairs = room_id, deck_id, kind, node, pairs
+
+    @property
+    def key(self):
+        return f'room:{self.id}'
+
+    def pair(self, name):
+        """(key node, value node) of the pair called `name`, or None."""
+        for pair_name, key, value in self.pairs:
+            if pair_name == name:
+                return key, value
+        return None
+
+    def shape_keys(self):
+        return [name for name, _, _ in self.pairs if name in _SHAPE_GROUP]
+
+
 def _read_loop(reader, node, what):
     if not isinstance(node, yaml.SequenceNode):
         raise SpliceError(f'{what} is not a list of [x, y] points')
@@ -202,6 +226,7 @@ class _Collector:
     def __init__(self):
         self.reader = _Reader()
         self.items = {}
+        self.rooms = {}
         self.room_ids = set()
         self.door_ids = set()
         self.deck_ids = set()
@@ -253,6 +278,10 @@ class _Collector:
             raise SpliceError(f"the room id '{room_id}' appears twice; every room needs its own id")
         self.room_ids.add(room_id)
         what = f'room {room_id}'
+        kind = 'polygon' if _truthy_seq(polygon) else 'circle' if _truthy_map(circle) else 'rects'
+        room = _Room(room_id, deck_id, kind, node, [(key.value, key, value) for key, value in node.value
+                                                    if isinstance(key, yaml.ScalarNode) and key.tag == _STR_TAG])
+        self.rooms[room.key] = room
         if _truthy_seq(polygon):
             jid = self._make_id(janus_ids.room_polygon_id, room_id)
             loop = _read_loop(self.reader, polygon, f'{what} polygon')
@@ -260,19 +289,19 @@ class _Collector:
             if _truthy_seq(pairs.get('holes')):
                 holes = _read_loops(self.reader, pairs['holes'], f'{what} holes')
             values = {'polygon': loop.points(), 'holes': [h.points() for h in holes]}
-            self.add(jid, 'polygon', deck_id, values, {'polygon': loop, 'holes': holes})
+            self.add(jid, 'polygon', deck_id, values, {'polygon': loop, 'holes': holes, 'room': room})
         elif _truthy_map(circle):
             jid = self._make_id(janus_ids.room_circle_id, room_id)
             cpairs = _pairs(circle, f'{what} circle')
             values = {f: self._field(cpairs, f, f'{what} circle') for f in _CIRCLE_FIELDS}
-            self.add(jid, 'circle', deck_id, values, {'pairs': cpairs})
+            self.add(jid, 'circle', deck_id, values, {'pairs': cpairs, 'mapping': circle})
         else:
             for index, rect in enumerate(rects.value):
                 jid = self._make_id(janus_ids.room_rect_id, room_id, index)
                 rpairs = _pairs(rect, f'{what} rect {index}')
                 values = {f: self._field(rpairs, f, f'{what} rect {index}') for f in _RECT_FIELDS[:4]}
                 values['chamfer'] = self._field(rpairs, 'chamfer', f'{what} rect {index}', default=0)
-                self.add(jid, 'rect', deck_id, values, {'pairs': rpairs})
+                self.add(jid, 'rect', deck_id, values, {'pairs': rpairs, 'mapping': rect})
 
     def _field(self, pairs, key, what, default=None):
         node = pairs.get(key)
@@ -300,7 +329,8 @@ class _Collector:
             'angle': self._field(ppairs, 'angle', f'{what} position', default=0),
             'width': self._field(pairs, 'width', what, default=1),
         }
-        self.add(jid, 'door', deck_id, values, {'door': pairs, 'position': ppairs})
+        self.add(jid, 'door', deck_id, values, {'door': pairs, 'position': ppairs, 'door_node': node,
+                                                'position_node': pairs['position']})
 
     # -- decks
     def deck(self, node):
@@ -333,9 +363,25 @@ class _Collector:
         return self.items
 
 
-def _collect(text):
+def _collect_all(text):
+    """(items by janus_id, rooms by `room:<id>`), both with their composed nodes."""
     root, data = parse_text(text)
-    return _Collector().run(root)
+    collector = _Collector()
+    return collector.run(root), collector.rooms
+
+
+def _collect(text):
+    return _collect_all(text)[0]
+
+
+def owned_rooms(text):
+    """{`room:<id>`: {deck_id, kind, shape_keys}} for every room that has a shape, in file order.
+
+    `kind` is `rects`, `circle` or `polygon` (the app prefers polygon, then circle, then rects);
+    `shape_keys` lists the shape-group keys (`rects`, `circle`, `polygon`, `holes`) the room carries.
+    """
+    return {key: {'deck_id': room.deck_id, 'kind': room.kind, 'shape_keys': room.shape_keys()}
+            for key, room in _collect_all(text)[1].items()}
 
 
 def owned_items(text):
@@ -663,6 +709,143 @@ def _plan_polygon(item, values, text):
     return spans
 
 
+# -- pairs, lines and comments (conversions, key insertion, hole lists)
+def _value_end(node):
+    """The offset just after the last character of a value (a block collection's own end mark runs past it)."""
+    if isinstance(node, yaml.ScalarNode) or node.flow_style:
+        return node.end_mark.index
+    if isinstance(node, yaml.SequenceNode):
+        return _value_end(node.value[-1]) if node.value else node.end_mark.index
+    return _value_end(node.value[-1][1]) if node.value else node.end_mark.index
+
+
+def _pair_end(text, key, value):
+    """The offset just after a pair's value; an empty value (`holes:`) ends at the colon."""
+    if isinstance(value, yaml.ScalarNode) and value.start_mark.index == value.end_mark.index:
+        colon = text.find(':', key.end_mark.index)
+        return colon + 1 if colon >= 0 else key.end_mark.index
+    return _value_end(value)
+
+
+def _newline_style(text):
+    return '\r\n' if '\r\n' in text else '\n'
+
+
+def _tail_ok(text, index):
+    """(content end, next line start, newline) of the line holding `index`; the rest of it must be blank or a comment."""
+    content_end, next_start, newline = _eol(text, index)
+    if next_start == content_end == len(text):
+        newline = _newline_style(text)
+    if not re.fullmatch(r'[ \t]*(#.*)?', text[index:content_end]):
+        raise SpliceError('the value shares its line with other content, so it cannot be rewritten safely; '
+                          'move the other content to its own line in the file')
+    return content_end, next_start, newline
+
+
+def _line_start(text, index):
+    return text.rfind('\n', 0, index) + 1
+
+
+def _pair_lines(jid, text, key, value):
+    """(line start, key start, value end, content end, next line start, newline) of a pair that owns its lines."""
+    key_start = key.start_mark.index
+    line_start = _line_start(text, key_start)
+    if text[line_start:key_start].strip(' \t') != '':
+        raise SpliceError(f"{jid}: the key '{key.value}' shares its line with another key or a dash, so it cannot "
+                          'be rewritten safely; put it on its own line in the file')
+    value_end = _pair_end(text, key, value)
+    content_end, next_start, newline = _tail_ok(text, value_end)
+    return line_start, key_start, value_end, content_end, next_start, newline
+
+
+def _span_comments(jid, span):
+    """The comments of a span that holds only numbers, punctuation and comments; a quote outside a comment is refused."""
+    out = []
+    for line in span.split('\n'):
+        line = line.rstrip('\r')
+        comment = _line_comment(line)
+        code = line[:len(line) - len(comment)] if comment is not None else line
+        if "'" in code or '"' in code:
+            raise SpliceError(f'{jid}: the shape in the file holds a quoted value, so it cannot be replaced safely; '
+                              'write the numbers without quotes first')
+        if comment is not None:
+            out.append(comment)
+    return out
+
+
+def _comment_block(comments, column, newline):
+    """The comments as comment-only lines at `column`, each led by a newline."""
+    return ''.join(f'{newline}{" " * column}{c}' for c in comments)
+
+
+def _group_text(key_name, key_col, item_col, points, newline):
+    """`polygon:` plus one `- [x, y]` line per vertex; the first line carries no indent (it starts mid-line)."""
+    lines = [f'{key_name}:'] + [f'{" " * item_col}- {_pair_text(p)}' for p in points]
+    return newline.join(lines)
+
+
+def _holes_text(key_col, item_col, holes, newline, first_indent=True):
+    """`holes:` plus one `- - [x, y]` line and continuation lines per hole."""
+    lines = [f'{" " * key_col if first_indent else ""}holes:']
+    for hole in holes:
+        lines.append(f'{" " * item_col}- - {_pair_text(hole[0])}')
+        lines.extend(f'{" " * (item_col + 2)}- {_pair_text(p)}' for p in hole[1:])
+    return newline.join(lines)
+
+
+def _item_column(key, value):
+    """Where the sequence dashes of a pair sit: the old first item's column, else the key's column."""
+    if isinstance(value, yaml.SequenceNode) and not value.flow_style and value.value:
+        return value.start_mark.column
+    return key.start_mark.column
+
+
+def _check_droppable(room):
+    """A rect or circle may only be dropped when it holds nothing but its shape numbers."""
+    for name, allowed in (('rects', _RECT_FIELDS), ('circle', _CIRCLE_FIELDS)):
+        pair = room.pair(name)
+        if pair is None:
+            continue
+        value = pair[1]
+        pieces = value.value if isinstance(value, yaml.SequenceNode) else [value]
+        for piece in pieces:
+            if isinstance(piece, yaml.MappingNode):
+                extra = [k.value for k, _ in piece.value if isinstance(k, yaml.ScalarNode) and k.value not in allowed]
+                if extra:
+                    raise SpliceError(f"room {room.id}: the {name} entry has the key '{extra[0]}', which a polygon "
+                                      'cannot carry; move it out of the shape first')
+
+
+def _plan_conversion(room, shape, text):
+    """Replace the shape group of a rects or circle room by `polygon:` (and `holes:`) at the same place."""
+    if room.node.flow_style:
+        raise SpliceError(f'{room.key}: the room is written as one flow mapping; write it as a block mapping before '
+                          'changing its shape')
+    group = [pair for pair in room.pairs if pair[0] in _SHAPE_GROUP]
+    if not group:
+        raise SpliceError(f'{room.key}: the room has no shape key to replace')
+    _check_droppable(room)
+    values = shape.values
+    _, first_key, first_value = group[0]
+    line_start, key_start, value_end, content_end, next_start, newline = _pair_lines(room.key, text, first_key, first_value)
+    key_col = first_key.start_mark.column
+    item_col = _item_column(first_key, first_value)
+    new_text = _group_text('polygon', key_col, item_col, values['polygon'], newline)
+    holes = values.get('holes') or []
+    if holes:
+        new_text += newline + _holes_text(key_col, item_col, holes, newline)
+    comments = _span_comments(room.key, text[key_start:value_end])
+    spans = [(key_start, value_end, new_text)]
+    for _, key, value in group[1:]:
+        ls, _ks, _ve, _ce, ns, _nl = _pair_lines(room.key, text, key, value)
+        comments.extend(_span_comments(room.key, text[ls:ns]))
+        spans.append((ls, ns, ''))
+    if comments:
+        spans.append((content_end, content_end, _comment_block(comments, key_col, newline)))
+    return spans
+
+
+
 def _plan(item, shape, text):
     _check_values(item.id, item.kind, shape.values)
     if shapes.same_values(item.kind, item.values, shape.values):
@@ -724,13 +907,41 @@ def _strip_owned(data):
     return data
 
 
-def _verify(old_text, new_text, old_items, intended):
-    """Re-parse the result and prove it holds the intended values, nothing else moved, no comment was lost."""
+def _ordered(data):
+    """The data with every mapping as an ordered list of pairs, so a moved key shows as a difference."""
+    if isinstance(data, dict):
+        return [(key, _ordered(value)) for key, value in data.items()]
+    if isinstance(data, list):
+        return [_ordered(value) for value in data]
+    return data
+
+
+def _expected_ids(old_items, converted):
+    """The ids the edited text must hold: a converted room's old ids collapse into its polygon id at the first."""
+    out = []
+    emitted = set()
+    for jid in old_items:
+        parsed = janus_ids.parse_id(jid)
+        room_key = f'room:{parsed.parts[0]}' if parsed.kind in ('room_rect', 'room_circle', 'room_polygon') else None
+        if room_key in converted:
+            if room_key not in emitted:
+                emitted.add(room_key)
+                out.append(converted[room_key])
+        else:
+            out.append(jid)
+    return out
+
+
+def _verify(old_text, new_text, old_items, intended, converted=None):
+    """Re-parse the result and prove it holds the intended values, nothing else moved, no comment was lost.
+
+    `converted` maps a converted room key to its new polygon id (`room:<id>` -> `room:<id>:polygon`).
+    """
     try:
         new_items = _collect(new_text)
     except SpliceError as exc:
         raise SpliceError(f'the edited text did not pass the check ({exc}); nothing was written') from exc
-    if list(new_items) != list(old_items):
+    if list(new_items) != _expected_ids(old_items, converted or {}):
         raise SpliceError('the edited text did not pass the check (the owned ids changed); nothing was written')
     for jid, item in new_items.items():
         if jid in intended:
@@ -738,28 +949,59 @@ def _verify(old_text, new_text, old_items, intended):
                 raise SpliceError(f'{jid}: the edited text did not read back as the intended values; nothing was written')
         elif item.values != old_items[jid].values:
             raise SpliceError(f'{jid}: the edit changed a value it was not asked to change; nothing was written')
-    if _strip_owned(yaml.safe_load(old_text)) != _strip_owned(yaml.safe_load(new_text)):
+    if _ordered(_strip_owned(yaml.safe_load(old_text))) != _ordered(_strip_owned(yaml.safe_load(new_text))):
         raise SpliceError('the edit changed something outside the owned geometry; nothing was written')
     lost = Counter(comments(old_text)) - Counter(comments(new_text))
     if lost:
         raise SpliceError(f'the edit would remove a comment ({next(iter(lost))!r}); nothing was written')
 
 
-def owned_rooms(text):
-    """STUB (plan 14 RED)."""
-    return {}
+def _quantised_polygon(shape):
+    """The polygon values as they are written: every number rounded to the file's three decimals."""
+    values = shape.values
+    return shapes.Shape('polygon', {
+        'polygon': [[shapes.quantise(x), shapes.quantise(y)] for x, y in values['polygon']],
+        'holes': [[[shapes.quantise(x), shapes.quantise(y)] for x, y in hole] for hole in (values.get('holes') or [])],
+    })
+
+
+def _plan_conversions(conversions, rooms, edits, text):
+    """(spans, intended, converted) for `conversions`: room key -> polygon Shape."""
+    if not isinstance(conversions, dict):
+        raise SpliceError('conversions must be a mapping of room key to shape')
+    spans, intended, converted = [], {}, {}
+    for key, shape in conversions.items():
+        room = rooms.get(key) if isinstance(key, str) else None
+        if room is None:
+            raise SpliceError(f'{key!r} is not a room key of this file; a conversion is keyed room:<room id>')
+        if getattr(shape, 'kind', None) != 'polygon':
+            raise SpliceError(f'{key}: a reshaped room is written as a polygon, not as {getattr(shape, "kind", None)!r}')
+        if room.kind == 'polygon':
+            raise SpliceError(f'{key}: conversion is for a room that is rects or circle; a polygon room is edited '
+                              f'through its own id {key}:polygon')
+        _check_values(key, 'polygon', shape.values)
+        clash = [jid for jid in edits if jid.startswith(f'{key}:')]
+        if clash:
+            raise SpliceError(f'{key}: {clash[0]} is edited as well, but a conversion replaces every id of the room')
+        spans.extend(_plan_conversion(room, shape, text))
+        new_id = f'{key}:polygon'
+        intended[new_id] = _quantised_polygon(shape)
+        converted[key] = new_id
+    return spans, intended, converted
 
 
 def apply_edits(text, edits, conversions=None):
     """The text with the edited geometry spliced in; the same string object when nothing differs.
 
-    `edits` maps janus_id to a `shapes.Shape` of the item's own kind. A different kind is a conversion
-    (plan 14). An unknown id, a deck, a non-finite or non-numeric value, an alias and a value the text
-    cannot express raise SpliceError; a missing key raises MissingKeyError.
+    `edits` maps janus_id to a `shapes.Shape` of the item's own kind. `conversions` maps a room key
+    `room:<id>` to a polygon `shapes.Shape` for a room that is `rects` or `circle`: its shape group is
+    replaced by `polygon:` (and `holes:`) in place and the room is then found as `room:<id>:polygon`.
+    An unknown id, a deck, a non-finite or non-numeric value, an alias and a value the text cannot
+    express raise SpliceError.
     """
     if not isinstance(edits, dict):
         raise SpliceError('edits must be a mapping of janus_id to shape')
-    items = _collect(text)
+    items, rooms = _collect_all(text)
     spans = []
     intended = {}
     for jid, shape in edits.items():
@@ -770,15 +1012,20 @@ def apply_edits(text, edits, conversions=None):
             raise SpliceError(f'{jid}: a deck has nothing Blender may write')
         if getattr(shape, 'kind', None) != item.kind:
             raise SpliceError(f'{jid}: the edit is a {getattr(shape, "kind", None)!r} but the item is a {item.kind!r}; '
-                              'a change of kind is not supported here')
+                              'a change of kind is a conversion, pass it as `conversions`')
         item_spans = _plan(item, shape, text)
         if item_spans:
             spans.extend(item_spans)
             intended[jid] = shape
+    converted = {}
+    if conversions:
+        more, more_intended, converted = _plan_conversions(conversions, rooms, edits, text)
+        spans.extend(more)
+        intended.update(more_intended)
     if not spans:
         return text
     new_text = _splice(text, spans)
-    _verify(text, new_text, items, intended)
+    _verify(text, new_text, items, intended, converted)
     return new_text
 
 
