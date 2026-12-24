@@ -301,5 +301,114 @@ class EveryOwnedKindTest(unittest.TestCase):
         self.assertEqual(self.scene.collections['SHIP_fx_Props'], [])
 
 
+TWO_DECK = os.path.join(FIXTURES, 'deckplan_two_deck.yaml')
+STARTER_NAME = re.compile(r'^(Hull|Hull_.+|Engine_.+)$')
+CYLINDER_MODEL = """\
+deck_spacing: 3.5
+engines:
+- {name: port, kind: cylinder, x: 5, y: 9, z: 0.9, radius: 1.2, length: 6, nozzle_y: 3}
+- {name: wing, kind: pod, x: 3, y0: 4, y1: 12, z: 1, r: 0.8}
+"""
+
+
+@bh.requires_blender
+class StarterHullTest(unittest.TestCase):
+    def test_first_import_builds_the_lofted_hull_and_the_deck_only_modules(self):
+        _, scene = imported(self, TWO_DECK, model=os.path.join(FIXTURES, 'model_two_deck.yaml'))
+        for name in ('Hull', 'Hull_deck_a_0', 'Hull_deck_a_1', 'Hull_deck_b_0'):
+            self.assertIn(name, scene.by_name)
+            self.assertEqual(scene.by_name[name]['props']['janus_type'], 'hull', name)
+        self.assertEqual(scene.by_name['Hull']['parent'], 'Ship_fx')
+        self.assertEqual(scene.by_name['Hull_deck_a_0']['parent'], 'Deck_deck_a')
+
+    def test_no_object_outside_the_starter_family_is_a_hull_or_an_engine(self):
+        _, scene = imported(self, TWO_DECK, model=CYLINDER_MODEL)
+        found = [o for o in scene.objects if o['props'].get('janus_type') in ('hull', 'engine', 'engine_glow')]
+        self.assertTrue(found)
+        for o in found:
+            self.assertRegex(o['name'], STARTER_NAME)
+            self.assertNotIn('janus_id', o['props'], o['name'])
+            self.assertNotIn('janus_baseline', o['props'], o['name'])
+
+    def test_a_cylinder_engine_gets_its_glow_disc_and_a_pod_is_not_built_here(self):
+        _, scene = imported(self, TWO_DECK, model=CYLINDER_MODEL)
+        self.assertEqual(scene.by_name['Engine_port']['props']['janus_type'], 'engine')
+        self.assertEqual(scene.by_name['Engine_port_Glow']['props']['janus_type'], 'engine_glow')
+        self.assertEqual(scene.by_name['Engine_port']['parent'], 'Ship_fx')
+        self.assertNotIn('Engine_wing', scene.by_name)
+
+    def test_the_cylinder_builder_is_in_the_starter_hull_module(self):
+        path = os.path.join(_BLENDER_DIR, 'starter_hull.py')
+        self.assertTrue(os.path.isfile(path), 'starter_hull.py does not exist')
+        self.assertIn('create_cone', _read(path))
+
+
+def _door_error_json(run):
+    with open(run.json, encoding='utf-8') as fh:
+        data = json.load(fh)
+    data['door_errors'] = ['door lab_door (deck deck_a): has no \'position\' {x, y, angle} with numeric x, y and angle']
+    with open(run.json, 'w', encoding='utf-8') as fh:
+        json.dump(data, fh)
+
+
+def _duplicate_room_json(run):
+    with open(run.json, encoding='utf-8') as fh:
+        data = json.load(fh)
+    data['decks'][0]['rooms'].append(dict(data['decks'][0]['rooms'][1]))
+    with open(run.json, 'w', encoding='utf-8') as fh:
+        json.dump(data, fh)
+
+
+@bh.requires_blender
+class RefusalTest(unittest.TestCase):
+    def assert_refused(self, run, out, message):
+        self.assertEqual(out.returncode, REFUSAL_EXIT, out.output[-2000:])
+        self.assertFalse(os.path.exists(run.master), 'a refused import must save nothing')
+        errors = bh.ship_errors(out.output)
+        self.assertTrue(any(message in e for e in errors), errors)
+
+    def test_mixed_deck_rotations_are_refused(self):
+        run = ShipRun(self, TWO_DECK, mutate=lambda t: t.replace('level: 2\n', 'level: 2\n  rotation: 90\n'))
+        self.assertTrue(run.snapshot()['rotation_errors'])
+        self.assert_refused(run, run.run_import(), 'Mixed deck rotation')
+
+    def test_a_structural_door_error_is_refused(self):
+        run = ShipRun(self, TWO_DECK)
+        _door_error_json(run)
+        self.assert_refused(run, run.run_import(), 'lab_door')
+
+    def test_a_repeated_owned_id_is_refused(self):
+        run = ShipRun(self, TWO_DECK)
+        _duplicate_room_json(run)
+        self.assert_refused(run, run.run_import(), 'used twice')
+
+    def test_an_existing_master_is_never_overwritten(self):
+        run, _ = imported(self, TWO_DECK)
+        before = open(run.master, 'rb').read()
+        out = run.run_import()
+        self.assertEqual(out.returncode, REFUSAL_EXIT, out.output[-2000:])
+        self.assertEqual(open(run.master, 'rb').read(), before)
+
+    def test_an_unreadable_owned_path_exits_non_zero_and_saves_nothing(self):
+        run = ShipRun(self, TWO_DECK)
+        out = run.run_import(owned=os.path.join(run.root, 'missing.owned.json'))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertFalse(os.path.exists(run.master))
+
+
+@bh.requires_blender
+class DryRunTest(unittest.TestCase):
+    def test_dry_run_reports_the_plan_and_saves_nothing(self):
+        run = ShipRun(self, TWO_DECK)
+        out = run.run_import(extra=['--dry-run'])
+        self.assertEqual(out.returncode, 0, out.output[-2000:])
+        result = bh.ship_result(out.output)
+        self.assertIsNotNone(result, out.output[-2000:])
+        self.assertEqual(result['mode'], 'dry-run')
+        self.assertEqual(result['rooms'], 7)
+        self.assertEqual(result['doors'], 3)
+        self.assertFalse(os.path.exists(run.master))
+
+
 if __name__ == '__main__':
     unittest.main()
