@@ -24,6 +24,7 @@ import argparse
 import fnmatch
 import math
 import os
+import re
 import sys
 from typing import NamedTuple
 
@@ -47,6 +48,11 @@ MAX_WIDTH_STEPS = 2000  # bound on the width search (a 200 m ceiling), so the lo
 MAX_STATIONS = 200      # T-43-03: bounds on every number that drives a loop
 MAX_Y_RANGE = 10000.0
 MAX_FILE_BYTES = 256 * 1024  # T-43-09
+MAX_ENGINES = 64
+MAX_COORD = 10000.0     # an engine position or size beyond this is a typo, not a ship
+NAME_PATTERN = re.compile(r'[A-Za-z0-9_-]{1,64}')   # T-43-08: becomes a Blender object and glb node name
+DEFAULT_ENGINE_Z = 0.9
+DEFAULT_RING_TUBE = 0.6
 
 
 class ProfileError(ValueError):
@@ -471,6 +477,104 @@ def solve_profile(deckplan, model):
     return ProfileResult(keys, xc, chamfer, margin)
 
 
+# ---------------------------------------------------------------- engines
+# One `engines:` list for every engine (D-08). Field names and defaults are the prototype builders': a
+# `cylinder` is deckplan_to_blend.py's engine, a `pod` is hull_from_profile.py's nacelle.
+_ENGINE_FIELDS = {
+    'cylinder': {'required': ('name', 'x', 'y', 'radius', 'length'), 'optional': ('z', 'nozzle_y')},
+    'pod': {'required': ('name', 'x', 'y0', 'y1', 'z', 'r'), 'optional': ('ring',)},
+}
+_POSITIVE = frozenset({'radius', 'length', 'r'})
+_NACELLES_ADVICE = ('model.yaml has a legacy nacelles: key; move each entry into engines: and add kind: pod '
+                    '(name, x, y0, y1, z, r and ring keep their meaning), then remove nacelles:')
+
+
+def _engine_number(value, label, positive=False):
+    v = _num(value, label)
+    if abs(v) > MAX_COORD:
+        raise ProfileError(f'{label} must be within {MAX_COORD:g} m, got {value!r}')
+    if positive and v <= 0:
+        raise ProfileError(f'{label} must be greater than zero, got {value!r}')
+    return v
+
+
+def _parse_ring(ring, label):
+    if not isinstance(ring, dict):
+        raise ProfileError(f'{label} ring must be a mapping with y, r and optional tube')
+    unknown = sorted(str(k) for k in ring if k not in ('y', 'r', 'tube'))
+    if unknown:
+        raise ProfileError(f'{label} ring has unknown field {unknown[0]!r}; the fields are y, r and tube')
+    for field in ('y', 'r'):
+        if field not in ring:
+            raise ProfileError(f'{label} ring is missing {field}')
+    return {'y': _engine_number(ring['y'], f'{label} ring y'),
+            'r': _engine_number(ring['r'], f'{label} ring r', positive=True),
+            'tube': _engine_number(ring.get('tube', DEFAULT_RING_TUBE), f'{label} ring tube', positive=True)}
+
+
+def _parse_engine(raw, index):
+    name = raw.get('name') if isinstance(raw, dict) else None
+    label = f'engine {name}' if isinstance(name, str) and name else f'engine {index}'
+    if not isinstance(raw, dict):
+        raise ProfileError(f'{label} must be a mapping')
+    kind = raw.get('kind')
+    if kind is None:
+        raise ProfileError(f'{label} has no kind; set kind: cylinder or kind: pod')
+    if kind not in _ENGINE_FIELDS:
+        raise ProfileError(f'{label} has kind {kind!r}; the kinds are cylinder and pod')
+    spec = _ENGINE_FIELDS[kind]
+    allowed = set(spec['required']) | set(spec['optional']) | {'kind'}
+    unknown = sorted(str(k) for k in raw if k not in allowed)
+    if unknown:
+        raise ProfileError(f'{label} ({kind}) has unknown field {unknown[0]!r}; '
+                           f'its fields are {", ".join(spec["required"] + spec["optional"])}')
+    for field in spec['required']:
+        if raw.get(field) is None:
+            raise ProfileError(f'{label} ({kind}) is missing {field}')
+    if not isinstance(name, str) or NAME_PATTERN.fullmatch(name) is None:
+        raise ProfileError(f'{label} name must be 1 to 64 letters, digits, _ or -, got {name!r}')
+    out = {'kind': kind, 'name': name}
+    for field in spec['required'][1:]:
+        out[field] = _engine_number(raw[field], f'{label} {field}', positive=field in _POSITIVE)
+    if kind == 'cylinder':
+        out['z'] = _engine_number(raw.get('z', DEFAULT_ENGINE_Z), f'{label} z')
+        if raw.get('nozzle_y') is not None:
+            out['nozzle_y'] = _engine_number(raw['nozzle_y'], f'{label} nozzle_y')
+    else:
+        if abs(out['y1'] - out['y0']) < EPS:
+            raise ProfileError(f'{label} y0 and y1 must differ')
+        if raw.get('ring') is not None:
+            out['ring'] = _parse_ring(raw['ring'], label)
+    return out
+
+
+def parse_engines(model):
+    """The model's `engines:` list as normalised dicts (`kind` cylinder or pod), or `ProfileError`.
+
+    A cylinder gets `z` 0.9 when absent and carries `nozzle_y` only when given; a pod's ring gets `tube`
+    0.6 when absent. The legacy `nacelles:` key is refused with migration advice (D-08).
+    """
+    if not isinstance(model, dict):
+        raise ProfileError('model must be a mapping')
+    if 'nacelles' in model:
+        raise ProfileError(_NACELLES_ADVICE)
+    raw = model.get('engines')
+    if raw is None:
+        return []
+    if not isinstance(raw, (list, tuple)):
+        raise ProfileError('engines must be a list')
+    if len(raw) > MAX_ENGINES:
+        raise ProfileError(f'engines has {len(raw)} entries, more than the {MAX_ENGINES} allowed')
+    engines, seen = [], set()
+    for i, item in enumerate(raw):
+        eng = _parse_engine(item, i)
+        if eng['name'] in seen:
+            raise ProfileError(f'two engines are named {eng["name"]!r}; engine names must be unique')
+        seen.add(eng['name'])
+        engines.append(eng)
+    return engines
+
+
 # ---------------------------------------------------------------- ship directory and CLI
 def _load_yaml_file(path, label):
     try:
@@ -499,10 +603,12 @@ def check_ship_dir(ship_dir):
     deckplan = _load_yaml_file(os.path.join(ship_dir, 'deckplan.yaml'), 'deckplan.yaml')
     model_path = os.path.join(ship_dir, 'model.yaml')
     model = _load_yaml_file(model_path, 'model.yaml') if os.path.isfile(model_path) else {}
+    engines = parse_engines(model)
+    extra = f', {len(engines)} engine{"" if len(engines) == 1 else "s"}' if engines else ''
     if model.get('hull_profile') is None:
-        return 'no hull_profile'
+        return 'no hull_profile' + extra
     solve_profile(deckplan, model)
-    return 'hull profile fits'
+    return 'hull profile fits' + extra
 
 
 def _slug_ok(slug):
