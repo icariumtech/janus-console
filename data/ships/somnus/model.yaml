@@ -1,7 +1,8 @@
-# Build settings for the 3D model (tools/blender/ship.sh build somnus). Grid units = metres.
+# Build settings for the 3D model (tools/blender/ship.sh import somnus). Grid units = metres.
 # See docs/schemas/schema-ships.md (model.yaml).
 engines:
 - name: starboard
+  kind: cylinder
   x: 7.6
   y: 9.0
   z: 0.9
@@ -9,6 +10,7 @@ engines:
   length: 11
   nozzle_y: 3.4
 - name: port
+  kind: cylinder
   x: 22.0
   y: 9.0
   z: 0.9

@@ -154,7 +154,7 @@ def read_model_settings(data_dir: Any, location_dir: Any) -> dict:
     location directory outside it are refused, T-38-07), no larger than 256 KB (T-38-10), through
     `yaml.safe_load` only. A missing file (or an empty one) gives the defaults silently; any other
     problem logs one WARNING and gives the defaults, so a bad model.yaml never blocks the location.
-    Blender-only fields (hull_profile, nacelles, engines, hull_rings, room_height) are never returned (D-04).
+    Blender-only fields (hull_profile, engines, hull_rings, room_height) are never returned (D-04).
     """
     defaults: dict = {'accents': {}}
     candidate = Path(location_dir) / 'model.yaml'

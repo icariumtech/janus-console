@@ -58,7 +58,7 @@ class ReadModelSettingsTests(_TempDataDir, TestCase):
 
     def test_blender_only_fields_are_never_returned(self):
         result = read_model_settings(DATA_ROOT, CRONUS_DIR)
-        for key in ('hull_profile', 'nacelles', 'engines', 'hull_rings', 'room_height'):
+        for key in ('hull_profile', 'engines', 'hull_rings', 'room_height'):
             self.assertNotIn(key, result)
         self.assertEqual(set(result), {'deck_spacing', 'accents'})
 
@@ -296,7 +296,7 @@ def schema_doc_model_settings_problems(text):
     for line in text.splitlines():
         if line.startswith('| `') and line.count('`') >= 2:
             rows.setdefault(line.split('`')[1], line)  # the model.yaml field table comes first
-    for field in ('hull_profile', 'nacelles', 'engines', 'hull_rings', 'room_height'):
+    for field in ('hull_profile', 'engines', 'hull_rings', 'room_height'):
         if 'Blender only' not in rows.get(field, ''):
             problems.append(f'the {field} row does not say Blender only')
     for field in ('deck_spacing', 'accents'):
@@ -335,7 +335,7 @@ class SchemaDocModelSettingsTests(SimpleTestCase):
 
     def test_mutation_blender_only_statement_removed(self):
         problems = self._mutated('Blender only', 'Blender')
-        for field in ('hull_profile', 'nacelles'):
+        for field in ('hull_profile', 'engines'):
             self.assertTrue(any(field in p for p in problems), field)
 
     def test_mutation_app_read_statement_removed(self):

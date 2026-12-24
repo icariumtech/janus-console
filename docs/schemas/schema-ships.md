@@ -96,18 +96,19 @@ see `get_data_schema()` for the full `ship.yaml` field set).
   (planets only — NOT moons). If the user provides a moon slug, warn them: the injection will
   silently fail. Only top-level bodies (planets, direct system children) are valid `body_slug`
   targets. Example: use `tau-ceti-f` (planet), not `verdant` (moon orbiting tau-ceti-f).
-- **P6 - model is generated, not authored:** `deckplan.yaml` (plus optional `model.yaml`) is the
-  source; `model.glb` is built from them by `tools/blender/ship.sh build <slug>` (janus-console
-  repo, needs Blender). Skills must not write or invent `.glb` files; only set `model: model.glb`
-  when the file already exists. A missing or non-`.glb` path is ignored with a server warning (the map
-  then gets the browser-built ship instead). Rebuild after editing deckplan geometry or `model.yaml`, or the
-  Blender model shows the old layout. There is no `.blend` in `data/`: it is an intermediate under `tools/blender/out/`.
+- **P6 - model is exported from the Blender master, not authored:** `model.glb` is exported from the
+  Blender master `data/ships/<slug>/ship.blend` (git-ignored, an authoring file) by
+  `tools/blender/ship.sh export <slug>`, after `ship.sh import <slug>` seeds or refreshes it from
+  `deckplan.yaml` (janus-console repo, needs Blender). Skills must not write or invent `.glb` or `.blend`
+  files; only set `model: model.glb` when the file already exists. A missing or non-`.glb` path is ignored
+  with a server warning (the map then gets the browser-built ship instead). A stale model is detected by the
+  geometry fingerprint stamped into the glb (Phase 44).
 
 ---
 
 ## model.yaml (optional 3D build settings)
 
-Located at `data/ships/<ship-slug>/model.yaml`. Read by `ship.sh build` (everything below) and by the
+Located at `data/ships/<ship-slug>/model.yaml`. Read by `ship.sh import` (everything below) and by the
 app (only `deck_spacing` and `accents`, see the `model_settings` payload). The app reads it with
 `yaml.safe_load`, only from a regular file inside the data directory, at most 256 KB; a missing,
 unreadable or invalid file gives defaults with one server warning and never blocks the location.
@@ -119,12 +120,11 @@ bow -> stern in deckplan grid coordinates; `z` is metres above the lowest deck's
 | `deck_spacing` | number | Read by the app and Blender | Floor-to-floor height (default 3.2) |
 | `room_height` | number | Blender only | Interior height the default hull wraps (default 2.4) |
 | `accents` | map room_id -> `room \| corridor \| amber \| hazard` | Read by the app and Blender | Colour override per room. Players receive the accents of rooms they can see only |
-| `hull_profile` | mapping | Blender only | Hard-surface hull from a side profile (replaces the default lofted hull): `stations` `[[y, z_bottom, z_top(, half_width)], ...]`, `chamfer` (0.3), `margin` (1.0), `ignore_rooms` (glob list). The browser builds no profile hulls |
-| `nacelles` | list | Blender only | Engine pods with `hull_profile`: `{name, x, y0, y1, z, r, ring?: {y, r, tube}}` |
-| `engines` | list | Blender only | Cylinder engines for the default hull: `{name, x, y, z, radius, length, nozzle_y}` |
+| `hull_profile` | mapping | Blender only | Hard-surface hull from a side profile (replaces the default lofted hull): `stations` `[[y, z_bottom, z_top(, half_width)], ...]`, `chamfer` (0.3), `margin` (1.0), `ignore_rooms` (glob list). The browser builds no profile hulls. First-import starter hull: used only when `ship.blend` is first created; a profile too small for the room floors is refused (the message names deck, room and amount), it is never grown silently |
+| `engines` | list | Blender only | Every engine, one list: `{name, kind: cylinder, x, y, z, radius, length, nozzle_y?}` (default hull) or `{name, kind: pod, x, y0, y1, z, r, ring?: {y, r, tube}}` (with `hull_profile`). `kind` is required; a legacy `nacelles` key is refused |
 | `hull_rings` | list | Blender only | Default-hull cross-section override (rarely needed) |
 
-`hull_profile`, `nacelles`, `engines`, `hull_rings` and `room_height` are Blender only: the app never
+`hull_profile`, `engines`, `hull_rings` and `room_height` are Blender only: the app never
 forwards them to the browser, which builds only a default stacked-shell hull.
 
 ### `model_settings` payload
@@ -149,9 +149,10 @@ players see every ship room on the 3D maps. A missing or unreadable `model.yaml`
 |---|---|
 | `ship_deck_data.model_settings` | Campaign ship only: `{grid_center, accents, deck_spacing?}`, per request, fog-filtered accents |
 
-- **P7 - hull always wraps the floors:** `hull_profile` stations are pushed outward wherever a room
-  floor (plus `margin`) would poke through, so a rough side-profile trace is enough. Rooms matching
-  `ignore_rooms` (e.g. pods reached by a corridor) don't widen the hull.
+- **P7 - hull_profile must already contain the floors:** `hull_profile` stations must already contain the
+  room floors plus `margin`; a station that is too small is refused with the deck, room, side and deficit,
+  because derived widths are the only thing the tool fills in. Rooms matching `ignore_rooms` (e.g. pods
+  reached by a corridor) are not checked.
 
 - **P8 - invalid deck_spacing:** the browser validates `deck_spacing` itself; a missing, non-numeric or
   non-positive value falls back to 3.2.
