@@ -18,12 +18,16 @@ returned.
     apply_edits(text, edits) -> new text; edits maps janus_id to a `shapes.Shape`
 """
 
+import argparse
 import difflib
+import json
 import math
 import os
 import re
 import sys
+import tempfile
 from collections import Counter
+from pathlib import Path
 
 import yaml
 
@@ -33,8 +37,16 @@ if _HERE not in sys.path:
 
 import janus_ids  # noqa: E402
 import shapes  # noqa: E402
+import ship_validate  # noqa: E402  (also puts the repository root on sys.path for `core`)
+from core import deck_rotation, ship_fingerprint  # noqa: E402
+from core.ship_scene import grid_center_for  # noqa: E402
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(_HERE))
 
 MAX_TEXT_BYTES = 2_000_000
+MAX_MODEL_BYTES = 262144
+DEFAULT_DECK_SPACING = 3.2
+SNAPSHOT_FORMAT = 1
 
 _STR_TAG = 'tag:yaml.org,2002:str'
 _NUMBER_TAGS = ('tag:yaml.org,2002:int', 'tag:yaml.org,2002:float')
@@ -763,3 +775,131 @@ def apply_edits(text, edits):
     new_text = _splice(text, spans)
     _verify(text, new_text, items, intended)
     return new_text
+
+
+# ---------------------------------------------------------------- atomic write
+def write_atomic(path, text):
+    """Write `text` to `path` through a temp file in the same directory, fsync, then `os.replace` (T-43-12).
+
+    The target is never half written: a failure removes the temp file and leaves the target as it was.
+    An existing file keeps its permission bits.
+    """
+    path = os.fspath(path)
+    directory = os.path.dirname(os.path.abspath(path))
+    fd, tmp = tempfile.mkstemp(dir=directory, prefix=os.path.basename(path) + '.', suffix='.tmp43')
+    try:
+        with os.fdopen(fd, 'wb') as handle:
+            handle.write(text.encode('utf-8'))
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            mode = os.stat(path).st_mode & 0o7777
+        except OSError:
+            mode = 0o644 & ~_umask()
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _umask():
+    mask = os.umask(0)
+    os.umask(mask)
+    return mask
+
+
+# ---------------------------------------------------------------- snapshot
+def _read_yaml_file(path, limit):
+    """Text of a file read as UTF-8; SpliceError for a missing, oversized or unreadable file."""
+    try:
+        if path.stat().st_size > limit:
+            raise SpliceError(f'{path.name}: larger than {limit} bytes')
+        return path.read_text(encoding='utf-8')
+    except SpliceError:
+        raise
+    except (OSError, UnicodeDecodeError) as exc:
+        raise SpliceError(f'{path.name}: cannot be read ({type(exc).__name__})') from exc
+
+
+def _deck_spacing(directory):
+    path = directory / 'model.yaml'
+    if not path.exists():
+        return DEFAULT_DECK_SPACING
+    try:
+        data = yaml.safe_load(_read_yaml_file(path, MAX_MODEL_BYTES))
+    except yaml.YAMLError as exc:
+        raise SpliceError(f'model.yaml: not valid YAML ({exc})') from exc
+    value = data.get('deck_spacing') if isinstance(data, dict) else None
+    if value is None:
+        return DEFAULT_DECK_SPACING
+    if not _finite(value):
+        raise SpliceError(f'model.yaml: deck_spacing is not a number ({value!r})')
+    return value
+
+
+def snapshot(ship_dir, slug=None):
+    """The owned YAML values of a ship keyed by janus_id, plus what the Blender import needs to know.
+
+    `{format, slug, fingerprint, grid_center, rotation, rotation_errors, deck_spacing, items}`. The rotation is
+    the common deck rotation as an int (0 when every deck omits it), or None when the decks disagree or one is
+    invalid (`rotation_errors` then holds the lines). Reads only; never writes to the ship directory (T-43-11).
+    """
+    directory = Path(ship_dir)
+    text = _read_yaml_file(directory / 'deckplan.yaml', MAX_TEXT_BYTES)
+    items = owned_items(text)
+    plan = parse_text(text)[1]
+    try:
+        fingerprint = ship_fingerprint.fingerprint_ship_dir(directory)
+    except ship_fingerprint.FingerprintError as exc:
+        raise SpliceError(str(exc)) from exc
+    decks = plan.get('decks') if isinstance(plan.get('decks'), list) else []
+    errors = ship_validate.rotation_errors(decks)
+    rotation = None
+    if not errors:
+        first = next((d for d in decks if isinstance(d, dict)), {})
+        rotation = deck_rotation.normalized_rotation(first.get('rotation'))
+    return {
+        'format': SNAPSHOT_FORMAT,
+        'slug': slug if slug is not None else directory.name,
+        'fingerprint': fingerprint,
+        'grid_center': grid_center_for(plan),
+        'rotation': rotation,
+        'rotation_errors': errors,
+        'deck_spacing': _deck_spacing(directory),
+        'items': items,
+    }
+
+
+def main(argv=None):
+    """`snapshot <slug> [--ship-dir DIR] [--work-dir DIR]`: write `<work-dir>/<slug>.owned.json`; exit 2 on error."""
+    parser = argparse.ArgumentParser(prog='deckplan_splice.py', description='Deckplan geometry splicer tools.')
+    commands = parser.add_subparsers(dest='command', required=True)
+    snap = commands.add_parser('snapshot', help='write the owned YAML values of a ship as JSON for the Blender import')
+    snap.add_argument('slug')
+    snap.add_argument('--ship-dir', default=None, help='default: data/ships/<slug> under the repository root')
+    snap.add_argument('--work-dir', default=None, help='default: tools/blender/out')
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:  # argparse already printed the usage line; keep exit 2 for any bad command line
+        return exc.code if isinstance(exc.code, int) else 2
+    if not ship_validate.slug_ok(args.slug):
+        print(f'error: {args.slug!r} is not a valid ship slug (lowercase letters, digits, _ and -)', file=sys.stderr)
+        return 2
+    ship_dir = args.ship_dir or os.path.join(_REPO_ROOT, 'data', 'ships', args.slug)
+    work_dir = args.work_dir or os.path.join(_HERE, 'out')
+    try:
+        payload = json.dumps(snapshot(ship_dir, args.slug), sort_keys=False, indent=2, allow_nan=False) + '\n'
+        os.makedirs(work_dir, exist_ok=True)
+        write_atomic(os.path.join(work_dir, f'{args.slug}.owned.json'), payload)
+    except (SpliceError, OSError, ValueError) as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
