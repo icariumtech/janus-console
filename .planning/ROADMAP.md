@@ -83,7 +83,7 @@ See `.planning/milestones/v3.0-ROADMAP.md` for full phase details.
 - [x] **Phase 39: 3D Encounter View (Camera, Fog, Doors, POIs)** - Players and GM see the active deck in 3D with camera modes, room reveal, door status, vents and POIs, behind a flag (completed 2026-12-09)
 - [x] **Phase 40: 3D Encounter View (Tokens, Decks, Shafts)** - Token placement and movement, deck switching with a crossfade (no ghost decks), shaft markers on the active deck and reconnect restore in 3D (completed 2026-12-15)
 - [x] **Phase 41: Map Surfaces on 3D** - The BRIDGE ship map, STATUS tab and GM map preview move to 3D without exhausting WebGL contexts (completed 2026-12-17)
-- [ ] **Phase 42: Editor Preview on 3D** - The deckplan editor previews in 3D top-down; POI drag/add and new door drag stay surgical YAML edits
+- [x] **Phase 42: Editor Preview on 3D** - The deckplan editor previews in 3D top-down; POI drag/add and new door drag stay surgical YAML edits (completed 2026-12-24)
 - [ ] **Phase 43: Blender Authoring Pipeline** - Import and re-import a `ship.blend` that keeps hand-shaped hull and props; export `model.glb` and write geometry back to `deckplan.yaml`
 - [ ] **Phase 44: Ship Models in the 3D View** - Blender-built models show in 3D with YAML-driven rooms and doors, a stale-model warning, safe upload and gzip serving
 - [ ] **Phase 45: Scatter Props** - Chairs, consoles and computers placed in Blender appear in their rooms, revealed with the room, smooth on a phone
@@ -322,7 +322,7 @@ Plans:
   1. Editing a deckplan in the editor updates a 3D top-down preview, and the deck tabs and click-to-jump still work
   2. Dragging an existing POI or adding a new one in the preview changes only that POI's text in the YAML; comments and formatting elsewhere are untouched
   3. Dragging a door along its wall in the preview writes the door's fixed position to the YAML as a surgical patch and the door stays on its wall
-**Plans**: 16/16 plans executed
+**Plans**: 16/16 plans complete
 
 Plans:
 **Wave 1**
@@ -445,7 +445,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 39. 3D Encounter View (Camera, Fog, Doors, POIs) | v4.0 | 18/18 | Complete    | 2026-12-09 |
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 13/13 | Complete    | 2026-12-15 |
 | 41. Map Surfaces on 3D | v4.0 | 8/8 | Complete    | 2026-12-17 |
-| 42. Editor Preview on 3D | v4.0 | 16/16 | In Progress | - |
+| 42. Editor Preview on 3D | v4.0 | 16/16 | Complete    | 2026-12-24 |
 | 43. Blender Authoring Pipeline | v4.0 | 0/TBD | Not started | - |
 | 44. Ship Models in the 3D View | v4.0 | 0/TBD | Not started | - |
 | 45. Scatter Props | v4.0 | 0/TBD | Not started | - |
