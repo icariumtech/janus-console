@@ -34,7 +34,9 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -378,40 +380,159 @@ def _write_stage(work_dir, slug, record, new_text):
 
 
 # ---------------------------------------------------------------- commit
-def _read_stage_record(directory):
+MASTER_NAME = 'ship.blend'
+BACKUP_NAME = 'ship.blend1'
+GLB_NAME = 'model.glb'
+TEMP_SUFFIX = '.tmp43'
+
+
+def _read_stage_record(directory, slug):
     path = directory / STAGE_JSON_NAME
     if not path.is_file():
-        raise StageRefused('no staged export found; run stage first')
-    if path.stat().st_size > MAX_STAGE_JSON_BYTES:
-        raise StageRefused('stage.json is too large')
-    record = json.loads(path.read_text(encoding='utf-8'))
-    if (not isinstance(record, dict) or record.get('format') != STAGE_FORMAT
+        raise StageRefused(f'no staged export found for {slug}; run stage first')
+    try:
+        if path.stat().st_size > MAX_STAGE_JSON_BYTES:
+            raise StageRefused('stage.json is too large; run stage again')
+        record = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as exc:
+        if isinstance(exc, StageRefused):
+            raise
+        raise StageRefused('stage.json cannot be read; run stage again') from exc
+    if (not isinstance(record, dict) or record.get('format') != STAGE_FORMAT or record.get('slug') != slug
             or not _is_sha256(record.get('base_sha256')) or not _is_sha256(record.get('new_sha256'))
             or not isinstance(record.get('unchanged'), bool)):
         raise StageRefused('stage.json is not a stage record this tool wrote; run stage again')
     return record
 
 
-def commit(ship_dir, work_dir, blend_new=None, glb_new=None, slug=None):
-    """Replace `deckplan.yaml` with the staged text (when there is one) after re-checking its base sha256.
+def _umask():
+    mask = os.umask(0)
+    os.umask(mask)
+    return mask
 
-    `slug` defaults to the name of `ship_dir`. Master and glb handling are added by the next task.
+
+def _temp_sibling(directory, name, write, mode_of):
+    """A fsynced temp file in `directory` holding what `write(handle)` writes; returns its path.
+
+    The mode is that of `mode_of` when that file exists, else 0644 minus the umask. The temp file is removed
+    when anything fails, so a failure leaves nothing behind.
+    """
+    fd, tmp = tempfile.mkstemp(dir=directory, prefix=f'{name}.', suffix=TEMP_SUFFIX)
+    try:
+        with os.fdopen(fd, 'wb') as handle:
+            write(handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            mode = os.stat(mode_of).st_mode & 0o7777
+        except OSError:
+            mode = 0o644 & ~_umask()
+        os.chmod(tmp, mode)
+    except BaseException:
+        _remove(tmp)
+        raise
+    return tmp
+
+
+def _remove(path):
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+
+
+def _copy_writer(source):
+    def write(handle):
+        with open(source, 'rb') as src:
+            shutil.copyfileobj(src, handle)
+    return write
+
+
+def _source_errors(blend_new, glb_new):
+    errors = []
+    for label, path in (('--blend-new', blend_new), ('--glb-new', glb_new)):
+        if path is not None and not os.path.isfile(path):
+            errors.append(f'{label}: {_clean(os.fspath(path))} does not exist or is not a regular file')
+    return errors
+
+
+def commit(ship_dir, work_dir, blend_new=None, glb_new=None, slug=None):
+    """Replace `deckplan.yaml` (when the stage holds a new text), then the master, then the glb.
+
+    Every input is checked before the first replace, so a bad input never leaves a partial state: the stage record,
+    the base sha256 of `deckplan.yaml` (it must still be what was staged against), the staged text and the source
+    files. Each file is then copied to a `.tmp43` sibling in the ship directory and moved into place with
+    `os.replace`, in the fixed order YAML, master (the old master is first kept as `ship.blend1`), glb, so a glb is
+    never newer than the master it came from. A failure after the first replace raises `StageRefused` stating which
+    files were replaced; the master is then older than `deckplan.yaml`, which the next stage refuses by fingerprint.
+    On success the stage directory is removed. `slug` defaults to the name of `ship_dir`.
     """
     ship = Path(ship_dir)
     slug = slug if slug is not None else ship.name
     if not ship_validate.slug_ok(slug):
         raise StageRefused(f'{_clean(slug)} is not a valid ship slug (lowercase letters, digits, _ and -)')
     directory = _stage_dir(work_dir, slug)
-    record = _read_stage_record(directory)
+    record = _read_stage_record(directory, slug)
     yaml_path = ship / YAML_NAME
     if _sha256(yaml_path.read_bytes()) != record['base_sha256']:
         raise StageRefused(f'{YAML_NAME} changed after staging; run export again')
+    staged = None
     if not record['unchanged']:
         staged = (directory / YAML_NEW_NAME).read_bytes()
         if _sha256(staged) != record['new_sha256']:
-            raise StageRefused('the staged deckplan.yaml.new does not match stage.json; run export again')
-        deckplan_splice.write_atomic(yaml_path, staged.decode('utf-8'))
+            raise StageRefused(f'the staged {YAML_NEW_NAME} does not match stage.json; run export again')
+    errors = _source_errors(blend_new, glb_new)
+    if errors:
+        raise StageRefused(errors)
+
+    master = ship / MASTER_NAME
+    steps = []                                  # (destination name, temp path) in replace order
+    try:
+        if staged is not None:
+            steps.append((YAML_NAME, _temp_sibling(ship, YAML_NAME, lambda h: h.write(staged), yaml_path)))
+        if blend_new is not None:
+            if master.is_file():
+                steps.append((BACKUP_NAME, _temp_sibling(ship, BACKUP_NAME, _copy_writer(master), master)))
+            steps.append((MASTER_NAME, _temp_sibling(ship, MASTER_NAME, _copy_writer(blend_new), master)))
+        if glb_new is not None:
+            steps.append((GLB_NAME, _temp_sibling(ship, GLB_NAME, _copy_writer(glb_new), ship / GLB_NAME)))
+    except BaseException:
+        for _, tmp in steps:
+            _remove(tmp)
+        raise
+    _replace_in_order(ship, steps, slug)
+    shutil.rmtree(directory, ignore_errors=True)
     return record
+
+
+def _replace_in_order(ship, steps, slug):
+    """`os.replace` each temp into place in order; on a failure remove the unused temps and say what was replaced."""
+    wanted = [name for name, _ in steps if name != BACKUP_NAME]
+    replaced = []
+    for index, (name, tmp) in enumerate(steps):
+        try:
+            os.replace(tmp, ship / name)
+        except OSError as exc:
+            for _, leftover in steps[index:]:
+                _remove(leftover)
+            raise StageRefused(_failure_lines(name, exc, replaced, wanted, slug)) from exc
+        if name != BACKUP_NAME:
+            replaced.append(name)
+
+
+def _failure_lines(failed, exc, replaced, wanted, slug):
+    lines = [f'commit stopped at {failed}: {_clean(str(exc), 300)}']
+    if replaced:
+        lines.append(f'replaced: {", ".join(replaced)}')
+    else:
+        lines.append('nothing was replaced')
+    remaining = [name for name in wanted if name not in replaced]
+    if remaining:
+        lines.append(f'not replaced: {", ".join(remaining)}')
+    if YAML_NAME in replaced and remaining:
+        lines.append(f'{YAML_NAME} is now newer than the master, so the next export is refused; run '
+                     f'`ship.sh import {slug}` to rebuild the master from the YAML, then export again')
+    return lines
 
 
 # ---------------------------------------------------------------- CLI
