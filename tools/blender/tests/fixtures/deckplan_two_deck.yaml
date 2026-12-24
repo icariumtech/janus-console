@@ -1,0 +1,85 @@
+# Fixture ship: two decks that use every owned kind in every style the splicer must keep.
+# Comments are load-bearing. A splice that drops one is a bug, so the tests count them.
+name: Fixture Ship
+facility_type: ship
+total_decks: 2
+hull:   # shared hull, block style
+  polygon:
+  - [0, 0]   # nose
+  - [30, 0]
+  - [30, 20]
+  - [0, 20]
+decks:
+- id: deck_a
+  name: Deck A
+  level: 1
+  rotation: 0
+  hull:
+    polygons:
+    - - [2, 2]
+      - [28, 2]
+      - [28, 18]
+      - [2, 18]
+    - - [10, 18]   # tail fin
+      - [14, 18]
+      - [14, 22]
+      - [10, 22]
+    holes:
+    - - [20, 6]
+      - [24, 6]
+      - [24, 10]
+      - [20, 10]
+  rooms:
+  - id: bridge
+    name: BRIDGE
+    rects:
+    - {x: 22, y: 5, w: 6, h: 4, chamfer: 1}   # chamfered corner
+    - {x: 22, y: 9, w: 6, h: 2}
+    description: Command deck. Do not change.
+    poi:
+    - {id: helm, name: Helm console, x: 24, y: 6}
+  - id: hall
+    name: HALL
+    type: corridor
+    rects:
+    # a block-style rect
+    - x: 5
+      y: 6
+      w: 3
+      h: 3
+  - id: lab
+    name: LAB
+    polygon:
+    - [2, 12]
+    - [8, 12]   # corner a
+    # between two vertices
+    - [8, 16]
+    - [2, 16]
+    holes:
+    - - [3, 13]
+      - [4, 13]
+      - [4, 14]
+      - [3, 14]
+    # description: ""
+  - id: dome
+    name: DOME
+    circle: {cx: 15, cy: 10, r: 3}
+  doors:
+  - {id: bridge_door, rooms: [bridge, hall], type: standard, status: CLOSED, width: 2, position: {x: 22, y: 8, angle: 0}}
+  - {id: lab_door, rooms: [lab, hall], type: standard, status: LOCKED, position: {x: 8, y: 14, angle: 90}}
+- id: deck_b
+  name: Deck B
+  level: 2
+  hull:
+    polygon: [[1, 1], [29, 1], [29, 19], [1, 19]]
+  rooms:
+  - id: store
+    name: STORE
+    polygon: [[10, 1], [14, 1],   # near edge
+              [14, 4], [10, 4]]
+  - id: cabin
+    name: CABIN
+    polygon: [[2, 5], [6, 5], [6, 9], [2, 9]]
+    status: SEALED
+  doors:
+  - {id: store_door, rooms: [store, cabin], type: standard, status: CLOSED, position: {x: 12, y: 4, angle: 270}}
