@@ -7,16 +7,22 @@ Conventions for a ship .blend (built from deckplan.yaml + model.yaml by ship.sh 
   `grid_center` custom property.
 
   Ship_<slug>        empty   janus_type=ship, janus_format, slug, grid_center=[cx, cy], rotation (degrees),
-                             janus_geometry_fingerprint; rotation_euler.z = -radians(rotation) (the ONE rotation)
-   ├ Hull, Hull_*    mesh    janus_type=hull       (ghost shell, optional)
-   ├ Engine_*        mesh    janus_type=engine | engine_glow (optional)
-   └ Deck_<id>       empty   janus_type=deck, deck_id; its Z location is the deck's floor height
-      ├ DeckFloor_<id>  mesh janus_type=deck_floor, deck_id   (flat plate; its outline is the 2D hull)
-      ├ Room_<id>       mesh janus_type=room | corridor, room_id, deck_id  (flat floor slab)
-      └ Door_<id>       mesh janus_type=door, door_id, deck_id, rooms="a,b" (one id = exterior),
+   |                         janus_geometry_fingerprint; rotation_euler.z = -radians(rotation) (the ONE rotation)
+   |- Hull, Hull_*    mesh    janus_type=hull       (ghost shell, optional; no janus_id)
+   |- Engine_*        mesh    janus_type=engine | engine_glow (optional; no janus_id)
+   |- HullPlate_shared_<i>, HullHole_shared_<j>   janus_type=hull_plate, janus_id, janus_baseline (Blender-owned)
+   `- Deck_<id>       empty   janus_type=deck, janus_id=deck:<id>; its Z location is the deck's floor height
+      |- DeckFloor_<id>  mesh janus_type=deck_floor, deck_id   (derived flat plate; no janus_id)
+      |- Room_<id>[_<n>] mesh janus_type=room | corridor, room_id, deck_id, accent, janus_id, janus_baseline
+      |                       (one object per rect of a room, one for a polygon or circle room)
+      |- HullPlate_<deck>_<i>, HullHole_<deck>_<j>   janus_type=hull_plate (Blender-owned)
+      `- Door_<id>       mesh janus_type=door, janus_id, janus_baseline, door_id, deck_id, rooms="a,b" (one id = exterior),
                              door_type (standard|airlock|blast_door|emergency|open),
                              door_status (OPEN|CLOSED|LOCKED|SEALED|DAMAGED)
                              The door's local X axis runs across the doorway; width = X dimension.
+  Collection SHIP_<slug>_Props holds the objects a GM adds (janus_type=prop).
+
+Every child is built in the unrotated grid frame; the root empty carries the deck rotation.
 
 Names, descriptions, levels, POIs etc. live in the sidecar deckplan.yaml, keyed by the same ids.
 """

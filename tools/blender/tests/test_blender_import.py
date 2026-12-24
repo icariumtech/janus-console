@@ -57,6 +57,11 @@ def _read(path):
         return fh.read()
 
 
+def _read_bytes(path):
+    with open(path, 'rb') as fh:
+        return fh.read()
+
+
 class ShipRun:
     """A temporary ship directory, its host-written inputs and the master path the importer writes."""
 
@@ -382,12 +387,16 @@ class RefusalTest(unittest.TestCase):
         _duplicate_room_json(run)
         self.assert_refused(run, run.run_import(), 'used twice')
 
+    def test_a_cylinder_engine_without_a_radius_is_refused(self):
+        run = ShipRun(self, TWO_DECK, model='engines:\n- {name: port, kind: cylinder, x: 5, y: 9, length: 6}\n')
+        self.assert_refused(run, run.run_import(), 'missing radius')
+
     def test_an_existing_master_is_never_overwritten(self):
         run, _ = imported(self, TWO_DECK)
-        before = open(run.master, 'rb').read()
+        before = _read_bytes(run.master)
         out = run.run_import()
         self.assertEqual(out.returncode, REFUSAL_EXIT, out.output[-2000:])
-        self.assertEqual(open(run.master, 'rb').read(), before)
+        self.assertEqual(_read_bytes(run.master), before)
 
     def test_an_unreadable_owned_path_exits_non_zero_and_saves_nothing(self):
         run = ShipRun(self, TWO_DECK)

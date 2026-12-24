@@ -23,14 +23,15 @@ import importlib
 import json
 import os
 import sys
+from types import SimpleNamespace
 
 import bpy
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
-import holo_lib, janus_ids, shapes, ship_builders  # noqa: E402
-for _module in (holo_lib, shapes, janus_ids, ship_builders):
+import holo_lib, janus_ids, shapes, ship_builders, starter_hull  # noqa: E402
+for _module in (holo_lib, shapes, janus_ids, ship_builders, starter_hull):
     importlib.reload(_module)
 from holo_lib import REFUSAL_EXIT, Refusal, materials  # noqa: E402
 from ship_builders import Ctx  # noqa: E402
@@ -122,7 +123,7 @@ def build(scn, slug, snap, ship):
         z = ship_builders.deck_z(deck['level'], lowest, spacing)
         c_deck = coll(scn, f'SHIP_{slug}_Deck_{did}', c_ship)
         deck_ob = ship_builders.build_deck(c_deck, root, did, deck['level'], z, ids.take(janus_ids.deck_id(did)))
-        deck_objs[did] = (deck_ob, z)
+        deck_objs[did] = (deck_ob, z, c_deck)
         ship_builders.build_floor(ctx, c_deck, deck_ob, z, did, ship.get('hull'), deck.get('hull'))
         for room in deck['rooms']:
             accent = ship_builders.accent_for(room, overrides)
@@ -157,11 +158,15 @@ def build(scn, slug, snap, ship):
         if owner is None:
             parent, pz = root, 0.0
         elif owner in deck_objs:
-            parent, pz = deck_objs[owner]
+            parent, pz = deck_objs[owner][:2]
         else:
             raise Refusal(f'{jid} names the deck {owner!r}, which is not in the normalised ship')
         ship_builders.build_plate(ctx, c_hull, parent, pz, name, jid, ids.take(jid), is_hole)
         report['plates'] += 1
+
+    # The hull side is built once, here, and owned by Blender afterwards (D-05, D-07).
+    helpers = SimpleNamespace(ctx=ctx, hull_collection=c_hull, deck_objs=deck_objs)
+    report['hull_objects'] = starter_hull.build_starter_hull(scn, root, ship, overrides, snap['grid_center'], helpers)
     report['objects'] = len(scn.objects)
     return report
 
