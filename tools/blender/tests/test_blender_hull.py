@@ -14,7 +14,10 @@ import re
 import shutil
 import sys
 import tempfile
+import subprocess
 import unittest
+
+import yaml
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _BLENDER_DIR = os.path.dirname(_HERE)
@@ -237,6 +240,72 @@ class FirstImportOnlyTest(unittest.TestCase):
             self.assertEqual(after.by_name[name]['props'].get('sentinel'), 'hand edit', name)
             self.assertEqual(len(after.by_name[name]['verts']), verts, name)
         self.assertEqual(after.by_name['Hull']['verts'], before.by_name['Hull']['verts'])
+
+
+SHIPS = os.path.join(_REPO_ROOT, 'data', 'ships')
+CRONUS_PODS = ('fore_port', 'fore_starboard', 'aft_port', 'aft_starboard')
+
+
+class _LiteralDumper(yaml.SafeDumper):
+    """Writes every repeated value out in full: the splicer refuses YAML anchors and aliases."""
+
+    def ignore_aliases(self, data):
+        return True
+
+
+def _literal_yaml(path):
+    """The committed file's content with its anchors and aliases written out (cronus uses them; see
+    deferred-items.md). Only the temporary copy is changed; the tracked file is read, never written."""
+    with open(path, encoding='utf-8') as fh:
+        return yaml.dump(yaml.safe_load(fh), Dumper=_LiteralDumper, sort_keys=False)
+
+
+def _data_status():
+    out = subprocess.run(['git', 'status', '--short', '--', 'data'], cwd=_REPO_ROOT, capture_output=True,
+                         text=True, errors='replace')
+    return out.stdout if out.returncode == 0 else None
+
+
+@bh.requires_blender
+class CommittedShipsTest(unittest.TestCase):
+    """The committed ships import on temporary copies of their two data files (D-07, D-08, GEN-03)."""
+
+    def import_ship(self, slug):
+        before = _data_status()
+        run = ShipRun(self, _literal_yaml(os.path.join(SHIPS, slug, 'deckplan.yaml')),
+                      model=os.path.join(SHIPS, slug, 'model.yaml'), slug=slug)
+        out = run.run_import()
+        self.assertEqual(out.returncode, 0, out.output[-3000:])
+        scene = run.inspect()
+        self.assertEqual(_data_status(), before, 'the import changed something under data/')
+        self.assertFalse(os.path.exists(os.path.join(SHIPS, slug, 'ship.blend')))
+        return run, scene
+
+    def test_cronus_imports_with_its_profile_hull_and_four_pods_with_rings(self):
+        _, scene = self.import_ship('cronus')
+        hull = scene.by_name['Hull']
+        self.assertEqual(hull['props']['janus_type'], 'hull')
+        with open(os.path.join(SHIPS, 'cronus', 'model.yaml'), encoding='utf-8') as fh:
+            stations = len(yaml.safe_load(fh)['hull_profile']['stations'])
+        self.assertEqual(len(hull['verts']), stations * SECTION)
+        engines = sorted(o['name'] for o in scene.objects if o['props'].get('janus_type') == 'engine'
+                         and not o['name'].endswith('_Ring'))
+        self.assertEqual(engines, sorted(f'Engine_{n}' for n in CRONUS_PODS))
+        for pod in CRONUS_PODS:
+            self.assertIn(f'Engine_{pod}_Ring', scene.by_name)
+            self.assertEqual(scene.by_name[f'Engine_{pod}_Lines']['props']['outline_of'], f'Engine_{pod}')
+        self.assertEqual(scene.by_name['Hull_Lines']['props']['outline_of'], 'Hull')
+        outlines = [o for o in scene.objects if o['props'].get('janus_type') == 'outline']
+        self.assertEqual(len(outlines), 1 + len(CRONUS_PODS))   # the hull and each pod, nothing else
+
+    def test_somnus_imports_with_two_cylinder_engines_and_the_lofted_default_hull(self):
+        _, scene = self.import_ship('somnus')
+        for name in ('starboard', 'port'):
+            self.assertEqual(scene.by_name[f'Engine_{name}']['props']['janus_type'], 'engine')
+            self.assertEqual(scene.by_name[f'Engine_{name}_Glow']['props']['janus_type'], 'engine_glow')
+        self.assertEqual(scene.by_name['Hull']['props']['janus_type'], 'hull')
+        self.assertNotIn('Hull_Lines', scene.by_name)   # lofted default hull, not a profile hull
+        self.assertEqual([o for o in scene.objects if o['props'].get('janus_type') == 'outline'], [])
 
 
 if __name__ == '__main__':
