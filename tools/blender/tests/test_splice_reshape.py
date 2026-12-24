@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import unittest
+from collections import Counter
 
 import yaml
 
@@ -139,7 +140,6 @@ class OneRectBecomesPolygonTests(unittest.TestCase):
         self.assertEqual(lines[last + 2], '    # keep clear of the pipes')
 
     def test_every_comment_of_the_original_is_still_present(self):
-        from collections import Counter
         self.assertEqual(Counter(sp.comments(self.text)), Counter(sp.comments(self.new)))
 
     def test_a_second_export_after_the_conversion_writes_nothing(self):
@@ -158,7 +158,6 @@ class OneRectBecomesPolygonTests(unittest.TestCase):
 
 
 def comment_counter(text):
-    from collections import Counter
     return Counter(sp.comments(text))
 
 
@@ -459,6 +458,277 @@ class AllowlistTests(unittest.TestCase):
             door = data['decks'][0]['doors'][1]
             self.assertEqual(door.pop('width', None), width)
         self.assertEqual(before, after)
+
+
+class ConversionRefusalTests(unittest.TestCase):
+    """Every refusal raises SpliceError, names the problem, and leaves the input string as it was."""
+
+    def setUp(self):
+        self.text = read(RESHAPE)
+        self.original = str(self.text)
+        self.poly = polygon(LAB_POLYGON)
+
+    def assertRefused(self, edits=None, conversions=None, text=None, message=None):
+        text = self.text if text is None else text
+        before = str(text)
+        with self.assertRaises(sp.SpliceError) as ctx:
+            sp.apply_edits(text, edits or {}, conversions)
+        self.assertEqual(text, before)
+        self.assertEqual(self.text, self.original)
+        if message:
+            self.assertIn(message, str(ctx.exception))
+        return ctx.exception
+
+    def test_a_conversion_for_an_id_that_is_not_a_room_key(self):
+        for key in ('door:wide_door', 'room:lab:rect:0', 'room:lab:polygon', 'deck:deck_r', 'lab', 'room:ghost', 7):
+            with self.subTest(key=key):
+                self.assertRefused(conversions={key: self.poly}, message='room key')
+
+    def test_a_conversion_that_is_not_a_polygon_shape(self):
+        rect = shapes.Shape('rect', {'x': 1, 'y': 1, 'w': 2, 'h': 2, 'chamfer': 0})
+        self.assertRefused(conversions={'room:lab': rect}, message='polygon')
+        self.assertRefused(conversions={'room:lab': 'not a shape'}, message='polygon')
+
+    def test_a_conversion_for_a_room_that_is_already_a_polygon(self):
+        error = self.assertRefused(conversions={'room:cabin': self.poly}, message='rects or circle')
+        self.assertIn('room:cabin:polygon', str(error))
+
+    def test_a_polygon_with_a_non_finite_or_too_few_points(self):
+        nan = float('nan')
+        for points in ([[0, 0], [1, 0], [nan, 1]], [[0, 0], [1, 0], [float('inf'), 1]], [[0, 0], [1, 0]], []):
+            with self.subTest(points=points):
+                self.assertRefused(conversions={'room:lab': polygon(points)})
+
+    def test_a_hole_with_too_few_points(self):
+        self.assertRefused(conversions={'room:lab': polygon(LAB_POLYGON, [[[23, 26], [25, 26]]])}, message='hole')
+
+    def test_an_edit_for_an_id_the_conversion_removes(self):
+        values = dict(sp.owned_items(self.text)['room:lab:rect:0']['values'], x=23)
+        self.assertRefused({'room:lab:rect:0': shapes.Shape('rect', values)}, {'room:lab': self.poly},
+                           message='room:lab:rect:0')
+
+    def test_an_edit_of_another_kind_points_to_conversions(self):
+        error = self.assertRefused({'room:lab:rect:0': self.poly})
+        self.assertIn('conversions', str(error))
+
+    def test_an_alias_or_anchor_in_the_text(self):
+        text = self.text.replace('  - id: lab\n', '  - &lab_ref\n    id: lab\n')
+        self.assertRefused(conversions={'room:lab': self.poly}, text=text, message='anchor')
+        text = self.text.replace('    - {x: 22, y: 25, w: 8, h: 7}', '    - &r {x: 22, y: 25, w: 8, h: 7}').replace(
+            '    - {x: 5, y: 13, w: 10, h: 2}', '    - *r')
+        self.assertRefused(conversions={'room:hall': self.poly}, text=text, message='alias')
+
+    def test_a_quoted_scalar_inside_the_replaced_shape_group(self):
+        text = self.text.replace('{x: 22, y: 25, w: 8, h: 7}', '{x: !!int "22", y: 25, w: 8, h: 7}')
+        self.assertEqual(sp.owned_items(text)['room:lab:rect:0']['values']['x'], 22)
+        self.assertRefused(conversions={'room:lab': self.poly}, text=text, message='quoted')
+
+    def test_a_quote_inside_a_comment_is_not_a_quoted_scalar(self):
+        text = self.text.replace('# main bay', "# the lab's main bay")
+        new = sp.apply_edits(text, {}, {'room:lab': self.poly})
+        self.assertIn("# the lab's main bay", new)
+
+    def test_a_rect_that_carries_a_key_a_polygon_cannot_carry(self):
+        text = self.text.replace('{x: 22, y: 25, w: 8, h: 7}', '{x: 22, y: 25, w: 8, h: 7, label: keep}')
+        self.assertRefused(conversions={'room:lab': self.poly}, text=text, message='label')
+
+    def test_a_room_written_as_one_flow_mapping(self):
+        text = self.text.replace('''  - id: lab
+    name: LAB
+    rects:
+    # survey footprint
+    - {x: 22, y: 25, w: 8, h: 7}   # main bay
+    # keep clear of the pipes
+    description: Chemistry lab. Do not change.
+    poi:
+    - {id: bench, name: Bench, x: 24, y: 27}
+''', '''  - {id: lab, name: LAB, rects: [{x: 22, y: 25, w: 8, h: 7}]}
+''')
+        self.assertNotEqual(text, self.text)
+        self.assertRefused(conversions={'room:lab': self.poly}, text=text, message='flow')
+
+    def test_a_key_outside_the_allowlist_cannot_be_inserted(self):
+        items = sp._collect(self.text)
+        mapping = items['door:plain_door'].nodes['door_node']
+        for key in ('status', 'name', 'x', 'rooms'):
+            with self.subTest(key=key):
+                with self.assertRaises(sp.SpliceError):
+                    sp._insert_pair('door:plain_door', mapping, key, 1, self.text)
+
+    def test_an_extra_field_in_an_edit_is_never_written(self):
+        items = sp.owned_items(self.text)
+        values = dict(items['door:plain_door']['values'], status='OPEN', rooms=['x', 'y'], name='X')
+        self.assertIs(sp.apply_edits(self.text, {'door:plain_door': shapes.Shape('door', values)}), self.text)
+
+    def test_nothing_changes_when_the_conversion_is_refused_among_valid_edits(self):
+        items = sp.owned_items(self.text)
+        values = dict(items['door:plain_door']['values'], width=2)
+        self.assertRefused({'door:plain_door': shapes.Shape('door', values)}, {'room:cabin': self.poly})
+
+
+class SourceGuardTests(unittest.TestCase):
+    def test_the_module_calls_no_yaml_serialiser_and_only_safe_loaders(self):
+        import ast
+        tree = ast.parse(read(os.path.join(_BLENDER_DIR, 'deckplan_splice.py')))
+        names = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+        names |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+        for forbidden in ('dump', 'safe_dump', 'dump_all', 'safe_dump_all', 'load', 'unsafe_load', 'full_load',
+                          'load_all', 'unsafe_load_all', 'full_load_all', 'emit', 'serialize', 'represent'):
+            self.assertNotIn(forbidden, names)
+        self.assertLessEqual({'safe_load', 'compose'}, names)
+        imports = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+        imports |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+        self.assertNotIn('bpy', imports)
+
+    def test_the_public_exports_stay(self):
+        for name in ('owned_items', 'owned_rooms', 'apply_edits', 'write_atomic', 'snapshot', 'SpliceError',
+                     'MissingKeyError', 'main'):
+            self.assertTrue(hasattr(sp, name), name)
+        self.assertTrue(issubclass(sp.MissingKeyError, sp.SpliceError))
+
+
+SHIPS = ('cronus', 'demeter', 'patrol_gunboat', 'somnus')
+
+
+def ship_text(slug):
+    """The committed deckplan as text; cronus's two anchors are written out in memory (never on disk)."""
+    text = read(os.path.join(_REPO_ROOT, 'data', 'ships', slug, 'deckplan.yaml'))
+    anchors = dict(re.findall(r'&(id\d+) (\{[^}\n]*\})', text))
+    text = re.sub(r'&id\d+ ', '', text)
+    return re.sub(r'\*(id\d+)', lambda m: anchors[m.group(1)], text)
+
+
+def own_loop_conversions(text):
+    """Every rects or circle room as the polygon of its own loop (a multi-rect room: its bounding rectangle)."""
+    items = sp.owned_items(text)
+    out = {}
+    for key, room in sp.owned_rooms(text).items():
+        if room['kind'] == 'circle':
+            out[key] = polygon(shapes.circle_loop(items[f'{key}:circle']['values']))
+        elif room['kind'] == 'rects':
+            pieces = [v['values'] for k, v in items.items() if k.startswith(f'{key}:rect:')]
+            if len(pieces) == 1:
+                out[key] = polygon(shapes.rect_loop(pieces[0]))
+            else:
+                loop = [p for piece in pieces for p in shapes.rect_loop(piece)]
+                x0, x1 = min(p[0] for p in loop), max(p[0] for p in loop)
+                y0, y1 = min(p[1] for p in loop), max(p[1] for p in loop)
+                out[key] = polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+    return out
+
+
+def without_shapes(text):
+    data = yaml.safe_load(text)
+    for deck in data['decks']:
+        for room in deck.get('rooms') or []:
+            for key in ('rects', 'circle', 'polygon', 'holes'):
+                room.pop(key, None)
+    return sp._ordered(data)
+
+
+class RealShipTests(unittest.TestCase):
+    """Wholesale conversion of the committed deckplans, in memory (the data tree is never written)."""
+
+    def test_every_rects_and_circle_room_converts_with_every_comment_kept(self):
+        for slug in SHIPS:
+            with self.subTest(ship=slug):
+                text = ship_text(slug)
+                conversions = own_loop_conversions(text)
+                if slug == 'cronus':   # the other three ships are polygon-only, so there is nothing to convert
+                    self.assertGreater(len(conversions), 70)
+                before = sp.owned_items(text)
+                new = sp.apply_edits(text, {}, conversions)
+                after = sp.owned_items(new)
+                for key in conversions:
+                    self.assertIn(f'{key}:polygon', after)
+                    self.assertEqual(after[f'{key}:polygon']['kind'], 'polygon')
+                    self.assertFalse([k for k in after if k.startswith(f'{key}:') and k != f'{key}:polygon'], key)
+                converted = {k for k in before if any(k.startswith(f'{c}:') for c in conversions)}
+                for jid, item in before.items():
+                    if jid not in converted:
+                        self.assertEqual(after[jid], item, jid)
+                self.assertEqual(without_shapes(text), without_shapes(new))
+                self.assertFalse(Counter(sp.comments(text)) - Counter(sp.comments(new)))
+                self.assertEqual(len(sp.comments(text)), len(sp.comments(new)))
+
+    def test_reapplying_the_final_values_writes_nothing(self):
+        for slug in SHIPS:
+            with self.subTest(ship=slug):
+                text = ship_text(slug)
+                conversions = own_loop_conversions(text)
+                new = sp.apply_edits(text, {}, conversions)
+                again = {f'{key}:polygon': shapes.Shape('polygon', sp.owned_items(new)[f'{key}:polygon']['values'])
+                         for key in conversions}
+                self.assertIs(sp.apply_edits(new, again), new)
+
+    def test_the_conversion_is_a_polygon_equivalent_to_the_old_shape(self):
+        for slug in SHIPS:
+            with self.subTest(ship=slug):
+                text = ship_text(slug)
+                conversions = own_loop_conversions(text)
+                after = sp.owned_items(sp.apply_edits(text, {}, conversions))
+                for key, shape in conversions.items():
+                    self.assertTrue(shapes.loops_equivalent(after[f'{key}:polygon']['values']['polygon'],
+                                                            shape.values['polygon']), key)
+
+    def test_a_vertex_and_a_hole_added_to_demeter_keep_every_comment(self):
+        text = ship_text('demeter')
+        items = sp.owned_items(text)
+        polygons = [k for k, v in items.items() if v['kind'] == 'polygon']
+        first = polygons[0]
+        bare = next(k for k in polygons if not items[k]['values']['holes'])
+        edits = {}
+        values = items[first]['values']
+        points = [list(p) for p in values['polygon']]
+        points.insert(1, [(points[0][0] + points[1][0]) / 2 + 0.37, (points[0][1] + points[1][1]) / 2 + 0.41])
+        edits[first] = {'polygon': points, 'holes': values['holes']}
+        base = items[bare]['values']
+        cx = sum(p[0] for p in base['polygon']) / len(base['polygon'])
+        cy = sum(p[1] for p in base['polygon']) / len(base['polygon'])
+        hole = [[cx - 0.3, cy - 0.3], [cx + 0.3, cy - 0.3], [cx, cy + 0.3]]
+        merged = edits.get(bare, {'polygon': base['polygon'], 'holes': base['holes']})
+        edits[bare] = {'polygon': merged['polygon'], 'holes': [hole]}
+        new = sp.apply_edits(text, {k: shapes.Shape('polygon', v) for k, v in edits.items()})
+        self.assertEqual(len(sp.comments(new)), len(sp.comments(text)))
+        self.assertFalse(Counter(sp.comments(text)) - Counter(sp.comments(new)))
+        after = sp.owned_items(new)
+        self.assertEqual(len(after[first]['values']['polygon']), len(items[first]['values']['polygon']) + 1)
+        self.assertEqual(len(after[bare]['values']['holes']), 1)
+
+    def test_every_polygon_room_gains_or_loses_a_hole_loop_with_every_comment_kept(self):
+        for slug in SHIPS:
+            with self.subTest(ship=slug):
+                text = ship_text(slug)
+                items = sp.owned_items(text)
+                edits, expected = {}, {}
+                for jid, item in items.items():
+                    if item['kind'] != 'polygon':
+                        continue
+                    values = item['values']
+                    xs = [p[0] for p in values['polygon']]
+                    ys = [p[1] for p in values['polygon']]
+                    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+                    if values['holes']:
+                        holes = values['holes'][:-1]            # lose the last hole loop
+                    else:
+                        holes = [[[cx - 0.3, cy - 0.3], [cx + 0.3, cy - 0.3], [cx, cy + 0.3]]]   # gain one
+                    edits[jid] = shapes.Shape('polygon', {'polygon': values['polygon'], 'holes': holes})
+                    expected[jid] = holes
+                new = sp.apply_edits(text, edits)
+                after = sp.owned_items(new)
+                for jid, holes in expected.items():
+                    self.assertTrue(shapes.same_values('polygon', after[jid]['values'],
+                                                       {'polygon': items[jid]['values']['polygon'], 'holes': holes}), jid)
+                self.assertFalse(Counter(sp.comments(text)) - Counter(sp.comments(new)))
+                self.assertEqual(len(sp.comments(text)), len(sp.comments(new)))
+                back = sp.apply_edits(new, {jid: shapes.Shape('polygon', items[jid]['values']) for jid in expected})
+                self.assertEqual(without_shapes(text), without_shapes(back))
+                self.assertFalse(Counter(sp.comments(text)) - Counter(sp.comments(back)))
+
+    def test_the_data_tree_is_never_written(self):
+        import subprocess
+        status = subprocess.run(['git', 'status', '--short', 'data'], cwd=_REPO_ROOT, capture_output=True, text=True)
+        self.assertEqual(status.stdout, '')
 
 
 if __name__ == '__main__':
