@@ -19,6 +19,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 import yaml
 
@@ -798,6 +799,316 @@ class RefusalCliTests(WorkTestCase):
         code, _, err = self.run_main(self.argv(build_geometry(self.ship, slug='other')))
         self.assertEqual(code, 1)
         self.assertIn('other', err)
+
+
+# ================================================================ task 3: commit ordering
+OLD_MASTER = b'old master bytes'
+OLD_GLB = b'old glb bytes'
+NEW_MASTER = b'new master bytes'
+NEW_GLB = b'new glb bytes'
+
+
+def leftovers(*directories):
+    """Every *.tmp43 temp file below the directories."""
+    found = []
+    for directory in directories:
+        for base, _dirs, names in os.walk(directory):
+            found.extend(os.path.join(base, n) for n in names if n.endswith('.tmp43'))
+    return found
+
+
+class RecordingReplace:
+    """Wraps os.replace: records the destination of each call and can fail for chosen destination names."""
+
+    def __init__(self, fail_for=()):
+        self.fail_for = set(fail_for)
+        self.destinations = []
+        self._real = os.replace
+
+    def __call__(self, src, dst, *args, **kwargs):
+        name = os.path.basename(os.fspath(dst))
+        if name in self.fail_for:
+            raise OSError(f'simulated failure replacing {name}')
+        self.destinations.append(name)
+        return self._real(src, dst, *args, **kwargs)
+
+
+class CommitTestCase(WorkTestCase):
+    def setUp(self):
+        super().setUp()
+        self.master = os.path.join(self.ship, 'ship.blend')
+        self.glb = os.path.join(self.ship, 'model.glb')
+        write_bytes(self.master, OLD_MASTER)
+        write_bytes(self.glb, OLD_GLB)
+        self.blend_new = os.path.join(self.root, 'new.blend')
+        self.glb_new = os.path.join(self.root, 'new.glb')
+        write_bytes(self.blend_new, NEW_MASTER)
+        write_bytes(self.glb_new, NEW_GLB)
+
+    def stage_move(self):
+        geometry = build_geometry(self.ship)
+        shift_item(geometry, 'room:hall:rect:0', 1, 0)
+        self.stage(geometry)
+
+    def commit(self, **kwargs):
+        kwargs.setdefault('slug', SLUG)
+        return wb.commit(self.ship, self.work, **kwargs)
+
+    def ship_state(self):
+        return tree_bytes(self.ship)
+
+
+def write_bytes(path, data):
+    with open(path, 'wb') as handle:
+        handle.write(data)
+
+
+class CommitOrderTests(CommitTestCase):
+    def test_the_files_are_replaced_in_the_order_yaml_master_glb(self):
+        self.stage_move()
+        recorder = RecordingReplace()
+        with unittest.mock.patch('os.replace', recorder):
+            self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertEqual(recorder.destinations, ['deckplan.yaml', 'ship.blend1', 'ship.blend', 'model.glb'])
+
+    def test_every_file_ends_up_with_the_new_bytes_and_the_old_master_is_kept_as_a_backup(self):
+        self.stage_move()
+        staged = read_bytes(os.path.join(self.stage_dir(), 'deckplan.yaml.new'))
+        self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertEqual(read_bytes(self.deckplan_path), staged)
+        self.assertEqual(read_bytes(self.master), NEW_MASTER)
+        self.assertEqual(read_bytes(self.glb), NEW_GLB)
+        self.assertEqual(read_bytes(os.path.join(self.ship, 'ship.blend1')), OLD_MASTER)
+
+    def test_the_first_export_has_no_master_to_back_up(self):
+        os.remove(self.master)
+        self.stage_move()
+        recorder = RecordingReplace()
+        with unittest.mock.patch('os.replace', recorder):
+            self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertEqual(recorder.destinations, ['deckplan.yaml', 'ship.blend', 'model.glb'])
+        self.assertFalse(os.path.exists(os.path.join(self.ship, 'ship.blend1')))
+
+    def test_an_unchanged_yaml_still_replaces_the_master_and_the_glb(self):
+        self.stage(build_geometry(self.ship))
+        recorder = RecordingReplace()
+        with unittest.mock.patch('os.replace', recorder):
+            self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertEqual(recorder.destinations, ['ship.blend1', 'ship.blend', 'model.glb'])
+        self.assertEqual(read_bytes(self.deckplan_path), self.original)
+        self.assertEqual(read_bytes(self.glb), NEW_GLB)
+
+    def test_a_yaml_only_commit_leaves_the_master_and_glb_alone(self):
+        self.stage_move()
+        self.commit()
+        self.assertNotEqual(read_bytes(self.deckplan_path), self.original)
+        self.assertEqual(read_bytes(self.master), OLD_MASTER)
+        self.assertEqual(read_bytes(self.glb), OLD_GLB)
+
+    def test_every_replace_stays_inside_the_ship_directory_with_fixed_names(self):
+        self.stage_move()
+        seen = []
+        real = os.replace
+
+        def spy(src, dst, *args, **kwargs):
+            seen.append((os.path.dirname(os.path.abspath(src)), os.path.abspath(dst)))
+            return real(src, dst, *args, **kwargs)
+
+        with unittest.mock.patch('os.replace', spy):
+            self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        for src_dir, dst in seen:
+            self.assertEqual(src_dir, os.path.abspath(self.ship))
+            self.assertEqual(os.path.dirname(dst), os.path.abspath(self.ship))
+            self.assertIn(os.path.basename(dst), ('deckplan.yaml', 'ship.blend', 'ship.blend1', 'model.glb'))
+
+    def test_the_new_master_keeps_the_permissions_of_the_old_one(self):
+        os.chmod(self.master, 0o640)
+        self.stage_move()
+        self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertEqual(os.stat(self.master).st_mode & 0o777, 0o640)
+
+    def test_the_source_files_are_left_in_place(self):
+        self.stage_move()
+        self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertEqual(read_bytes(self.blend_new), NEW_MASTER)
+        self.assertEqual(read_bytes(self.glb_new), NEW_GLB)
+
+
+class CommitFailureTests(CommitTestCase):
+    def test_a_master_failure_after_the_yaml_leaves_the_glb_alone_and_says_what_was_replaced(self):
+        self.stage_move()
+        recorder = RecordingReplace(fail_for=['ship.blend'])
+        with unittest.mock.patch('os.replace', recorder):
+            with self.assertRaises(wb.StageRefused) as caught:
+                self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        text = '\n'.join(caught.exception.errors)
+        self.assertEqual(read_bytes(self.glb), OLD_GLB)
+        self.assertEqual(read_bytes(self.master), OLD_MASTER)
+        self.assertNotEqual(read_bytes(self.deckplan_path), self.original)
+        self.assertIn('replaced: deckplan.yaml', text)
+        self.assertIn('not replaced: ship.blend, model.glb', text)
+        self.assertNotIn('model.glb', recorder.destinations)
+
+    def test_the_stale_master_state_is_refused_by_the_next_stage(self):
+        old_geometry = build_geometry(self.ship)
+        shift_item(old_geometry, 'room:hall:rect:0', 1, 0)
+        self.stage(old_geometry)
+        with unittest.mock.patch('os.replace', RecordingReplace(fail_for=['ship.blend'])):
+            with self.assertRaises(wb.StageRefused):
+                self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        # The master still records the old fingerprint, so another export from it must be refused.
+        with self.assertRaises(wb.StageRefused) as caught:
+            self.stage(old_geometry)
+        self.assertTrue(caught.exception.errors[0].startswith('deckplan.yaml changed since the master was written'))
+
+    def test_a_glb_failure_leaves_the_new_master_and_the_old_glb(self):
+        self.stage_move()
+        with unittest.mock.patch('os.replace', RecordingReplace(fail_for=['model.glb'])):
+            with self.assertRaises(wb.StageRefused) as caught:
+                self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        text = '\n'.join(caught.exception.errors)
+        self.assertEqual(read_bytes(self.master), NEW_MASTER)
+        self.assertEqual(read_bytes(self.glb), OLD_GLB)
+        self.assertIn('replaced: deckplan.yaml, ship.blend', text)
+        self.assertIn('not replaced: model.glb', text)
+
+    def test_a_yaml_failure_replaces_nothing(self):
+        self.stage_move()
+        with unittest.mock.patch('os.replace', RecordingReplace(fail_for=['deckplan.yaml'])):
+            with self.assertRaises(wb.StageRefused) as caught:
+                self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertIn('nothing was replaced', '\n'.join(caught.exception.errors))
+        self.assertEqual(read_bytes(self.deckplan_path), self.original)
+        self.assertEqual(read_bytes(self.master), OLD_MASTER)
+        self.assertEqual(read_bytes(self.glb), OLD_GLB)
+
+    def test_no_tmp43_file_remains_after_a_success_or_a_failure(self):
+        self.stage_move()
+        with unittest.mock.patch('os.replace', RecordingReplace(fail_for=['ship.blend'])):
+            with self.assertRaises(wb.StageRefused):
+                self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertEqual(leftovers(self.ship, self.work), [])
+        self.stage(build_geometry(self.ship))
+        self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertEqual(leftovers(self.ship, self.work), [])
+
+
+class CommitPreconditionTests(CommitTestCase):
+    def refused(self, **kwargs):
+        recorder = RecordingReplace()
+        with unittest.mock.patch('os.replace', recorder):
+            with self.assertRaises(wb.StageRefused) as caught:
+                self.commit(**kwargs)
+        self.assertEqual(recorder.destinations, [])
+        return caught.exception.errors
+
+    def test_a_changed_yaml_between_stage_and_commit_replaces_nothing(self):
+        self.stage_move()
+        write_text(self.deckplan_path, self.original.decode('utf-8') + '# someone edited this\n')
+        edited = read_bytes(self.deckplan_path)
+        errors = self.refused(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertIn('deckplan.yaml changed after staging; run export again', errors)
+        self.assertEqual(read_bytes(self.deckplan_path), edited)
+        self.assertEqual(read_bytes(self.master), OLD_MASTER)
+        self.assertEqual(read_bytes(self.glb), OLD_GLB)
+
+    def test_a_missing_glb_source_is_refused_before_anything_is_replaced(self):
+        self.stage_move()
+        before = self.ship_state()
+        errors = self.refused(blend_new=self.blend_new, glb_new=os.path.join(self.root, 'missing.glb'))
+        self.assertTrue(any('missing.glb' in e for e in errors), errors)
+        self.assertEqual(self.ship_state(), before)
+
+    def test_a_source_that_is_not_a_regular_file_is_refused(self):
+        self.stage_move()
+        directory = os.path.join(self.root, 'a_directory')
+        os.makedirs(directory)
+        self.refused(blend_new=directory)
+        self.refused(glb_new=directory)
+
+    def test_a_second_commit_with_no_stage_directory_raises_and_changes_nothing(self):
+        self.stage_move()
+        self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertFalse(os.path.exists(self.stage_dir()))
+        before = self.ship_state()
+        errors = self.refused(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertTrue(any('no staged export' in e for e in errors), errors)
+        self.assertEqual(self.ship_state(), before)
+
+    def test_the_stage_directory_is_removed_after_a_successful_commit(self):
+        self.stage_move()
+        self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertEqual(os.listdir(self.work), [])
+
+    def test_the_stage_directory_is_kept_when_the_commit_fails(self):
+        self.stage_move()
+        with unittest.mock.patch('os.replace', RecordingReplace(fail_for=['ship.blend'])):
+            with self.assertRaises(wb.StageRefused):
+                self.commit(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertTrue(os.path.isdir(self.stage_dir()))
+
+    def test_a_staged_yaml_that_no_longer_matches_stage_json_is_refused(self):
+        self.stage_move()
+        path = os.path.join(self.stage_dir(), 'deckplan.yaml.new')
+        write_text(path, read_text(path) + '# tampered\n')
+        errors = self.refused(blend_new=self.blend_new, glb_new=self.glb_new)
+        self.assertTrue(any('does not match stage.json' in e for e in errors), errors)
+        self.assertEqual(read_bytes(self.deckplan_path), self.original)
+
+    def test_a_stage_json_that_is_not_a_stage_record_is_refused(self):
+        self.stage_move()
+        write_text(os.path.join(self.stage_dir(), 'stage.json'), '{"format": 1}')
+        self.refused()
+
+    def test_a_bad_slug_is_refused_before_any_path_is_built(self):
+        with self.assertRaises(wb.StageRefused):
+            wb.commit(self.ship, self.work, slug='../escape')
+
+
+class CommitCliTests(CommitTestCase):
+    def run_main(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = wb.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def stage_cli(self):
+        geometry = build_geometry(self.ship)
+        shift_item(geometry, 'room:hall:rect:0', 1, 0)
+        path = write_geometry(self.root, geometry)
+        code, _, _ = self.run_main(['stage', SLUG, '--geometry', path, '--ship-dir', self.ship, '--work-dir', self.work])
+        self.assertEqual(code, 0)
+
+    def commit_argv(self, *extra):
+        return ['commit', SLUG, '--ship-dir', self.ship, '--work-dir', self.work, *extra]
+
+    def test_the_commit_command_replaces_all_three_files(self):
+        self.stage_cli()
+        code, _, err = self.run_main(self.commit_argv('--blend-new', self.blend_new, '--glb-new', self.glb_new))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(read_bytes(self.master), NEW_MASTER)
+        self.assertEqual(read_bytes(self.glb), NEW_GLB)
+        self.assertIn('x: 6', read_text(self.deckplan_path))
+
+    def test_a_missing_source_exits_one_with_the_error_on_stderr(self):
+        self.stage_cli()
+        code, _, err = self.run_main(self.commit_argv('--glb-new', os.path.join(self.root, 'missing.glb')))
+        self.assertEqual(code, 1)
+        self.assertIn('missing.glb', err)
+        self.assertEqual(read_bytes(self.deckplan_path), self.original)
+
+    def test_a_commit_with_no_stage_exits_one(self):
+        code, _, err = self.run_main(self.commit_argv())
+        self.assertEqual(code, 1)
+        self.assertIn('no staged export', err)
+
+    def test_a_failure_after_the_yaml_exits_one_and_lists_the_states(self):
+        self.stage_cli()
+        with unittest.mock.patch('os.replace', RecordingReplace(fail_for=['model.glb'])):
+            code, _, err = self.run_main(self.commit_argv('--blend-new', self.blend_new, '--glb-new', self.glb_new))
+        self.assertEqual(code, 1)
+        self.assertIn('replaced: deckplan.yaml, ship.blend', err)
+        self.assertIn('not replaced: model.glb', err)
 
 
 if __name__ == '__main__':
