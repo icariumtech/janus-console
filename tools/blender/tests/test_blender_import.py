@@ -335,17 +335,18 @@ class StarterHullTest(unittest.TestCase):
             self.assertNotIn('janus_id', o['props'], o['name'])
             self.assertNotIn('janus_baseline', o['props'], o['name'])
 
-    def test_a_cylinder_engine_gets_its_glow_disc_and_a_pod_is_not_built_here(self):
+    def test_a_cylinder_engine_gets_its_glow_disc_and_a_pod_is_built_beside_it(self):
         _, scene = imported(self, TWO_DECK, model=CYLINDER_MODEL)
         self.assertEqual(scene.by_name['Engine_port']['props']['janus_type'], 'engine')
         self.assertEqual(scene.by_name['Engine_port_Glow']['props']['janus_type'], 'engine_glow')
         self.assertEqual(scene.by_name['Engine_port']['parent'], 'Ship_fx')
-        self.assertNotIn('Engine_wing', scene.by_name)
+        self.assertEqual(scene.by_name['Engine_wing']['props']['janus_type'], 'engine')   # plan 08: pods are built too
 
-    def test_the_cylinder_builder_is_in_the_starter_hull_module(self):
-        path = os.path.join(_BLENDER_DIR, 'starter_hull.py')
-        self.assertTrue(os.path.isfile(path), 'starter_hull.py does not exist')
+    def test_the_cylinder_builder_is_in_the_engine_builder_module(self):
+        path = os.path.join(_BLENDER_DIR, 'hull_from_profile.py')
+        self.assertTrue(os.path.isfile(path), 'hull_from_profile.py does not exist')
         self.assertIn('create_cone', _read(path))
+        self.assertNotIn('create_cone', _read(os.path.join(_BLENDER_DIR, 'starter_hull.py')))
 
 
 def _door_error_json(run):

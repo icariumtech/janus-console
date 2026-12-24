@@ -1,20 +1,21 @@
-"""starter_hull.py - the default hull side of a ship master, built on first import only (A16, D-05, D-07).
+"""starter_hull.py - the hull side of a ship master, built on first import only (A16, D-05, D-07).
 
-`build_starter_hull` is the single dispatch point for the hull: it builds the prototype's lofted ghost shell
-from the shared hull polygons (the `hull_rings` override honoured), the deck-only hull modules (pods and
-superstructure that span one deck) as extruded `hull` objects, and the cylinder engines of every `engines`
-entry with `kind: cylinder`, with a glow disc when `nozzle_y` is given. The profile hull (`hull_profile`) and
-`kind: pod` engines are delivered by plan 08 at this same dispatch point; this plan builds neither.
+`build_starter_hull` is the single dispatch point for the hull. With a `hull_profile` in model.yaml it solves
+the profile (`hull_profile.solve_profile`, the same pure solver the `check` command runs) and builds the
+station loft `Hull` with its `Hull_Lines` outline; a profile too small for the floors raises `Refusal` before
+anything is built, so nothing is saved (D-07, D-09, A19). Without one it builds the prototype's lofted ghost
+shell from the shared hull polygons (the `hull_rings` override honoured) and the deck-only hull modules (pods
+and superstructure that span one deck) as extruded `hull` objects. Every engine of the one `engines` list is
+built by `hull_from_profile.build_engines`, by kind (a cylinder with an optional glow disc, a pod with an
+optional ring), with or without a profile (D-08).
 
-Everything built here has `janus_type` `hull`, `engine` or `engine_glow` and carries NO `janus_id` and no
-baseline: after the first import these objects belong to Blender and are never matched, rebuilt or rewritten.
+Everything built here has `janus_type` `hull`, `engine`, `engine_glow` or `outline` and carries NO `janus_id`
+and no baseline: after the first import these objects belong to Blender and are never matched, rebuilt or
+rewritten (A18).
 """
 import importlib
-import math
 
-import bmesh
-import bpy
-from mathutils import Matrix, geometry
+from mathutils import geometry
 
 import hull_from_profile
 import hull_profile
@@ -28,7 +29,6 @@ for _module in (hull_profile, hull_from_profile):
 
 SHELL_DEFAULT_H = 2.4   # interior height the hull shell wraps (model.yaml room_height)
 MODULE_BELOW, MODULE_ABOVE = 0.3, 0.5   # a deck-only hull module reaches this far under and over its deck
-CYLINDER_FIELDS = ('name', 'x', 'y', 'radius', 'length')
 
 
 def lofted(ctx, name, pts, rings, mat):
@@ -49,36 +49,6 @@ def lofted(ctx, name, pts, rings, mat):
                 j = (i + 1) % len(pts)
                 bm.faces.new((a[i], a[j], b[j], b[i]))
     return mesh_from(name, build, mat)
-
-
-def _cylinder_engine(ctx, collection, root, eng):
-    missing = [f for f in CYLINDER_FIELDS if eng.get(f) is None]
-    if missing:
-        raise Refusal(f"engine {eng.get('name', '?')} (cylinder) is missing {', '.join(missing)}")
-    side = eng['name']
-    z = eng.get('z', 0.9)
-    me = bpy.data.meshes.new(f'Engine_{side}')
-    bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=24, radius1=eng['radius'], radius2=eng['radius'],
-                          depth=eng['length'])
-    bmesh.ops.rotate(bm, verts=bm.verts, matrix=Matrix.Rotation(math.radians(90), 3, 'X'))
-    bm.to_mesh(me)
-    bm.free()
-    me.materials.append(ctx.mats['hull'])
-    ob = new_obj(f'Engine_{side}', me, collection, root)
-    ob.location = ctx.P(eng['x'], eng['y'], z)
-    ob['janus_type'] = 'engine'
-    if 'nozzle_y' in eng:
-        me = bpy.data.meshes.new(f'Engine_{side}_Glow')
-        bm = bmesh.new()
-        bmesh.ops.create_circle(bm, cap_ends=True, segments=32, radius=eng['radius'] * 0.85)
-        bmesh.ops.rotate(bm, verts=bm.verts, matrix=Matrix.Rotation(math.radians(90), 3, 'X'))
-        bm.to_mesh(me)
-        bm.free()
-        me.materials.append(ctx.mats['wire_amber'])
-        glow = new_obj(f'Engine_{side}_Glow', me, collection, root)
-        glow.location = ctx.P(eng['x'], eng['nozzle_y'], z)
-        glow['janus_type'] = 'engine_glow'
 
 
 def plan_hull(ship, overrides):
@@ -110,7 +80,8 @@ def build_starter_hull(scn, root, ship, overrides, grid_center, helpers):
     if solved is not None:   # A19: the profile hull replaces the lofted default hull and the deck-only modules
         built = hull_from_profile.build_profile_hull(scn, root, c_hull, solved.keys, solved.xc, solved.chamfer,
                                                      grid_center, ctx.mats)
-        return built + _build_engines(ctx, c_hull, root, engines)
+        return built + hull_from_profile.build_engines(scn, root, c_hull, engines, grid_center, ctx.mats,
+                                                        solved.chamfer)
     shell_h = overrides.get('room_height', SHELL_DEFAULT_H)
     top_z = max(z for _, z, _ in decks.values()) + shell_h
     default_rings = [(-1.6, 0.55, 0.92), (-0.6, 0.92, 0.98), (0.0, 1.0, 1.0),
@@ -140,13 +111,4 @@ def build_starter_hull(scn, root, ship, overrides, grid_center, helpers):
             ob['deck_id'] = deck['id']
             built += 1
 
-    return built + _build_engines(ctx, c_hull, root, engines)
-
-
-def _build_engines(ctx, collection, root, engines):
-    built = 0
-    for eng in engines:
-        if eng['kind'] == 'cylinder':
-            _cylinder_engine(ctx, collection, root, eng)
-            built += 2 if 'nozzle_y' in eng else 1
-    return built
+    return built + hull_from_profile.build_engines(scn, root, c_hull, engines, grid_center, ctx.mats)
