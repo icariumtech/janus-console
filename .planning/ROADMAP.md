@@ -373,28 +373,36 @@ Plans:
   1. The GM imports a deckplan into a `ship.blend`, hand-edits the hull and places an object, changes the deckplan, and re-imports; the YAML change appears and the hand-edited hull and the placed object are still there
   2. Exporting the `.blend` produces `model.glb` and updates room, door and hull geometry in `deckplan.yaml`; a diff shows only geometry values changed (names, descriptions, POIs, comments and key order are untouched) and a second export with no edits produces no diff
   3. A Blender build with validation errors stops with a non-zero exit and a clear message, and writes neither `model.glb` nor any YAML
-**Plans**: 10 plans
+**Plans**: 14 plans
 
 Plans:
 **Wave 1**
-- [ ] 43-01-PLAN.md — Tracer: stable `janus_id` identities and the pure shape round trip (rect, chamfer, circle, polygon with holes, hull polygon, door) with quantisation and refusals (BLND-01, BLND-02, BLND-05)
-- [ ] 43-03-PLAN.md — Tracer: canonical geometry fingerprint with golden vectors, and the host validators (slug, rotation, door structure and wall, identity, glb extras allowlist) (BLND-02, BLND-05)
+- [ ] 43-01-PLAN.md — Tracer: stable `janus_id` identities and the pure shape layer with the total reshape rule (rect, chamfer, circle, polygon with holes, hull outline and hull hole, door; a reshape keeps its kind when it fits and becomes a polygon otherwise) with quantisation and only impossible-shape refusals (BLND-01, BLND-02, BLND-05)
+- [ ] 43-03-PLAN.md — Tracer: canonical geometry fingerprint with golden vectors, and the host validators (slug, rotation and the root-node rotation quaternion, door structure and wall, identity, glb extras allowlist) (BLND-02, BLND-05)
+- [ ] 43-11-PLAN.md — Tracer: Blender exit-code spike (D-09) with the committed result, and the shared test harness that always passes `--python-exit-code 1` and `--disable-autoexec` (BLND-05)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 43-02-PLAN.md — Tracer: pure hull-containment solver that derives widths or refuses a too-small `hull_profile`, the unified `engines:` parser and the `check` CLI (GEN-03)
-- [ ] 43-04-PLAN.md — Tracer: pure Python text splicer for the write-back allowlist, atomic write helper and the owned-value snapshot, with two-deck fixtures (BLND-02)
+- [ ] 43-04-PLAN.md — Tracer: pure Python comment-preserving text splicer for the write-back allowlist (per-vertex splice, no comment ever removed), atomic write helper and the owned-value snapshot, with two-deck fixtures (BLND-02)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 43-05-PLAN.md — Tracer: unify `engines`/`nacelles` in cronus and somnus data, the ships schema and server tests, and fix the cronus profile to pass the check (GEN-03)
-- [ ] 43-06-PLAN.md — Tracer: host write-back staging and commit (fingerprint conflict guard, every refusal, YAML then master then glb) (BLND-02, BLND-05)
-- [ ] 43-07-PLAN.md — Tracer: importer rewrite for a durable `ship.blend` with stable identities, merge by `janus_id` on re-import, hand-moved report and the Blender test harness (BLND-01)
+- [ ] 43-07-PLAN.md — Tracer: importer rewrite for a durable `ship.blend`: ship root rotated once by the deck rotation (Phase 38 rule), stable identities, per-rect rooms, hull outlines and holes, starter hull and engines, refusals and dry run (BLND-01)
+- [ ] 43-14-PLAN.md — Tracer: splicer shape-group edits: rect, chamfer, circle and multi-rect rooms convert to polygon rooms in place, missing `chamfer`, `holes` and door `width` keys are inserted, hole lists change, every comment kept (BLND-02)
 
 **Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 43-06-PLAN.md — Tracer: host write-back staging and commit (fingerprint conflict guard, reshapes and room conversions, only impossible-shape refusals, YAML then master then glb) (BLND-02, BLND-05)
 - [ ] 43-08-PLAN.md — Tracer: profile hull, pods, rings and engines by kind built on first import only, with a refused too-small profile saving nothing (GEN-03)
-- [ ] 43-09-PLAN.md — Tracer: two-pass exporter, allowlisted `model.glb`, round-trip and refusal tests, and the `ship.sh` import, check and export commands (BLND-01, BLND-02, BLND-05)
+- [ ] 43-12-PLAN.md — Tracer: read geometry back in the ship root's frame, the pure upsert plan (YAML wins for rooms and doors with a hand-moved report, hull never touched, hull conflicts reported) and the re-import path (BLND-01)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 43-10-PLAN.md — Tracer: real-ship gates on temporary copies of all four ships, README, ignore patterns, CI step and the GUI human check (BLND-01, BLND-02, BLND-05, GEN-03)
+- [ ] 43-09-PLAN.md — Tracer: two-pass exporter, allowlisted `model.glb` with the root rotation applied once, round-trip, reshape and refusal tests, and the `ship.sh export` command (BLND-01, BLND-02, BLND-05)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 43-13-PLAN.md — Tracer: `ship.sh import` and `check`, the retired `build` command, Node converter options and the Node parity test (BLND-01, BLND-05)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 43-10-PLAN.md — Tracer: real-ship gates on temporary copies of all four ships, README (reshape, rotation and hull-plate rules), ignore patterns, CI step and the GUI human check (BLND-01, BLND-02, BLND-05, GEN-03)
 
 **Reuses**: Prototype from `feat/somnus-3d-model`: `tools/blender/deckplan_to_blend.py`, `deckplan_to_json.mjs`, `export_ship.py`, `holo_lib.py`, `hull_from_profile.py` and `ship.sh`, reworked for stable object identity, a preserved hand-edited hull, a geometry stamp and loud failure. The preview renders under `tools/blender/renders/` are prototype output to regenerate.
 **Notes**: Runs against the local data directory in this phase; out-of-repo use is Phase 46. Open question decided in discussion: the write-back mechanism, either host Python with a fenced text splice (no Node needed on the GM machine) or a Node CST patch (`yaml` library) shared with the editor. The choice decides whether GM machines need Node. Both avoid `yaml.dump`. Write-back is limited to an allowlist (`rooms[].rects/polygon/circle/holes`, `doors[].position/width`, `hull`) using stable `janus_id` values, world-space transforms and 3-decimal quantisation. Interactive data stays out of the glb (explicit extras allowlist) because `/data/` serves `.glb` files without login. Blender exporter behaviour (extras, `--python-exit-code 1`, Blender 5.x Python) is only medium-confidence, so start with a test-export spike. `ship.blend` storage (server-side and gitignored is the current lean) and the dev-versus-server data copies need a decision here. From Phase 38 discussion: the profile hull is Blender-only (GEN-03). The user leaned toward refusing a `hull_profile` too small for its floors instead of quietly growing it, with fault-screen treatment, and toward fixing cronus's `model.yaml` if it relies on growth. Blender applies the contract's ship-root `rotation` rule. Unify `engines:` and `nacelles:`.
