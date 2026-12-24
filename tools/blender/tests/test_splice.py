@@ -219,6 +219,425 @@ class MoveOneRectTests(unittest.TestCase):
         self.assertIs(sp.apply_edits(self.text, edits), self.text)
 
 
+def poly_edit(items, jid, polygon=None, holes=None):
+    """A polygon-kind or hull_polygon edit built from the current values with the given loops swapped in."""
+    kind = items[jid]['kind']
+    values = {k: v for k, v in items[jid]['values'].items()}
+    if polygon is not None:
+        values['polygon'] = polygon
+    if holes is not None:
+        values['holes'] = holes
+    return {jid: shapes.Shape(kind, values)}
+
+
+def line_ops(old, new):
+    return opcodes(old, new, by='lines')
+
+
+def tags(ops):
+    return [op[0] for op in ops]
+
+
+class CircleTests(unittest.TestCase):
+    def setUp(self):
+        self.text = read(DECKPLAN)
+        self.items = sp.owned_items(self.text)
+
+    def test_radius_edit_replaces_only_that_scalar(self):
+        edits = {'room:dome:circle': shapes.Shape('circle', {'cx': 15, 'cy': 10, 'r': 3.5})}
+        new = sp.apply_edits(self.text, edits)
+        self.assertEqual(tags(opcodes(self.text, new)), ['replace'])
+        self.assertIn('circle: {cx: 15, cy: 10, r: 3.5}', new)
+
+    def test_centre_edit_replaces_two_scalars(self):
+        edits = {'room:dome:circle': shapes.Shape('circle', {'cx': 16, 'cy': 11, 'r': 3})}
+        new = sp.apply_edits(self.text, edits)
+        self.assertIn('circle: {cx: 16, cy: 11, r: 3}', new)
+        self.assertEqual(len(opcodes(self.text, new)), 2)
+
+
+class SameCountPolygonTests(unittest.TestCase):
+    def setUp(self):
+        self.text = read(DECKPLAN)
+        self.items = sp.owned_items(self.text)
+
+    def test_one_moved_vertex_replaces_one_scalar_and_keeps_the_comments(self):
+        poly = [[2, 12], [9, 12], [8, 16], [2, 16]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:lab:polygon', polygon=poly))
+        self.assertEqual(tags(opcodes(self.text, new)), ['replace'])
+        self.assertIn('    - [9, 12]   # corner a\n    # between two vertices\n', new)
+        self.assertEqual(sp.comments(self.text), sp.comments(new))
+
+    def test_hole_vertex_moves_in_a_nested_block_loop(self):
+        hole = [[3, 13], [4, 13], [4.5, 14], [3, 14]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:lab:polygon', holes=[hole]))
+        self.assertEqual(tags(line_ops(self.text, new)), ['replace'])
+        self.assertIn('      - [4.5, 14]\n', new)
+        self.assertEqual(sp.owned_items(new)['room:lab:polygon']['values']['holes'], [hole])
+
+    def test_flow_polygon_vertex_moves(self):
+        poly = [[2, 5], [6, 5], [6, 10], [2, 9]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:cabin:polygon', polygon=poly))
+        self.assertIn('polygon: [[2, 5], [6, 5], [6, 10], [2, 9]]\n', new)
+
+    def test_collinear_only_change_writes_nothing(self):
+        poly = [[2, 12], [8, 12], [8, 14], [8, 16], [2, 16]]
+        edits = poly_edit(self.items, 'room:lab:polygon', polygon=poly)
+        self.assertIs(sp.apply_edits(self.text, edits), self.text)
+
+    def test_a_loop_that_starts_elsewhere_writes_nothing(self):
+        poly = [[8, 12], [8, 16], [2, 16], [2, 12]]
+        edits = poly_edit(self.items, 'room:lab:polygon', polygon=poly)
+        self.assertIs(sp.apply_edits(self.text, edits), self.text)
+
+
+class VertexCountBlockTests(unittest.TestCase):
+    def setUp(self):
+        self.text = read(DECKPLAN)
+        self.items = sp.owned_items(self.text)
+
+    def test_adding_a_vertex_inserts_one_line_at_the_neighbours_indent(self):
+        poly = [[2, 12], [8, 12], [8, 14.5], [8, 16], [2, 16]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:lab:polygon', polygon=poly))
+        ops = line_ops(self.text, new)
+        self.assertEqual(tags(ops), ['insert'])
+        self.assertEqual(ops[0][4] - ops[0][3], 1)
+        self.assertIn('    - [8, 12]   # corner a\n    - [8, 14.5]\n    # between two vertices\n', new)
+        self.assertEqual(sp.comments(self.text), sp.comments(new))
+
+    def test_adding_a_vertex_to_a_nested_hole_loop_inserts_one_line(self):
+        hole = [[3, 13], [4, 13], [4, 14], [3.5, 14.5], [3, 14]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:lab:polygon', holes=[hole]))
+        ops = line_ops(self.text, new)
+        self.assertEqual(tags(ops), ['insert'])
+        self.assertEqual(ops[0][4] - ops[0][3], 1)
+        self.assertIn('      - [4, 14]\n      - [3.5, 14.5]\n      - [3, 14]\n', new)
+        tail = '    # description: ""\n  - id: dome\n'
+        self.assertEqual(new[new.index(tail):], self.text[self.text.index(tail):])
+        self.assertEqual(sp.owned_items(new)['room:lab:polygon']['values']['holes'], [hole])
+
+    def test_adding_a_vertex_before_the_first_of_a_nested_loop(self):
+        hole = [[2.5, 12.5], [3, 13], [4, 13], [4, 14], [3, 14]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:lab:polygon', holes=[hole]))
+        self.assertIn('    - - [2.5, 12.5]\n      - [3, 13]\n      - [4, 13]\n', new)
+        self.assertEqual(sp.owned_items(new)['room:lab:polygon']['values']['holes'], [hole])
+
+    def test_adding_a_vertex_before_the_first_of_a_plain_block_loop(self):
+        poly = [[1, 11], [2, 12], [8, 12], [8, 16], [2, 16]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:lab:polygon', polygon=poly))
+        self.assertEqual(tags(line_ops(self.text, new)), ['insert'])
+        self.assertIn('    polygon:\n    - [1, 11]\n    - [2, 12]\n', new)
+
+    def test_removing_a_vertex_deletes_exactly_its_line(self):
+        poly = [[2, 12], [8, 12], [2, 16]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:lab:polygon', polygon=poly))
+        ops = line_ops(self.text, new)
+        self.assertEqual(tags(ops), ['delete'])
+        self.assertEqual(ops[0][2] - ops[0][1], 1)
+        self.assertNotIn('[8, 16]', new)
+
+    def test_removing_a_vertex_with_a_comment_leaves_the_comment_behind(self):
+        poly = [[2, 12], [8, 16], [2, 16]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:lab:polygon', polygon=poly))
+        self.assertIn('    # corner a\n', new)
+        self.assertNotIn('[8, 12]', new)
+        self.assertEqual(sp.owned_items(new)['room:lab:polygon']['values']['polygon'], poly)
+        self.assertEqual(sp.comments(self.text), sp.comments(new))
+
+    def test_removing_the_first_vertex_of_a_shared_line_loop_keeps_its_comment(self):
+        text = self.text.replace('    - - [3, 13]\n', '    - - [3, 13]   # first hole point\n')
+        items = sp.owned_items(text)
+        hole = [[4, 13], [4, 14], [3, 14]]
+        new = sp.apply_edits(text, poly_edit(items, 'room:lab:polygon', holes=[hole]))
+        self.assertIn('    # first hole point\n    - - [4, 13]\n      - [4, 14]\n', new)
+        self.assertEqual(sp.owned_items(new)['room:lab:polygon']['values']['holes'], [hole])
+        self.assertEqual(sp.comments(text), sp.comments(new))
+
+    def test_removing_the_first_vertex_of_a_plain_block_loop(self):
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'hull:shared:0',
+                                                  polygon=[[30, 0], [30, 20], [0, 20]]))
+        self.assertIn('  polygon:\n  # nose\n  - [30, 0]\n', new)
+        self.assertEqual(sp.comments(self.text), sp.comments(new))
+
+    def test_a_moved_vertex_plus_an_added_vertex(self):
+        poly = [[2, 12], [8, 12], [9, 14], [8, 16.5], [2, 16]]
+        edits = poly_edit(self.items, 'room:lab:polygon', polygon=poly)
+        new = sp.apply_edits(self.text, edits)
+        self.assertEqual(sp.owned_items(new)['room:lab:polygon']['values']['polygon'], poly)
+        self.assertEqual(len(sp.owned_items(new)), len(self.items))
+        self.assertEqual(sp.comments(self.text), sp.comments(new))
+
+    def test_a_comment_between_two_vertices_survives_a_count_change(self):
+        poly = [[2, 12], [8, 12], [8, 16]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:lab:polygon', polygon=poly))
+        self.assertIn('    # between two vertices\n', new)
+
+    def test_two_vertices_removed_and_one_added_in_one_edit(self):
+        poly = [[2, 12], [7, 13], [2, 16]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:lab:polygon', polygon=poly))
+        self.assertEqual(sp.owned_items(new)['room:lab:polygon']['values']['polygon'], poly)
+        self.assertEqual(sp.comments(self.text), sp.comments(new))
+
+    def test_text_after_the_loop_is_unchanged(self):
+        poly = [[2, 12], [8, 12], [8, 14.5], [8, 16], [2, 16]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:lab:polygon', polygon=poly))
+        tail = '    holes:\n'
+        self.assertEqual(new[new.index(tail):], self.text[self.text.index(tail):])
+
+
+class VertexCountFlowTests(unittest.TestCase):
+    def setUp(self):
+        self.text = read(DECKPLAN)
+        self.items = sp.owned_items(self.text)
+
+    def test_flow_loop_gains_one_item(self):
+        poly = [[2, 5], [6, 5], [7, 7], [6, 9], [2, 9]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:cabin:polygon', polygon=poly))
+        self.assertIn('polygon: [[2, 5], [6, 5], [7, 7], [6, 9], [2, 9]]\n', new)
+        self.assertEqual(tags(line_ops(self.text, new)), ['replace'])
+
+    def test_flow_loop_gains_an_item_at_the_front(self):
+        poly = [[1, 4], [2, 5], [6, 5], [6, 9], [2, 9]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:cabin:polygon', polygon=poly))
+        self.assertIn('polygon: [[1, 4], [2, 5], [6, 5], [6, 9], [2, 9]]\n', new)
+
+    def test_flow_loop_loses_an_item_and_a_separator(self):
+        for poly, want in (([[6, 5], [6, 9], [2, 9]], '[[6, 5], [6, 9], [2, 9]]'),
+                           ([[2, 5], [6, 5], [2, 9]], '[[2, 5], [6, 5], [2, 9]]'),
+                           ([[2, 5], [6, 9], [2, 9]], '[[2, 5], [6, 9], [2, 9]]')):
+            new = sp.apply_edits(self.text, poly_edit(self.items, 'room:cabin:polygon', polygon=poly))
+            self.assertIn(f'polygon: {want}\n', new)
+
+    def test_a_flow_loop_with_a_comment_is_rewritten_whole_and_the_comment_kept(self):
+        poly = [[10, 1], [14, 1], [15, 3], [14, 4], [10, 4]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:store:polygon', polygon=poly))
+        self.assertIn('    polygon: [[10, 1], [14, 1], [15, 3], [14, 4], [10, 4]]\n    # near edge\n', new)
+        self.assertEqual(sp.comments(self.text), sp.comments(new))
+        self.assertEqual(sp.owned_items(new)['room:store:polygon']['values']['polygon'], poly)
+
+    def test_a_flow_loop_with_a_comment_keeps_a_same_count_edit_in_place(self):
+        poly = [[10, 1], [14, 1], [14, 5], [10, 4]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:store:polygon', polygon=poly))
+        self.assertIn('[14, 1],   # near edge\n              [14, 5], [10, 4]]', new)
+
+
+class HullTests(unittest.TestCase):
+    def setUp(self):
+        self.text = read(DECKPLAN)
+        self.items = sp.owned_items(self.text)
+
+    def test_shared_hull_outline_vertex_moves(self):
+        poly = [[0, 0], [31, 0], [30, 20], [0, 20]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'hull:shared:0', polygon=poly))
+        self.assertIn('  - [31, 0]\n', new)
+        self.assertEqual(tags(opcodes(self.text, new)), ['replace'])
+
+    def test_deck_hull_polygons_second_outline_changes_count(self):
+        poly = [[10, 18], [14, 18], [14, 22], [12, 23], [10, 22]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'hull:deck:deck_a:1', polygon=poly))
+        self.assertEqual(tags(line_ops(self.text, new)), ['insert'])
+        self.assertIn('      - [14, 22]\n      - [12, 23]\n      - [10, 22]\n', new)
+        self.assertEqual(sp.owned_items(new)['hull:deck:deck_a:1']['values']['polygon'], poly)
+        self.assertEqual(sp.owned_items(new)['hull:deck:deck_a:0'], self.items['hull:deck:deck_a:0'])
+
+    def test_deck_hull_polygons_first_outline_is_found_by_index(self):
+        poly = [[2, 2], [28, 2], [28, 18], [2, 17]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'hull:deck:deck_a:0', polygon=poly))
+        self.assertIn('      - [2, 17]\n', new)
+        self.assertEqual(sp.owned_items(new)['hull:deck:deck_a:1'], self.items['hull:deck:deck_a:1'])
+
+    def test_hull_hole_loop_changes_count(self):
+        poly = [[20, 6], [24, 6], [24, 10], [22, 11], [20, 10]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'hull:deck:deck_a:hole:0', polygon=poly))
+        self.assertEqual(sp.owned_items(new)['hull:deck:deck_a:hole:0']['values']['polygon'], poly)
+        self.assertEqual(tags(line_ops(self.text, new)), ['insert'])
+
+    def test_shared_hull_with_both_polygon_and_polygons_numbers_polygon_first(self):
+        text = self.text.replace('  polygon:\n  - [0, 0]', '  polygons:\n  - - [40, 0]\n    - [45, 0]\n    - [45, 5]\n  polygon:\n  - [0, 0]')
+        items = sp.owned_items(text)
+        self.assertEqual(items['hull:shared:0']['values']['polygon'][0], [0, 0])
+        self.assertEqual(items['hull:shared:1']['values']['polygon'][0], [40, 0])
+        new = sp.apply_edits(text, poly_edit(items, 'hull:shared:1', polygon=[[40, 0], [46, 0], [45, 5]]))
+        self.assertIn('    - [46, 0]\n', new)
+
+    def test_flow_deck_hull_vertex_moves(self):
+        poly = [[1, 1], [29, 1], [30, 19], [1, 19]]
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'hull:deck:deck_b:0', polygon=poly))
+        self.assertIn('polygon: [[1, 1], [29, 1], [30, 19], [1, 19]]', new)
+
+
+class DoorTests(unittest.TestCase):
+    def setUp(self):
+        self.text = read(DECKPLAN)
+        self.items = sp.owned_items(self.text)
+
+    def door_edit(self, jid, **changes):
+        values = dict(self.items[jid]['values'])
+        values.update(changes)
+        return {jid: shapes.Shape('door', values)}
+
+    def test_position_and_width_scalars_replace_in_place(self):
+        new = sp.apply_edits(self.text, self.door_edit('door:bridge_door', x=23, y=8.5, angle=90, width=3))
+        self.assertIn('width: 3, position: {x: 23, y: 8.5, angle: 90}}', new)
+        self.assertEqual(len(opcodes(self.text, new)), 4)
+
+    def test_an_angle_equal_modulo_360_writes_nothing(self):
+        text = self.text.replace('angle: 270', 'angle: -90')
+        items = sp.owned_items(text)
+        edits = {'door:store_door': shapes.Shape('door', {**items['door:store_door']['values'], 'angle': 270})}
+        self.assertIs(sp.apply_edits(text, edits), text)
+
+    def test_a_door_without_width_and_a_width_of_one_writes_nothing(self):
+        self.assertIs(sp.apply_edits(self.text, self.door_edit('door:lab_door', width=1)), self.text)
+
+    def test_a_door_without_width_and_another_width_needs_the_key(self):
+        with self.assertRaises(sp.MissingKeyError) as ctx:
+            sp.apply_edits(self.text, self.door_edit('door:lab_door', width=2))
+        self.assertEqual(ctx.exception.key, 'width')
+        self.assertIn('door:lab_door', str(ctx.exception))
+        self.assertIn('width', str(ctx.exception))
+
+    def test_a_missing_angle_key_is_named(self):
+        text = self.text.replace('position: {x: 8, y: 14, angle: 90}', 'position: {x: 8, y: 14}')
+        items = sp.owned_items(text)
+        edits = {'door:lab_door': shapes.Shape('door', {**items['door:lab_door']['values'], 'angle': 90})}
+        with self.assertRaises(sp.MissingKeyError) as ctx:
+            sp.apply_edits(text, edits)
+        self.assertEqual(ctx.exception.key, 'angle')
+
+    def test_status_and_rooms_are_never_touched(self):
+        new = sp.apply_edits(self.text, self.door_edit('door:lab_door', x=9))
+        self.assertIn('rooms: [lab, hall], type: standard, status: LOCKED', new)
+
+
+class RefusalTests(unittest.TestCase):
+    def setUp(self):
+        self.text = read(DECKPLAN)
+        self.items = sp.owned_items(self.text)
+
+    def assertRefused(self, edits, text=None, message=None):
+        text = self.text if text is None else text
+        before = text
+        with self.assertRaises(sp.SpliceError) as ctx:
+            sp.apply_edits(text, edits)
+        self.assertEqual(text, before)
+        if message:
+            self.assertIn(message, str(ctx.exception))
+
+    def test_unknown_id(self):
+        self.assertRefused({'room:ghost:rect:0': shapes.Shape('rect', {'x': 1, 'y': 1, 'w': 1, 'h': 1})}, message='room:ghost:rect:0')
+
+    def test_deck_item(self):
+        self.assertRefused({'deck:deck_a': shapes.Shape('deck', {'level': 3})}, message='deck:deck_a')
+
+    def test_non_finite_values(self):
+        for bad in (float('nan'), float('inf'), float('-inf')):
+            self.assertRefused(rect_edit(self.items, 'room:bridge:rect:0', x=bad))
+        self.assertRefused(poly_edit(self.items, 'room:lab:polygon', polygon=[[2, 12], [float('nan'), 12], [8, 16], [2, 16]]))
+
+    def test_bool_or_string_in_a_numeric_scalar(self):
+        self.assertRefused(rect_edit(self.items, 'room:bridge:rect:0', x=True))
+        self.assertRefused(rect_edit(self.items, 'room:bridge:rect:0', x='23'))
+        self.assertRefused(poly_edit(self.items, 'room:lab:polygon', polygon=[[2, 12], ['8', 12], [8, 16], [2, 16]]))
+
+    def test_a_different_kind_is_a_conversion(self):
+        self.assertRefused({'room:bridge:rect:0': shapes.Shape('polygon', {'polygon': [[0, 0], [1, 0], [1, 1]], 'holes': []})},
+                           message='kind')
+
+    def test_a_quoted_scalar_with_a_count_change(self):
+        text = self.text.replace('    - [8, 16]\n', '    - [8, !!int "16"]\n')
+        items = sp.owned_items(text)
+        self.assertEqual(items['room:lab:polygon']['values']['polygon'][2], [8, 16])
+        self.assertRefused(poly_edit(items, 'room:lab:polygon', polygon=[[2, 12], [8, 12], [8, 16]]), text=text, message='quoted')
+        new = sp.apply_edits(text, poly_edit(items, 'room:lab:polygon', polygon=[[2, 12], [8, 12], [8, 17], [2, 16]]))
+        self.assertIn('[8, 17]', new)
+
+    def test_a_block_style_vertex_with_a_count_change(self):
+        text = self.text.replace('    - [8, 16]\n', '    - - 8\n      - 16\n')
+        items = sp.owned_items(text)
+        self.assertEqual(items['room:lab:polygon']['values']['polygon'][2], [8, 16])
+        self.assertRefused(poly_edit(items, 'room:lab:polygon', polygon=[[2, 12], [8, 12], [8, 16]]), text=text, message='vertex')
+        new = sp.apply_edits(text, poly_edit(items, 'room:lab:polygon', polygon=[[2, 12], [8, 12], [8, 17], [2, 16]]))
+        self.assertIn('      - 17\n', new)
+
+    def test_a_changed_number_of_hole_loops(self):
+        holes = [[[3, 13], [4, 13], [4, 14], [3, 14]], [[6, 13], [7, 13], [7, 14]]]
+        self.assertRefused(poly_edit(self.items, 'room:lab:polygon', holes=holes), message='hole')
+
+    def test_fewer_than_three_vertices(self):
+        self.assertRefused(poly_edit(self.items, 'room:lab:polygon', polygon=[[2, 12], [8, 12]]), message='3')
+
+    def test_a_scalar_that_is_not_a_number_is_not_replaced(self):
+        text = self.text.replace('{x: 22, y: 5, w: 6, h: 4, chamfer: 1}', "{x: 22, y: 5, w: 6, h: 4, chamfer: !!float '1'}")
+        items = sp.owned_items(text)
+        edits = rect_edit(items, 'room:bridge:rect:0', chamfer=2)
+        new = sp.apply_edits(text, edits)
+        self.assertIn("chamfer: 2}", new)
+
+    def test_alias_anchor_merge_and_oversize_and_many_documents(self):
+        for bad in ('a: &x 1\nb: *x\n', 'a: &x 1\n', 'a: {<<: {b: 1}}\n', '--- {a: 1}\n--- {b: 2}\n',
+                    '[1, 2]\n', '', 'a: [1\n'):
+            with self.assertRaises(sp.SpliceError, msg=bad):
+                sp.owned_items(bad)
+        with self.assertRaises(sp.SpliceError):
+            sp.owned_items('# ' + 'x' * sp.MAX_TEXT_BYTES + '\na: 1\n')
+
+    def test_a_refused_edit_among_good_ones_changes_nothing(self):
+        edits = rect_edit(self.items, 'room:bridge:rect:0', x=23)
+        edits['room:ghost:rect:0'] = shapes.Shape('rect', {'x': 1, 'y': 1, 'w': 1, 'h': 1})
+        self.assertRefused(edits)
+
+
+class NoSerialiserTests(unittest.TestCase):
+    def test_source_has_no_yaml_dump_and_no_unsafe_load(self):
+        import ast
+        path = os.path.join(_BLENDER_DIR, 'deckplan_splice.py')
+        tree = ast.parse(read(path))
+        names = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+        names |= {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+        for forbidden in ('dump', 'safe_dump', 'dump_all', 'safe_dump_all', 'load', 'unsafe_load', 'full_load',
+                          'load_all', 'unsafe_load_all', 'full_load_all'):
+            self.assertNotIn(forbidden, names)
+        self.assertIn('safe_load', names)
+        self.assertIn('compose', names)
+        self.assertNotIn('bpy', {a.names[0].name for a in ast.walk(tree) if isinstance(a, ast.Import)})
+
+
+class RoundTripPropertyTests(unittest.TestCase):
+    def perturbed(self, item):
+        values = {k: v for k, v in item['values'].items()}
+        kind = item['kind']
+        if kind == 'rect':
+            values['x'] = values['x'] + 1
+        elif kind == 'circle':
+            values['r'] = values['r'] + 0.5
+        elif kind == 'door':
+            values['x'] = values['x'] + 0.25
+        else:
+            poly = [list(p) for p in values['polygon']]
+            poly[1][0] = poly[1][0] + 0.5
+            values['polygon'] = poly
+        return shapes.Shape(kind, values)
+
+    def test_every_owned_id_edits_and_reads_back(self):
+        text = read(DECKPLAN)
+        items = sp.owned_items(text)
+        for jid, item in items.items():
+            if item['kind'] == 'deck':
+                continue
+            with self.subTest(jid=jid):
+                shape = self.perturbed(item)
+                new = sp.apply_edits(text, {jid: shape})
+                after = sp.owned_items(new)
+                self.assertTrue(shapes.same_values(item['kind'], after[jid]['values'], shape.values))
+                self.assertFalse(shapes.same_values(item['kind'], after[jid]['values'], item['values']))
+                for other, other_item in items.items():
+                    if other != jid:
+                        self.assertEqual(after[other], other_item, other)
+                self.assertEqual(len(opcodes(text, new)), 1)
+                self.assertEqual(sp.comments(text), sp.comments(new))
+
+
 class ImportTests(unittest.TestCase):
     def test_module_imports_without_blender(self):
         self.assertNotIn('bpy', sys.modules)
