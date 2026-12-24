@@ -16,20 +16,7 @@ for _p in (_BLENDER_DIR, _REPO_ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import importlib
-
-
-class _Lazy:
-    """Resolve the module on first attribute use so a missing module fails inside a test."""
-
-    def __init__(self, name):
-        self._name = name
-
-    def __getattr__(self, attr):
-        return getattr(importlib.import_module(self._name), attr)
-
-
-janus_ids = _Lazy('janus_ids')
+import janus_ids
 
 
 class ConstructorTests(unittest.TestCase):

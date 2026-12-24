@@ -5,7 +5,6 @@ Run: python3 -m unittest discover -s tools/blender/tests -p "test_shapes.py" -v
 (NOT `python manage.py test` - tools/ is not a Django app, and no Blender is needed.)
 """
 
-import importlib
 import math
 import os
 import sys
@@ -18,18 +17,7 @@ for _p in (_BLENDER_DIR, _REPO_ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-
-class _Lazy:
-    """Resolve the module on first attribute use so a missing module fails inside a test."""
-
-    def __init__(self, name):
-        self._name = name
-
-    def __getattr__(self, attr):
-        return getattr(importlib.import_module(self._name), attr)
-
-
-shapes = _Lazy('shapes')
+import shapes
 
 RECT = {'x': 2.0, 'y': 3.0, 'w': 4.0, 'h': 5.0, 'chamfer': 0}
 
