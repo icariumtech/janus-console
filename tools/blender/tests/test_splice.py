@@ -5,10 +5,18 @@ Run: python3 -m unittest discover -s tools/blender/tests -p "test_splice.py" -v
 (NOT `python manage.py test` - tools/ is not a Django app, and no Blender is needed.)
 """
 
+import contextlib
 import difflib
+import io
+import json
 import os
+import shutil
+import stat
+import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -636,6 +644,196 @@ class RoundTripPropertyTests(unittest.TestCase):
                         self.assertEqual(after[other], other_item, other)
                 self.assertEqual(len(opcodes(text, new)), 1)
                 self.assertEqual(sp.comments(text), sp.comments(new))
+
+
+def make_ship_dir(root, deckplan_text=None, model_text='default', name='fixture'):
+    """A ship directory under `root` holding the fixture deckplan (and model) or the given texts."""
+    path = os.path.join(root, name)
+    os.makedirs(path)
+    with open(os.path.join(path, 'deckplan.yaml'), 'w', encoding='utf-8', newline='') as handle:
+        handle.write(read(DECKPLAN) if deckplan_text is None else deckplan_text)
+    if model_text == 'default':
+        model_text = read(MODEL)
+    if model_text is not None:
+        with open(os.path.join(path, 'model.yaml'), 'w', encoding='utf-8', newline='') as handle:
+            handle.write(model_text)
+    return path
+
+
+class WriteAtomicTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+        self.target = os.path.join(self.dir, 'out.yaml')
+
+    def tmp_files(self):
+        return [name for name in os.listdir(self.dir) if name.endswith('.tmp43')]
+
+    def test_writes_the_exact_text_and_leaves_no_temp_file(self):
+        text = 'a: 1\r\n# comment \u00e9\r\nb: 2'
+        sp.write_atomic(self.target, text)
+        with open(self.target, 'rb') as handle:
+            self.assertEqual(handle.read(), text.encode('utf-8'))
+        self.assertEqual(self.tmp_files(), [])
+
+    def test_replaces_an_existing_file_and_keeps_its_mode(self):
+        with open(self.target, 'w') as handle:
+            handle.write('old')
+        os.chmod(self.target, 0o640)
+        sp.write_atomic(self.target, 'new')
+        self.assertEqual(read(self.target), 'new')
+        self.assertEqual(stat.S_IMODE(os.stat(self.target).st_mode), 0o640)
+
+    def test_a_failure_after_the_temp_write_leaves_the_target_unchanged(self):
+        with open(self.target, 'w') as handle:
+            handle.write('original')
+        with mock.patch.object(sp.os, 'replace', side_effect=OSError('disk went away')):
+            with self.assertRaises(OSError):
+                sp.write_atomic(self.target, 'half written text')
+        self.assertEqual(read(self.target), 'original')
+        self.assertEqual(self.tmp_files(), [])
+        self.assertEqual(sorted(os.listdir(self.dir)), ['out.yaml'])
+
+    def test_a_failure_before_any_target_exists_leaves_nothing(self):
+        with mock.patch.object(sp.os, 'replace', side_effect=OSError('nope')):
+            with self.assertRaises(OSError):
+                sp.write_atomic(self.target, 'text')
+        self.assertEqual(os.listdir(self.dir), [])
+
+
+class SnapshotTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = self._tmp.name
+
+    def test_snapshot_of_the_fixture(self):
+        from core import ship_fingerprint, ship_scene
+        ship = make_ship_dir(self.root)
+        snap = sp.snapshot(ship)
+        self.assertEqual(snap['format'], 1)
+        self.assertEqual(snap['slug'], 'fixture')
+        self.assertEqual(snap['fingerprint'], ship_fingerprint.fingerprint_ship_dir(ship))
+        self.assertEqual(snap['grid_center'], ship_scene.grid_center_for(yaml.safe_load(read(DECKPLAN))))
+        self.assertEqual(len(snap['grid_center']), 2)
+        self.assertEqual(snap['rotation'], 0)
+        self.assertEqual(snap['rotation_errors'], [])
+        self.assertEqual(snap['deck_spacing'], 3.5)
+        self.assertEqual(snap['items'], sp.owned_items(read(DECKPLAN)))
+        self.assertEqual(list(snap), ['format', 'slug', 'fingerprint', 'grid_center', 'rotation',
+                                      'rotation_errors', 'deck_spacing', 'items'])
+        json.dumps(snap, allow_nan=False)
+
+    def test_an_explicit_slug_wins_over_the_directory_name(self):
+        self.assertEqual(sp.snapshot(make_ship_dir(self.root), slug='other')['slug'], 'other')
+
+    def test_deck_spacing_defaults_to_3_2(self):
+        ship = make_ship_dir(self.root, model_text=None)
+        self.assertEqual(sp.snapshot(ship)['deck_spacing'], 3.2)
+        ship = make_ship_dir(self.root, model_text='scale_note: x\n', name='other')
+        self.assertEqual(sp.snapshot(ship)['deck_spacing'], 3.2)
+
+    def test_a_bad_deck_spacing_is_refused(self):
+        ship = make_ship_dir(self.root, model_text='deck_spacing: wide\n')
+        with self.assertRaises(sp.SpliceError):
+            sp.snapshot(ship)
+
+    def test_mixed_rotation_is_reported_not_guessed(self):
+        text = read(DECKPLAN).replace('rotation: 0', 'rotation: 90')
+        snap = sp.snapshot(make_ship_dir(self.root, text))
+        self.assertIsNone(snap['rotation'])
+        self.assertTrue(snap['rotation_errors'])
+        self.assertIn('deck_a: rotation 90', snap['rotation_errors'])
+
+    def test_a_common_rotation_is_an_int(self):
+        text = read(DECKPLAN).replace('rotation: 0', 'rotation: 90').replace('  level: 2\n', '  level: 2\n  rotation: 90.0\n')
+        self.assertEqual(sp.snapshot(make_ship_dir(self.root, text))['rotation'], 90)
+
+    def test_no_decks_reads_rotation_zero(self):
+        snap = sp.snapshot(make_ship_dir(self.root, 'name: Empty\n'))
+        self.assertEqual((snap['rotation'], snap['items'], snap['grid_center']), (0, {}, None))
+
+    def test_a_missing_deckplan_or_a_broken_one_is_a_splice_error(self):
+        os.makedirs(os.path.join(self.root, 'none'))
+        with self.assertRaises(sp.SpliceError):
+            sp.snapshot(os.path.join(self.root, 'none'))
+        with self.assertRaises(sp.SpliceError):
+            sp.snapshot(make_ship_dir(self.root, 'a: &x 1\nb: *x\n', name='anchors'))
+
+    def test_snapshot_never_writes_into_the_ship_directory(self):
+        ship = make_ship_dir(self.root)
+        before = sorted(os.listdir(ship))
+        sp.snapshot(ship)
+        self.assertEqual(sorted(os.listdir(ship)), before)
+
+
+class SnapshotCliTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = self._tmp.name
+        self.work = os.path.join(self.root, 'work')
+
+    def run_main(self, *argv):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = sp.main(list(argv))
+        return code, err.getvalue()
+
+    def test_writes_the_owned_json_and_exits_zero(self):
+        ship = make_ship_dir(self.root, name='fix')
+        code, err = self.run_main('snapshot', 'fix', '--ship-dir', ship, '--work-dir', self.work)
+        self.assertEqual((code, err), (0, ''))
+        data = json.loads(read(os.path.join(self.work, 'fix.owned.json')))
+        self.assertEqual(data['format'], 1)
+        self.assertEqual(data['slug'], 'fix')
+        self.assertEqual(list(data['items']), FIXTURE_IDS)
+        self.assertEqual(os.listdir(self.work), ['fix.owned.json'])
+
+    def test_a_bad_slug_exits_two_and_writes_nothing(self):
+        ship = make_ship_dir(self.root, name='fix')
+        for slug in ('../fix', 'Fix', 'fix/x', '', '-a'):
+            code, err = self.run_main('snapshot', slug, '--ship-dir', ship, '--work-dir', self.work)
+            self.assertEqual(code, 2, slug)
+            self.assertIn('slug', err)
+        self.assertFalse(os.path.exists(self.work))
+
+    def test_a_splice_error_exits_two_with_the_message_and_writes_nothing(self):
+        ship = make_ship_dir(self.root, 'a: &x 1\nb: *x\n', name='bad')
+        code, err = self.run_main('snapshot', 'bad', '--ship-dir', ship, '--work-dir', self.work)
+        self.assertEqual(code, 2)
+        self.assertIn('alias', err)
+        self.assertFalse(os.path.exists(os.path.join(self.work, 'bad.owned.json')))
+
+    def test_a_missing_ship_exits_two(self):
+        code, err = self.run_main('snapshot', 'nothere', '--ship-dir', os.path.join(self.root, 'nothere'),
+                                  '--work-dir', self.work)
+        self.assertEqual(code, 2)
+        self.assertTrue(err)
+
+    def test_the_script_runs_as_a_command_against_a_real_ship(self):
+        script = os.path.join(_BLENDER_DIR, 'deckplan_splice.py')
+        result = subprocess.run([sys.executable, script, 'snapshot', 'somnus', '--work-dir', self.work],
+                                cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('Traceback', result.stderr)
+        data = json.loads(read(os.path.join(self.work, 'somnus.owned.json')))
+        plan = yaml.safe_load(read(os.path.join(_REPO_ROOT, 'data', 'ships', 'somnus', 'deckplan.yaml')))
+        rooms = [r['id'] for d in plan['decks'] for r in d.get('rooms', [])]
+        doors = [d2['id'] for d in plan['decks'] for d2 in d.get('doors', [])]
+        self.assertTrue(rooms and doors)
+        for room in rooms:
+            self.assertTrue(any(i.startswith(f'room:{room}:') for i in data['items']), room)
+        for door in doors:
+            self.assertIn(f'door:{door}', data['items'])
+        self.assertEqual(sum(1 for v in data['items'].values() if v['kind'] == 'door'), len(doors))
+
+    def test_other_real_ships_without_aliases_parse(self):
+        for slug in ('demeter', 'patrol_gunboat'):
+            snap = sp.snapshot(os.path.join(_REPO_ROOT, 'data', 'ships', slug))
+            self.assertTrue(snap['items'], slug)
+            self.assertEqual(snap['rotation_errors'], [], slug)
 
 
 class ImportTests(unittest.TestCase):
