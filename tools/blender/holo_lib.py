@@ -23,6 +23,7 @@ import bpy, json, math
 from mathutils import Vector
 
 MASTER_FORMAT = 1
+REFUSAL_EXIT = 3  # exit status the spike observed for sys.exit(3) under --python-exit-code 1 (tests/SPIKE_EXIT_CODES.md)
 CIRCLE_SEGS = 48
 
 
