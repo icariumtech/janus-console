@@ -272,9 +272,12 @@ def _stations(prof):
         if not isinstance(s, (list, tuple)) or len(s) not in (3, 4):
             raise ProfileError(f'hull_profile station {i} must be [y, z_bottom, z_top]')
         y, zb, zt = (_num(v, f'hull_profile station {i}') for v in s[:3])
+        forced = None
         if len(s) == 4:
-            raise ProfileError(f'hull_profile station {i}: a forced width is not supported yet')
-        out.append([y, zb, zt, None])
+            forced = _num(s[3], f'hull_profile station {i} forced width')
+            if forced <= 0:
+                raise ProfileError(f'hull_profile station {i}: a forced half width must be greater than zero')
+        out.append([y, zb, zt, forced])
     if len(out) < 2:
         raise ProfileError('hull_profile needs at least two stations')
     out.sort(key=lambda s: s[0])
@@ -290,40 +293,63 @@ def _stations(prof):
 
 
 class _Errors:
-    """Error lines keyed so each failing side of each station appears once, with its worst shortfall."""
+    """Shortfalls keyed so each failing thing (a side of a station, a panel) shows once, with its worst case."""
 
     def __init__(self):
         self.items = {}
 
-    def z_short(self, key, y, side, deficit, required, have, src, label):
+    def add(self, key, kind, y, deficit, **fields):
         cur = self.items.get(key)
         if cur is None:
-            cur = self.items[key] = {'y0': y, 'y1': y, 'deficit': -1.0}
+            cur = self.items[key] = {'kind': kind, 'y0': y, 'y1': y, 'deficit': -math.inf}
         cur['y0'], cur['y1'] = min(cur['y0'], y), max(cur['y1'], y)
         if deficit > cur['deficit']:
-            cur.update(deficit=deficit, required=required, have=have, src=src, side=side, label=label)
+            cur.update(fields, deficit=deficit)
 
     def lines(self):
-        out = []
-        for cur in self.items.values():
-            deck, room = cur['src']
-            out.append((cur['y0'], (
-                f'deck {deck} room {room}: hull {cur["side"]} {cur["label"]}{_range_text(cur["y0"], cur["y1"])} '
-                f'must reach {_fmt(cur["required"])}, profile has {_fmt(cur["have"])} '
-                f'(short by {_fmt(cur["deficit"])})')))
-        out.sort()
+        out = sorted((cur['y0'], _render(cur)) for cur in self.items.values())
         return [text for _, text in out]
 
 
-def solve_profile(deckplan, model):
-    """Derive each station's half width from the floors, or raise `HullTooSmall`.
+def _render(cur):
+    """One error line. It states what the hull must reach; the profile or the deck is edited, never the tool."""
+    where = f'deck {cur["src"][0]} room {cur["src"][1]}'
+    at = _range_text(cur['y0'], cur['y1'])
+    short = f'(short by {_fmt(cur["deficit"])})'
+    kind = cur['kind']
+    if kind == 'z_station':
+        return (f'{where}: hull {cur["side"]} at {at} must reach {_fmt(cur["required"])}, '
+                f'profile has {_fmt(cur["have"])} {short}')
+    if kind == 'z_panel':
+        return (f'{where}: hull {cur["side"]} between stations y {_fmt(cur["ya"])} and y {_fmt(cur["yb"])} '
+                f'at {at} must reach {_fmt(cur["required"])}, the panel has {_fmt(cur["have"])} {short}')
+    if kind == 'width_station':
+        return (f'{where}: hull station y {_fmt(cur["ys"])} has a forced half width of {_fmt(cur["have"])}; '
+                f'at {at} it needs half width {_fmt(cur["required"])} {short}')
+    if kind == 'width_panel':
+        forced = '; a station has a forced width' if cur['forced'] else ''
+        return (f'{where}: hull panel between stations y {_fmt(cur["ya"])} and y {_fmt(cur["yb"])} '
+                f'at {at} needs half width {_fmt(cur["required"])}, the panel has {_fmt(cur["have"])} {short}{forced}')
+    return (f'{where}: floor reaches y {_fmt(cur["floor_y"])}, {cur["which"]} station is at y {_fmt(cur["station_y"])} '
+            f'{short}')
 
-    Returns a `ProfileResult`. Authored z values are never changed: a station whose z range cannot hold a
-    floor in its half-spans is reported with the z that would fit.
+
+def _interp(k0, k1, y):
+    """Half width, z_bottom and z_top of the flat panel between two stations at grid y."""
+    t = (y - k0[0]) / (k1[0] - k0[0])
+    return (k0[j] + (k1[j] - k0[j]) * t for j in (1, 2, 3))
+
+
+def solve_profile(deckplan, model):
+    """Derive each unforced station's half width from the floors, or raise `HullTooSmall`.
+
+    Returns a `ProfileResult`. Nothing authored is changed: a z range, a forced width or the flat panel
+    between two stations that cannot contain the floors is reported with the value that would fit. Only a
+    derived half width is ever widened (stages 1 to 3, the prototype's own arithmetic); a final pass then
+    re-checks every 0.5 m of the ship against the finished keys.
     """
     prof, chamfer, margin, ignore = _profile_settings(model)
-    spacing = model.get('deck_spacing', DEFAULT_SPACING)
-    floors = floors_from_deckplan(deckplan, spacing, ignore)
+    floors = floors_from_deckplan(deckplan, model.get('deck_spacing', DEFAULT_SPACING), ignore)
     xs = [p[0] for f in floors for e in f.edges for p in e]
     xc = (min(xs) + max(xs)) / 2 if xs else 0.0
     st = _stations(prof)
@@ -337,31 +363,107 @@ def solve_profile(deckplan, model):
         return cache[key]
 
     errors = _Errors()
-    keys = [[s[0], 0.0, s[1], s[2], s[3] is not None] for s in st]
+    count = len(st)
+    keys = [[s[0], s[3] if s[3] is not None else 0.0, s[1], s[2], s[3] is not None] for s in st]
+    floored = [False] * count
+    bad = set()   # stations that already carry an error: panels touching them are not re-checked
 
-    # 1. each unforced station takes the half width its own half-spans need
+    # 1. each station must wrap the floors in its own half-spans
     for i, k in enumerate(keys):
         y0 = (keys[i - 1][0] + k[0]) / 2 if i else k[0]
-        y1 = (k[0] + keys[i + 1][0]) / 2 if i + 1 < len(keys) else k[0]
+        y1 = (k[0] + keys[i + 1][0]) / 2 if i + 1 < count else k[0]
         for y in _samples(y0, y1):
             n = need(y)
             if n is None:
                 continue
+            floored[i] = True
             short_z = False
             if n.z_top > k[3] + EPS:
-                errors.z_short((i, 'z_top'), y, 'z_top', n.z_top - k[3], n.z_top, k[3], n.top_src, 'at ')
+                errors.add((i, 'z_top'), 'z_station', y, n.z_top - k[3], side='z_top', required=n.z_top,
+                           have=k[3], src=n.top_src)
                 short_z = True
             if n.z_bottom < k[2] - EPS:
-                errors.z_short((i, 'z_bottom'), y, 'z_bottom', k[2] - n.z_bottom, n.z_bottom, k[2],
-                               n.bottom_src, 'at ')
+                errors.add((i, 'z_bottom'), 'z_station', y, k[2] - n.z_bottom, side='z_bottom',
+                           required=n.z_bottom, have=k[2], src=n.bottom_src)
                 short_z = True
-            if not short_z:
+            if short_z:
+                bad.add(i)
+            elif not k[4]:
                 k[1] = grow(k[1], k[2], k[3], n, chamfer)[0]
+            elif not fits(k[1], k[2], k[3], n, chamfer):
+                required = grow(k[1], k[2], k[3], n, chamfer)[0]
+                errors.add((i, 'width'), 'width_station', y, required - k[1], ys=k[0], required=required,
+                           have=k[1], src=n.width_src)
+                bad.add(i)
 
-    # stations with no floor in their half-spans keep the minimum width until the taper stage
-    for k in keys:
-        if k[1] <= 0:
+    # 2. unforced stations with no floor in reach (bow tip, stern) taper from the nearest floored one by height
+    anchors = [k for k, f in zip(keys, floored) if f and k[1] > 0]
+    for k, f in zip(keys, floored):
+        if k[4] or (f and k[1] > 0):
+            continue
+        if not anchors:
             k[1] = 1.0
+            continue
+        near = min(anchors, key=lambda a: abs(a[0] - k[0]))
+        k[1] = max(1.0, near[1] * min(1.0, (k[3] - k[2]) / max(near[3] - near[2], 1e-6)))
+
+    # 3. flat panels interpolate linearly between stations; where both ends are derived, push them out
+    #    together until every sample in between contains its floors
+    for _ in range(30):
+        changed = False
+        for i in range(count - 1):
+            k0, k1 = keys[i], keys[i + 1]
+            if i in bad or i + 1 in bad or k0[4] or k1[4]:
+                continue
+            for y in _samples(k0[0], k1[0]):
+                n = need(y)
+                if n is None:
+                    continue
+                a, zb, zt = _interp(k0, k1, y)
+                if n.z_bottom < zb - EPS or n.z_top > zt + EPS or fits(a, zb, zt, n, chamfer):
+                    continue
+                delta = grow(a, zb, zt, n, chamfer)[0] - a
+                k0[1] += delta
+                k1[1] += delta
+                changed = True
+        if not changed:
+            break
+
+    # 4. the finished keys must contain every sample; anything stage 3 could not reach is an error
+    for i in range(count - 1):
+        k0, k1 = keys[i], keys[i + 1]
+        if i in bad or i + 1 in bad:
+            continue
+        for y in _samples(k0[0], k1[0]):
+            n = need(y)
+            if n is None:
+                continue
+            a, zb, zt = _interp(k0, k1, y)
+            ends = {'ya': k0[0], 'yb': k1[0]}
+            short_z = False
+            if n.z_top > zt + EPS:
+                errors.add((i, 'panel', 'z_top'), 'z_panel', y, n.z_top - zt, side='z_top', required=n.z_top,
+                           have=zt, src=n.top_src, **ends)
+                short_z = True
+            if n.z_bottom < zb - EPS:
+                errors.add((i, 'panel', 'z_bottom'), 'z_panel', y, zb - n.z_bottom, side='z_bottom',
+                           required=n.z_bottom, have=zb, src=n.bottom_src, **ends)
+                short_z = True
+            if not short_z and not fits(a, zb, zt, n, chamfer):
+                required = grow(a, zb, zt, n, chamfer)[0]
+                errors.add((i, 'panel', 'width'), 'width_panel', y, required - a, required=required, have=a,
+                           src=n.width_src, forced=k0[4] or k1[4], **ends)
+
+    # 5. the hull must span the floors end to end
+    if floors:
+        low = min(((p[1], f) for f in floors for e in f.edges for p in e), key=lambda t: t[0])
+        high = max(((p[1], f) for f in floors for e in f.edges for p in e), key=lambda t: t[0])
+        if low[0] < keys[0][0] - EPS:
+            errors.add(('extent', 'first'), 'extent', low[0], keys[0][0] - low[0], which='the first',
+                       floor_y=low[0], station_y=keys[0][0], src=(low[1].deck, low[1].room))
+        if high[0] > keys[-1][0] + EPS:
+            errors.add(('extent', 'last'), 'extent', high[0], high[0] - keys[-1][0], which='the last',
+                       floor_y=high[0], station_y=keys[-1][0], src=(high[1].deck, high[1].room))
 
     lines = errors.lines()
     if lines:
