@@ -6,6 +6,7 @@ and the Phase 44 server recomputes. It tracks geometry only: renaming a room, ed
 a POI or changing a door status must leave it unchanged, and moving a rect must change it.
 """
 import copy
+import json
 import tempfile
 from pathlib import Path
 
@@ -17,6 +18,8 @@ from core.ship_fingerprint import (
     fingerprint_ship_dir,
     geometry_fingerprint,
 )
+
+VECTORS_PATH = Path(__file__).resolve().parent / 'fixtures' / 'ship_fingerprint_vectors.json'
 
 
 def _plan():
@@ -198,3 +201,55 @@ class FingerprintShipDirTests(SimpleTestCase):
             self._write(tmp, 'deckplan.yaml', '# ' + 'x' * 300000 + '\ndecks: []\n')
             with self.assertRaises(FingerprintError):
                 fingerprint_ship_dir(tmp)
+
+
+class ShipFingerprintVectorTests(SimpleTestCase):
+    """T-43-06: the golden vectors a later JavaScript mirror also reads."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.vectors = json.loads(VECTORS_PATH.read_text(encoding='utf-8'))
+
+    @staticmethod
+    def _digest(side):
+        return geometry_fingerprint(side['deckplan'], side['deck_spacing'])
+
+    def test_fixture_is_not_emptied(self):
+        self.assertGreaterEqual(len(self.vectors['cases']), 12)
+        self.assertGreaterEqual(len(self.vectors['same']), 3)
+        self.assertGreaterEqual(len(self.vectors['different']), 6)
+        self.assertTrue(self.vectors['note'])
+
+    def test_every_case_digest_matches(self):
+        for case in self.vectors['cases']:
+            with self.subTest(case['name']):
+                self.assertRegex(case['expect'], r'^[0-9a-f]{64}$')
+                self.assertEqual(geometry_fingerprint(case['deckplan'], case['deck_spacing']), case['expect'])
+
+    def test_every_same_pair_gives_equal_digests(self):
+        for pair in self.vectors['same']:
+            with self.subTest(pair['name']):
+                self.assertEqual(self._digest(pair['a']), self._digest(pair['b']))
+
+    def test_every_different_pair_gives_different_digests(self):
+        for pair in self.vectors['different']:
+            with self.subTest(pair['name']):
+                self.assertNotEqual(self._digest(pair['a']), self._digest(pair['b']))
+
+    def test_equivalent_number_spellings_share_one_digest(self):
+        by_name = {case['name']: case['expect'] for case in self.vectors['cases']}
+        self.assertEqual(by_name['coords_24_int'], by_name['coords_24_float'])
+        self.assertEqual(by_name['coords_24_int'], by_name['coords_24_0004'])
+        self.assertEqual(by_name['coords_zero'], by_name['coords_negative_zero'])
+        self.assertEqual(by_name['coords_zero'], by_name['coords_tiny_negative'])
+
+    def test_every_distinct_geometry_has_a_distinct_digest(self):
+        by_name = {case['name']: case['expect'] for case in self.vectors['cases']}
+        for name in ('rects_only_deck', 'chamfered_rect', 'polygon_room_with_hole', 'circle_room',
+                     'shared_hull_polygon', 'hull_polygons_with_hull_hole', 'deck_hull', 'deck_rotation_90',
+                     'door_with_width_2', 'deck_spacing_3_5', 'two_decks_levels'):
+            with self.subTest(name):
+                self.assertNotEqual(by_name[name], by_name['rects_only_deck'] if name != 'rects_only_deck' else '')
+        self.assertEqual(by_name['door_without_width'], by_name['rects_only_deck'])
+        self.assertEqual(by_name['deck_spacing_omitted'], by_name['rects_only_deck'])

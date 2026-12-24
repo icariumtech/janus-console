@@ -1,0 +1,2111 @@
+{
+ "version": 1,
+ "note": "Golden fingerprint vectors (Phase 43 plan 03, BLND-02, T-43-06). core/ship_fingerprint.py geometry_fingerprint reads this file in core/tests/test_ship_fingerprint.py, and a later JavaScript mirror (Phase 44 writeback and bundle) reads the same file, so a rule that drifts on either side fails a named case. 'cases' give 'deckplan' and 'deck_spacing' (null when omitted) as the two arguments and 'expect' as the 64-hex SHA-256 digest of the canonical geometry JSON. 'same' pairs must give equal digests (key order, names, descriptions, POIs, door status and default_view are not geometry). 'different' pairs must give different digests. The canonical form is frozen: numbers are fixed 3-decimal strings, -0 reads 0, keys are sorted, the JSON is compact, and a door with no width reads width 1. A change to it is a contract change for every stamped glb. JSON carries no NaN or infinity, so no case uses them.",
+ "cases": [
+  {
+   "name": "rects_only_deck",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 1,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "rects": [
+         {
+          "x": 4,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ],
+      "doors": [
+       {
+        "id": "d1",
+        "rooms": [
+         "a",
+         "b"
+        ],
+        "type": "standard",
+        "position": {
+         "x": 4,
+         "y": 2.5,
+         "angle": 90
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "chamfered_rect",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 1,
+          "y": 1,
+          "w": 4,
+          "h": 4,
+          "chamfer": 1
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "polygon_room_with_hole",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "p",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          8,
+          0
+         ],
+         [
+          8,
+          8
+         ],
+         [
+          0,
+          8
+         ]
+        ],
+        "holes": [
+         [
+          [
+           2,
+           2
+          ],
+          [
+           4,
+           2
+          ],
+          [
+           4,
+           4
+          ],
+          [
+           2,
+           4
+          ]
+         ]
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "circle_room",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "c",
+        "circle": {
+         "cx": 5,
+         "cy": 5,
+         "r": 2.5
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "shared_hull_polygon",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 1,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "rects": [
+         {
+          "x": 4,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "hull": {
+     "polygon": [
+      [
+       0,
+       0
+      ],
+      [
+       10,
+       0
+      ],
+      [
+       10,
+       10
+      ],
+      [
+       0,
+       10
+      ]
+     ]
+    }
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "hull_polygons_with_hull_hole",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 1,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "rects": [
+         {
+          "x": 4,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "hull": {
+     "polygons": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        0
+       ],
+       [
+        10,
+        10
+       ],
+       [
+        0,
+        10
+       ]
+      ],
+      [
+       [
+        12,
+        0
+       ],
+       [
+        14,
+        0
+       ],
+       [
+        14,
+        2
+       ],
+       [
+        12,
+        2
+       ]
+      ]
+     ],
+     "holes": [
+      [
+       [
+        3,
+        3
+       ],
+       [
+        5,
+        3
+       ],
+       [
+        5,
+        5
+       ],
+       [
+        3,
+        5
+       ]
+      ]
+     ]
+    }
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "deck_hull",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "hull": {
+       "polygon": [
+        [
+         0,
+         0
+        ],
+        [
+         10,
+         0
+        ],
+        [
+         10,
+         10
+        ],
+        [
+         0,
+         10
+        ]
+       ]
+      },
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 1,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "rects": [
+         {
+          "x": 4,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "deck_rotation_90",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rotation": 90,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 1,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "rects": [
+         {
+          "x": 4,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ],
+      "doors": [
+       {
+        "id": "d1",
+        "rooms": [
+         "a",
+         "b"
+        ],
+        "type": "standard",
+        "position": {
+         "x": 4,
+         "y": 2.5,
+         "angle": 90
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "door_without_width",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 1,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "rects": [
+         {
+          "x": 4,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ],
+      "doors": [
+       {
+        "id": "d1",
+        "rooms": [
+         "a",
+         "b"
+        ],
+        "type": "standard",
+        "position": {
+         "x": 4,
+         "y": 2.5,
+         "angle": 90
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "door_with_width_2",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 1,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "rects": [
+         {
+          "x": 4,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ],
+      "doors": [
+       {
+        "id": "d1",
+        "rooms": [
+         "a",
+         "b"
+        ],
+        "type": "standard",
+        "position": {
+         "x": 4,
+         "y": 2.5,
+         "angle": 90
+        },
+        "width": 2
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "deck_spacing_omitted",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 1,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "rects": [
+         {
+          "x": 4,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ],
+      "doors": [
+       {
+        "id": "d1",
+        "rooms": [
+         "a",
+         "b"
+        ],
+        "type": "standard",
+        "position": {
+         "x": 4,
+         "y": 2.5,
+         "angle": 90
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "deck_spacing_3_5",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 1,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "rects": [
+         {
+          "x": 4,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ],
+      "doors": [
+       {
+        "id": "d1",
+        "rooms": [
+         "a",
+         "b"
+        ],
+        "type": "standard",
+        "position": {
+         "x": 4,
+         "y": 2.5,
+         "angle": 90
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": 3.5,
+   "expect": "PENDING"
+  },
+  {
+   "name": "coords_24_int",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 24,
+          "y": 24,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "coords_24_float",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 24.0,
+          "y": 24.0,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "coords_24_0004",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 24.0004,
+          "y": 24.0004,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "coords_zero",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 0,
+          "y": 0,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "coords_negative_zero",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": -0.0,
+          "y": -0.0,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "coords_tiny_negative",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "main",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": -0.0004,
+          "y": -0.0004,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  },
+  {
+   "name": "two_decks_levels",
+   "deckplan": {
+    "decks": [
+     {
+      "id": "upper",
+      "level": 2,
+      "rooms": [
+       {
+        "id": "a",
+        "rects": [
+         {
+          "x": 1,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "rects": [
+         {
+          "x": 4,
+          "y": 1,
+          "w": 3,
+          "h": 3
+         }
+        ]
+       }
+      ],
+      "doors": [
+       {
+        "id": "d1",
+        "rooms": [
+         "a",
+         "b"
+        ],
+        "type": "standard",
+        "position": {
+         "x": 4,
+         "y": 2.5,
+         "angle": 90
+        }
+       }
+      ]
+     },
+     {
+      "id": "lower",
+      "level": 1,
+      "rooms": [
+       {
+        "id": "c",
+        "rects": [
+         {
+          "x": 2,
+          "y": 2,
+          "w": 2,
+          "h": 2
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "deck_spacing": null,
+   "expect": "PENDING"
+  }
+ ],
+ "same": [
+  {
+   "name": "key_order_shuffled",
+   "a": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rotation": 90,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   },
+   "b": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rotation": 90,
+       "rooms": [
+        {
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ],
+         "id": "a"
+        },
+        {
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ],
+         "id": "b"
+        }
+       ],
+       "doors": [
+        {
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         },
+         "type": "standard",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "id": "d1"
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   }
+  },
+  {
+   "name": "names_descriptions_pois_status_default_view",
+   "a": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rotation": 90,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   },
+   "b": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rotation": 90,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ],
+         "name": "RENAMED a",
+         "description": "new description",
+         "pois": [
+          {
+           "id": "poi_1",
+           "x": 2,
+           "y": 2,
+           "name": "Locker"
+          }
+         ],
+         "hidden": true
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ],
+         "name": "RENAMED b",
+         "description": "new description",
+         "pois": [
+          {
+           "id": "poi_1",
+           "x": 2,
+           "y": 2,
+           "name": "Locker"
+          }
+         ],
+         "hidden": true
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         },
+         "status": "LOCKED"
+        }
+       ],
+       "name": "Deck Two",
+       "default": true
+      }
+     ],
+     "name": "Renamed Ship",
+     "default_view": {
+      "projection": "top"
+     }
+    },
+    "deck_spacing": null
+   }
+  },
+  {
+   "name": "equal_dicts_authored_separately_without_comments",
+   "a": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rotation": 90,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   },
+   "b": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rotation": 90,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   }
+  }
+ ],
+ "different": [
+  {
+   "name": "rect_moved_by_0_001",
+   "a": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   },
+   "b": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1.001,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   }
+  },
+  {
+   "name": "door_angle_90_vs_270",
+   "a": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   },
+   "b": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 270
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   }
+  },
+  {
+   "name": "deck_spacing_3_2_vs_3_5",
+   "a": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": 3.2
+   },
+   "b": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": 3.5
+   }
+  },
+  {
+   "name": "hull_vertex_added",
+   "a": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "hull": {
+      "polygon": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        0
+       ],
+       [
+        10,
+        10
+       ],
+       [
+        0,
+        10
+       ]
+      ]
+     }
+    },
+    "deck_spacing": null
+   },
+   "b": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "hull": {
+      "polygon": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        0
+       ],
+       [
+        10,
+        10
+       ],
+       [
+        0,
+        10
+       ],
+       [
+        0,
+        5
+       ]
+      ]
+     }
+    },
+    "deck_spacing": null
+   }
+  },
+  {
+   "name": "rotation_0_vs_90",
+   "a": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rotation": 0,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   },
+   "b": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rotation": 90,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   }
+  },
+  {
+   "name": "door_rooms_order_swapped",
+   "a": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   },
+   "b": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "b",
+          "a"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   }
+  },
+  {
+   "name": "room_shape_polygon_vs_rects",
+   "a": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "polygon": [
+          [
+           1,
+           1
+          ],
+          [
+           4,
+           1
+          ],
+          [
+           4,
+           4
+          ],
+          [
+           1,
+           4
+          ]
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   },
+   "b": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   }
+  },
+  {
+   "name": "door_x_moved",
+   "a": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   },
+   "b": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 5,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   }
+  },
+  {
+   "name": "deck_level_changed",
+   "a": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 1,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   },
+   "b": {
+    "deckplan": {
+     "decks": [
+      {
+       "id": "main",
+       "level": 2,
+       "rooms": [
+        {
+         "id": "a",
+         "rects": [
+          {
+           "x": 1,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "rects": [
+          {
+           "x": 4,
+           "y": 1,
+           "w": 3,
+           "h": 3
+          }
+         ]
+        }
+       ],
+       "doors": [
+        {
+         "id": "d1",
+         "rooms": [
+          "a",
+          "b"
+         ],
+         "type": "standard",
+         "position": {
+          "x": 4,
+          "y": 2.5,
+          "angle": 90
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "deck_spacing": null
+   }
+  }
+ ]
+}
