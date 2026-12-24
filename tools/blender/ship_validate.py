@@ -350,6 +350,14 @@ def _doors_by_id(decks):
     return found
 
 
+def _door_rooms(door):
+    """`rooms a and b` or `room a`: the rooms a door joins, for a message."""
+    names = [str(room) for room in door.get('rooms', []) if isinstance(room, str)][:2]
+    if len(names) == 2:
+        return f'rooms {names[0]} and {names[1]}'
+    return f'room {names[0]}' if names else 'no rooms'
+
+
 def door_wall_regressions(before, after):
     """Messages for each door that lay on its wall in `before` and does not in `after`.
 
@@ -366,5 +374,6 @@ def door_wall_regressions(before, after):
         if was is None or now is None:
             continue
         if was <= door_geometry.ON_WALL_TOLERANCE < now:
-            errors.append(f'door {door_id} (deck {deck.get("id")}): lay on its wall before the change, now off it')
+            errors.append(f'door {door_id} (deck {deck.get("id")}, {_door_rooms(door)}): '
+                          'lay on its wall before the change, now off it')
     return errors

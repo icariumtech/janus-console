@@ -142,21 +142,50 @@ def _check_geometry(geometry, expected_slug):
 
 
 def _geometry_items(geometry):
-    """{janus_id: entry} keeping the first of a repeated id; entries are dicts with str id, type, object and a raw."""
-    found = {}
-    for entry in geometry['items']:
-        if not isinstance(entry, dict) or not isinstance(entry.get('id'), str):
+    """({janus_id: entry}, identity entries, errors) for the geometry items.
+
+    The first of a repeated id is kept (the repeat is reported by `identity_errors`). An entry that is not an
+    object is an error; an entry with no usable id still goes to the identity check, which reports a missing id on
+    an owned type.
+    """
+    found, entries, errors = {}, [], []
+    for index, entry in enumerate(geometry['items']):
+        if not isinstance(entry, dict):
+            errors.append(f'items[{index}]: not an object; export again')
             continue
-        found.setdefault(entry['id'], entry)
-    return found
+        jid = entry.get('id') if isinstance(entry.get('id'), str) else None
+        name = _clean(entry.get('object')) if isinstance(entry.get('object'), str) else f'items[{index}]'
+        janus_type = entry.get('janus_type') if isinstance(entry.get('janus_type'), str) else ''
+        entries.append((name, janus_type, jid))
+        if jid is not None:
+            found.setdefault(jid, entry)
+    entries.sort(key=lambda e: (e[2] or '', e[0]))
+    return found, entries, errors
 
 
 # ---------------------------------------------------------------- shapes to edits
-def _owned_kind(jid):
+_YAML_OWNED_KINDS = frozenset({'room_rect', 'room_polygon', 'room_circle', 'door', 'hull_polygon', 'hull_hole'})
+
+
+def _parse(jid):
     try:
         return janus_ids.parse_id(jid)
     except janus_ids.IdError:
         return None
+
+
+def _id_errors(geo, yaml_items):
+    """(unrecognised ids, missing in the scene, not in the YAML), each sorted by id."""
+    unknown, extra = [], []
+    for jid in sorted(geo):
+        parsed = _parse(jid)
+        if parsed is None:
+            unknown.append(f'{_clean(jid)}: not a recognised janus_id; export again from an unmodified master')
+        elif parsed.kind in _YAML_OWNED_KINDS and jid not in yaml_items:
+            extra.append(f'{jid}: not in deckplan.yaml; rooms and doors are added in deckplan.yaml')
+    missing = [f'{jid}: missing in the scene; rooms and doors are removed in deckplan.yaml'
+               for jid in sorted(yaml_items) if jid not in geo]
+    return unknown, missing, extra
 
 
 def _room_key(jid):
@@ -242,6 +271,9 @@ def _plan_rect_room(plan, yaml_items, room_key, pieces, unions):
             if not shapes.same_shape('rect', baseline, shape):
                 _edit(plan, jid, 'rect', baseline, shape)
         return
+    if unions.get(room_id) is None:
+        plan.errors.append(f'{room_key}: reshaped piece needs the union outline; export again')
+        return
     baseline_rects = [yaml_items[jid]['values'] for jid in ids]
     try:
         result = shapes.room_shape_from_pieces(baseline_rects, pieces_shapes, unions.get(room_id))
@@ -254,6 +286,17 @@ def _plan_rect_room(plan, yaml_items, room_key, pieces, unions):
     _convert(plan, room_key, ids, shapes.Shape('polygon', result.values))
 
 
+# ---------------------------------------------------------------- the conflict guard
+def _fingerprint_conflict(ship_dir, recorded, slug):
+    """The refusal line when the YAML geometry is not the geometry the master was written from, else None (D-05)."""
+    current = ship_fingerprint.fingerprint_ship_dir(ship_dir)
+    if recorded == current:
+        return None
+    detail = '' if recorded is not None else ' (the master records no geometry fingerprint)'
+    return (f'deckplan.yaml changed since the master was written{detail}; run `ship.sh import {slug}` to rebuild '
+            'the master from the YAML (edits not yet exported from Blender are lost), then redo the edit')
+
+
 # ---------------------------------------------------------------- stage
 def stage(ship_dir, geometry, work_dir, dry_run=False, expected_slug=None):
     """Validate `geometry` against `deckplan.yaml`, compute the new text in memory and write the stage files.
@@ -264,19 +307,37 @@ def stage(ship_dir, geometry, work_dir, dry_run=False, expected_slug=None):
     slug = _check_geometry(geometry, expected_slug)
     text, base_sha = _read_deckplan(ship_dir)
     all_items = deckplan_splice.owned_items(text)
+    data = deckplan_splice.parse_text(text)[1]
+    decks = data.get('decks') if isinstance(data, dict) and isinstance(data.get('decks'), list) else []
     yaml_items = {jid: item for jid, item in all_items.items() if item['kind'] != 'deck'}
-    geo = _geometry_items(geometry)
+    geo, identity_entries, item_errors = _geometry_items(geometry)
     unions = geometry.get('unions', {})
+
+    # The checks run in this order and all of them run: the lines are listed in the same order every time.
+    conflict = _fingerprint_conflict(ship_dir, geometry.get('recorded_fingerprint'), slug)
+    blender_errors = [_clean(line, 600) for line in geometry.get('errors', [])]
+    rules = ship_validate.rotation_errors(decks) + ship_validate.door_structure_errors(decks)
+    identity = ship_validate.identity_errors(identity_entries)
+    unknown, missing, extra = _id_errors(geo, yaml_items)
     plan = _plan_edits(yaml_items, geo, unions)
-    errors = list(plan.errors)
+    shape_errors = sorted(plan.errors)
+
     new_text = text
-    if not errors:
+    splice_errors, regressions = [], []
+    if not plan.errors:
         try:
             new_text = deckplan_splice.apply_edits(text, plan.edits, plan.conversions)
         except deckplan_splice.SpliceError as exc:
-            errors.append(f'{YAML_NAME}: {_clean(str(exc), 600)}')
+            splice_errors.append(f'{YAML_NAME}: {_clean(str(exc), 600)}')
+        else:
+            if new_text != text:
+                after = yaml.safe_load(new_text)
+                regressions = sorted(ship_validate.door_wall_regressions(
+                    decks, after.get('decks') if isinstance(after, dict) else None))
+    errors = ([conflict] if conflict else []) + blender_errors + item_errors + rules + identity + unknown + missing \
+        + extra + shape_errors + splice_errors + regressions
     if errors:
-        raise StageRefused(errors)
+        raise StageRefused([_clean(line, 600) for line in errors])
     unchanged = new_text == text
     new_bytes = new_text.encode('utf-8')
     changed = [{'id': jid, 'fields': plan.changed_by_id[jid]} for jid in yaml_items if jid in plan.changed_by_id]
