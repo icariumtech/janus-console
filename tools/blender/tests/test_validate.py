@@ -181,6 +181,16 @@ class DoorWallTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn('d1', errors[0])
 
+    def test_the_report_names_the_doors_two_rooms(self):
+        errors = sv.door_wall_regressions(_two_rooms(), _two_rooms(right_x=5))
+        self.assertIn('rooms a and b', errors[0])
+
+    def test_an_exterior_door_report_names_its_one_room(self):
+        def plan(w):
+            return [{'id': 'main', 'rooms': [{'id': 'a', 'rects': [{'x': 0, 'y': 0, 'w': w, 'h': 3}]}],
+                     'doors': [{'id': 'ext', 'rooms': ['a'], 'position': {'x': 4, 'y': 1.5, 'angle': 90}}]}]
+        self.assertIn('room a', sv.door_wall_regressions(plan(4), plan(5))[0])
+
     def test_door_already_off_its_wall_is_not_reported(self):
         before = _two_rooms(right_x=5)
         self.assertEqual(sv.door_wall_regressions(before, _two_rooms(right_x=6)), [])

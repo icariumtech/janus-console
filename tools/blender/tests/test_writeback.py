@@ -149,12 +149,15 @@ class WorkTestCase(unittest.TestCase):
 
     deckplan = DECKPLAN
     model = MODEL
+    plan_text = None                      # replaces the deckplan file when set (a text variant of a fixture)
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.root = self._tmp.name
         self.ship = make_ship(self.root, self.deckplan, self.model)
+        if self.plan_text is not None:
+            write_text(os.path.join(self.ship, 'deckplan.yaml'), self.plan_text)
         self.work = os.path.join(self.root, 'work')
         os.makedirs(self.work)
         self.deckplan_path = os.path.join(self.ship, 'deckplan.yaml')
@@ -334,6 +337,467 @@ class CliTests(WorkTestCase):
         write_text(path, '{not json')
         code, _, _ = self.run_main(self.stage_argv(path))
         self.assertEqual(code, 2)
+
+
+# ================================================================ task 2: reshapes and refusals
+def comments_lost(old, new):
+    from collections import Counter
+    return Counter(sp.comments(old)) - Counter(sp.comments(new))
+
+
+def room_block(text, room_id):
+    """The text lines of one room mapping in the reshape fixture layout."""
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line == f'  - id: {room_id}')
+    end = start + 1
+    while end < len(lines) and not lines[end].startswith(('  - id: ', '  doors:')):
+        end += 1
+    return lines[start:end]
+
+
+class ReshapeWriteBackTests(WorkTestCase):
+    """A reshape is written back, never refused (D-01): the kind with new numbers, or a polygon room."""
+
+    deckplan = RESHAPE
+    model = None
+
+    def staged(self, geometry):
+        result = self.stage(geometry)
+        self.assertFalse(result['unchanged'])
+        new_text = read_text(os.path.join(self.stage_dir(), 'deckplan.yaml.new'))
+        old_text = self.original.decode('utf-8')
+        yaml.safe_load(new_text)                                     # the staged text re-parses
+        self.assertEqual(comments_lost(old_text, new_text), {})      # every old comment is still there
+        return result, new_text
+
+    def assert_converted(self, result, new_text, room_id, old_ids):
+        self.assertEqual(result['renamed'], [{'old_ids': old_ids, 'new_id': f'room:{room_id}:polygon'}])
+        self.assertIn(f'room:{room_id}:polygon', result['new_baselines'])
+        for old in old_ids:
+            self.assertNotIn(old, result['new_baselines'])
+        block = room_block(new_text, room_id)
+        self.assertTrue(any(line.strip() == 'polygon:' for line in block), block)
+        self.assertFalse(any(line.strip() in ('rects:', 'circle:') or line.strip().startswith('circle:')
+                             for line in block), block)
+        self.assertEqual(result['changed'][0]['fields'], ['shape'])
+
+    def test_a_chamfered_rect_given_a_non_uniform_scale_becomes_a_polygon_room(self):
+        geometry = build_geometry(self.ship)
+        map_points(find_item(geometry, 'room:plate:rect:0')['raw'], lambda x, y: (30 + (x - 30) * 1.5, y))
+        result, new_text = self.staged(geometry)
+        self.assert_converted(result, new_text, 'plate', ['room:plate:rect:0'])
+        self.assertIn('status: SEALED', new_text)
+
+    def test_a_circle_given_an_elliptical_outline_becomes_a_polygon_room(self):
+        geometry = build_geometry(self.ship)
+        map_points(find_item(geometry, 'room:ring:circle')['raw'], lambda x, y: (40 + (x - 40) * 1.5, y))
+        result, new_text = self.staged(geometry)
+        self.assert_converted(result, new_text, 'ring', ['room:ring:circle'])
+        self.assertNotIn('circle:', '\n'.join(room_block(new_text, 'ring')))
+
+    def test_a_rect_with_one_vertex_moved_becomes_a_polygon_room(self):
+        geometry = build_geometry(self.ship)
+        outer = find_item(geometry, 'room:lab:rect:0')['raw']['outers'][0]
+        outer[2] = [30, 28]
+        result, new_text = self.staged(geometry)
+        self.assert_converted(result, new_text, 'lab', ['room:lab:rect:0'])
+        self.assertIn('Chemistry lab. Do not change.', new_text)
+
+    def test_a_rect_given_a_hole_becomes_a_polygon_room_with_holes(self):
+        geometry = build_geometry(self.ship)
+        raw = find_item(geometry, 'room:lab:rect:0')['raw']
+        raw['holes'] = [[[24, 27], [26, 27], [26, 29], [24, 29]]]
+        result, new_text = self.staged(geometry)
+        self.assert_converted(result, new_text, 'lab', ['room:lab:rect:0'])
+        self.assertEqual(len(result['new_baselines']['room:lab:polygon']['holes']), 1)
+
+    def test_a_multi_rect_room_with_a_reshaped_piece_converts_the_whole_room_from_the_union(self):
+        geometry = build_geometry(self.ship)
+        find_item(geometry, 'room:hall:rect:0')['raw']['outers'][0][3] = [5, 9]
+        geometry['unions']['hall'] = {'outers': [[[5, 6], [15, 6], [15, 15], [5, 15], [5, 13], [13, 13],
+                                                  [13, 8], [5, 9]]], 'holes': []}
+        result, new_text = self.staged(geometry)
+        self.assert_converted(result, new_text, 'hall', ['room:hall:rect:0', 'room:hall:rect:1', 'room:hall:rect:2'])
+        self.assertEqual(result['new_baselines']['room:hall:polygon']['polygon'][0], [5, 6])
+
+    def test_a_chamfered_rect_scaled_uniformly_stays_a_rect_with_the_scaled_chamfer(self):
+        geometry = build_geometry(self.ship)
+        map_points(find_item(geometry, 'room:plate:rect:0')['raw'],
+                   lambda x, y: (30 + (x - 30) * 1.5, 20 + (y - 20) * 1.5))
+        result, new_text = self.staged(geometry)
+        self.assertEqual(result['renamed'], [])
+        self.assertEqual(result['changed'], [{'id': 'room:plate:rect:0', 'fields': ['w', 'h', 'chamfer']}])
+        self.assertEqual(result['new_baselines']['room:plate:rect:0'],
+                         {'x': 30, 'y': 20, 'w': 9, 'h': 6, 'chamfer': 1.5})
+
+    def test_a_plain_rect_given_chamfered_corners_inserts_a_chamfer_key(self):
+        geometry = build_geometry(self.ship)
+        find_item(geometry, 'room:plain:rect:0')['raw'] = raw_for('rect', {'x': 40, 'y': 20, 'w': 3, 'h': 3, 'chamfer': 1})
+        result, new_text = self.staged(geometry)
+        self.assertEqual(result['renamed'], [])
+        self.assertEqual(result['changed'], [{'id': 'room:plain:rect:0', 'fields': ['chamfer']}])
+        self.assertIn('chamfer: 1', new_text)
+
+    def test_a_door_with_a_new_width_inserts_a_width_key_when_the_file_lacks_it(self):
+        geometry = build_geometry(self.ship)
+        find_item(geometry, 'door:plain_door')['raw']['width'] = 1.5
+        result, new_text = self.staged(geometry)
+        self.assertEqual(result['changed'], [{'id': 'door:plain_door', 'fields': ['width']}])
+        self.assertIn('width: 1.5', new_text)
+        self.assertEqual(result['new_baselines']['door:plain_door']['width'], 1.5)
+
+    def test_a_multi_rect_room_whose_pieces_stay_rects_writes_per_piece_edits(self):
+        geometry = build_geometry(self.ship)
+        shift_item(geometry, 'room:hall:rect:2', 0, 1)
+        result, new_text = self.staged(geometry)
+        self.assertEqual(result['renamed'], [])
+        self.assertEqual(result['changed'], [{'id': 'room:hall:rect:2', 'fields': ['y']}])
+        self.assertIn('room:hall:rect:0', result['new_baselines'])
+
+    def test_a_reshaped_piece_without_a_union_outline_is_refused(self):
+        geometry = build_geometry(self.ship)
+        find_item(geometry, 'room:hall:rect:0')['raw']['outers'][0][3] = [5, 9]
+        with self.assertRaises(wb.StageRefused) as caught:
+            self.stage(geometry)
+        self.assertIn('room:hall: reshaped piece needs the union outline; export again', caught.exception.errors)
+
+    def test_a_second_stage_after_a_conversion_commit_is_a_noop(self):
+        geometry = build_geometry(self.ship)
+        outer = find_item(geometry, 'room:lab:rect:0')['raw']['outers'][0]
+        outer[2] = [30, 28]
+        self.stage(geometry)
+        wb.commit(self.ship, self.work, slug=SLUG)
+        again = self.stage(build_geometry(self.ship))
+        self.assertTrue(again['unchanged'])
+        self.assertEqual(again['changed'], [])
+
+
+class ShapeRefusalTests(WorkTestCase):
+    """The only shape refusals: a room is one connected outline (plan 01 messages, prefixed with the janus_id)."""
+
+    deckplan = RESHAPE
+    model = None
+
+    def refused(self, geometry):
+        with self.assertRaises(wb.StageRefused) as caught:
+            self.stage(geometry)
+        return caught.exception.errors
+
+    def test_a_polygon_room_with_two_outer_loops_is_refused_with_its_id_first(self):
+        geometry = build_geometry(self.ship)
+        raw = find_item(geometry, 'room:cabin:polygon')['raw']
+        raw['outers'].append([[10, 5], [12, 5], [12, 7], [10, 7]])
+        errors = self.refused(geometry)
+        self.assertEqual(len(errors), 1)
+        self.assertTrue(errors[0].startswith('room:cabin:polygon: '), errors[0])
+        self.assertIn('separate outer outlines', errors[0])
+
+    def test_an_object_with_no_floor_face_is_refused(self):
+        geometry = build_geometry(self.ship)
+        find_item(geometry, 'room:cabin:polygon')['raw']['outers'] = []
+        errors = self.refused(geometry)
+        self.assertTrue(errors[0].startswith('room:cabin:polygon: '), errors[0])
+        self.assertIn('no floor face', errors[0])
+
+    def test_a_hull_outline_carrying_a_hole_loop_is_refused(self):
+        self.stage_plan_with_hull()
+        geometry = build_geometry(self.ship)
+        find_item(geometry, 'hull:shared:0')['raw']['holes'] = [[[2, 2], [4, 2], [4, 4], [2, 4]]]
+        errors = self.refused(geometry)
+        self.assertTrue(errors[0].startswith('hull:shared:0: '), errors[0])
+        self.assertIn('hole', errors[0])
+
+    def stage_plan_with_hull(self):
+        text = self.original.decode('utf-8').replace(
+            'decks:\n', 'hull:\n  polygon: [[0, 0], [50, 0], [50, 40], [0, 40]]\ndecks:\n', 1)
+        write_text(self.deckplan_path, text)
+
+    def test_all_shape_errors_are_collected(self):
+        geometry = build_geometry(self.ship)
+        find_item(geometry, 'room:cabin:polygon')['raw']['outers'] = []
+        find_item(geometry, 'room:slab:polygon')['raw']['outers'] = []
+        errors = self.refused(geometry)
+        self.assertEqual([e.split(':')[1] for e in errors], ['cabin', 'slab'])
+
+
+class FingerprintConflictTests(WorkTestCase):
+    def test_a_geometry_change_in_the_yaml_since_the_master_was_written_is_refused_first(self):
+        geometry = build_geometry(self.ship)
+        write_text(self.deckplan_path, self.original.decode('utf-8').replace('x: 5\n', 'x: 6\n', 1))
+        shift_item(geometry, 'room:store:polygon', 1, 0)        # a further error, to prove the order
+        with self.assertRaises(wb.StageRefused) as caught:
+            self.stage(geometry)
+        first = caught.exception.errors[0]
+        self.assertTrue(first.startswith('deckplan.yaml changed since the master was written'), first)
+        self.assertIn('ship.sh import x', first)
+
+    def test_a_description_only_edit_does_not_trigger_the_guard(self):
+        geometry = build_geometry(self.ship)
+        text = self.original.decode('utf-8').replace('Command deck. Do not change.', 'A rewritten description.')
+        write_text(self.deckplan_path, text)
+        result = self.stage(geometry)
+        self.assertTrue(result['unchanged'])
+
+    def test_a_name_only_edit_does_not_trigger_the_guard(self):
+        geometry = build_geometry(self.ship)
+        write_text(self.deckplan_path, self.original.decode('utf-8').replace('name: BRIDGE', 'name: COMMAND'))
+        self.assertTrue(self.stage(geometry)['unchanged'])
+
+    def test_a_null_recorded_fingerprint_is_refused(self):
+        geometry = build_geometry(self.ship)
+        geometry['recorded_fingerprint'] = None
+        with self.assertRaises(wb.StageRefused) as caught:
+            self.stage(geometry)
+        self.assertTrue(caught.exception.errors[0].startswith('deckplan.yaml changed since the master was written'))
+        self.assertIn('ship.sh import x', caught.exception.errors[0])
+
+    def test_a_deck_spacing_change_counts_as_a_geometry_change(self):
+        geometry = build_geometry(self.ship)
+        write_text(os.path.join(self.ship, 'model.yaml'), 'deck_spacing: 4.5\n')
+        with self.assertRaises(wb.StageRefused):
+            self.stage(geometry)
+
+
+class MissingAndExtraTests(WorkTestCase):
+    def refused(self, geometry):
+        with self.assertRaises(wb.StageRefused) as caught:
+            self.stage(geometry)
+        return caught.exception.errors
+
+    def test_an_item_with_no_geometry_is_missing_in_the_scene(self):
+        geometry = build_geometry(self.ship)
+        geometry['items'] = [i for i in geometry['items'] if i['id'] != 'room:hall:rect:0']
+        self.assertEqual(self.refused(geometry), [
+            'room:hall:rect:0: missing in the scene; rooms and doors are removed in deckplan.yaml'])
+
+    def test_a_door_deleted_in_blender_is_missing_in_the_scene(self):
+        geometry = build_geometry(self.ship)
+        geometry['items'] = [i for i in geometry['items'] if i['id'] != 'door:lab_door']
+        self.assertEqual(self.refused(geometry), [
+            'door:lab_door: missing in the scene; rooms and doors are removed in deckplan.yaml'])
+
+    def test_a_geometry_item_with_an_owned_prefix_and_no_yaml_item_is_extra(self):
+        geometry = build_geometry(self.ship)
+        geometry['items'].append({'id': 'room:ghost:rect:0', 'janus_type': 'room', 'object': 'Ghost',
+                                  'raw': raw_for('rect', {'x': 0, 'y': 0, 'w': 1, 'h': 1, 'chamfer': 0})})
+        geometry['items'].append({'id': 'door:ghost_door', 'janus_type': 'door', 'object': 'GhostDoor',
+                                  'raw': door_raw({'x': 1, 'y': 1, 'angle': 0})})
+        self.assertEqual(self.refused(geometry), [
+            'door:ghost_door: not in deckplan.yaml; rooms and doors are added in deckplan.yaml',
+            'room:ghost:rect:0: not in deckplan.yaml; rooms and doors are added in deckplan.yaml',
+        ])
+
+    def test_a_duplicate_id_names_both_objects(self):
+        geometry = build_geometry(self.ship)
+        twin = copy.deepcopy(find_item(geometry, 'room:hall:rect:0'))
+        twin['object'] = 'HallCopy'
+        find_item(geometry, 'room:hall:rect:0')['object'] = 'HallOriginal'
+        geometry['items'].append(twin)
+        errors = self.refused(geometry)
+        self.assertEqual(len(errors), 1)
+        self.assertIn('HallOriginal', errors[0])
+        self.assertIn('HallCopy', errors[0])
+
+    def test_an_item_with_a_wrong_type_for_its_id_is_refused(self):
+        geometry = build_geometry(self.ship)
+        find_item(geometry, 'door:lab_door')['janus_type'] = 'room'
+        errors = self.refused(geometry)
+        self.assertEqual(len(errors), 1)
+        self.assertIn('door_lab_door', errors[0])
+
+    def test_an_unrecognised_id_is_refused(self):
+        geometry = build_geometry(self.ship)
+        geometry['items'].append({'id': 'room:x:wat', 'janus_type': 'room', 'object': 'Odd', 'raw': {}})
+        errors = self.refused(geometry)
+        self.assertTrue(any('room:x:wat' in e and 'not a recognised' in e for e in errors), errors)
+
+    def test_deck_and_prop_items_are_neither_missing_nor_extra(self):
+        geometry = build_geometry(self.ship)
+        geometry['items'].append({'id': 'deck:deck_a', 'janus_type': 'deck', 'object': 'Deck A', 'raw': {}})
+        geometry['items'].append({'id': 'prop:crate', 'janus_type': 'prop', 'object': 'Crate', 'raw': {}})
+        self.assertTrue(self.stage(geometry)['unchanged'])
+
+
+DOOR_PLAN = """name: Door Ship
+facility_type: ship
+total_decks: 1
+decks:
+- id: d
+  name: D
+  level: 1
+  rooms:
+  - id: a
+    name: A
+    rects:
+    - {x: 0, y: 0, w: 10, h: 6}
+  - id: b
+    name: B
+    rects:
+    - {x: 10, y: 0, w: 10, h: 6}
+  doors:
+  - {id: ab, rooms: [a, b], type: standard, status: CLOSED, position: {x: 10, y: 3, angle: 90}}
+"""
+
+
+class DoorWallTests(WorkTestCase):
+    model = None
+    plan_text = DOOR_PLAN
+
+    def refused(self, geometry):
+        with self.assertRaises(wb.StageRefused) as caught:
+            self.stage(geometry)
+        return caught.exception.errors
+
+    def test_a_door_moved_off_its_wall_names_the_door_and_its_two_rooms(self):
+        geometry = build_geometry(self.ship)
+        shift_item(geometry, 'door:ab', 5, 0)
+        errors = self.refused(geometry)
+        self.assertEqual(len(errors), 1)
+        self.assertIn('door ab', errors[0])
+        self.assertIn('rooms a and b', errors[0])
+
+    def test_a_rect_move_that_takes_a_shared_wall_away_from_a_door_is_refused_the_same_way(self):
+        geometry = build_geometry(self.ship)
+        shift_item(geometry, 'room:b:rect:0', 2, 0)
+        errors = self.refused(geometry)
+        self.assertEqual(len(errors), 1)
+        self.assertIn('door ab', errors[0])
+        self.assertIn('rooms a and b', errors[0])
+
+    def test_a_move_that_keeps_the_door_on_a_shared_wall_is_written(self):
+        geometry = build_geometry(self.ship)
+        find_item(geometry, 'room:b:rect:0')['raw'] = raw_for('rect', {'x': 10, 'y': 0, 'w': 10, 'h': 8, 'chamfer': 0})
+        result = self.stage(geometry)
+        self.assertEqual(result['changed'], [{'id': 'room:b:rect:0', 'fields': ['h']}])
+
+    def test_a_door_that_was_off_its_wall_before_the_edit_is_not_newly_reported(self):
+        text = DOOR_PLAN.replace('x: 10, y: 3', 'x: 15, y: 3')
+        write_text(self.deckplan_path, text)
+        geometry = build_geometry(self.ship)
+        shift_item(geometry, 'door:ab', 1, 0)
+        result = self.stage(geometry)
+        self.assertEqual(result['changed'], [{'id': 'door:ab', 'fields': ['x']}])
+
+
+class RotationAndStructureTests(WorkTestCase):
+    def refused(self, geometry):
+        with self.assertRaises(wb.StageRefused) as caught:
+            self.stage(geometry)
+        return caught.exception.errors
+
+    def test_a_deck_rotation_mix_is_refused_with_each_deck_named(self):
+        text = self.original.decode('utf-8').replace('rotation: 0\n', 'rotation: 90\n', 1)
+        write_text(self.deckplan_path, text)
+        errors = self.refused(build_geometry(self.ship))
+        self.assertEqual(errors[0], 'Mixed deck rotation: every deck must share one rotation.')
+        self.assertIn('deck_a: rotation 90', errors)
+        self.assertIn('deck_b: rotation 0', errors)
+
+    def test_a_door_structure_error_is_refused(self):
+        text = self.original.decode('utf-8').replace('status: LOCKED', 'status: AJAR')
+        write_text(self.deckplan_path, text)
+        errors = self.refused(build_geometry(self.ship))
+        self.assertEqual(len(errors), 1)
+        self.assertIn('lab_door', errors[0])
+        self.assertIn('AJAR', errors[0])
+
+    def test_every_blender_side_error_line_is_preserved(self):
+        geometry = build_geometry(self.ship)
+        geometry['errors'] = ['deck deck_a: the empty was moved in XY', 'Cube.001: has no janus_type']
+        errors = self.refused(geometry)
+        self.assertEqual(errors[:2], geometry['errors'])
+
+    def test_a_malformed_geometry_file_is_refused(self):
+        for bad in ({'format': 2, 'slug': SLUG, 'items': []}, {'format': 1, 'slug': '../x', 'items': []},
+                    {'format': 1, 'slug': SLUG, 'items': 'no'}, [], {'format': 1, 'slug': 'other', 'items': []}):
+            with self.assertRaises(wb.StageRefused, msg=repr(bad)):
+                self.stage(bad, expected_slug=SLUG)
+
+
+class CollectAndWriteNothingTests(WorkTestCase):
+    def refused(self, geometry):
+        with self.assertRaises(wb.StageRefused) as caught:
+            self.stage(geometry)
+        return caught.exception.errors
+
+    def multi_error_geometry(self):
+        geometry = build_geometry(self.ship)
+        geometry['items'] = [i for i in geometry['items'] if i['id'] not in ('room:lab:polygon', 'door:lab_door')]
+        geometry['items'].append({'id': 'door:ghost', 'janus_type': 'door', 'object': 'G', 'raw': door_raw({'x': 1, 'y': 1})})
+        geometry['errors'] = ['blender said no']
+        return geometry
+
+    def test_every_error_is_collected_into_one_refusal(self):
+        errors = self.refused(self.multi_error_geometry())
+        self.assertEqual(len(errors), 4)
+        self.assertEqual(errors[0], 'blender said no')
+
+    def test_the_errors_come_in_a_stable_order_whatever_the_item_order(self):
+        geometry = self.multi_error_geometry()
+        first = self.refused(geometry)
+        geometry['items'].reverse()
+        self.assertEqual(self.refused(geometry), first)
+
+    def test_missing_ids_are_sorted(self):
+        errors = self.refused(self.multi_error_geometry())
+        missing = [e.split(':')[0] + ':' + e.split(':')[1] for e in errors if 'missing in the scene' in e]
+        self.assertEqual(missing, ['door:lab_door', 'room:lab'])
+
+    def test_after_a_refusal_the_work_dir_is_empty_and_the_yaml_bytes_are_unchanged(self):
+        before = tree_bytes(self.ship)
+        self.refused(self.multi_error_geometry())
+        self.assertEqual(os.listdir(self.work), [])
+        self.assertEqual(tree_bytes(self.ship), before)
+
+    def test_a_dry_run_of_an_edit_writes_nothing_either(self):
+        geometry = build_geometry(self.ship)
+        shift_item(geometry, 'room:hall:rect:0', 1, 0)
+        result = self.stage(geometry, dry_run=True)
+        self.assertFalse(result['unchanged'])
+        self.assertEqual(os.listdir(self.work), [])
+
+    def test_warnings_pass_into_stage_json(self):
+        geometry = build_geometry(self.ship)
+        geometry['warnings'] = ['Cube.003: no janus_type, left out of the export']
+        self.stage(geometry)
+        with open(os.path.join(self.stage_dir(), 'stage.json'), encoding='utf-8') as handle:
+            self.assertEqual(json.load(handle)['warnings'], ['Cube.003: no janus_type, left out of the export'])
+
+
+class RefusalCliTests(WorkTestCase):
+    def run_main(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = wb.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def argv(self, geometry):
+        path = write_geometry(self.root, geometry)
+        return ['stage', SLUG, '--geometry', path, '--ship-dir', self.ship, '--work-dir', self.work]
+
+    def test_a_refusal_exits_one_with_each_error_on_its_own_stderr_line(self):
+        geometry = build_geometry(self.ship)
+        geometry['errors'] = ['first problem', 'second problem']
+        code, out, err = self.run_main(self.argv(geometry))
+        self.assertEqual(code, 1)
+        self.assertEqual(out, '')
+        lines = err.splitlines()
+        self.assertIn('error: first problem', lines)
+        self.assertIn('error: second problem', lines)
+        self.assertEqual(os.listdir(self.work), [])
+
+    def test_warnings_print_on_stderr_without_changing_the_exit_code(self):
+        geometry = build_geometry(self.ship)
+        geometry['warnings'] = ['Cube.003 left out']
+        code, out, err = self.run_main(self.argv(geometry))
+        self.assertEqual(code, 0)
+        self.assertEqual(out.strip(), 'unchanged')
+        self.assertIn('warning: Cube.003 left out', err.splitlines())
+
+    def test_a_geometry_for_another_ship_is_refused(self):
+        code, _, err = self.run_main(self.argv(build_geometry(self.ship, slug='other')))
+        self.assertEqual(code, 1)
+        self.assertIn('other', err)
 
 
 if __name__ == '__main__':
