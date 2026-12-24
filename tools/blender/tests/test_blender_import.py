@@ -38,6 +38,7 @@ objs, colls = [], []
 for ob in bpy.data.objects:
     row = {'name': ob.name, 'type': ob.type, 'parent': ob.parent.name if ob.parent else None,
            'loc': [round(v, 5) for v in ob.location], 'rot': [round(v, 6) for v in ob.rotation_euler],
+           'dims': [round(v, 4) for v in ob.dimensions],
            'props': {k: (v if isinstance(v, (str, int, float)) else list(v)) for k, v in ob.items()},
            'collections': [c.name for c in ob.users_collection]}
     if ob.type == 'MESH':
@@ -209,6 +210,95 @@ class RotationTest(unittest.TestCase):
         self.assertTrue(rooms)
         for name in rooms:
             self.assertEqual(rotated.by_name[name]['verts'], flat.by_name[name]['verts'], name)
+
+
+ROT90 = os.path.join(FIXTURES, 'deckplan_rot90.yaml')
+
+
+@bh.requires_blender
+class EveryOwnedKindTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # one import shared by the read-only assertions below; the master lives until the class is done
+        holder = unittest.TestCase()
+        cls.run_ = ShipRun(holder, ROT90)
+        out = cls.run_.run_import()
+        assert out.returncode == 0, out.output[-3000:]
+        cls.scene = cls.run_.inspect()
+        cls.snap = cls.run_.snapshot()
+        cls._holder = holder
+        cls._cleanup = cls.run_.root
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls._cleanup, True)
+
+    def test_every_id_of_the_snapshot_is_in_the_master_exactly_once(self):
+        self.assertEqual(len(self.scene.ids), len(set(self.scene.ids)), 'a janus_id appears twice')
+        kinds = {item['kind'] for item in self.snap['items'].values()}
+        self.assertEqual(kinds, {'deck', 'rect', 'polygon', 'circle', 'door', 'hull_polygon'})
+        for jid in self.snap['items']:
+            self.assertIn(jid, self.scene.by_id, f'{jid} is missing from the master')
+        self.assertEqual(set(self.scene.ids), set(self.snap['items']))
+
+    def test_every_owned_object_carries_a_baseline_equal_to_the_snapshot_values(self):
+        for jid, item in self.snap['items'].items():
+            obj = self.scene.by_id[jid]
+            self.assertEqual(json.loads(obj['props']['janus_baseline']), item['values'], jid)
+
+    def test_hull_outlines_and_holes_are_plates_under_the_root_and_the_deck(self):
+        by_name = self.scene.by_name
+        for name, parent in (('HullPlate_shared_0', 'Ship_fx'), ('HullHole_shared_0', 'Ship_fx'),
+                             ('HullPlate_deck_r_0', 'Deck_deck_r'), ('HullHole_deck_r_0', 'Deck_deck_r')):
+            self.assertIn(name, by_name)
+            self.assertEqual(by_name[name]['parent'], parent, name)
+            self.assertEqual(by_name[name]['props']['janus_type'], 'hull_plate', name)
+        self.assertEqual(by_name['HullPlate_shared_0']['props']['janus_id'], 'hull:shared:0')
+        self.assertEqual(by_name['HullHole_shared_0']['props']['janus_id'], 'hull:shared:hole:0')
+        self.assertEqual(by_name['HullPlate_deck_r_0']['props']['janus_id'], 'hull:deck:deck_r:0')
+        self.assertEqual(by_name['HullHole_deck_r_0']['props']['janus_id'], 'hull:deck:deck_r:hole:0')
+        holes = [o for o in self.scene.objects if o['name'].startswith('HullHole_')]
+        self.assertEqual(len(holes), 2)
+        self.assertTrue(all('JANUS_Holo_Hazard' in o['materials'] for o in holes), 'holes read as cut-outs')
+        # a hull outline is one flat slab of the loop alone: a 4-point loop is 8 vertices
+        self.assertEqual(len(by_name['HullPlate_shared_0']['verts']), 8)
+        zs = sorted({v[2] for v in by_name['HullPlate_shared_0']['verts']})
+        self.assertAlmostEqual(zs[1] - zs[0], 0.08, delta=1e-4)
+
+    def test_polygon_and_circle_rooms_are_single_objects_with_their_own_ids(self):
+        lab = self.scene.by_id['room:lab:polygon']
+        dome = self.scene.by_id['room:dome:circle']
+        self.assertEqual(lab['name'], 'Room_lab')
+        self.assertEqual(dome['name'], 'Room_dome')
+        self.assertEqual(len(dome['verts']), 96)          # 48 segments, a ring on the floor and one on top
+        self.assertEqual(len(lab['verts']), 2 * (4 + 4))  # outer and hole, bottom and top
+        self.assertEqual(self.scene.by_name['Room_hall_0']['props']['janus_type'], 'corridor')
+        self.assertEqual(self.scene.by_name['Room_hall_1']['props']['janus_id'], 'room:hall:rect:1')
+
+    def test_doors_are_markers_across_the_doorway(self):
+        wide = self.scene.by_id['door:cabin_door']
+        narrow = self.scene.by_id['door:lab_door']
+        self.assertEqual(wide['name'], 'Door_cabin_door')
+        self.assertEqual(wide['props']['janus_type'], 'door')
+        self.assertEqual(wide['props']['door_id'], 'cabin_door')
+        self.assertEqual(wide['props']['rooms'], 'cabin,hall')
+        self.assertEqual(wide['props']['door_status'], 'CLOSED')
+        self.assertAlmostEqual(wide['dims'][0], 2.0, delta=1e-3)
+        self.assertAlmostEqual(narrow['dims'][0], 1.0, delta=1e-3)
+        self.assertAlmostEqual(wide['rot'][2], 0.0, delta=1e-6)
+        self.assertAlmostEqual(narrow['rot'][2], -math.pi / 2, delta=1e-6)   # grid y is flipped
+        self.assertEqual(narrow['parent'], 'Deck_deck_r')
+
+    def test_deck_floors_are_derived_and_carry_no_identity(self):
+        floors = self.scene.of_type('deck_floor')
+        self.assertEqual([f['name'] for f in floors], ['DeckFloor_deck_r'])
+        for floor in floors:
+            self.assertNotIn('janus_id', floor['props'])
+            self.assertNotIn('janus_baseline', floor['props'])
+
+    def test_the_props_collection_exists_and_is_empty(self):
+        self.assertIn('SHIP_fx_Props', self.scene.collections)
+        self.assertEqual(self.scene.collections['SHIP_fx_Props'], [])
 
 
 if __name__ == '__main__':
