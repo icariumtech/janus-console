@@ -190,3 +190,49 @@ def build_room(ctx, collection, deck_obj, z, name, jid, kind, values, room, deck
     janus_type = 'corridor' if room['type'] == 'corridor' else 'room'
     mark(ob, jid, janus_type, values, deck_id=deck_id, room_id=room['id'], accent=accent)
     return ob
+
+
+def build_door(ctx, collection, deck_obj, z, door, values, deck_id):
+    """A low marker cube across the doorway: width along its local X, set by the grid angle (grid y is flipped)."""
+    me = bpy.data.meshes.new(f"Door_{door['id']}")
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(values['width'], DOOR_T, DOOR_H), verts=bm.verts)
+    bm.to_mesh(me)
+    bm.free()
+    airlockish = door['type'] in ('airlock', 'blast_door') or any('airlock' in r for r in door['rooms'])
+    me.materials.append(ctx.mats['amber'] if airlockish else ctx.mats['room'])
+    ob = place_under(new_obj(f"Door_{door['id']}", me, collection), deck_obj, z)
+    ob.location = ctx.P(values['x'], values['y'], z + DOOR_H / 2)
+    ob.rotation_euler.z = -math.radians(values['angle'])
+    mark(ob, janus_ids.door_id(door['id']), 'door', values, door_id=door['id'], deck_id=deck_id,
+         rooms=','.join(door['rooms']), door_type=door['type'], door_status=door['status'])
+    return ob
+
+
+def build_plate(ctx, collection, parent, z, name, jid, values, is_hole):
+    """A hull outline (or a hull hole) as one flat slab of its loop alone. Blender owns it after the first import (A5)."""
+    mat = ctx.mats['hazard'] if is_hole else ctx.mats['hull']
+    me = owned_mesh(ctx, 'hull_polygon', values, z - PLATE_T, z, mat, name)
+    ob = place_under(new_obj(name, me, collection), parent, z)   # the root sits at z 0, a deck at its floor height
+    return mark(ob, jid, 'hull_plate', values)
+
+
+def build_floor(ctx, collection, deck_obj, z, deck_id, shared, deck_hull):
+    """The derived floor plate of a deck: shared hull plus the deck's own hull, holes from both. Rebuilt on every import."""
+    outers = list((shared or {}).get('polygons', [])) + list((deck_hull or {}).get('polygons', []))
+    holes = list((shared or {}).get('holes', [])) + list((deck_hull or {}).get('holes', []))
+    if not outers:
+        return None
+    name = f'DeckFloor_{deck_id}'
+
+    def build(bm):
+        for o in outers:
+            oc = shapes.clean_loop(o)
+            inside = [h for h in holes if point_in_poly(shapes.clean_loop(h)[0], oc)]
+            slab_bm(ctx, bm, o, inside, z - FLOOR_T, z)
+
+    ob = place_under(new_obj(name, mesh_from(name, build, ctx.mats['deck']), collection), deck_obj, z)
+    ob[janus_ids.PROP_TYPE] = 'deck_floor'
+    ob['deck_id'] = deck_id
+    return ob

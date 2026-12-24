@@ -110,25 +110,58 @@ def build(scn, slug, snap, ship):
     spacing = overrides.get('deck_spacing', 3.2)   # floor-to-floor (1 grid unit = 1 m)
     decks = ship['decks']
     lowest = min(d['level'] for d in decks)
-    report = {'decks': [], 'warnings': list(ship.get('warnings') or []), 'rooms': 0}
+    report = {'decks': [], 'warnings': list(ship.get('warnings') or []), 'rooms': 0, 'doors': 0, 'plates': 0}
+    deck_objs = {}
 
     c_ship = coll(scn, f'SHIP_{slug}')
+    c_hull = coll(scn, f'SHIP_{slug}_Hull', c_ship)
+    coll(scn, f'SHIP_{slug}_Props', c_ship)   # props are what a GM adds; empty on first import
     root = ship_builders.build_root(scn, c_ship, slug, snap['grid_center'], snap['rotation'], snap['fingerprint'])
     for deck in decks:
         did = deck['id']
         z = ship_builders.deck_z(deck['level'], lowest, spacing)
         c_deck = coll(scn, f'SHIP_{slug}_Deck_{did}', c_ship)
         deck_ob = ship_builders.build_deck(c_deck, root, did, deck['level'], z, ids.take(janus_ids.deck_id(did)))
+        deck_objs[did] = (deck_ob, z)
+        ship_builders.build_floor(ctx, c_deck, deck_ob, z, did, ship.get('hull'), deck.get('hull'))
         for room in deck['rooms']:
             accent = ship_builders.accent_for(room, overrides)
+            pieces = []   # (name, janus_id, kind)
             if room['shape'] == 'rects':
                 many = len(room['rects']) > 1
                 for i in range(len(room['rects'])):
-                    jid = janus_ids.room_rect_id(room['id'], i)
-                    name = f"Room_{room['id']}_{i}" if many else f"Room_{room['id']}"
-                    ship_builders.build_room(ctx, c_deck, deck_ob, z, name, jid, 'rect', ids.take(jid), room, did, accent)
-                    report['rooms'] += 1
+                    pieces.append((f"Room_{room['id']}_{i}" if many else f"Room_{room['id']}",
+                                   janus_ids.room_rect_id(room['id'], i), 'rect'))
+            elif room['shape'] == 'polygon':
+                pieces.append((f"Room_{room['id']}", janus_ids.room_polygon_id(room['id']), 'polygon'))
+            else:
+                pieces.append((f"Room_{room['id']}", janus_ids.room_circle_id(room['id']), 'circle'))
+            for name, jid, kind in pieces:
+                ship_builders.build_room(ctx, c_deck, deck_ob, z, name, jid, kind, ids.take(jid), room, did, accent)
+                report['rooms'] += 1
+        for door in deck['doors']:
+            jid = janus_ids.door_id(door['id'])
+            ship_builders.build_door(ctx, c_deck, deck_ob, z, door, ids.take(jid), did)
+            report['doors'] += 1
         report['decks'].append({'id': did, 'level': deck['level'], 'z': z})
+
+    # Hull outlines and hull holes: Blender-owned objects from the first import on (D-01, D-05).
+    for jid, item in snap['items'].items():
+        if item['kind'] != 'hull_polygon':
+            continue
+        parsed = janus_ids.parse_id(jid)
+        owner, index = parsed.parts
+        is_hole = parsed.kind == 'hull_hole'
+        label = 'shared' if owner is None else owner
+        name = f"Hull{'Hole' if is_hole else 'Plate'}_{label}_{index}"
+        if owner is None:
+            parent, pz = root, 0.0
+        elif owner in deck_objs:
+            parent, pz = deck_objs[owner]
+        else:
+            raise Refusal(f'{jid} names the deck {owner!r}, which is not in the normalised ship')
+        ship_builders.build_plate(ctx, c_hull, parent, pz, name, jid, ids.take(jid), is_hole)
+        report['plates'] += 1
     report['objects'] = len(scn.objects)
     return report
 
