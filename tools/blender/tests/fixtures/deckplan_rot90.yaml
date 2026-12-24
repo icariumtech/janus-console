@@ -1,0 +1,64 @@
+# One deck rotated 90 degrees, holding every owned kind. Used by the importer, re-import and export tests.
+name: Rotation Fixture
+facility_type: ship
+total_decks: 1
+hull:
+  polygon:
+  - [0, 0]
+  - [24, 0]
+  - [24, 16]
+  - [0, 16]
+  holes:
+  - - [20, 2]
+    - [22, 2]
+    - [22, 4]
+    - [20, 4]
+decks:
+- id: deck_r
+  name: Deck R
+  level: 1
+  rotation: 90
+  hull:
+    polygons:
+    - - [4, 16]
+      - [10, 16]
+      - [10, 19]
+      - [4, 19]
+    holes:
+    - - [14, 6]
+      - [16, 6]
+      - [16, 8]
+      - [14, 8]
+  rooms:
+  - id: cabin
+    name: CABIN
+    rects:
+    - {x: 2, y: 2, w: 6, h: 4, chamfer: 1}
+  - id: store
+    name: STORE
+    rects:
+    - {x: 9, y: 2, w: 4, h: 4}
+  - id: hall
+    name: HALL
+    type: corridor
+    rects:
+    - {x: 2, y: 7, w: 12, h: 2}
+    - {x: 12, y: 9, w: 2, h: 5}
+  - id: lab
+    name: LAB
+    polygon:
+    - [15, 10]
+    - [22, 10]
+    - [22, 15]
+    - [15, 15]
+    holes:
+    - - [17, 11]
+      - [19, 11]
+      - [19, 13]
+      - [17, 13]
+  - id: dome
+    name: DOME
+    circle: {cx: 6, cy: 12, r: 2.5}
+  doors:
+  - {id: cabin_door, rooms: [cabin, hall], type: standard, status: CLOSED, width: 2, position: {x: 4, y: 7, angle: 0}}
+  - {id: lab_door, rooms: [lab, hall], type: standard, status: LOCKED, position: {x: 14, y: 12, angle: 90}}
