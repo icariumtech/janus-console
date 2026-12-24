@@ -745,7 +745,12 @@ def _verify(old_text, new_text, old_items, intended):
         raise SpliceError(f'the edit would remove a comment ({next(iter(lost))!r}); nothing was written')
 
 
-def apply_edits(text, edits):
+def owned_rooms(text):
+    """STUB (plan 14 RED)."""
+    return {}
+
+
+def apply_edits(text, edits, conversions=None):
     """The text with the edited geometry spliced in; the same string object when nothing differs.
 
     `edits` maps janus_id to a `shapes.Shape` of the item's own kind. A different kind is a conversion
