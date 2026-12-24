@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 43
 current_phase_name: Blender Authoring Pipeline
 status: executing
-stopped_at: Completed 43-11-PLAN.md
-last_updated: "2026-12-24T22:46:15.796Z"
+stopped_at: Completed 43-14-PLAN.md
+last_updated: "2026-12-24T23:05:38.339Z"
 last_activity: 2026-12-24
 last_activity_desc: Phase 43 execution started
-state_head: 4b4a326b78d3aaebe466a10299ac42dd2f3872ce
+state_head: a0d680fcc0a0c5f497f7e750e08e017eff72203e
 progress:
   total_phases: 11
   completed_phases: 6
   total_plans: 99
-  completed_plans: 92
+  completed_plans: 93
   percent: 55
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 43 (Blender Authoring Pipeline) — EXECUTING
-Plan: 8 of 14
+Plan: 9 of 14
 Status: Ready to execute
 Last activity: 2026-12-24 — Phase 43 execution started
 
@@ -155,8 +155,9 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-24T22:46:14.982Z
-Stopped at: Completed 43-07-PLAN.md
+Last session: 2026-12-24T23:05:37.466Z
+Stopped at: Completed 43-14-PLAN.md
+
 Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser items and the phase 42 gap re-verify also remain open)
 
 ## Performance Metrics
@@ -291,6 +292,7 @@ Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser item
 | Phase 43 P04 | 30min | 3 tasks | 4 files |
 | Phase 43 P05 | 5 min | 2 tasks | 5 files |
 | Phase 43 P07 | 11min | 3 tasks | 8 files |
+| Phase 43 P14 | 25min | 3 tasks | 4 files |
 
 ## Operator Next Steps
 
@@ -477,6 +479,8 @@ Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser item
 - [Phase 43]: [43-05] engines is the single engine list with a required kind (cylinder or pod); nacelles removed from data, schema, server docstring and tests
 - [Phase 43]: 43-07: a master that already exists is refused on import; re-import by identity is plan 12
 - [Phase 43]: 43-07: builders take a Ctx first; Phase 38 parity test now reads CIRCLE_SEGS from shapes.py and slab constants from ship_builders.py
+- [Phase 43]: [43-14] Splicer verification compares key order outside the geometry; a conversion refuses rect or circle entries that carry keys a polygon cannot carry
+- [Phase 43]: [43-14] Only chamfer, width and angle may be inserted into a mapping; holes go after the polygon pair; removing every hole deletes the holes key and keeps its comments
 
 ### Blockers
 

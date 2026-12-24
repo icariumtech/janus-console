@@ -373,7 +373,7 @@ Plans:
   1. The GM imports a deckplan into a `ship.blend`, hand-edits the hull and places an object, changes the deckplan, and re-imports; the YAML change appears and the hand-edited hull and the placed object are still there
   2. Exporting the `.blend` produces `model.glb` and updates room, door and hull geometry in `deckplan.yaml`; a diff shows only geometry values changed (names, descriptions, POIs, comments and key order are untouched) and a second export with no edits produces no diff
   3. A Blender build with validation errors stops with a non-zero exit and a clear message, and writes neither `model.glb` nor any YAML
-**Plans**: 7/14 plans executed
+**Plans**: 8/14 plans executed
 
 Plans:
 **Wave 1**
@@ -388,7 +388,7 @@ Plans:
 **Wave 3** *(blocked on Wave 2 completion)*
 - [x] 43-05-PLAN.md — Tracer: unify `engines`/`nacelles` in cronus and somnus data, the ships schema and server tests, and fix the cronus profile to pass the check (GEN-03)
 - [x] 43-07-PLAN.md — Tracer: importer rewrite for a durable `ship.blend`: ship root rotated once by the deck rotation (Phase 38 rule), stable identities, per-rect rooms, hull outlines and holes, starter hull and engines, refusals and dry run (BLND-01)
-- [ ] 43-14-PLAN.md — Tracer: splicer shape-group edits: rect, chamfer, circle and multi-rect rooms convert to polygon rooms in place, missing `chamfer`, `holes` and door `width` keys are inserted, hole lists change, every comment kept (BLND-02)
+- [x] 43-14-PLAN.md — Tracer: splicer shape-group edits: rect, chamfer, circle and multi-rect rooms convert to polygon rooms in place, missing `chamfer`, `holes` and door `width` keys are inserted, hole lists change, every comment kept (BLND-02)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 43-06-PLAN.md — Tracer: host write-back staging and commit (fingerprint conflict guard, reshapes and room conversions, only impossible-shape refusals, YAML then master then glb) (BLND-02, BLND-05)
@@ -476,7 +476,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 13/13 | Complete    | 2026-12-15 |
 | 41. Map Surfaces on 3D | v4.0 | 8/8 | Complete    | 2026-12-17 |
 | 42. Editor Preview on 3D | v4.0 | 16/16 | Complete    | 2026-12-24 |
-| 43. Blender Authoring Pipeline | v4.0 | 7/14 | In Progress | - |
+| 43. Blender Authoring Pipeline | v4.0 | 8/14 | In Progress | - |
 | 44. Ship Models in the 3D View | v4.0 | 0/TBD | Not started | - |
 | 45. Scatter Props | v4.0 | 0/TBD | Not started | - |
 | 46. Build Outside the Repo | v4.0 | 0/TBD | Not started | - |
