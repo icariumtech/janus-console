@@ -373,7 +373,7 @@ Plans:
   1. The GM imports a deckplan into a `ship.blend`, hand-edits the hull and places an object, changes the deckplan, and re-imports; the YAML change appears and the hand-edited hull and the placed object are still there
   2. Exporting the `.blend` produces `model.glb` and updates room, door and hull geometry in `deckplan.yaml`; a diff shows only geometry values changed (names, descriptions, POIs, comments and key order are untouched) and a second export with no edits produces no diff
   3. A Blender build with validation errors stops with a non-zero exit and a clear message, and writes neither `model.glb` nor any YAML
-**Plans**: 3/14 plans executed
+**Plans**: 4/14 plans executed
 
 Plans:
 **Wave 1**
@@ -382,7 +382,7 @@ Plans:
 - [x] 43-11-PLAN.md — Tracer: Blender exit-code spike (D-09) with the committed result, and the shared test harness that always passes `--python-exit-code 1` and `--disable-autoexec` (BLND-05)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 43-02-PLAN.md — Tracer: pure hull-containment solver that derives widths or refuses a too-small `hull_profile`, the unified `engines:` parser and the `check` CLI (GEN-03)
+- [x] 43-02-PLAN.md — Tracer: pure hull-containment solver that derives widths or refuses a too-small `hull_profile`, the unified `engines:` parser and the `check` CLI (GEN-03)
 - [ ] 43-04-PLAN.md — Tracer: pure Python comment-preserving text splicer for the write-back allowlist (per-vertex splice, no comment ever removed), atomic write helper and the owned-value snapshot, with two-deck fixtures (BLND-02)
 
 **Wave 3** *(blocked on Wave 2 completion)*
@@ -476,7 +476,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 13/13 | Complete    | 2026-12-15 |
 | 41. Map Surfaces on 3D | v4.0 | 8/8 | Complete    | 2026-12-17 |
 | 42. Editor Preview on 3D | v4.0 | 16/16 | Complete    | 2026-12-24 |
-| 43. Blender Authoring Pipeline | v4.0 | 3/14 | In Progress | - |
+| 43. Blender Authoring Pipeline | v4.0 | 4/14 | In Progress | - |
 | 44. Ship Models in the 3D View | v4.0 | 0/TBD | Not started | - |
 | 45. Scatter Props | v4.0 | 0/TBD | Not started | - |
 | 46. Build Outside the Repo | v4.0 | 0/TBD | Not started | - |
