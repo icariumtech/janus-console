@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 43
 current_phase_name: Blender Authoring Pipeline
 status: executing
-stopped_at: Completed 43-06-PLAN.md
-last_updated: "2026-12-24T23:20:54.910Z"
+stopped_at: Completed 43-08-PLAN.md
+last_updated: "2026-12-24T23:35:32.962Z"
 last_activity: 2026-12-24
 last_activity_desc: Phase 43 execution started
-state_head: f8b16f10fb356b68189b90d30f9711811d99dd40
+state_head: 81507829f427530ed14fafde9c7efe4e9cc45aa5
 progress:
   total_phases: 11
   completed_phases: 6
   total_plans: 99
-  completed_plans: 94
+  completed_plans: 95
   percent: 55
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 43 (Blender Authoring Pipeline) — EXECUTING
-Plan: 10 of 14
+Plan: 11 of 14
 Status: Ready to execute
 Last activity: 2026-12-24 — Phase 43 execution started
 
@@ -155,8 +155,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-24T23:20:54.092Z
-Stopped at: Completed 43-06-PLAN.md
+Last session: 2026-12-24T23:35:32.144Z
+Stopped at: Completed 43-08-PLAN.md
 
 Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser items and the phase 42 gap re-verify also remain open)
 
@@ -294,6 +294,7 @@ Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser item
 | Phase 43 P07 | 11min | 3 tasks | 8 files |
 | Phase 43 P14 | 25min | 3 tasks | 4 files |
 | Phase 43 P06 | 10min | 3 tasks | 4 files |
+| Phase 43 P08 | 40min | 3 tasks | 7 files |
 
 ## Operator Next Steps
 
@@ -485,6 +486,7 @@ Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser item
 - [Phase 43]: [43-06] A room that changes kind is reported in stage.json changed under its new id (room:<id>:polygon); renamed carries the old ids for the master
 - [Phase 43]: [43-06] stage.json is written for an unchanged export too, because commit must still replace the master and glb when the YAML is unchanged (A15)
 - [Phase 43]: [43-06] commit order is YAML, ship.blend1 backup, ship.blend, model.glb via temp sibling plus os.replace; a refusal leaves any earlier stage dir, so commit runs only after a stage that exited 0
+- [Phase 43]: 43-08: a profile hull replaces both the lofted default hull and the deck-only hull modules; plan_hull solves the profile and parses engines before anything is built so a refusal saves nothing
 
 ### Blockers
 
