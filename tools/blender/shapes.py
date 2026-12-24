@@ -219,19 +219,46 @@ def _field(kind, values, name):
     v = values.get(name)
     if v is None:
         v = 1 if (kind == 'door' and name == 'width') else 0
-    return quantise(v)
+    q = quantise(v)
+    if kind == 'door' and name == 'angle':
+        q = quantise(q % 360)       # 360 equals 0 and -90 equals 270; 0 and 180 stay different
+    return q
+
+
+def changed_fields(kind, a, b):
+    """The field names that differ between two value dicts, in a stable order.
+
+    Scalar fields compare after quantisation (a door angle compares modulo 360); a polygon
+    compares by loops_equivalent, so a collinear-only difference is not a change.
+    """
+    if kind in _SCALAR_FIELDS:
+        return [f for f in _SCALAR_FIELDS[kind] if _field(kind, a, f) != _field(kind, b, f)]
+    if kind == 'polygon':
+        out = []
+        if not loops_equivalent(a['polygon'], b['polygon']):
+            out.append('polygon')
+        if not _holes_equivalent(a.get('holes'), b.get('holes')):
+            out.append('holes')
+        return out
+    if kind == 'hull_polygon':
+        return [] if loops_equivalent(a['polygon'], b['polygon']) else ['polygon']
+    raise ShapeError(f'changed_fields does not support kind {kind!r}')
 
 
 def same_values(kind, a, b):
     """True when every field agrees after quantisation (polygons: loops_equivalent)."""
-    if kind in _SCALAR_FIELDS:
-        return all(_field(kind, a, f) == _field(kind, b, f) for f in _SCALAR_FIELDS[kind])
-    if kind == 'polygon':
-        return (loops_equivalent(a['polygon'], b['polygon'])
-                and _holes_equivalent(a.get('holes'), b.get('holes')))
-    if kind == 'hull_polygon':
-        return loops_equivalent(a['polygon'], b['polygon'])
-    raise ShapeError(f'same_values does not support kind {kind!r}')
+    return not changed_fields(kind, a, b)
+
+
+def shape_fields(kind, baseline, shape):
+    """What a read-back Shape changed against the baseline: ['shape'] for a change of kind."""
+    if shape.kind != kind:
+        return ['shape']
+    return changed_fields(kind, baseline, shape.values)
+
+
+def same_shape(kind, baseline, shape):
+    return shape.kind == kind and same_values(kind, baseline, shape.values)
 
 
 # ---------------------------------------------------------------- forward
@@ -246,6 +273,8 @@ def loops_for(kind, values):
                 'holes': [clean_loop(h) for h in (values.get('holes') or [])]}
     if kind == 'hull_polygon':
         return {'outers': [clean_loop(values['polygon'])], 'holes': []}
+    if kind == 'door':
+        raise ShapeError('a door has no outline loop; read its transform, not a mesh outline')
     raise ShapeError(f'loops_for does not support kind {kind!r}')
 
 
@@ -382,6 +411,25 @@ def _hull_from_raw(baseline, raw):
     return Shape('hull_polygon', {'polygon': align_loop(outer, ref)})
 
 
+def _door_from_raw(baseline, raw):
+    try:
+        x, y, width = float(raw['x']), float(raw['y']), float(raw['width'])
+        dx, dy = float(raw['xaxis'][0]), float(raw['xaxis'][1])
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise ShapeError('the door transform is incomplete (needs x, y, width and a local X axis); '
+                         're-export the object from Blender') from None
+    if not all(math.isfinite(v) for v in (x, y, width, dx, dy)):
+        raise ShapeError('the door has a non-finite value (nan or inf); '
+                         'check for a zero scale or an unapplied modifier and fix the transform')
+    if math.hypot(dx, dy) < 1e-9:
+        raise ShapeError('the door has a zero-length local X axis; reset its scale to a non-zero value in Blender')
+    angle = quantise(math.degrees(math.atan2(dy, dx)) % 360) % 360
+    values = {'x': quantise(x), 'y': quantise(y), 'angle': quantise(angle), 'width': quantise(width)}
+    if same_values('door', values, baseline):
+        return Shape('door', dict(baseline))
+    return Shape('door', values)
+
+
 def values_from_raw(kind, baseline, raw):
     """Inverse direction: raw geometry -> Shape(kind, values).
 
@@ -397,4 +445,29 @@ def values_from_raw(kind, baseline, raw):
         return _polygon_from_raw(baseline, raw)
     if kind == 'hull_polygon':
         return _hull_from_raw(baseline, raw)
-    raise ShapeError(f'values_from_raw does not support kind {kind!r} yet')
+    if kind == 'door':
+        return _door_from_raw(baseline, raw)
+    raise ShapeError(f'values_from_raw does not support kind {kind!r}')
+
+
+def room_shape_from_pieces(baseline_rects, pieces, union_raw=None):
+    """Combine the read-back pieces of a multi-rect room into one RoomShape.
+
+    `pieces` is the Shape of each rect object in order. While every piece is still a rect
+    the room stays rects (one rect dict per piece); as soon as one piece stops fitting, the
+    room becomes one polygon from the union outline Blender supplies in `union_raw`.
+    """
+    if not pieces:
+        raise ShapeError('the room has no rect pieces; restore them from the last import')
+    for piece in pieces:
+        if piece.kind not in ('rect', 'polygon'):
+            raise ShapeError(f'a room piece read back as {piece.kind!r}; a room piece is a rect or a polygon')
+    if all(piece.kind == 'rect' for piece in pieces):
+        return RoomShape('rects', [copy.deepcopy(piece.values) for piece in pieces])
+    if union_raw is None:
+        raise ShapeError('the room needs its union outline because a piece stopped being a rect; '
+                         'the export did not supply one')
+    if not baseline_rects:
+        raise ShapeError('the room has no baseline rects to align its new outline to')
+    shape = polygon_shape(union_raw, rect_loop(baseline_rects[0]))
+    return RoomShape('polygon', shape.values)
