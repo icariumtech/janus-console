@@ -6,15 +6,15 @@ current_phase: 43
 current_phase_name: Blender Authoring Pipeline
 status: executing
 stopped_at: Completed 43-11-PLAN.md
-last_updated: "2026-12-24T22:29:23.522Z"
+last_updated: "2026-12-24T22:32:15.372Z"
 last_activity: 2026-12-24
 last_activity_desc: Phase 43 execution started
-state_head: c257c5906d6e01a64294cad0629bdaf8f180902b
+state_head: 856e5f9a6e6f663148ec160ce5558b940a807683
 progress:
   total_phases: 11
   completed_phases: 6
   total_plans: 99
-  completed_plans: 90
+  completed_plans: 91
   percent: 55
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 43 (Blender Authoring Pipeline) — EXECUTING
-Plan: 6 of 14
+Plan: 7 of 14
 Status: Ready to execute
 Last activity: 2026-12-24 — Phase 43 execution started
 
@@ -155,8 +155,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-24T22:29:22.717Z
-Stopped at: Completed 43-02-PLAN.md
+Last session: 2026-12-24T22:32:14.564Z
+Stopped at: Completed 43-05-PLAN.md
 Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser items and the phase 42 gap re-verify also remain open)
 
 ## Performance Metrics
@@ -289,6 +289,7 @@ Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser item
 | Phase 43 P11 | 15 min | 2 tasks | 4 files |
 | Phase 43 P02 | 6min | 3 tasks | 2 files |
 | Phase 43 P04 | 30min | 3 tasks | 4 files |
+| Phase 43 P05 | 5 min | 2 tasks | 5 files |
 
 ## Operator Next Steps
 
@@ -472,6 +473,7 @@ Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser item
 - [Phase 43]: [43-04] A hole-loop count change is refused by the splicer (vertex edits inside loops work); whole-loop insert/delete belongs with plan 14 key insertion
 - [Phase 43]: [43-04] Splicer reads values from composed nodes with SafeLoader.construct_object and verifies every result (ids, other values, safe_load data minus owned paths, comments) before returning
 - [Phase 43]: [43-04] cronus deckplan uses YAML anchors/aliases (A4d false); splicer refuses it, logged in deferred-items.md for a de-alias decision
+- [Phase 43]: [43-05] engines is the single engine list with a required kind (cylinder or pod); nacelles removed from data, schema, server docstring and tests
 
 ### Blockers
 
