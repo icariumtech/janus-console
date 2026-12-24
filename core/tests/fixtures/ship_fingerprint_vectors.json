@@ -52,7 +52,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "a3e8dbbb76cd805aa8eb4ec50a8c85b8bb13838da9898f78f074e73b50df509a"
   },
   {
    "name": "chamfered_rect",
@@ -79,7 +79,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "ecf0bd15a3255b50dc9d012024000d1d67d8d010a8d0122f5ae9c50a9bf15025"
   },
   {
    "name": "polygon_room_with_hole",
@@ -135,7 +135,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "6a8c8e40f5e01cb27e526de79762b645dcfbbbfa5de995e0bb897aedd8a18771"
   },
   {
    "name": "circle_room",
@@ -158,7 +158,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "b8a1e41b66d7d24e81c72a33c016a884db8ff4ea497e3e5e975c5bac1ffee5a6"
   },
   {
    "name": "shared_hull_polygon",
@@ -215,7 +215,7 @@
     }
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "5f81ce64a1f4c02112664bb481496a009ecf3bf84345054da9fed2d4fa74a707"
   },
   {
    "name": "hull_polygons_with_hull_hole",
@@ -312,7 +312,7 @@
     }
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "3c60c109c052f5bbdb166269b243c9e781173d74cfc397fd405d40f1e969a68d"
   },
   {
    "name": "deck_hull",
@@ -369,7 +369,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "5091a6b7c909dd19202eecb721a57b371827a58a6b5b190217a67e8d2c7c3a8a"
   },
   {
    "name": "deck_rotation_90",
@@ -422,7 +422,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "6937e8b52b9c9b2fca32aec9d1df7f82a0d3df97c9c55f7e839348dd61a24c7d"
   },
   {
    "name": "door_without_width",
@@ -474,7 +474,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "a3e8dbbb76cd805aa8eb4ec50a8c85b8bb13838da9898f78f074e73b50df509a"
   },
   {
    "name": "door_with_width_2",
@@ -527,7 +527,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "043360c28789b4be1c355fcfa3bc27a042518508325ed2b4018153b27e75bb34"
   },
   {
    "name": "deck_spacing_omitted",
@@ -579,7 +579,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "a3e8dbbb76cd805aa8eb4ec50a8c85b8bb13838da9898f78f074e73b50df509a"
   },
   {
    "name": "deck_spacing_3_5",
@@ -631,7 +631,7 @@
     ]
    },
    "deck_spacing": 3.5,
-   "expect": "PENDING"
+   "expect": "6ab75f58c009f44ccecf75d28cd88f8248bd5d6f42ba7cf8c529e1c652db8b7d"
   },
   {
    "name": "coords_24_int",
@@ -657,7 +657,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "699dcaa2ec9b4e99abf51fe115d9b1b9a415fd3a932a7a9d2fbbf54a3954c723"
   },
   {
    "name": "coords_24_float",
@@ -683,7 +683,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "699dcaa2ec9b4e99abf51fe115d9b1b9a415fd3a932a7a9d2fbbf54a3954c723"
   },
   {
    "name": "coords_24_0004",
@@ -709,7 +709,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "699dcaa2ec9b4e99abf51fe115d9b1b9a415fd3a932a7a9d2fbbf54a3954c723"
   },
   {
    "name": "coords_zero",
@@ -735,7 +735,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "c857247e45e1e395f4b79958fe0ed0796b476a94786968bc7271ca0f99caae9c"
   },
   {
    "name": "coords_negative_zero",
@@ -761,7 +761,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "c857247e45e1e395f4b79958fe0ed0796b476a94786968bc7271ca0f99caae9c"
   },
   {
    "name": "coords_tiny_negative",
@@ -787,7 +787,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "c857247e45e1e395f4b79958fe0ed0796b476a94786968bc7271ca0f99caae9c"
   },
   {
    "name": "two_decks_levels",
@@ -856,7 +856,7 @@
     ]
    },
    "deck_spacing": null,
-   "expect": "PENDING"
+   "expect": "17de42072457aaefb09ad790349e6da2eec283147107dbe85a50a731d9865b13"
   }
  ],
  "same": [
