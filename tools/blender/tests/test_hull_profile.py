@@ -219,5 +219,253 @@ class TracerCliTests(unittest.TestCase):
         self.assertEqual(code, 2)
 
 
+def circle_room(room_id='dome', cx=15, cy=15, r=5):
+    return {'id': room_id, 'circle': {'cx': cx, 'cy': cy, 'r': r}}
+
+
+def polygon_room(room_id='wedge', polygon=((10, 0), (20, 0), (20, 30), (10, 30)), **extra):
+    room = {'id': room_id, 'polygon': [list(p) for p in polygon]}
+    room.update(extra)
+    return room
+
+
+def y_start(line):
+    """The first y number in an error line (`y 4.000` or `y 4.000 to 6.400`)."""
+    import re
+    return float(re.search(r'\by (-?\d+\.\d+)', line).group(1))
+
+
+class FloorTests(unittest.TestCase):
+    def test_rect_circle_chamfered_rect_and_polygon_each_give_a_floor(self):
+        plan = {'decks': [deck(rooms=[
+            rect_room('plain'),
+            rect_room('cut', chamfer=2),
+            circle_room('dome'),
+            polygon_room('wedge', holes=[[[12, 5], [14, 5], [14, 7]]]),
+        ])]}
+        floors = hp.floors_from_deckplan(plan)
+        by_room = {f.room: f for f in floors}
+        self.assertEqual(sorted(by_room), ['cut', 'dome', 'plain', 'wedge'])
+        self.assertEqual(len(by_room['plain'].edges), 4)
+        self.assertEqual(len(by_room['cut'].edges), 8)
+        self.assertEqual(len(by_room['dome'].edges), 48)
+        self.assertEqual(len(by_room['wedge'].edges), 4)   # holes are not read
+        for f in floors:
+            self.assertEqual(f.deck, 'deck_a')
+            self.assertAlmostEqual(f.z_top, 0.12)
+
+    def test_ignore_rooms_pattern_contributes_nothing(self):
+        plan = {'decks': [deck(rooms=[rect_room('engine_pod_1'), rect_room('engine_pod_2'), rect_room('hold')])]}
+        floors = hp.floors_from_deckplan(plan, ignore_rooms=['engine_pod_*'])
+        self.assertEqual([f.room for f in floors], ['hold'])
+
+    def test_room_with_no_shape_is_skipped(self):
+        plan = {'decks': [deck(rooms=[{'id': 'ghost'}, rect_room('hold')])]}
+        self.assertEqual([f.room for f in hp.floors_from_deckplan(plan)], ['hold'])
+
+    def test_two_decks_with_spacing_3_5_put_the_upper_floor_top_at_3_62(self):
+        plan = {'decks': [deck('deck_low', 1, [rect_room('low')]), deck('deck_high', 2, [rect_room('high')])]}
+        tops = {f.deck: f.z_top for f in hp.floors_from_deckplan(plan, 3.5)}
+        self.assertAlmostEqual(tops['deck_low'], 0.12)
+        self.assertAlmostEqual(tops['deck_high'], 3.62)
+
+    def test_a_deck_with_no_level_is_level_0(self):
+        plan = {'decks': [{'id': 'flat', 'rooms': [rect_room('hold')]}, deck('up', 1, [rect_room('top')])]}
+        tops = {f.deck: f.z_top for f in hp.floors_from_deckplan(plan, 3.2)}
+        self.assertAlmostEqual(tops['flat'], 0.12)
+        self.assertAlmostEqual(tops['up'], 3.32)
+
+    def test_model_deck_spacing_drives_the_requirement(self):
+        plan = {'decks': [deck('deck_low', 1, [rect_room('low')]), deck('deck_high', 2, [rect_room('high')])]}
+        model = model_with([[0, -1, 6], [30, -1, 6]])
+        model['deck_spacing'] = 3.5
+        with self.assertRaises(hp.HullTooSmall) as ctx:
+            hp.solve_profile(plan, model)
+        self.assertIn('6.220', '\n'.join(ctx.exception.errors))
+        model['deck_spacing'] = 3.2   # spacing 3.2 would only need 5.92, so a 6.0 profile fits
+        hp.solve_profile(plan, model)
+
+    def test_circle_room_need_is_its_radius_plus_margin(self):
+        plan = {'decks': [deck(rooms=[circle_room()])]}
+        floors = hp.floors_from_deckplan(plan)
+        need = hp.need_at(floors, 15.0, 1.0, hp.ROOM_CLEAR, 15.0)
+        self.assertAlmostEqual(need[0], 6.0, places=6)
+        self.assertAlmostEqual(need[1], 0.12 - 1.0)
+        self.assertAlmostEqual(need[2], 0.12 + 2.6)
+        self.assertIsNone(hp.need_at(floors, 40.0, 1.0, hp.ROOM_CLEAR, 15.0))
+
+
+class DerivationTests(unittest.TestCase):
+    def test_each_station_takes_the_width_of_its_own_half_span(self):
+        plan = {'decks': [deck(rooms=[rect_room('narrow', x=10, y=0, w=10, h=10),
+                                      rect_room('wide', x=5, y=20, w=20, h=10)])]}
+        result = hp.solve_profile(plan, model_with([[0, -1, 5], [15, -1, 5], [30, -1, 5]]))
+        self.assertEqual(result.xc, 15.0)
+        self.assertAlmostEqual(result.keys[0][1], 6.8, places=6)
+        self.assertGreater(result.keys[2][1], 11.0)
+        self.assertGreater(result.keys[1][1], 11.0)   # its half-span 7.5..22.5 reaches the wide room
+
+    def test_station_with_no_floor_tapers_from_the_nearest_floored_one(self):
+        plan = one_deck_plan()
+        result = hp.solve_profile(plan, model_with([[-20, 0, 3], [0, -1, 5], [30, -1, 5]]))
+        # nearest floored station is y=0 at 6.8 over a 6 m height; this one is 3 m tall: half of 6.8
+        self.assertAlmostEqual(result.keys[0][1], 3.4, places=6)
+
+    def test_taper_never_goes_below_one_metre(self):
+        result = hp.solve_profile(one_deck_plan(), model_with([[-20, 0, 0.5], [0, -1, 5], [30, -1, 5]]))
+        self.assertEqual(result.keys[0][1], 1.0)
+
+    def test_no_floors_at_all_gives_every_station_width_1(self):
+        result = hp.solve_profile({'decks': []}, model_with([[0, 0, 3], [10, 0, 3], [20, 1, 2]]))
+        self.assertEqual([k[1] for k in result.keys], [1.0, 1.0, 1.0])
+        self.assertEqual(result.xc, 0.0)
+
+    def test_ignored_rooms_do_not_widen_the_hull(self):
+        plan = {'decks': [deck(rooms=[rect_room('hold'), rect_room('engine_pod_1', x=-40, w=5)])]}
+        with_pod = hp.solve_profile(plan, model_with([[0, -1, 5], [30, -1, 5]]))
+        ignored = hp.solve_profile(plan, model_with([[0, -1, 5], [30, -1, 5]], ignore_rooms=['engine_pod_*']))
+        self.assertGreater(with_pod.keys[0][1], ignored.keys[0][1])
+        self.assertAlmostEqual(ignored.keys[0][1], 6.8, places=6)
+        self.assertEqual(ignored.xc, 15.0)
+
+
+def wide_middle_plan():
+    """A narrow hold the whole way plus a wide slab at y 13..14.5, right next to the first station."""
+    return {'decks': [deck(rooms=[rect_room('hold', x=12, y=0, w=6, h=30),
+                                  rect_room('wide', x=0, y=13, w=30, h=1.5)])]}
+
+
+class PanelTests(unittest.TestCase):
+    def test_flat_panel_widens_both_unforced_stations_together(self):
+        plan = wide_middle_plan()
+        result = hp.solve_profile(plan, model_with([[0, -1, 5], [30, -1, 5]]))
+        floors = hp.floors_from_deckplan(plan)
+        k0, k1 = result.keys
+        # the second station's own half-span only needs the narrow hold (4.8), so the panel pushed it out
+        self.assertGreater(k1[1], 4.8 + 1e-6)
+        for i in range(61):
+            y = i * 0.5
+            n = hp.need_at(floors, y, result.margin, hp.ROOM_CLEAR, result.xc)
+            if n is None:
+                continue
+            t = y / 30
+            a, zb, zt = (k0[j] + (k1[j] - k0[j]) * t for j in (1, 2, 3))
+            self.assertTrue(hp.fits(a, zb, zt, n, result.chamfer), f'y={y}')
+
+    def test_flat_panel_with_a_forced_station_is_refused(self):
+        plan = wide_middle_plan()
+        with self.assertRaises(hp.HullTooSmall) as ctx:
+            hp.solve_profile(plan, model_with([[0, -1, 5], [30, -1, 5, 4.8]]))
+        text = '\n'.join(ctx.exception.errors)
+        self.assertIn('deck_a', text)
+        self.assertIn('wide', text)
+        self.assertIn('between stations', text)
+        self.assertIn('forced', text)
+        self.assertIn('half width', text)
+
+    def test_panel_that_cannot_hold_a_floor_in_z_is_refused(self):
+        # an upper room at y 3..4.9 needs z_top 5.92; station 0 has 6 and station 1 only 2.8, so the
+        # flat panel between them drops below the need although each station's own half-span is fine
+        plan = {'decks': [deck('deck_low', 0, [rect_room('hold')]),
+                          deck('deck_high', 1, [rect_room('upper', y=3, h=1.9)])]}
+        with self.assertRaises(hp.HullTooSmall) as ctx:
+            hp.solve_profile(plan, model_with([[0, -1, 6], [10, -1, 2.8], [30, -1, 6]]))
+        lines = ctx.exception.errors
+        self.assertEqual(len(lines), 1, lines)
+        for word in ('deck_high', 'upper', 'z_top', 'between stations', 'must reach'):
+            self.assertIn(word, lines[0])
+
+
+class ForcedWidthTests(unittest.TestCase):
+    def test_forced_width_that_is_wide_enough_passes_unchanged(self):
+        result = hp.solve_profile(one_deck_plan(), model_with([[0, -1, 5, 7.0], [30, -1, 5, 7.0]]))
+        self.assertEqual([k[1] for k in result.keys], [7.0, 7.0])
+        self.assertEqual([k[4] for k in result.keys], [True, True])
+
+    def test_forced_width_too_narrow_names_the_station_and_the_width_that_fits(self):
+        with self.assertRaises(hp.HullTooSmall) as ctx:
+            hp.solve_profile(one_deck_plan(), model_with([[0, -1, 5, 3.0], [30, -1, 5, 7.0]]))
+        lines = ctx.exception.errors
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn('station y 0.000', lines[0])
+        self.assertIn('6.800', lines[0])
+        self.assertIn('forced', lines[0])
+        self.assertIn('deck_a', lines[0])
+        self.assertIn('hold', lines[0])
+
+    def test_forced_width_must_be_a_positive_number(self):
+        for bad in (0, -2, math.nan, 'wide'):
+            with self.assertRaises(hp.ProfileError):
+                hp.solve_profile(one_deck_plan(), model_with([[0, -1, 5, bad], [30, -1, 5]]))
+
+    def test_a_station_has_at_most_four_values(self):
+        with self.assertRaises(hp.ProfileError):
+            hp.solve_profile(one_deck_plan(), model_with([[0, -1, 5, 7, 8], [30, -1, 5]]))
+
+
+class RefusalShapeTests(unittest.TestCase):
+    def test_one_string_per_failing_station_sorted_by_y(self):
+        with self.assertRaises(hp.HullTooSmall) as ctx:
+            hp.solve_profile(one_deck_plan(), model_with([[30, -1, 1], [0, -1, 1], [15, -1, 1]]))
+        lines = ctx.exception.errors
+        self.assertEqual(len(lines), 3, lines)
+        starts = [y_start(line) for line in lines]
+        self.assertEqual(starts, sorted(starts))
+        self.assertEqual(starts[0], 0.0)
+
+    def test_all_failures_are_collected_not_just_the_first(self):
+        with self.assertRaises(hp.HullTooSmall) as ctx:
+            hp.solve_profile(one_deck_plan(), model_with([[0, 0, 1, 3.0], [15, 0, 1], [30, -1, 5, 3.0]]))
+        text = '\n'.join(ctx.exception.errors)
+        self.assertIn('z_top', text)
+        self.assertIn('z_bottom', text)
+        self.assertIn('forced', text)
+
+    def test_authored_z_is_never_changed(self):
+        result = hp.solve_profile(one_deck_plan(), model_with([[0, -1.5, 6], [30, -2, 7]]))
+        self.assertEqual([(k[2], k[3]) for k in result.keys], [(-1.5, 6), (-2, 7)])
+
+    def test_hull_that_ends_before_the_floors_is_refused(self):
+        with self.assertRaises(hp.HullTooSmall) as ctx:
+            hp.solve_profile(one_deck_plan(), model_with([[5, -1, 5], [25, -1, 5]]))
+        lines = ctx.exception.errors
+        self.assertEqual(len(lines), 2, lines)
+        self.assertIn('first station', lines[0])
+        self.assertIn('5.000', lines[0])
+        self.assertIn('last station', lines[1])
+        self.assertIn('hold', lines[0])
+
+    def test_error_text_states_the_requirement_not_a_repair(self):
+        for stations in ([[0, -1, 5], [30, -1, 5, 4.8]], [[0, 0, 1], [30, 0, 1]], [[5, -1, 5], [25, -1, 5]]):
+            plan = wide_middle_plan()
+            with self.assertRaises(hp.HullTooSmall) as ctx:
+                hp.solve_profile(plan, model_with(stations))
+            for line in ctx.exception.errors:
+                self.assertNotIn('grow', line.lower())
+                self.assertNotIn('fix', line.lower())
+
+
+class SettingsTests(unittest.TestCase):
+    def solve(self, **profile):
+        return hp.solve_profile(one_deck_plan(), model_with([[0, -3, 8], [30, -3, 8]], **profile))
+
+    def test_chamfer_and_margin_are_validated(self):
+        for bad in ({'chamfer': -0.1}, {'chamfer': 1}, {'margin': -1}, {'margin': 1000}, {'margin': math.nan}):
+            with self.assertRaises(hp.ProfileError):
+                self.solve(**bad)
+
+    def test_ignore_rooms_must_be_a_list_of_patterns(self):
+        with self.assertRaises(hp.ProfileError):
+            self.solve(ignore_rooms='engine_pod_*')
+        with self.assertRaises(hp.ProfileError):
+            self.solve(ignore_rooms=[3])
+
+    def test_margin_changes_the_derived_width(self):
+        wide = self.solve(margin=2.0)
+        narrow = self.solve(margin=1.0)
+        self.assertGreater(wide.keys[0][1], narrow.keys[0][1])
+        self.assertEqual(wide.margin, 2.0)
+
+
 if __name__ == '__main__':
     unittest.main()
