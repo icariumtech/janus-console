@@ -6,15 +6,15 @@ current_phase: 43
 current_phase_name: Blender Authoring Pipeline
 status: executing
 stopped_at: Completed 43-11-PLAN.md
-last_updated: "2026-12-24T22:08:28.512Z"
+last_updated: "2026-12-24T22:29:23.522Z"
 last_activity: 2026-12-24
 last_activity_desc: Phase 43 execution started
-state_head: 133dbe49d7da8579b7ae1c7eb13b875f1d4dfb28
+state_head: c257c5906d6e01a64294cad0629bdaf8f180902b
 progress:
   total_phases: 11
   completed_phases: 6
   total_plans: 99
-  completed_plans: 89
+  completed_plans: 90
   percent: 55
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 43 (Blender Authoring Pipeline) — EXECUTING
-Plan: 5 of 14
+Plan: 6 of 14
 Status: Ready to execute
 Last activity: 2026-12-24 — Phase 43 execution started
 
@@ -155,7 +155,7 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-24T22:08:27.643Z
+Last session: 2026-12-24T22:29:22.717Z
 Stopped at: Completed 43-02-PLAN.md
 Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser items and the phase 42 gap re-verify also remain open)
 
@@ -288,6 +288,7 @@ Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser item
 | Phase 43 P03 | 30min | 3 tasks | 5 files |
 | Phase 43 P11 | 15 min | 2 tasks | 4 files |
 | Phase 43 P02 | 6min | 3 tasks | 2 files |
+| Phase 43 P04 | 30min | 3 tasks | 4 files |
 
 ## Operator Next Steps
 
@@ -468,6 +469,9 @@ Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser item
 - [Phase 43]: [43-03] Public glb extras allowlist per janus_type with exactly one ship root whose node rotation equals the minus-degrees Y quaternion; validators import core.deck_rotation, core.door_contract, core.door_geometry
 - [Phase 43]: 43-11: REFUSAL_EXIT stays 3 (spike observed sys.exit(3) under --python-exit-code 1 exits 3); a flag after --python is ignored, so blender_cmd fixes the flag order
 - [Phase 43]: 43-02: hull_profile refusals name deck, room, side, y range and deficit; only derived widths are widened, authored z/forced widths/flat panels are reported; engines: is one list with kind and nacelles: is refused
+- [Phase 43]: [43-04] A hole-loop count change is refused by the splicer (vertex edits inside loops work); whole-loop insert/delete belongs with plan 14 key insertion
+- [Phase 43]: [43-04] Splicer reads values from composed nodes with SafeLoader.construct_object and verifies every result (ids, other values, safe_load data minus owned paths, comments) before returning
+- [Phase 43]: [43-04] cronus deckplan uses YAML anchors/aliases (A4d false); splicer refuses it, logged in deferred-items.md for a de-alias decision
 
 ### Blockers
 
