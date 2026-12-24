@@ -9,15 +9,22 @@ entry with `kind: cylinder`, with a glow disc when `nozzle_y` is given. The prof
 Everything built here has `janus_type` `hull`, `engine` or `engine_glow` and carries NO `janus_id` and no
 baseline: after the first import these objects belong to Blender and are never matched, rebuilt or rewritten.
 """
+import importlib
 import math
 
 import bmesh
 import bpy
 from mathutils import Matrix, geometry
 
+import hull_from_profile
+import hull_profile
 import shapes
 from holo_lib import Refusal
 from ship_builders import point_in_poly, mesh_from, new_obj, place_under, slab_bm
+
+# A Blender session keeps imported modules between runs; these two are not in the importer's reload list.
+for _module in (hull_profile, hull_from_profile):
+    importlib.reload(_module)
 
 SHELL_DEFAULT_H = 2.4   # interior height the hull shell wraps (model.yaml room_height)
 MODULE_BELOW, MODULE_ABOVE = 0.3, 0.5   # a deck-only hull module reaches this far under and over its deck
@@ -74,13 +81,36 @@ def _cylinder_engine(ctx, collection, root, eng):
         glow['janus_type'] = 'engine_glow'
 
 
-def build_starter_hull(scn, root, ship, overrides, grid_center, helpers):
-    """Build the default hull, the deck-only hull modules and the cylinder engines. First import only.
+def plan_hull(ship, overrides):
+    """Everything that can refuse the hull side, decided before one object of it is built (D-07, D-09).
 
-    helpers: ctx (ship_builders.Ctx), hull_collection, and deck_objs {deck_id: (deck empty, floor z, collection)}.
-    Returns the number of objects built.
+    Returns `(engines, solved)`: the normalised engines and the solved profile (None without a hull_profile).
+    A profile too small for the floors, or malformed engines, raise `Refusal` with one line per fault.
     """
+    try:
+        engines = hull_profile.parse_engines(overrides)
+        solved = None
+        if overrides.get('hull_profile') is not None:
+            solved = hull_profile.solve_profile({'decks': ship['decks']}, overrides)
+    except hull_profile.HullTooSmall as exc:
+        raise Refusal(exc.errors) from None
+    except hull_profile.ProfileError as exc:
+        raise Refusal(str(exc)) from None
+    return engines, solved
+
+
+def build_starter_hull(scn, root, ship, overrides, grid_center, helpers):
+    """Build the hull side: the profile hull, or the default lofted hull and deck-only modules, and the engines.
+
+    First import only. helpers: ctx (ship_builders.Ctx), hull_collection, and deck_objs
+    {deck_id: (deck empty, floor z, collection)}. Returns the number of objects built.
+    """
+    engines, solved = plan_hull(ship, overrides)
     ctx, c_hull, decks = helpers.ctx, helpers.hull_collection, helpers.deck_objs
+    if solved is not None:   # A19: the profile hull replaces the lofted default hull and the deck-only modules
+        built = hull_from_profile.build_profile_hull(scn, root, c_hull, solved.keys, solved.xc, solved.chamfer,
+                                                     grid_center, ctx.mats)
+        return built + _build_engines(ctx, c_hull, root, engines)
     shell_h = overrides.get('room_height', SHELL_DEFAULT_H)
     top_z = max(z for _, z, _ in decks.values()) + shell_h
     default_rings = [(-1.6, 0.55, 0.92), (-0.6, 0.92, 0.98), (0.0, 1.0, 1.0),
@@ -110,12 +140,13 @@ def build_starter_hull(scn, root, ship, overrides, grid_center, helpers):
             ob['deck_id'] = deck['id']
             built += 1
 
-    for eng in overrides.get('engines') or []:
-        kind = eng.get('kind') if isinstance(eng, dict) else None
-        if kind == 'cylinder':
-            _cylinder_engine(ctx, c_hull, root, eng)
+    return built + _build_engines(ctx, c_hull, root, engines)
+
+
+def _build_engines(ctx, collection, root, engines):
+    built = 0
+    for eng in engines:
+        if eng['kind'] == 'cylinder':
+            _cylinder_engine(ctx, collection, root, eng)
             built += 2 if 'nozzle_y' in eng else 1
-        elif kind != 'pod':   # a pod belongs to the profile hull (plan 08)
-            raise Refusal(f"engine {eng.get('name', '?') if isinstance(eng, dict) else eng!r} has kind {kind!r}; "
-                          'the kinds are cylinder and pod')
     return built
