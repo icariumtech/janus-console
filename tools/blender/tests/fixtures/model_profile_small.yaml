@@ -1,0 +1,12 @@
+# The same profile with every z_top lowered to 2.0: too small for the fixture floors (a refusal).
+deck_spacing: 3.5
+hull_profile:
+  chamfer: 0.3
+  margin: 1.0
+  stations:
+  - [0.0, -1.5, 2.0]
+  - [9.0, -1.5, 2.0]
+  - [18.0, -1.5, 2.0]
+engines:
+- {name: wing, kind: pod, x: 3, y0: 2, y1: 12, z: 1, r: 1.5, ring: {y: 5, r: 2.5, tube: 0.4}}
+- {name: port, kind: cylinder, x: 5, y: 9, z: 0.9, radius: 1.2, length: 6, nozzle_y: 3}
