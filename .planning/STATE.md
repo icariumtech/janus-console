@@ -6,15 +6,15 @@ current_phase: 43
 current_phase_name: Blender Authoring Pipeline
 status: executing
 stopped_at: Phase 42 complete, ready to plan Phase 43
-last_updated: "2026-12-24T21:36:46.048Z"
+last_updated: "2026-12-24T21:48:08.546Z"
 last_activity: 2026-12-24
-last_activity_desc: Phase 42 complete, transitioned to Phase 43
-state_head: 67c23853b28dbcdf7021cddcb0f3d0559d6f93fb
+last_activity_desc: Phase 43 execution started
+state_head: 591ed10b434983e62fbb6fb0f902383ff00076b2
 progress:
   total_phases: 11
   completed_phases: 6
   total_plans: 99
-  completed_plans: 85
+  completed_plans: 86
   percent: 55
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-02)
 
 **Core value:** Give the GM a single tool that enhances the tabletop experience with atmospheric digital interfaces without interrupting gameplay flow.
-**Current focus:** Phase 42 — Editor Preview on 3D
+**Current focus:** Phase 43 — Blender Authoring Pipeline
 
 ## Current Position
 
-Phase: 43 (Blender Authoring Pipeline) — READY TO EXECUTE
-Plan: Not started
+Phase: 43 (Blender Authoring Pipeline) — EXECUTING
+Plan: 2 of 14
 Status: Ready to execute
-Last activity: 2026-12-24 — Phase 42 complete, transitioned to Phase 43
+Last activity: 2026-12-24 — Phase 43 execution started
 
 Progress: [██████░░░░] 55% (1/11 phases)
 
@@ -155,7 +155,7 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-23T22:10:37.181Z
+Last session: 2026-12-24T21:48:07.708Z
 Stopped at: Phase 42 complete, ready to plan Phase 43
 Next step: re-verify phase 42 gaps (Phase 40 and 39 verify-work browser items also remain open)
 
@@ -284,6 +284,7 @@ Next step: re-verify phase 42 gaps (Phase 40 and 39 verify-work browser items al
 | Phase 42 P14 | 15min | 2 tasks | 2 files |
 | Phase 42 P15 | 25min | 2 tasks | 4 files |
 | Phase 42 P16 | 12min | 3 tasks | 4 files |
+| Phase 43 P01 | 30 min | 3 tasks | 5 files |
 
 ## Operator Next Steps
 
@@ -458,6 +459,8 @@ Next step: re-verify phase 42 gaps (Phase 40 and 39 verify-work browser items al
 - [Phase 42]: [42-14] Room-level POI add refuses rooms that cannot take a block line (no deck-level fallback); item dash at the room's poi key column
 - [Phase 42]: 42-15: a refused cross-room re-parent returns the position-only edit; the bare poi key line is removed only for a sole item directly under a comment-free key
 - [Phase 42]: 42-16: flow-list POI delete takes the item span plus one adjoining same-line comma (after, else before, else sole); otherwise refused to position-only
+- [Phase 43]: janus_id scheme: deck:<d>, room:<r>:rect:<i>|polygon|circle, door:<d>, hull:shared|deck:<d>:<i>, hull holes add :hole:<j>, prop:<name>; colon in a part raises IdError
+- [Phase 43]: Shape inverse is fit-or-polygon: a reshape keeps its kind when it fits (rect, chamfered rect, circle) else becomes a polygon aligned to the old outline; only impossible outlines are refused
 
 ### Blockers
 

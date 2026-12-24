@@ -373,11 +373,11 @@ Plans:
   1. The GM imports a deckplan into a `ship.blend`, hand-edits the hull and places an object, changes the deckplan, and re-imports; the YAML change appears and the hand-edited hull and the placed object are still there
   2. Exporting the `.blend` produces `model.glb` and updates room, door and hull geometry in `deckplan.yaml`; a diff shows only geometry values changed (names, descriptions, POIs, comments and key order are untouched) and a second export with no edits produces no diff
   3. A Blender build with validation errors stops with a non-zero exit and a clear message, and writes neither `model.glb` nor any YAML
-**Plans**: 14 plans
+**Plans**: 1/14 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 43-01-PLAN.md — Tracer: stable `janus_id` identities and the pure shape layer with the total reshape rule (rect, chamfer, circle, polygon with holes, hull outline and hull hole, door; a reshape keeps its kind when it fits and becomes a polygon otherwise) with quantisation and only impossible-shape refusals (BLND-01, BLND-02, BLND-05)
+- [x] 43-01-PLAN.md — Tracer: stable `janus_id` identities and the pure shape layer with the total reshape rule (rect, chamfer, circle, polygon with holes, hull outline and hull hole, door; a reshape keeps its kind when it fits and becomes a polygon otherwise) with quantisation and only impossible-shape refusals (BLND-01, BLND-02, BLND-05)
 - [ ] 43-03-PLAN.md — Tracer: canonical geometry fingerprint with golden vectors, and the host validators (slug, rotation and the root-node rotation quaternion, door structure and wall, identity, glb extras allowlist) (BLND-02, BLND-05)
 - [ ] 43-11-PLAN.md — Tracer: Blender exit-code spike (D-09) with the committed result, and the shared test harness that always passes `--python-exit-code 1` and `--disable-autoexec` (BLND-05)
 
@@ -476,7 +476,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 13/13 | Complete    | 2026-12-15 |
 | 41. Map Surfaces on 3D | v4.0 | 8/8 | Complete    | 2026-12-17 |
 | 42. Editor Preview on 3D | v4.0 | 16/16 | Complete    | 2026-12-24 |
-| 43. Blender Authoring Pipeline | v4.0 | 0/10 | Not started | - |
+| 43. Blender Authoring Pipeline | v4.0 | 1/14 | In Progress | - |
 | 44. Ship Models in the 3D View | v4.0 | 0/TBD | Not started | - |
 | 45. Scatter Props | v4.0 | 0/TBD | Not started | - |
 | 46. Build Outside the Repo | v4.0 | 0/TBD | Not started | - |
