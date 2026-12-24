@@ -17,6 +17,8 @@ failed build would read as success. This spike pins the exact statuses the pipel
 | `flag-after-python` | `--background --factory-startup --python raise.py --python-exit-code 1` | 0 | a flag placed after `--python` is ignored |
 | `expr-raise-flag` | `--background --factory-startup --python-exit-code 1 --python-expr "raise ..."` | 1 | `--python-expr` honours the flag the same way |
 | `exit3-after-open` | `--background master.blend --python-exit-code 1 --disable-autoexec --python exit3.py` | 3 | the master file bytes are unchanged after the refusal |
+| `autoexec-enabled-control` | `--background auto.blend --enable-autoexec` | 0 | control: a registered text block in the .blend writes its marker file on load |
+| `autoexec-disabled-harness` | `--background auto.blend --python-exit-code 1 --disable-autoexec --python noop.py` | 0 | same file through the harness: the marker file is NOT written (T-43-18) |
 
 ## Conclusion
 
@@ -25,3 +27,5 @@ failed build would read as success. This spike pins the exact statuses the pipel
   and leaves the master untouched. `holo_lib.REFUSAL_EXIT` is 3.
 - Without the flag a traceback exits **0**; a flag after `--python` does not count. Every command
   therefore goes through `blender_cmd` in `blender_harness.py`, which fixes the flag order in one place.
+- A text datablock registered to run on load (`use_module`) executes under `--enable-autoexec` and does
+  not execute through the harness, which adds `--disable-autoexec` (T-43-18).
