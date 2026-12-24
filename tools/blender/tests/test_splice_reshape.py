@@ -382,7 +382,8 @@ class HoleListTests(unittest.TestCase):
 
     def test_removing_the_only_hole_removes_the_key_and_keeps_its_comments(self):
         new = self.edit(self.text, [])
-        self.assertNotIn('holes:', new)
+        start, end = room_lines(new, 'vault')
+        self.assertNotIn('holes:', '\n'.join(new.splitlines()[start:end]))
         self.assertIn('    # hole corner\n', new)
         self.assertIn('    # inside the hole\n', new)
         self.assertEqual(sp.owned_items(new)['room:vault:polygon']['values']['holes'], [])

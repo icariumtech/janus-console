@@ -564,9 +564,10 @@ class RefusalTests(unittest.TestCase):
         new = sp.apply_edits(text, poly_edit(items, 'room:lab:polygon', polygon=[[2, 12], [8, 12], [8, 17], [2, 16]]))
         self.assertIn('      - 17\n', new)
 
-    def test_a_changed_number_of_hole_loops(self):
+    def test_a_changed_number_of_hole_loops_is_written_since_plan_14(self):
         holes = [[[3, 13], [4, 13], [4, 14], [3, 14]], [[6, 13], [7, 13], [7, 14]]]
-        self.assertRefused(poly_edit(self.items, 'room:lab:polygon', holes=holes), message='hole')
+        new = sp.apply_edits(self.text, poly_edit(self.items, 'room:lab:polygon', holes=holes))
+        self.assertEqual(sp.owned_items(new)['room:lab:polygon']['values']['holes'], holes)
 
     def test_fewer_than_three_vertices(self):
         self.assertRefused(poly_edit(self.items, 'room:lab:polygon', polygon=[[2, 12], [8, 12]]), message='3')

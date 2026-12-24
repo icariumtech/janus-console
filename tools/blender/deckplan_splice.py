@@ -15,7 +15,13 @@ so no text from a Blender object reaches the file (T-43-10). The result is re-pa
 returned.
 
     owned_items(text)        -> {janus_id: {kind, deck_id, values}} in file order
-    apply_edits(text, edits) -> new text; edits maps janus_id to a `shapes.Shape`
+    owned_rooms(text)        -> {room:<id>: {deck_id, kind, shape_keys}} in file order
+    apply_edits(text, edits, conversions=None) -> new text; edits maps janus_id to a `shapes.Shape`;
+                                conversions maps room:<id> to a polygon Shape for a rects or circle room
+
+A reshape can also insert one allowlisted key the file lacks (`chamfer`, a door `width` or `angle`, a
+`holes` list) and add or remove whole hole loops. Comments inside replaced text are re-emitted as
+comment-only lines next to the new text, and the verification pass fails when one of them is missing.
 """
 
 import argparse
@@ -63,7 +69,7 @@ class SpliceError(ValueError):
 
 
 class MissingKeyError(SpliceError):
-    """An edit needs a key the file does not have (a key insertion belongs to plan 14)."""
+    """An edit needs a key the file has no place for (chamfer, width and angle are inserted; anything else is not)."""
 
     def __init__(self, janus_id, key):
         self.janus_id = janus_id
@@ -484,23 +490,50 @@ def _check_values(jid, kind, values):
         raise SpliceError(f'{jid}: {kind} is not an editable kind')
 
 
-def _plan_pairs(item, values, pairs):
+def _insert_pair(jid, mapping, key, value, text):
+    """One span that adds `key: value` as the last pair of `mapping` (A29); the file's own style is kept.
+
+    A flow mapping gets `, key: value` after its last value (or `key: value` inside an empty `{}`); a block
+    mapping gets one new line at its key column after the line that holds its last value, so that line's
+    trailing comment stays where it is.
+    """
+    if not isinstance(mapping, yaml.MappingNode):
+        raise MissingKeyError(jid, key)
+    pair = f'{key}: {shapes.format_number(value)}'
+    if mapping.flow_style:
+        if not mapping.value:
+            at = mapping.start_mark.index + 1
+            return [(at, at, pair)]
+        at = _value_end(mapping.value[-1][1])
+        return [(at, at, f', {pair}')]
+    last_key, last_value = mapping.value[-1]
+    at, before, after = _line_after(text, _pair_end(text, last_key, last_value))
+    return [(at, at, f'{before}{" " * mapping.value[0][0].start_mark.column}{pair}{after}')]
+
+
+def _plan_pairs(item, values, text):
     spans = []
+    pairs = item.nodes['pairs']
     for field in shapes.changed_fields(item.kind, item.values, values):
         node = pairs.get(field)
         if node is None:
+            if item.kind == 'rect' and field == 'chamfer':
+                spans.extend(_insert_pair(item.id, item.nodes['mapping'], field, values[field], text))
+                continue
             raise MissingKeyError(item.id, field)
         spans.append(_replace_number(item.id, field, node, values[field]))
     return spans
 
 
-def _plan_door(item, values):
+def _plan_door(item, values, text):
     spans = []
     for field in shapes.changed_fields('door', item.values, values):
         pairs = item.nodes['door'] if field == 'width' else item.nodes['position']
         node = pairs.get(field)
         if node is None:
-            raise MissingKeyError(item.id, field)
+            mapping = item.nodes['door_node'] if field == 'width' else item.nodes['position_node']
+            spans.extend(_insert_pair(item.id, mapping, field, values[field], text))
+            continue
         spans.append(_replace_number(item.id, field, node, values[field]))
     return spans
 
@@ -604,21 +637,22 @@ def _flow_rewrite(jid, loop, new, text):
     return spans
 
 
-def _flow_changes(loop, deleted, inserts):
-    verts, n = loop.verts, len(loop.verts)
+def _flow_changes(nodes, deleted, inserts, render):
+    """Spans that delete and insert items of a flow list: `nodes` are the old item nodes, `render` writes an item."""
+    n = len(nodes)
     spans = []
     for a, b in _runs(sorted(deleted)):
         if b < n:
-            spans.append((verts[a].node.start_mark.index, verts[b].node.start_mark.index, ''))
+            spans.append((nodes[a].start_mark.index, nodes[b].start_mark.index, ''))
         else:
-            spans.append((verts[a - 1].node.end_mark.index, verts[b - 1].node.end_mark.index, ''))
-    for p, points in inserts.items():
-        body = ', '.join(_pair_text(q) for q in points)
+            spans.append((nodes[a - 1].end_mark.index, nodes[b - 1].end_mark.index, ''))
+    for p, items in inserts.items():
+        body = ', '.join(render(q) for q in items)
         if p < n:
-            at = verts[p].node.start_mark.index
+            at = nodes[p].start_mark.index
             spans.append((at, at, body + ', '))
         else:
-            at = verts[n - 1].node.end_mark.index
+            at = nodes[n - 1].end_mark.index
             spans.append((at, at, ', ' + body))
     return spans
 
@@ -686,7 +720,7 @@ def _plan_loop(jid, loop, new_points, text):
     for index, point in replaced.items():
         spans.extend(_vertex_spans(jid, loop.verts[index], point))
     if loop.node.flow_style:
-        spans.extend(_flow_changes(loop, deleted, inserts))
+        spans.extend(_flow_changes([v.node for v in loop.verts], deleted, inserts, _pair_text))
     else:
         spans.extend(_block_changes(jid, loop, deleted, inserts, text))
     return spans
@@ -698,14 +732,7 @@ def _plan_polygon(item, values, text):
     if 'polygon' in changed:
         spans.extend(_plan_loop(item.id, item.nodes['polygon'], values['polygon'], text))
     if 'holes' in changed:
-        old_loops = item.nodes['holes']
-        new_loops = values.get('holes') or []
-        if len(old_loops) != len(new_loops):
-            raise SpliceError(f'{item.id}: the number of hole loops changed ({len(old_loops)} to {len(new_loops)}); '
-                              'adding or removing a hole loop is not supported by the splicer, edit the file by hand')
-        for loop, points in zip(old_loops, new_loops):
-            if not shapes.loops_equivalent(loop.points(), points):
-                spans.extend(_plan_loop(item.id, loop, points, text))
+        spans.extend(_plan_holes(item, values.get('holes') or [], text))
     return spans
 
 
@@ -740,6 +767,14 @@ def _tail_ok(text, index):
         raise SpliceError('the value shares its line with other content, so it cannot be rewritten safely; '
                           'move the other content to its own line in the file')
     return content_end, next_start, newline
+
+
+def _line_after(text, index):
+    """(insert offset, text before, text after) that put a new line directly after the line holding `index`."""
+    content_end, next_start, newline = _tail_ok(text, index)
+    if next_start >= len(text) and not text.endswith('\n'):
+        return len(text), newline, ''
+    return next_start, '', newline
 
 
 def _line_start(text, index):
@@ -846,15 +881,152 @@ def _plan_conversion(room, shape, text):
 
 
 
+# -- hole lists: whole loops added to or removed from a polygon room (A29)
+def _rendered_loop(points):
+    return '[' + ', '.join(_pair_text(p) for p in points) + ']'
+
+
+def _loop_item_lines(jid, loop, text):
+    """(line start, next line start, line prefix, newline) of a hole loop that is one item of a block list."""
+    start = loop.node.start_mark.index
+    line_start = _line_start(text, start)
+    prefix = text[line_start:start]
+    if not re.fullmatch(r'[ \t]*-[ \t]+', prefix):
+        raise SpliceError(f'{jid}: a hole shares its line with other content, so adding or removing a hole loop '
+                          'cannot be done safely; edit the hole list in the file by hand')
+    _, next_start, newline = _tail_ok(text, _value_end(loop.node))
+    return line_start, next_start, prefix, newline
+
+
+def _hole_item_lines(reference, prefix, points):
+    """The lines of one new hole item in the style of `reference`, led by its list prefix (`    - `)."""
+    if reference.node.flow_style:
+        return [prefix + _rendered_loop(points)]
+    column = ' ' * len(prefix)
+    return [prefix + '- ' + _pair_text(points[0])] + [column + '- ' + _pair_text(p) for p in points[1:]]
+
+
+def _align_loops(old, new):
+    """(replaced {old index: new loop}, deleted {old index}, inserts {old index: [loops]}) by loop equivalence.
+
+    Loops that are equivalent (same outline whatever the start vertex) are kept; the loops between two kept
+    ones are paired by position, and the surplus on either side is deleted or inserted.
+    """
+    n, m = len(old), len(new)
+    table = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            if shapes.loops_equivalent(old[i], new[j]):
+                table[i][j] = table[i + 1][j + 1] + 1
+            else:
+                table[i][j] = max(table[i + 1][j], table[i][j + 1])
+    anchors = []
+    i = j = 0
+    while i < n and j < m:
+        if shapes.loops_equivalent(old[i], new[j]):
+            anchors.append((i, j))
+            i, j = i + 1, j + 1
+        elif table[i + 1][j] >= table[i][j + 1]:
+            i += 1
+        else:
+            j += 1
+    anchors.append((n, m))
+    replaced, deleted, inserts = {}, set(), {}
+    prev_i = prev_j = 0
+    for ai, aj in anchors:
+        old_gap, new_gap = list(range(prev_i, ai)), list(range(prev_j, aj))
+        paired = min(len(old_gap), len(new_gap))
+        for t in range(paired):
+            replaced[old_gap[t]] = new[new_gap[t]]
+        deleted.update(old_gap[paired:])
+        if len(new_gap) > paired:
+            inserts[ai] = [new[k] for k in new_gap[paired:]]
+        prev_i, prev_j = ai + 1, aj + 1
+    return replaced, deleted, inserts
+
+
+def _plan_hole_list(item, holes_node, old, new, text):
+    """Both lists are non-empty and differ in length: align them and splice the loops item by item."""
+    replaced, deleted, inserts = _align_loops([loop.points() for loop in old], new)
+    spans = []
+    for index, points in replaced.items():
+        spans.extend(_plan_loop(item.id, old[index], points, text))
+    if holes_node.flow_style:
+        if '#' in text[holes_node.start_mark.index:holes_node.end_mark.index]:
+            raise SpliceError(f'{item.id}: the holes are a flow list that holds a comment, so adding or removing a '
+                              'hole loop cannot keep the comment; edit the hole list in the file by hand')
+        spans.extend(_flow_changes([loop.node for loop in old], deleted, inserts, _rendered_loop))
+        return spans
+    lines = [_loop_item_lines(item.id, loop, text) for loop in old]
+    for a, b in _runs(sorted(deleted)):
+        start, end = lines[a][0], lines[b - 1][1]
+        spans.append((start, end, _comment_lines(text[start:end], lines[a][3])))
+    n = len(old)
+    for p, loops in inserts.items():
+        reference = old[p] if p < n else old[n - 1]
+        _, _, prefix, newline = lines[min(p, n - 1)]
+        rows = [row for points in loops for row in _hole_item_lines(reference, prefix, points)]
+        if p < n:
+            at = lines[p][0]
+            spans.append((at, at, ''.join(row + newline for row in rows)))
+        else:
+            at, before, after = _line_after(text, _value_end(old[n - 1].node))
+            spans.append((at, at, before + newline.join(rows) + after))
+    return spans
+
+
+def _remove_holes_pair(item, room, text):
+    """Every hole was removed: delete the `holes` pair, keeping its comments as comment-only lines."""
+    pair = room.pair('holes')
+    if pair is None:
+        raise SpliceError(f'{item.id}: the holes to remove were not found in the file')
+    line_start, _ks, _ve, _ce, next_start, newline = _pair_lines(item.id, text, *pair)
+    return [(line_start, next_start, _comment_lines(text[line_start:next_start], newline))]
+
+
+def _add_holes_pair(item, room, holes, text):
+    """The first hole loops of a polygon room: replace an empty `holes` pair, else add one after `polygon`."""
+    polygon_pair = room.pair('polygon')
+    existing = room.pair('holes')
+    line_start, key_start, value_end, content_end, next_start, newline = _pair_lines(
+        item.id, text, *(existing or polygon_pair))
+    key = (existing or polygon_pair)[0]
+    item_col = _item_column(*polygon_pair)
+    if existing:
+        comments = _span_comments(item.id, text[key_start:value_end])
+        spans = [(key_start, value_end, _holes_text(key.start_mark.column, item_col, holes, newline, False))]
+        if comments:
+            spans.append((content_end, content_end, _comment_block(comments, key.start_mark.column, newline)))
+        return spans
+    at, before, after = _line_after(text, value_end)
+    return [(at, at, before + _holes_text(key.start_mark.column, item_col, holes, newline) + after)]
+
+
+def _plan_holes(item, new, text):
+    old = item.nodes['holes']
+    room = item.nodes['room']
+    if len(old) == len(new):
+        spans = []
+        for loop, points in zip(old, new):
+            if not shapes.loops_equivalent(loop.points(), points):
+                spans.extend(_plan_loop(item.id, loop, points, text))
+        return spans
+    if not new:
+        return _remove_holes_pair(item, room, text)
+    if not old:
+        return _add_holes_pair(item, room, new, text)
+    return _plan_hole_list(item, room.pair('holes')[1], old, new, text)
+
+
 def _plan(item, shape, text):
     _check_values(item.id, item.kind, shape.values)
     if shapes.same_values(item.kind, item.values, shape.values):
         return []
     values = shape.values
     if item.kind in ('rect', 'circle'):
-        return _plan_pairs(item, values, item.nodes['pairs'])
+        return _plan_pairs(item, values, text)
     if item.kind == 'door':
-        return _plan_door(item, values)
+        return _plan_door(item, values, text)
     if item.kind == 'polygon':
         return _plan_polygon(item, values, text)
     return _plan_loop(item.id, item.nodes['loop'], values['polygon'], text)
