@@ -127,6 +127,14 @@ class CommandLineTest(unittest.TestCase):
         self.assertEqual(cmd[i_flag + 1], '1')
         self.assertEqual(cmd.count('--'), 1)
 
+    def test_to_native_without_wslpath_returns_the_path_unchanged(self):
+        # CI (not WSL) keeps the default blender.exe path, so to_native must not need wslpath.
+        from unittest import mock
+        with mock.patch.object(bh, 'BLENDER', '/x/blender.exe'), \
+                mock.patch.object(bh.subprocess, 'run', side_effect=FileNotFoundError('wslpath')):
+            self.assertEqual(bh.to_native('/tmp/x.py'), '/tmp/x.py')
+            self.assertIn('/tmp/x.py', bh.blender_cmd('/tmp/x.py'))
+
     def test_no_master_uses_factory_startup(self):
         cmd = bh.blender_cmd('/tmp/x.py', ('a', 'b'))
         self.assertIn('--factory-startup', cmd)

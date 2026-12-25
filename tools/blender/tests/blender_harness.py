@@ -23,7 +23,10 @@ def to_native(path):
     """Windows path for a Windows blender.exe (WSL), unchanged for a native binary."""
     path = os.fspath(path)
     if BLENDER.lower().endswith('.exe'):
-        out = subprocess.run(['wslpath', '-w', path], capture_output=True, text=True, errors='replace')
+        try:
+            out = subprocess.run(['wslpath', '-w', path], capture_output=True, text=True, errors='replace')
+        except OSError:
+            return path   # no wslpath (not WSL, e.g. CI with the default .exe path): nothing to convert
         if out.returncode == 0 and out.stdout.strip():
             return out.stdout.strip()
     return path
