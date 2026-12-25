@@ -4,17 +4,17 @@ milestone: v4.0
 milestone_name: 3D Ships & Encounters
 current_phase: 43
 current_phase_name: Blender Authoring Pipeline
-status: executing
-stopped_at: Completed 43-15-PLAN.md
-last_updated: "2026-12-25T18:49:54.276Z"
+status: verifying
+stopped_at: Completed 43-16-PLAN.md
+last_updated: "2026-12-25T18:55:23.623Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 43 execution started
-state_head: 28546bb83cda570d1ef4e5973295c992735cbedf
+state_head: d2ddb4986bd1af29241993dfdc68731caec57c64
 progress:
   total_phases: 11
   completed_phases: 6
   total_plans: 101
-  completed_plans: 100
+  completed_plans: 101
   percent: 55
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 
 Phase: 43 (Blender Authoring Pipeline) — EXECUTING
 Plan: 16 of 16
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-25 — Phase 43 execution started
 
 Progress: [██████░░░░] 55% (1/11 phases)
@@ -155,8 +155,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-25T18:49:53.309Z
-Stopped at: Completed 43-15-PLAN.md
+Last session: 2026-12-25T18:55:22.676Z
+Stopped at: Completed 43-16-PLAN.md
 
 Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser items and the phase 42 gap re-verify also remain open)
 
@@ -300,6 +300,7 @@ Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser item
 | Phase 43 P13 | 95min | 2 tasks | 5 files |
 | Phase 43 P10 | 110min | 3 tasks | 15 files |
 | Phase 43 P15 | 20min | 2 tasks | 7 files |
+| Phase 43 P16 | 12min | 2 tasks | 3 files |
 
 ## Operator Next Steps
 
@@ -503,6 +504,7 @@ Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser item
 - [Phase 43]: Doors the app drops stay in the YAML, are skipped by the importer and recorded on the master root (janus_dropped_doors); export excuses only those door ids from missing in the scene
 - [Phase 43]: cronus YAML aliases written out as literal rects (fingerprint unchanged) because the splicer refuses anchors
 - [Phase 43]: 43-15: Node authoring tests gated on node_modules via shared node_gate.py; CI installs deps and sets JANUS_REQUIRE_NODE=1 so a lost install fails loudly; workflow gets timeouts and read-only token
+- [Phase 43]: 43-16: a failing host step of ship.sh prints every line with the run directory as <run> and a log pointer; WR-03, WR-04, IN-01..03 deferred in 43-REVIEW-DISPOSITION.md
 
 ### Blockers
 
