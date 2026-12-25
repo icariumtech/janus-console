@@ -2,6 +2,7 @@ name: "USCSS Patrol Gunboat"
 type: "ship"
 description: ""
 status: "OPERATIONAL"
+model: model.glb
 
 parent_type: orbit
 body_slug: tau-ceti-f

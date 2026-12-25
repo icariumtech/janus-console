@@ -1,6 +1,6 @@
 # Frontend Architecture
 
-**Last Updated**: 2026-07-08
+**Last Updated**: 2026-12-03
 
 React 19 + TypeScript + Vite, Ant Design 6, React Three Fiber 9, GSAP, Zustand.
 Three Vite entry points: `SharedConsole` (player display), `GMConsole` (GM
@@ -45,9 +45,16 @@ src/
 │   │   │       ├── useDeckplanModel.ts      # Pure: YAML→GridEncounterMapData adapter
 │   │   │       │                            #   + buildIdRangeMap (id→Monaco line/col
 │   │   │       │                            #   for click-to-jump)
-│   │   │       └── deckplanYamlEdits.ts     # Pure surgical TextEdit builders (POI
-│   │   │                                    #   move/add) — never re-stringifies the
-│   │   │                                    #   whole doc; Monaco-agnostic, unit-tested
+│   │   │       ├── deckplanYamlEdits.ts     # Pure surgical TextEdit builders (POI
+│   │   │       │                            #   move/add, door position) — never
+│   │   │       │                            #   re-stringifies the whole doc;
+│   │   │       │                            #   Monaco-agnostic, unit-tested
+│   │   │       ├── editorSceneInput.ts      # Pure: deck -> `scene3d` input for the
+│   │   │       │                            #   3D preview (client-side grid centre)
+│   │   │       ├── editorOverlayInput.ts    # Pure: `scene3d.overlay` (POI decals,
+│   │   │       │                            #   details, vents of the active deck)
+│   │   │       └── deckplanEditorActions.ts # Pure edit plans for drag / add / door
+│   │   │                                    #   drops (live buffer read at drop time)
 │   │   ├── panels/             # SlideOutPanel contents: LocationTree, Documents,
 │   │   │                       #   NpcPortraits, Terminals, TokenPalette
 │   │   ├── MapPreview.tsx      # GM map preview — REUSES EncounterMapRenderer
@@ -87,6 +94,28 @@ src/
 │       │   │                   #   doorVisibility — unit-tested
 │       │   ├── animation/      # scheduleReveal, useRoomRevealAnimations
 │       │   └── EncounterIcons.ts  # import.meta.glob SVG icon registry
+│       ├── hologram/           # ★ Shared 3D ship canvas (phase 38): HologramCanvas
+│       │                       #   (one Canvas + bloom + error boundary + GM hint, used by
+│       │                       #   both the glb and the generated ship), ShipHologramView
+│       │                       #   (glb loader), hologramStyle (styleFor/isRevealed/nodeDim)
+│       ├── ship3d/             # ★ Generated 3D ship (phase 38) — see "3D Ship Surface"
+│       │   ├── Ship3DView.tsx, GeneratedShip.tsx, surfaceChoice.ts
+│       │   ├── EncounterHologram.tsx, EncounterScene.tsx, EncounterOverlays.tsx
+│       │   │                   # phase 39 encounter hub; phase 40 adds the token,
+│       │   │                   #   shaft and crossfade layers (see "3D Encounter")
+│       │   ├── tokens/         # ★ phase 40: tokenVisibility/Drop/Drag/Placement/Card/
+│       │   │                   #   Glyphs/Fade/Images (pure), tokenContent +
+│       │   │                   #   tokenGlyphContent (three builders), TokenSceneLayer,
+│       │   │                   #   TokenDragLayer, TokenPlacementLayer, TokenInitialLayer
+│       │   ├── camera/         # CameraRig, dragLock.ts (phase 40), poseStore.ts +
+│       │   │                   #   usePoseRestore.ts (phase 40), rotationTween, gestures
+│       │   ├── ui/             # picker, cards (PoiCard, DoorMenu, RoomCard, TokenCard),
+│       │   │                   #   overlay UI, selectionStore
+│       │   └── scene/          # contract, sceneInput, buildSceneModel, sceneFault,
+│       │                       #   deckRotation, geometryKey, generate/*;
+│       │                       #   phase 40: shaftStubs, shaftStubContent, shaftInput,
+│       │                       #   shaftAnchors, ShaftStubLayer, deckCrossfade,
+│       │                       #   fadeMaterials, useDeckFade, DeckFadeDriver
 │       ├── maps/               # 3D: GalaxyMap/SystemMap/OrbitMap Canvas wrappers
 │       │   └── r3f/            # ★ Model subtree: galaxy/ system/ orbit/ scenes,
 │       │                       #   shared/ (PostProcessing, TypewriterController,
@@ -165,6 +194,94 @@ disabled, token palette not rendered) because the GM mutation endpoints act on
 the server's active location and take no slug; controls return when the new
 bundle is current.
 
+## 3D Ship Surface (phase 38, dev-gated)
+
+One surface draws a ship in 3D for both displays; the 2D renderer stays the live
+default until Phase 47. Entry point: `ship3d/Ship3DView.tsx`.
+
+- **Dev switch**: server env `JANUS_DEV_3D=True` -> `ActiveView.dev_3d` (exact
+  boolean). `ship3d/surfaceChoice.ts` `show3D({dev3d, modelUrl, deckCount, hasCentre, drawable})` is THE
+  rule both displays call: false for anything but `dev3d === true` (a `.glb` map
+  included), else true for a glb url or a deck with a room, a usable centre
+  (`hasCentreOf`) and something to draw (`drawableOf`, which builds the same model
+  `Ship3DView` builds, quietly, so a fault or warning is logged once, by `Ship3DView`). A deck map without a usable centre, or a player map whose
+  model would hold nothing (no revealed room, no hull, no fault), stays 2D; a glb map
+  needs neither (Gap 1, D-08, D-09, D-15, D-16, D-17). There is no GM toggle
+  (removed in plan 12); live captions carry no "3D" wording.
+- **Scene contract** (`ship3d/scene/`): `contract.ts` (`JANUS_TYPES`,
+  `gridToWorld`, `deckFloorY`, `shipRootRotationY`), `sceneInput.ts` (`SceneInput`
+  and the two adapters: `playerSceneInput(locationData)` from the payload alone,
+  `gmSceneInput(allDecksListing)` over every deck with doors and unfiltered
+  accents), `buildSceneModel(input, viewer, { quiet? })` -> `SceneModel` (nodes: rooms, door
+  bars, deck plates, stepped hull shells; a player model never holds a hidden room,
+  the GM keeps it flagged), `geometryKey.ts` (content key so geometry rebuilds only
+  on real change).
+- **Fault gate**: `scene/sceneFault.ts` (`sceneFault`, `sceneFaultDetails`) runs
+  first on every path, glb included, and shows `DeckplanFaultScreen` (DECKPLAN DATA
+  CORRUPT). It combines the loader-stamped flags with the same rotation and door
+  checks as 2D. Shared helpers, one wording for 2D and 3D: `scene/deckRotation.ts`
+  (TS mirror of `core/deck_rotation.py`, pinned by a shared golden file) and
+  `encounter/deckplanFault.ts` (`deckplanFaultDetails`).
+- **Generators** (`scene/generate/`): `shapes` (room outlines), `rooms`, `floors`
+  (deck plates), `hull` (stepped shells), `doors` (door bars), `buildParts`
+  (geometry assembly, styles, disposal). `windingNormalise.ts` fixes outline winding.
+  `GeneratedShip.tsx` draws a `SceneModel` in the shared canvas (additive fresnel
+  surface + outline, one root group turned by the shared deck rotation, drei
+  `Bounds` framing). A map with `model.glb` keeps `ShipHologramView` (D-08).
+- Surfaces: player `encounter/EncounterView.tsx`, GM `gm/views/EncounterView.tsx`
+  (`useLocationMapBundle` carries `modelSettings`).
+- Local testing: `pnpm run build`, restart with `JANUS_DEV_3D=True`, hard refresh.
+
+## 3D Encounter: tokens, shafts, decks (phase 40)
+
+The encounter hologram (`ship3d/EncounterHologram.tsx`) draws one deck at a time.
+No ghost decks (D-10); a shaft is a fading kind-coloured column reaching above or below the deck, a deck switch is a crossfade.
+
+- **Token prop path**: `TokenSurface` (`tokens/tokenSurface.ts`) is `encounter.tokens`
+  on `EncounterSurface`, built by the GM `gm/views/EncounterView.tsx` (tokens, onMove,
+  onPlace, onRemove, onStatusToggle, `armed`, `onDisarm`) and by the player
+  `encounter/EncounterView.tsx` (tokens and onMove only; remove and status only for a
+  GM-flagged view) -> `Ship3DView` -> `EncounterHologram`. Only content-keyed
+  `tokenContentKey` reaches the canvas, so an identical SSE push never rebuilds it.
+- **Pure modules** (`ship3d/tokens/`, no React, no three): `tokenVisibility` (fog and
+  GM dim 0.22), `tokenDrop` (ground point -> cell, drop verdict), `tokenDrag` (5 px
+  state machine), `tokenPlacement` (armed hint, empty-deck line), `tokenCard` (card
+  model, 3 s two-tap remove), `tokenGlyphs` (glyph table, initial letter rule),
+  `tokenFade` (400 ms fade tween), `tokenImages` (url rule, texture cache). Colours
+  and the status list are the shared `encounter/tokenConstants.ts` (2D uses it too).
+- **Builders**: `tokenContent` (instanced discs per type and per image, one rim,
+  drag and placement previews) and `tokenGlyphContent` (screen-sized points and a
+  dashed ring), both with a per-token alpha and a `uOpacity` uniform for `applyFade`.
+- **R3F layers**: `TokenSceneLayer`, `TokenDragLayer`, `TokenPlacementLayer`,
+  `TokenInitialLayer` (tokens/), `ShaftStubLayer` and `DeckFadeDriver` (scene/). The
+  card is `ui/TokenCard.tsx`, selected through `ui/selectionStore.ts` (kind `token`).
+- **Camera**: `camera/dragLock.ts` is a synchronous lock the drag layer takes from the
+  capture-phase press; `CameraRig` and the twist hook subscribe. The shared camera
+  key is mode plus rotation only (`mode|yawDeg`, D-19), so a deck switch keeps the
+  camera. `poseStore.ts` (versioned `sessionStorage` entry per location, strict
+  decoder) and `usePoseRestore.ts` restore the display's own pose after a reload when
+  slug, projection, rotation and deck match; RESET VIEW and a GM mode or 90 degree
+  change clear it (D-13, D-14).
+- **Shafts**: `scene/shaftStubs.ts` derives stubs from `validateShafts` (fog-aware,
+  never re-derives shafts), `shaftInput.ts` has the player and GM adapters,
+  `shaftStubContent.ts` draws them, `shaftAnchors.ts` gives the picker anchors (no text labels).
+  A GM tap calls `onDeckJump` (the existing deck switch); a player has no tap.
+- **Crossfade**: `scene/deckCrossfade.ts` (pure state machine, at most two decks, 400 ms),
+  `fadeMaterials.ts` (`applyFade` multiplies the baked base opacity), `useDeckFade.ts`
+  (promotes the previous deck to a passive outgoing scene), `DeckFadeDriver.tsx`.
+  DOM labels do not fade with it.
+- **Server**: `core/token_guard.py` (`is_gm_request`, `player_move_refusal`,
+  `cell_occupied`) and the `gm_only` decorator guard the token endpoints; see
+  `docs/schemas/schema-encounters.md`.
+- **Draw-call ceilings** (fixed, never grow with the count): tokens 20, glyphs 4, stubs
+  2; the phone budget of 150 is held at the worst load by
+  `scene/__tests__/drawBudgetPhase40.test.ts` (measured peak 112 with two decks).
+- **Memo rule**: selection, drag and placement state live outside the canvas
+  children props (selection store, refs, the drag lock, an external anchor store), so
+  a tap, a drag or a hover never re-renders the Canvas children and never rebuilds
+  the bloom pass.
+- Parity record: `.planning/PARITY.md` rows 33 to 42.
+
 ## Deckplan Editor (v3.0, phase 29)
 
 `FileEditorView` = Monaco + `DeckplanPreviewPane` split (ratio persisted in
@@ -175,6 +292,21 @@ localStorage). Two-way wiring:
   → `editor.executeEdits` (never a whole-document re-stringify)
 - Monaco buffer change → debounced parse → preview re-render (last-good parse
   kept on error)
+
+**3D preview (phase 42, EDIT-07/EDIT-08):** the pane mounts `ShipMapSurface` with
+`scene3d` (pan-only top-down, GM-only `editor` option, `scene3d.overlay` for POI
+decals) and falls back to the 2D `MapPreview` on no WebGL, zero rooms or a lost
+context. Ungated by `dev_3d`; one Canvas per open file, kept across keystrokes.
+- `ship3d/editor/` — interaction layer (`EditorInteractionLayer`: POI and door
+  drag, pick and highlight, floor-tap add), `editorDrag.ts` (pure drop verdicts and
+  ghost hold), `editorSignals.ts` (parse signal and highlight store),
+  `editorOptions.ts` (the `editor` option)
+- `ship3d/ui/editorPick.ts` — pick priority and gesture rules (door, POI, room
+  label, floor; 5 px element drag, 10 px / 300 ms floor tap)
+- `encounter/doors/doorWall.ts` — door wall math; YAML builder is
+  `buildDoorPositionEdit` (writes the fixed `position`, never `along`)
+- `encounter/geometry/roomMembership.ts` — the one room-membership rule shared by
+  the YAML builders and the 3D drop verdict
 
 ## State Management
 

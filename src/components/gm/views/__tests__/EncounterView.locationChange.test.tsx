@@ -640,3 +640,73 @@ describe('EncounterView location change (G-34-6)', () => {
     expect(stackSizes(last())).toEqual({ main_lift: { w: 3, h: 2 } });
   });
 });
+
+// Phase 40 plan 09 (D-03, RESEARCH Conflict 5): a move the server refuses, or that fails on the network, puts the
+// token back where it was. The handler is shared by the 2D and 3D surfaces, so the 2D map stub drives it here.
+describe('GM EncounterView token move revert', () => {
+  const placed = (x: number, y: number): TokenState => ({
+    tk: { type: 'player', x, y, name: 'Tk', status: [], image_url: '', room_id: 'a-r1' },
+  });
+  type Move = (id: string, x: number, y: number, roomId: string) => Promise<void>;
+  const move = () => last().onTokenMove as Move;
+  const tokenAt = () => (last().tokens as TokenState).tk;
+
+  it('a rejected move puts the token back and shows an error', async () => {
+    consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await render(makeActiveView('a', 'a-d1', { encounter_tokens: placed(1, 1) }));
+    await loadLocation('a');
+    expect(tokenAt().x).toBe(1);
+
+    let reject!: (e: unknown) => void;
+    h.fns.moveToken.mockImplementationOnce(() => new Promise((_, rej) => { reject = rej; }));
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = move()('tk', 5, 6, 'a-r1');
+    });
+    // Optimistic while the request is out.
+    expect(tokenAt()).toMatchObject({ x: 5, y: 6 });
+    await act(async () => {
+      reject(new Error('refused'));
+      await pending;
+    });
+    expect(tokenAt()).toMatchObject({ x: 1, y: 1, room_id: 'a-r1' });
+    expect(container.ownerDocument.body.textContent).toContain('Failed to move token');
+  });
+
+  it('a resolved move replaces the state with the server map', async () => {
+    await render(makeActiveView('a', 'a-d1', { encounter_tokens: placed(1, 1) }));
+    await loadLocation('a');
+    h.fns.moveToken.mockImplementationOnce(async () => ({ tokens: placed(2, 3) }));
+    await act(async () => {
+      await move()('tk', 5, 6, 'a-r1');
+    });
+    expect(tokenAt()).toMatchObject({ x: 2, y: 3 });
+  });
+
+  it('the payload sync is suppressed while a move is in flight and applies afterwards', async () => {
+    await render(makeActiveView('a', 'a-d1', { encounter_tokens: placed(1, 1) }));
+    await loadLocation('a');
+    let resolve!: (v: unknown) => void;
+    h.fns.moveToken.mockImplementationOnce(() => new Promise((res) => { resolve = res; }));
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = move()('tk', 5, 6, 'a-r1');
+    });
+    await render(makeActiveView('a', 'a-d1', { encounter_tokens: placed(9, 9) }));
+    expect(tokenAt()).toMatchObject({ x: 5, y: 6 });
+    await act(async () => {
+      resolve({ tokens: placed(5, 6) });
+      await pending;
+    });
+    await render(makeActiveView('a', 'a-d1', { encounter_tokens: placed(7, 7) }));
+    expect(tokenAt()).toMatchObject({ x: 7, y: 7 });
+  });
+
+  it('the move handler keeps its identity across token changes', async () => {
+    await render(makeActiveView('a', 'a-d1', { encounter_tokens: placed(1, 1) }));
+    await loadLocation('a');
+    const first = move();
+    await render(makeActiveView('a', 'a-d1', { encounter_tokens: placed(4, 4) }));
+    expect(move()).toBe(first);
+  });
+});

@@ -1,7 +1,8 @@
 # terminal/sse_broadcaster.py
 import queue
 import threading
-import json
+
+from core.wire_json import dumps_wire
 
 
 class MessageAnnouncer:
@@ -23,7 +24,7 @@ class MessageAnnouncer:
                 pass
 
     def announce(self, data: dict) -> None:
-        msg = format_sse(json.dumps(data, default=str), event='activeview')
+        msg = format_sse(dumps_wire(data), event='activeview')
         with self._lock:
             listeners = list(self.listeners)
         for i in reversed(range(len(listeners))):
@@ -35,7 +36,7 @@ class MessageAnnouncer:
 
     def announce_ship_status(self, data: dict) -> None:
         """Broadcast ship status update to all SSE clients on the 'shipstatus' named event."""
-        msg = format_sse(json.dumps(data, default=str), event='shipstatus')
+        msg = format_sse(dumps_wire(data), event='shipstatus')
         with self._lock:
             listeners = list(self.listeners)
         for i in reversed(range(len(listeners))):
@@ -46,7 +47,7 @@ class MessageAnnouncer:
 
     def announce_generic(self, event: str, data: dict) -> None:
         """Broadcast a named SSE event with arbitrary data to all connected clients."""
-        msg = format_sse(json.dumps(data, default=str), event=event)
+        msg = format_sse(dumps_wire(data), event=event)
         with self._lock:
             listeners = list(self.listeners)
         for i in reversed(range(len(listeners))):

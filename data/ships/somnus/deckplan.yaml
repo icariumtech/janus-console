@@ -239,17 +239,17 @@ decks:
   - {id: engineering_door_1, rooms: [engineering, corridor_1], type: standard, status: CLOSED, position: {x: 10.5, y: 21, angle: 0}}
   - {id: operations_door_0, rooms: [operations, corridor_1], type: standard, status: CLOSED, position: {x: 16, y: 13.5, angle: 90}}
   - {id: operations_door_1, rooms: [operations, corridor_1], type: standard, status: CLOSED, position: {x: 20.5, y: 21, angle: 0}}
-  - {id: engine_core_door_0, rooms: [engine_core, corridor_1], type: standard, status: CLOSED, along: 0.5}
-  - {id: engine_core_door_1, rooms: [engine_core, corridor_5], type: standard, status: CLOSED, along: 0.5}
-  - {id: cargo_door_0, rooms: [cargo, corridor_5], type: standard, status: CLOSED, along: 0.5}
-  - {id: cargo_door_1, rooms: [cargo, computer_core], type: standard, status: CLOSED, along: 0.5}
-  - {id: cargo_door_2, rooms: [cargo, corridor_2], type: standard, status: CLOSED, along: 0.5}
-  - {id: computer_core_door_1, rooms: [computer_core, bridge], type: standard, status: CLOSED, along: 0.5}
-  - {id: cyropod_chamber_door_0, rooms: [cyropod_chamber, corridor_3], type: standard, status: CLOSED, along: 0.5}
-  - {id: cyropod_chamber_door_1, rooms: [cyropod_chamber, corridor_4], type: standard, status: CLOSED, along: 0.5}
-  - {id: barracks_door_0, rooms: [barracks, corridor_2], type: standard, status: CLOSED, along: 0.5}
-  - {id: barracks_door_1, rooms: [barracks, corridor_3], type: standard, status: CLOSED, along: 0.5}
-  - {id: barracks_door_2, rooms: [barracks, conference], type: standard, status: CLOSED, along: 0.5}
-  - {id: conference_door_0, rooms: [conference, corridor_4], type: standard, status: CLOSED, along: 0.5}
-  - {id: bridge_door_1, rooms: [bridge, corridor_1], type: standard, status: CLOSED, along: 0.5}
-  - {id: airlock_door_0, rooms: [airlock, corridor_1], type: standard, status: CLOSED, along: 0.5}
+  - {id: engine_core_door_0, rooms: [engine_core, corridor_1], type: standard, status: CLOSED, position: {x: 10.5, y: 27, angle: 0}}
+  - {id: engine_core_door_1, rooms: [engine_core, corridor_5], type: standard, status: CLOSED, position: {x: 10.5, y: 35, angle: 0}}
+  - {id: cargo_door_0, rooms: [cargo, corridor_5], type: standard, status: CLOSED, position: {x: 5.5, y: 38, angle: 0}}
+  - {id: cargo_door_1, rooms: [cargo, computer_core], type: standard, status: CLOSED, position: {x: 10, y: 45.5, angle: 90}}
+  - {id: cargo_door_2, rooms: [cargo, corridor_2], type: standard, status: CLOSED, position: {x: 7.5, y: 54, angle: 0}}
+  - {id: computer_core_door_1, rooms: [computer_core, bridge], type: standard, status: CLOSED, position: {x: 18.5, y: 51, angle: 0}}
+  - {id: cyropod_chamber_door_0, rooms: [cyropod_chamber, corridor_3], type: standard, status: CLOSED, position: {x: 13.5, y: 63, angle: 0}}
+  - {id: cyropod_chamber_door_1, rooms: [cyropod_chamber, corridor_4], type: standard, status: CLOSED, position: {x: 15.5, y: 63, angle: 0}}
+  - {id: barracks_door_0, rooms: [barracks, corridor_2], type: standard, status: CLOSED, position: {x: 7.5, y: 64, angle: 0}}
+  - {id: barracks_door_1, rooms: [barracks, corridor_3], type: standard, status: CLOSED, position: {x: 11, y: 68.5, angle: 90}}
+  - {id: barracks_door_2, rooms: [barracks, conference], type: standard, status: CLOSED, position: {x: 12, y: 74, angle: 90}}
+  - {id: conference_door_0, rooms: [conference, corridor_4], type: standard, status: CLOSED, position: {x: 15.5, y: 70, angle: 0}}
+  - {id: bridge_door_1, rooms: [bridge, corridor_1], type: standard, status: CLOSED, position: {x: 21.5, y: 51, angle: 0}}
+  - {id: airlock_door_0, rooms: [airlock, corridor_1], type: standard, status: CLOSED, position: {x: 14.5, y: 6, angle: 0}}

@@ -11,16 +11,20 @@ mutation's shape so a future change can't silently break the cache contract.
 """
 import copy
 import json
+import math
 import shutil
 import tempfile
 from pathlib import Path
+from unittest import mock
 import yaml
 from django.test import TestCase
 
 from core.data_loader import DataLoader
-from core.encounter_utils import normalize_deck_poi
+from core.encounter_utils import normalize_deck_poi, withhold_hidden_room_pois, withhold_hidden_vents
+from core import encounter_shafts
 from core.encounter_shafts import GHOST_POI_KEYS, reset_shaft_warnings, ship_deck_visibility
 from core.payload_builder import PayloadBuilder
+from core.ship_scene import grid_center_for
 
 
 class FakeLoader:
@@ -1024,14 +1028,14 @@ class ActiveDeckShaftFogTests(_ShaftPayloadCase):
                 self.assertEqual(map_data['current_deck'], expected)
                 self.assertEqual(self._hid_room(map_data)['poi'], deck['rooms'][0]['poi'])
 
-    def test_other_hidden_room_pois_still_reach_players_d17_stays_deferred(self):
-        # Test A3
+    def test_other_hidden_room_pois_are_withheld_too_phase_39_d_r4(self):
+        # Test A3: Phase 35 D-17 deferred this; Phase 39 D-R4 withholds every POI of a hidden room.
         deck = _hidden_stop_plan()['decks'][0]
         unfiltered = normalize_deck_poi(deck)
         terminal = next(p for p in unfiltered['poi'] if p['icon'] == 'terminal')
         map_data = self._map(_hidden_stop_plan(), 'lower', {'hid': False})
-        self.assertIn(terminal, map_data['current_deck']['poi'])
-        self.assertIn({'icon': 'terminal', 'label': 'Console'}, self._hid_room(map_data)['poi'])
+        self.assertNotIn(terminal, map_data['current_deck']['poi'])
+        self.assertEqual(self._hid_room(map_data)['poi'], [])
 
     def test_the_filter_is_copy_on_write_and_handles_top_level_pois(self):
         # Test A4
@@ -1199,8 +1203,8 @@ class ShipDeckShaftFogTests(TestCase):
         self.assertIn('open_lift', [p.get('shaft') for p in map_pois])
         self.assertIn('open_lift', [p.get('shaft') for p in ship_pois])
 
-    def test_revealed_stops_and_plain_pois_are_kept_unchanged(self):
-        # Test H3 (D-17 untouched)
+    def test_revealed_rooms_keep_every_poi_and_a_hidden_rooms_pois_are_withheld(self):
+        # Test H3: states the Phase 39 D-R4 contract (G-1), superseding the Phase 36 pin that left plain POIs untouched.
         baseline = self._ship_fields(self._builder().build(self._bridge()))
         self.assertIn('secret_lift', json.dumps(baseline))
         for label, visibility in (('empty map', {}), ('explicit True', {'hid': True}),
@@ -1208,13 +1212,17 @@ class ShipDeckShaftFogTests(TestCase):
             with self.subTest(label):
                 response = self._builder().build(self._bridge(visibility=visibility))
                 self.assertEqual(self._ship_fields(response), baseline)
-        terminal = {'icon': 'terminal', 'label': 'Console'}
         response = self._builder().build(self._bridge(visibility=self.HIDDEN))
-        unfiltered_terminal = next(
-            p for p in baseline['ship_deck_data']['current_deck']['poi'] if p.get('icon') == 'terminal')
-        for deck in (response['ship_deck_data']['current_deck'], response['ship_deck_all_decks']['lower']):
-            self.assertIn(unfiltered_terminal, deck['poi'])
-            self.assertIn(terminal, self._hid_room(deck)['poi'])
+        base_decks = (baseline['ship_deck_data']['current_deck'], baseline['ship_deck_all_decks']['lower'])
+        for deck, base in zip((response['ship_deck_data']['current_deck'], response['ship_deck_all_decks']['lower']),
+                              base_decks):
+            self.assertEqual([p for p in deck['poi'] if p.get('room') == 'hid'], [])
+            self.assertEqual(self._hid_room(deck)['poi'], [])
+            self.assertFalse(any(p.get('icon') == 'terminal' for p in deck['poi']))
+            self.assertEqual([p for p in deck['poi'] if p.get('room') == 'open'],
+                             [p for p in base['poi'] if p.get('room') == 'open'])
+            open_room = next(r for r in deck['rooms'] if r['id'] == 'open')
+            self.assertEqual(open_room['poi'], next(r for r in base['rooms'] if r['id'] == 'open')['poi'])
 
     def test_the_cached_ship_deck_is_never_mutated(self):
         # Test H4
@@ -1307,6 +1315,110 @@ class ShipDeckShaftFogTests(TestCase):
         with self.assertLogs('core.payload_builder', level='WARNING'):
             response = failing.build(self._bridge(visibility=self.HIDDEN))
         self.assertNotIn('secret_lift', json.dumps(self._ship_fields(response)))
+
+
+# ----------------------------------------------------------------------
+# Phase 41 plan 01 (D-08): ship_deck_data.model_settings, per request, never in the TTL cache
+# ----------------------------------------------------------------------
+
+class ShipDeckModelSettingsTests(TestCase):
+    """The BRIDGE and STATUS payload carries the ship centre and the viewer-filtered accents (SURF-01, SURF-02)."""
+
+    SHIP = 'uscss_test'
+
+    def _builder(self, accents=None):
+        self.loader = _loader_with_ship_deck(self, _ship_plan(), self.SHIP)
+        self.ship_dir = self.loader.data_dir / 'campaign' / 'ship'
+        if accents is not None:
+            self._write_model_yaml(accents)
+        return PayloadBuilder(self.loader)
+
+    def _write_model_yaml(self, accents):
+        (self.ship_dir / 'model.yaml').write_text(yaml.safe_dump({'accents': accents}), encoding='utf-8')
+
+    def _bridge(self, visibility=None, owner=SHIP):
+        state = {'view_type': 'BRIDGE', 'encounter_room_visibility': visibility if visibility is not None else {}}
+        if owner:
+            state['encounter_visibility_owner_slug'] = owner
+        return state
+
+    def test_the_bridge_payload_carries_the_ship_centre_and_no_accents_without_a_model_yaml(self):
+        # Test 1
+        builder = self._builder()
+        response = builder.build(self._bridge())
+        settings = response['ship_deck_data']['model_settings']
+        self.assertEqual(settings['grid_center'], grid_center_for(_ship_plan()))
+        self.assertEqual(len(settings['grid_center']), 2)
+        self.assertTrue(all(isinstance(v, float) and math.isfinite(v) for v in settings['grid_center']))
+        self.assertEqual(settings['accents'], {})
+
+    def test_an_empty_visibility_map_returns_every_authored_accent(self):
+        # Test 2
+        builder = self._builder({'hid': 'hazard', 'open': 'amber'})
+        settings = builder.build(self._bridge())['ship_deck_data']['model_settings']
+        self.assertEqual(settings['accents'], {'hid': 'hazard', 'open': 'amber'})
+
+    def test_ship_deck_all_decks_stays_a_dict_of_decks_with_no_model_settings(self):
+        # Test 3
+        builder = self._builder({'hid': 'hazard'})
+        response = builder.build(self._bridge())
+        self.assertEqual(set(response['ship_deck_all_decks']), {'lower', 'upper'})
+        for deck in response['ship_deck_all_decks'].values():
+            self.assertNotIn('model_settings', deck)
+        self.assertNotIn('model_settings', response['ship_deck_all_decks'])
+        self.assertEqual(response['ship_deck_total_decks'], 2)
+
+    def test_accents_of_rooms_the_fog_hides_are_removed_for_the_owning_ship(self):
+        # Test A (T-41-01)
+        builder = self._builder({'hid': 'hazard', 'open': 'amber'})
+        settings = builder.build(self._bridge({'hid': False}))['ship_deck_data']['model_settings']
+        self.assertEqual(settings['accents'], {'open': 'amber'})
+        self.assertNotIn('hid', json.dumps(settings))
+
+    def test_no_accent_is_removed_when_the_fog_map_belongs_to_another_location(self):
+        # Test B: the owner rule gives an empty fog map, exactly like the ship-deck POIs.
+        builder = self._builder({'hid': 'hazard', 'open': 'amber'})
+        settings = builder.build(self._bridge({'hid': False}, owner='demeter'))['ship_deck_data']['model_settings']
+        self.assertEqual(settings['accents'], {'hid': 'hazard', 'open': 'amber'})
+
+    def test_back_to_back_requests_never_share_accents_or_touch_the_cached_deck(self):
+        # Test C (T-41-02)
+        builder = self._builder({'hid': 'hazard', 'open': 'amber'})
+        hidden = builder.build(self._bridge({'hid': False}))
+        revealed = builder.build(self._bridge())
+        hidden_again = builder.build(self._bridge({'hid': False}))
+        self.assertEqual(hidden['ship_deck_data']['model_settings']['accents'], {'open': 'amber'})
+        self.assertEqual(revealed['ship_deck_data']['model_settings']['accents'], {'hid': 'hazard', 'open': 'amber'})
+        self.assertEqual(hidden_again['ship_deck_data']['model_settings']['accents'], {'open': 'amber'})
+        # the earlier response is not rewritten by the later request
+        self.assertEqual(hidden['ship_deck_data']['model_settings']['accents'], {'open': 'amber'})
+        self.assertIsNot(hidden['ship_deck_data']['model_settings'], revealed['ship_deck_data']['model_settings'])
+        self.assertNotIn('model_settings', builder._get_ship_deck()['ship_deck_data'])
+        self.assertEqual(set(builder._get_ship_deck()), set(SHIP_FIELDS))
+        self.assertEqual(builder._get_ship_model_settings()['accents'], {'hid': 'hazard', 'open': 'amber'})
+
+    def test_a_model_yaml_read_failure_never_fails_the_payload(self):
+        # Test D (T-41-03)
+        builder = self._builder({'hid': 'hazard'})
+        with mock.patch('core.payload_builder.read_model_settings', side_effect=OSError('disk gone')):
+            with self.assertLogs('core.payload_builder', level='WARNING') as logs:
+                response = builder.build(self._bridge())
+        self.assertEqual(len(logs.records), 1)
+        self.assertEqual(response['ship_deck_data']['model_settings'],
+                         {'grid_center': grid_center_for(_ship_plan()), 'accents': {}})
+        self.assertEqual(set(response['ship_deck_all_decks']), {'lower', 'upper'})
+
+    def test_the_raw_settings_are_cached_until_the_cache_is_invalidated(self):
+        # Test E
+        builder = self._builder({'hid': 'hazard'})
+        self.assertEqual(builder.build(self._bridge())['ship_deck_data']['model_settings']['accents'],
+                         {'hid': 'hazard'})
+        self._write_model_yaml({'open': 'amber'})
+        self.assertEqual(builder.build(self._bridge())['ship_deck_data']['model_settings']['accents'],
+                         {'hid': 'hazard'})
+        builder.invalidate_stable_cache()
+        self.assertEqual(builder.build(self._bridge())['ship_deck_data']['model_settings']['accents'],
+                         {'open': 'amber'})
 
 
 # ----------------------------------------------------------------------
@@ -1622,6 +1734,59 @@ class ShaftSizesTracerTests(TestCase):
         self.assertEqual(response['location_data']['map']['shaft_sizes'], {'cargo_lift': {'w': 3, 'h': 2}})
 
 
+def _fog_poi(poi_id, label, status=None, description=None, icon='terminal'):
+    entry = {'id': poi_id, 'icon': icon, 'label': label}
+    if status:
+        entry['status'] = status
+    if description:
+        entry['description'] = description
+    return entry
+
+
+class ShipDeckRoomPoiFogTracerTests(TestCase):
+    """Test T1 (the G-1 tracer): a hidden ship room's POI never reaches the ship-deck fields, from deckplan.yaml on."""
+
+    SHIP = 'uscss_trace'
+
+    def test_a_hidden_room_poi_is_absent_from_the_serialised_payload_built_from_a_real_deckplan_yaml(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        ship_dir = Path(tmp) / 'campaign' / 'ship'
+        ship_dir.mkdir(parents=True)
+
+        def room(room_id, x, poi):
+            return {'id': room_id, 'rects': [{'x': x, 'y': 0, 'w': 4, 'h': 4}], 'poi': poi}
+
+        with open(ship_dir / 'deckplan.yaml', 'w', encoding='utf-8') as fh:
+            yaml.safe_dump({'decks': [
+                {'id': 'main', 'name': 'Main', 'level': 1, 'default': True, 'rooms': [
+                    room('bridge', 0, [_fog_poi('poi_open_console', 'Open Console', 'online', 'Visible Description')]),
+                    room('vault', 5, [_fog_poi('poi_secret_safe', 'Secret Safe', 'vault_sealed',
+                                               'Hidden Vault Description', icon='marker')]),
+                ]},
+                {'id': 'aft', 'name': 'Aft', 'level': 2, 'rooms': [
+                    room('hold', 0, [_fog_poi('poi_hold_crate', 'Hold Crate')]),
+                ]},
+            ]}, fh)
+        loader = _RealLoaderFake(Path(tmp), DataLoader(tmp))
+        loader._ship_status = {'slug': self.SHIP}
+        response = PayloadBuilder(loader).build({
+            'view_type': 'BRIDGE', 'encounter_room_visibility': {'vault': False, 'hold': False},
+            'encounter_visibility_owner_slug': self.SHIP,
+        })
+        serialised = json.dumps(response)
+        for secret in ('poi_secret_safe', 'Secret Safe', 'vault_sealed', 'Hidden Vault Description',
+                       'poi_hold_crate', 'Hold Crate'):
+            self.assertNotIn(secret, serialised)
+        current = response['ship_deck_data']['current_deck']
+        self.assertEqual(
+            [(p['id'], p['name'], p['status'], p['description']) for p in current['poi']],
+            [('poi_open_console', 'Open Console', 'online', 'Visible Description')])
+        for deck in (current, response['ship_deck_all_decks']['main']):
+            self.assertEqual(next(r for r in deck['rooms'] if r['id'] == 'vault')['poi'], [])
+        self.assertEqual(response['ship_deck_all_decks']['aft']['poi'], [])
+
+
 class ShaftSizesPayloadTests(_ShaftPayloadCase):
     """Test Z2: `shaft_sizes` names only drawable, shown shafts with a usable non-default size (T-36-32, T-36-34)."""
 
@@ -1740,3 +1905,342 @@ class ShaftSizesPayloadTests(_ShaftPayloadCase):
         self.assertEqual(response['location_data']['map']['shaft_sizes'], {'S': {'w': 3, 'h': 2}})
         for field in SHIP_FIELDS:
             self.assertNotIn('shaft_sizes', json.dumps(response[field]))
+
+
+def _fog_plan():
+    """One deck: `bridge` (revealed) and `vault` (hidden) each hold a room-level POI, plus a vents list."""
+    return {
+        'name': 'Fog Ship', 'total_decks': 1, 'hull': None,
+        'decks': [{
+            'id': 'main', 'name': 'Main', 'level': 1, 'default': True,
+            'rooms': [
+                {'id': 'bridge', 'rects': [{'x': 0, 'y': 0, 'w': 4, 'h': 4}],
+                 'poi': [{'icon': 'terminal', 'label': 'Open Console', 'status': 'online',
+                          'description': 'Visible Description'}]},
+                {'id': 'vault', 'rects': [{'x': 5, 'y': 0, 'w': 4, 'h': 4}],
+                 'poi': [{'icon': 'safe', 'label': 'Secret Safe', 'status': 'locked',
+                          'description': 'Hidden Description'}]},
+            ],
+            'vents': [{'id': 'v1', 'points': [{'x': 1, 'y': 1}, {'x': 2, 'y': 1}]}],
+        }],
+    }
+
+
+class HiddenRoomPoiAndVentFogTests(_ShaftPayloadCase):
+    """The player current_deck never carries a hidden room's POI or hidden vents (D-R1, D-R4, T-39-03, T-39-04)."""
+
+    def _deck(self, state=None, plan=None):
+        loc_dir = Path('/fake/fixture')
+        self.loader._locations['fixture'] = {'type': 'ship', 'name': 'fixture', 'directory': str(loc_dir)}
+        self.loader._deckplans[str(loc_dir)] = plan if plan is not None else _fog_plan()
+        payload = {'view_type': 'ENCOUNTER', 'location_slug': 'fixture', 'encounter_deck_id': 'main'}
+        payload.update(state or {})
+        self.response = self.builder.build(payload)
+        return self.response['location_data']['map']['current_deck']
+
+    def test_a_hidden_room_poi_is_absent_from_the_flat_list_and_a_revealed_one_is_kept(self):
+        deck = self._deck({'encounter_room_visibility': {'vault': False}})
+        by_room = {p['room']: p for p in deck['poi']}
+        self.assertNotIn('vault', by_room)
+        self.assertEqual(by_room['bridge']['name'], 'Open Console')
+        self.assertEqual(by_room['bridge']['status'], 'online')
+        self.assertEqual(by_room['bridge']['description'], 'Visible Description')
+
+    def test_the_hidden_room_poi_text_appears_nowhere_in_the_payload(self):
+        deck = self._deck({'encounter_room_visibility': {'vault': False}})
+        vault = next(r for r in deck['rooms'] if r['id'] == 'vault')
+        self.assertEqual(vault.get('poi', []), [])
+        serialised = json.dumps(self.response)
+        for secret in ('Secret Safe', 'Hidden Description', 'locked'):
+            self.assertNotIn(secret, serialised)
+        self.assertIn('Open Console', serialised)
+
+    def test_an_empty_or_missing_visibility_map_keeps_every_poi(self):
+        for label, state in (('empty map', {'encounter_room_visibility': {}}), ('missing key', {}),
+                             ('explicit True', {'encounter_room_visibility': {'vault': True}}),
+                             ('other room hidden', {'encounter_room_visibility': {'bridge': False}})):
+            with self.subTest(label):
+                deck = self._deck(state)
+                rooms = {p['room'] for p in deck['poi']}
+                if label == 'other room hidden':
+                    self.assertEqual(rooms, {'vault'})
+                else:
+                    self.assertEqual(rooms, {'bridge', 'vault'})
+
+    def test_vents_are_absent_while_hidden_and_equal_the_authored_list_while_revealed(self):
+        for label, state in (('absent', {}), ('false', {'encounter_vents_visible': False}),
+                             ('truthy non-bool', {'encounter_vents_visible': 'yes'})):
+            with self.subTest(label):
+                self.assertNotIn('vents', self._deck(state))
+        self.assertEqual(self._deck({'encounter_vents_visible': True})['vents'], _fog_plan()['decks'][0]['vents'])
+
+    def test_the_loader_deck_is_never_mutated(self):
+        plan = _fog_plan()
+        before = copy.deepcopy(plan)
+        self._deck({'encounter_room_visibility': {'vault': False}}, plan)
+        self.assertEqual(plan, before)
+        self.assertEqual(plan['decks'][0]['rooms'][1]['poi'][0]['label'], 'Secret Safe')
+        self.assertEqual(plan['decks'][0]['vents'], before['decks'][0]['vents'])
+
+    def test_the_helpers_never_raise_and_return_malformed_input_unchanged(self):
+        deck = {'id': 'd', 'poi': [{'room': 'vault', 'name': 'X'}]}
+        for label, bad_deck, visibility in (
+                ('non-dict deck', ['not', 'a', 'deck'], {'vault': False}),
+                ('None deck', None, {'vault': False}),
+                ('non-dict visibility', deck, ['vault']),
+                ('empty visibility', deck, {}),
+        ):
+            with self.subTest(label):
+                self.assertIs(withhold_hidden_room_pois(bad_deck, visibility), bad_deck)
+        for bad_deck in (None, 'x', 7, ['v']):
+            with self.subTest(vents=bad_deck):
+                self.assertIs(withhold_hidden_vents(bad_deck, False), bad_deck)
+        no_rooms = {'id': 'd', 'poi': [{'room': 'vault', 'name': 'X'}]}
+        self.assertEqual(withhold_hidden_room_pois(no_rooms, {'vault': False})['poi'], [])
+        self.assertIs(withhold_hidden_vents({'id': 'd', 'vents': [1]}, True)['vents'][0], 1)
+
+    def test_malformed_poi_entries_are_kept(self):
+        deck = {'id': 'd', 'poi': ['junk', {'room': 7, 'name': 'Numeric'}, {'name': 'Roomless'},
+                                   {'room': ['vault'], 'name': 'Unhashable'}, {'room': 'vault', 'name': 'Gone'}],
+                'rooms': ['junk', {'id': ['x'], 'poi': [{'label': 'k'}]}, {'id': 'vault', 'poi': [{'label': 'Gone'}]}]}
+        result = withhold_hidden_room_pois(deck, {'vault': False})
+        self.assertEqual([p if isinstance(p, str) else p['name'] for p in result['poi']],
+                         ['junk', 'Numeric', 'Roomless', 'Unhashable'])
+        self.assertEqual(result['rooms'][0], 'junk')
+        self.assertEqual(result['rooms'][1]['poi'], [{'label': 'k'}])
+        self.assertEqual(result['rooms'][2]['poi'], [])
+        self.assertEqual(len(deck['poi']), 5)
+        self.assertEqual(deck['rooms'][2]['poi'], [{'label': 'Gone'}])
+
+    def test_a_hidden_shaft_poi_is_still_absent_and_the_shaft_keys_are_unchanged(self):
+        # T-36-18 stays: the shaft stop is withheld and its geometry still rides in hidden_shaft_stops.
+        hidden = {'hid': False}
+        plan = self._secret_lift()
+        without_terminal = copy.deepcopy(plan)
+        without_terminal['decks'][0]['rooms'][0]['poi'] = [
+            p for p in without_terminal['decks'][0]['rooms'][0]['poi'] if p.get('icon') != 'terminal']
+        map_data = self._map(plan, 'lower', hidden)
+        self.assertEqual(
+            [p for p in map_data['current_deck']['poi'] if p.get('shaft') is not None and p.get('room') == 'hid'], [])
+        self.assertEqual(map_data['hidden_shaft_stops'],
+                         [{'shaft': 'secret_lift', 'icon': 'ladder', 'position': {'x': 1, 'y': 1}}])
+        other = self._map(without_terminal, 'lower', hidden)
+        for key in ('adjacent_decks', 'shaft_continuations', 'hidden_shaft_stops'):
+            self.assertEqual(json.dumps(map_data.get(key), sort_keys=True), json.dumps(other.get(key), sort_keys=True))
+
+    def _secret_lift(self):
+        plan = _hidden_stop_plan()
+        plan['decks'][1]['rooms'] = [_ladder_room('up_secret', shaft='secret_lift', position={'x': 1, 'y': 1})]
+        return plan
+
+
+# ----------------------------------------------------------------------
+# Phase 39 plan 16 (G-1): the ship-deck fields share the active deck's fog
+# ----------------------------------------------------------------------
+
+def _ship_fog_plan():
+    """
+    Two decks. `lower` (default): `bridge` (revealed) and `vault` (hidden) each with one room-level POI.
+    `upper`: `lounge` (revealed) and `armory` (hidden). Each deck authors a vents list with a distinct id.
+    """
+    def room(room_id, x, poi):
+        return {'id': room_id, 'rects': [{'x': x, 'y': 0, 'w': 4, 'h': 4}], 'poi': [poi]}
+
+    def poi(poi_id, label, status=None, description=None, icon='terminal'):
+        entry = {'id': poi_id, 'icon': icon, 'label': label}
+        if status:
+            entry['status'] = status
+        if description:
+            entry['description'] = description
+        return entry
+
+    return {
+        'name': 'Fog Ship', 'total_decks': 2, 'hull': None,
+        'decks': [
+            {'id': 'lower', 'name': 'Lower', 'level': 1, 'default': True,
+             'rooms': [
+                 room('bridge', 0, poi('poi_open_console', 'Open Console', 'online', 'Visible Description')),
+                 room('vault', 5, poi('poi_secret_safe', 'Secret Safe', 'vault_sealed', 'Hidden Vault Description',
+                                      icon='marker')),
+             ],
+             'vents': [{'id': 'vent_lower', 'points': [{'x': 1, 'y': 1}, {'x': 2, 'y': 1}]}]},
+            {'id': 'upper', 'name': 'Upper', 'level': 2,
+             'rooms': [
+                 room('lounge', 0, poi('poi_lounge_bar', 'Lounge Bar')),
+                 room('armory', 5, poi('poi_armory_rack', 'Hidden Armory Rack', 'armory_sealed',
+                                       'Hidden Armory Description', icon='marker')),
+             ],
+             'vents': [{'id': 'vent_upper', 'points': [{'x': 3, 'y': 3}, {'x': 4, 'y': 3}]}]},
+        ],
+    }
+
+
+class ShipDeckHiddenRoomFogTests(TestCase):
+    """No hidden-room POI and no hidden vents on any payload field, ship-deck fields included (G-1, T-39-34, T-39-35)."""
+
+    SHIP = 'uscss_fog'
+    OTHER = 'demeter'
+    HIDDEN = {'vault': False, 'armory': False}
+    HIDDEN_STRINGS = ('poi_secret_safe', 'Secret Safe', 'vault_sealed', 'Hidden Vault Description',
+                      'poi_armory_rack', 'Hidden Armory Rack', 'armory_sealed', 'Hidden Armory Description')
+    ABSENT = object()  # the key is left out of the state altogether
+
+    def _builder(self, ship_slug=SHIP, encounter=False):
+        locations = {self.SHIP: {'type': 'ship', 'name': 'Morrigan', 'directory': None}} if encounter else None
+        loader = _loader_with_ship_deck(self, _ship_fog_plan(), ship_slug, locations)
+        if encounter:
+            loader._locations[self.SHIP]['directory'] = str(loader.data_dir / 'campaign' / 'ship')
+        return PayloadBuilder(loader)
+
+    def _state(self, visibility=None, owner=SHIP, flag=ABSENT, encounter=False):
+        state = {'view_type': 'ENCOUNTER' if encounter else 'BRIDGE',
+                 'encounter_room_visibility': dict(self.HIDDEN if visibility is None else visibility)}
+        if encounter:
+            state.update({'location_slug': self.SHIP, 'encounter_deck_id': 'lower'})
+        if owner:
+            state['encounter_visibility_owner_slug'] = owner
+        if flag is not self.ABSENT:
+            state['encounter_vents_visible'] = flag
+        return state
+
+    @staticmethod
+    def _decks(response):
+        """Every ship-deck field deck, labelled."""
+        decks = {'current_deck': response['ship_deck_data']['current_deck']}
+        decks.update({'all:' + key: deck for key, deck in response['ship_deck_all_decks'].items()})
+        return decks
+
+    @staticmethod
+    def _poi_ids(deck):
+        return [entry['id'] for entry in deck['poi']]
+
+    def test_no_hidden_room_poi_text_or_id_appears_anywhere_in_a_bridge_payload(self):
+        response = self._builder().build(self._state(flag=True))
+        serialised = json.dumps(response)
+        for secret in self.HIDDEN_STRINGS:
+            self.assertNotIn(secret, serialised)
+        self.assertEqual(self._poi_ids(response['ship_deck_data']['current_deck']), ['poi_open_console'])
+        self.assertEqual(self._poi_ids(response['ship_deck_all_decks']['lower']), ['poi_open_console'])
+        self.assertEqual(self._poi_ids(response['ship_deck_all_decks']['upper']), ['poi_lounge_bar'])
+
+    def test_an_encounter_at_the_ship_withholds_the_hidden_poi_from_every_field(self):
+        response = self._builder(encounter=True).build(self._state(encounter=True, flag=True))
+        self.assertIn('location_data', response)
+        serialised = json.dumps(response)
+        for secret in self.HIDDEN_STRINGS:
+            self.assertNotIn(secret, serialised)
+        self.assertEqual(self._poi_ids(response['location_data']['map']['current_deck']), ['poi_open_console'])
+        self.assertEqual(self._poi_ids(response['ship_deck_data']['current_deck']), ['poi_open_console'])
+        self.assertEqual(self._poi_ids(response['ship_deck_all_decks']['upper']), ['poi_lounge_bar'])
+
+    def test_revealed_rooms_and_every_other_ship_deck_key_are_unchanged(self):
+        # Vents are revealed on both sides, so only the POI fog differs from the baseline.
+        builder = self._builder()
+        baseline = builder.build(self._state(visibility={}, flag=True))
+        response = builder.build(self._state(flag=True))
+        self.assertEqual(response['ship_deck_data']['manifest'], baseline['ship_deck_data']['manifest'])
+        self.assertEqual(response['ship_deck_total_decks'], baseline['ship_deck_total_decks'])
+        for label, deck in self._decks(response).items():
+            with self.subTest(label):
+                base = self._decks(baseline)[label]
+                for key in set(deck) | set(base):
+                    if key not in ('poi', 'rooms'):
+                        self.assertEqual(deck.get(key), base.get(key), key)
+                revealed = {r['id'] for r in deck['rooms']} - {'vault', 'armory'}
+                for room_id in revealed:
+                    self.assertEqual(next(r for r in deck['rooms'] if r['id'] == room_id),
+                                     next(r for r in base['rooms'] if r['id'] == room_id))
+                self.assertEqual([p for p in deck['poi'] if p['room'] in revealed],
+                                 [p for p in base['poi'] if p['room'] in revealed])
+                self.assertEqual([r['id'] for r in deck['rooms']], [r['id'] for r in base['rooms']])
+
+    def test_the_owner_rule_decides_whether_the_visibility_map_hides_ship_pois(self):
+        # Mirrors the shaft-stop matrix: withheld when the owner is the ship, unknown, or the ship slug is unknown.
+        withheld = [('owner is the ship', self.SHIP, self.SHIP), ('owner unknown', self.SHIP, None),
+                    ('ship slug unknown', '', self.OTHER)]
+        for label, ship_slug, owner in withheld:
+            with self.subTest('withheld: ' + label):
+                response = self._builder(ship_slug).build(self._state(owner=owner))
+                for field in SHIP_FIELDS:
+                    for secret in self.HIDDEN_STRINGS:
+                        self.assertNotIn(secret, json.dumps(response[field]))
+        with self.subTest('kept: the map belongs to another location'):
+            response = self._builder().build(self._state(owner=self.OTHER))
+            serialised = json.dumps({key: response[key] for key in SHIP_FIELDS})
+            for secret in self.HIDDEN_STRINGS:
+                self.assertIn(secret, serialised)
+
+    def test_ship_vents_follow_the_vents_flag_alone(self):
+        # User decision 2026-12-07: no owner dependency, the same single flag the active deck uses (D-R1, T-39-35).
+        authored = {deck['id']: deck['vents'] for deck in _ship_fog_plan()['decks']}
+        builders = {ship_slug: self._builder(ship_slug) for ship_slug in (self.SHIP, '')}
+        owners = (self.SHIP, None, self.OTHER)
+        maps = (self.HIDDEN, {})
+        for flag in (self.ABSENT, False, None, 'yes', 1, True):
+            for ship_slug, builder in builders.items():
+                for owner in owners:
+                    for visibility in maps:
+                        label = f'flag={flag!r} ship={ship_slug!r} owner={owner!r} map={bool(visibility)}'
+                        with self.subTest(label):
+                            response = builder.build(self._state(visibility=visibility, owner=owner, flag=flag))
+                            for name, deck in self._decks(response).items():
+                                if flag is True:
+                                    self.assertEqual(deck['vents'], authored[deck['id']], name)
+                                else:
+                                    self.assertNotIn('vents', deck, name)
+
+    def test_the_cached_ship_deck_is_never_mutated_by_the_fog(self):
+        builder = self._builder()
+        builder.build(self._state(visibility={}, flag=True))
+        snapshot = copy.deepcopy(builder._get_ship_deck())
+        serialised = json.dumps(snapshot)
+        for needle in ('poi_secret_safe', 'poi_armory_rack', 'vent_lower', 'vent_upper'):
+            self.assertIn(needle, serialised)
+        builder.build(self._state(flag=False))
+        self.assertEqual(builder._get_ship_deck(), snapshot)
+        again = builder.build(self._state(visibility={}, flag=True))
+        # Phase 41 D-08: `model_settings` is added per request, so the response copy has it and the cache never does.
+        self.assertIn('model_settings', again['ship_deck_data'])
+        self.assertNotIn('model_settings', snapshot['ship_deck_data'])
+        compared = {key: again[key] for key in SHIP_FIELDS}
+        compared['ship_deck_data'] = {k: v for k, v in compared['ship_deck_data'].items() if k != 'model_settings'}
+        self.assertEqual(compared, snapshot)
+
+    def test_malformed_ship_deck_input_is_returned_unchanged_and_never_raises(self):
+        hidden = {'vault': False}
+        for bad in (None, 'x', 7, ['ship_deck_data']):
+            with self.subTest(bad=bad):
+                self.assertIs(encounter_shafts.withhold_ship_deck_fog(bad, hidden, True), bad)
+                self.assertIs(encounter_shafts.withhold_player_deck_fog(bad, hidden, False), bad)
+        odd = {
+            'ship_deck_data': {'current_deck': None}, 'ship_deck_total_decks': 1,
+            'ship_deck_all_decks': {'a': 'junk', 'b': None, 'c': 5, 'd': ['not', 'a', 'deck']},
+        }
+        for visibility in (hidden, ['vault'], 'vault', None, {}):
+            for vents in (True, False, None):
+                with self.subTest(visibility=visibility, vents=vents):
+                    self.assertEqual(encounter_shafts.withhold_ship_deck_fog(odd, visibility, vents), odd)
+        for deck in ({'ship_deck_all_decks': {}}, {'ship_deck_data': 'junk'}, {'ship_deck_data': {}}, {}):
+            with self.subTest(deck=deck):
+                self.assertEqual(encounter_shafts.withhold_ship_deck_fog(deck, hidden, False), deck)
+
+    def test_current_deck_and_ship_deck_fields_agree_on_the_fog(self):
+        # Flag crossed with owner the ship or absent (the state right after a room-visibility POST cleared it).
+        authored = {deck['id']: deck['vents'] for deck in _ship_fog_plan()['decks']}
+        for flag in (False, True):
+            for owner in (self.SHIP, None):
+                with self.subTest(flag=flag, owner=owner):
+                    state = self._state(visibility={'vault': False}, owner=owner, flag=flag, encounter=True)
+                    response = self._builder(encounter=True).build(state)
+                    active = {'map': response['location_data']['map']['current_deck'],
+                              'ship': response['ship_deck_data']['current_deck'],
+                              'all:lower': response['ship_deck_all_decks']['lower']}
+                    for label, deck in active.items():
+                        self.assertNotIn('poi_secret_safe', self._poi_ids(deck), label)
+                        self.assertNotIn('poi_secret_safe', json.dumps(deck), label)
+                        if flag:
+                            self.assertEqual(deck['vents'], authored['lower'], label)
+                        else:
+                            self.assertNotIn('vents', deck, label)
+                    for secret in ('poi_secret_safe', 'Secret Safe', 'vault_sealed', 'Hidden Vault Description'):
+                        self.assertNotIn(secret, json.dumps(response))

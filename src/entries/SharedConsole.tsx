@@ -12,6 +12,12 @@ import { StarMapPanel } from '@components/domain/dashboard/StarMapPanel';
 import { GalaxyMap, GalaxyMapHandle } from '@components/domain/maps/GalaxyMap';
 import { SystemMap, SystemMapHandle } from '@components/domain/maps/SystemMap';
 import { OrbitMap, OrbitMapHandle } from '@components/domain/maps/OrbitMap';
+import {
+  applyWhenMounted,
+  shouldMountGalaxyMap,
+  shouldMountOrbitMap,
+  shouldMountSystemMap,
+} from '@components/domain/maps/starMapMount';
 import { JanusDialog } from '@components/domain/janus/JanusDialog';
 import { CommTerminalDialog } from '@components/domain/terminal/CommTerminalDialog';
 import { DocumentDialog } from '@components/domain/DocumentDialog';
@@ -20,6 +26,8 @@ import { NPCPortraitOverlay } from '@components/domain/encounter/NPCPortraitOver
 import { janusApi } from '@/services/janusApi';
 import { terminalApi } from '@/services/terminalApi';
 import { encounterApi } from '@/services/encounterApi';
+import type { PoseReport } from '@/components/domain/ship3d/camera/poseStore';
+import { applyTokenMove, positionOf, revertTokenMove } from '@/components/domain/encounter/tokenMoveState';
 import { toViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
 import { useTransitionGuard } from '@hooks/useDebounce';
 import { useSSE } from '@hooks/useSSE';
@@ -58,6 +66,8 @@ interface ActiveView {
   overlay_doc_slug: string;
   janus_dialog_open: boolean;
   janus_active_channel?: string;
+  /** Dev switch (JANUS_DEV_3D on the server): when on, maps with decks or a model.glb are drawn in 3D; off = 2D everywhere */
+  dev_3d?: boolean;
   updated_at: string;
   // ENCOUNTER view specific fields
   location_type?: string;
@@ -75,6 +85,8 @@ interface ActiveView {
     };
     parent_slug?: string;
     system_slug?: string;
+    /** Ship hologram .glb (from the location's optional `model:` field). */
+    model_url?: string;
   };
   // Multi-deck encounter fields
   encounter_level?: number;
@@ -85,6 +97,8 @@ interface ActiveView {
   // GM-controlled map view (Phase 34)
   encounter_projection?: string;
   encounter_rotation_offset?: number;
+  /** Retired GM toggle. The server still sends it; the client ignores it until Phase 47 removes it. */
+  encounter_hologram?: boolean;
   // Multi-deck manifest info (added by API)
   encounter_total_decks?: number;
   encounter_deck_name?: string;
@@ -164,12 +178,17 @@ function SharedConsole() {
   const tokenMoveInFlight = useRef(false);
 
   // Player token move handler — optimistic update to prevent poll snap-back
+  const encounterTokensRef = useRef(encounterTokens);
+  encounterTokensRef.current = encounterTokens;
+  // The terminal reports its camera pose so the GM Player View card can mirror it. A failure only costs the mirror.
+  const handlePoseReport = useCallback((report: PoseReport | null) => {
+    encounterApi.reportPlayerPose(report).catch(() => {});
+  }, []);
+
   const handleTokenMove = useCallback(async (id: string, x: number, y: number, roomId: string) => {
     // Optimistic update: move token locally before API responds
-    setEncounterTokens(prev => {
-      if (!prev[id]) return prev;
-      return { ...prev, [id]: { ...prev[id], x, y, room_id: roomId } };
-    });
+    const previous = positionOf(encounterTokensRef.current, id);
+    setEncounterTokens(prev => applyTokenMove(prev, id, x, y, roomId));
 
     tokenMoveInFlight.current = true;
     try {
@@ -177,6 +196,8 @@ function SharedConsole() {
       setEncounterTokens(result.tokens);
     } catch (err) {
       console.error('Error moving token:', err);
+      // A refused or failed move snaps back (D-03); a player display has no message API, so log only.
+      setEncounterTokens(prev => revertTokenMove(prev, id, previous));
     } finally {
       tokenMoveInFlight.current = false;
     }
@@ -597,9 +618,10 @@ function SharedConsole() {
       // Phase 3: Wait for React to render galaxy view
       await new Promise(resolve => setTimeout(resolve, TRANSITION_TIMING.VIEW_RENDER_DELAY));
 
-      // Phase 4: Position camera on selected system
+      // Phase 4: Position camera on selected system. The galaxy map was unmounted while the system was shown, so its
+      // scene may not exist yet: retry per frame (bounded, fire and forget) until it does.
       if (selectedSystem) {
-        galaxyMapRef.current?.positionCameraOnSystem(selectedSystem);
+        applyWhenMounted(() => galaxyMapRef.current?.positionCameraOnSystem(selectedSystem) ?? false);
       }
 
       // Phase 5: Wait for fade-in
@@ -657,9 +679,10 @@ function SharedConsole() {
       // Phase 3: Wait for React to render system view
       await new Promise(resolve => setTimeout(resolve, TRANSITION_TIMING.VIEW_RENDER_DELAY));
 
-      // Phase 4: Position camera on selected planet
+      // Phase 4: Position camera on selected planet (the system map was unmounted behind the orbit map; same retry)
       if (selectedPlanet?.name) {
-        systemMapRef.current?.positionCameraOnPlanet(selectedPlanet.name);
+        const planetName = selectedPlanet.name;
+        applyWhenMounted(() => systemMapRef.current?.positionCameraOnPlanet(planetName) ?? false);
       }
 
       // Phase 5: Wait for fade-in
@@ -958,27 +981,30 @@ function SharedConsole() {
           shipDeckAllDecks={activeView?.ship_deck_all_decks}
           revealKey={bridgeRevealKey}
           viewOrientation={viewOrientation}
+          dev3d={activeView?.dev_3d}
         >
           {/* Map components - only visible when map tab is active */}
           <>
             {/* Map container - wraps maps and UI panels */}
             <div className="map-view-container">
-              {/* Galaxy Map - renders behind dashboard panels, stays mounted during system view */}
-              {(mapViewMode === 'galaxy' || mapViewMode === 'system' || galaxyTransition !== 'idle') && (
+              {/* Star maps: only the active mode keeps a canvas (D-01, D-02); an outgoing map stays mounted for its fade.
+                  hidden/paused cover the 120 ms tab-exit window only, after which the whole map tab unmounts. */}
+              {/* Galaxy Map - renders behind dashboard panels */}
+              {shouldMountGalaxyMap(mapViewMode, galaxyTransition) && (
                 <GalaxyMap
                   ref={galaxyMapRef}
                   data={starMapData}
                   selectedSystem={selectedSystem}
                   onSystemSelect={handleSystemSelect}
                   transitionState={galaxyTransition}
-                  hidden={(mapViewMode === 'system' || mapViewMode === 'orbit') || activeTab !== 'map'}
+                  hidden={activeTab !== 'map'}
                   paused={activeTab !== 'map'}
                   centerOffsetPx={mapCenterOffsetPx}
                 />
               )}
 
-              {/* System Map - renders when viewing a specific system or orbit (stays mounted) */}
-              {(mapViewMode === 'system' || mapViewMode === 'orbit' || systemTransition !== 'idle') && (
+              {/* System Map - renders when viewing a specific system */}
+              {shouldMountSystemMap(mapViewMode, systemTransition) && (
                 <SystemMap
                   ref={systemMapRef}
                   systemSlug={currentSystemSlug}
@@ -989,14 +1015,14 @@ function SharedConsole() {
                   onSystemLoaded={handleSystemLoaded}
                   onReady={handleSceneReady}
                   transitionState={systemTransition}
-                  hidden={mapViewMode === 'orbit' || activeTab !== 'map'}
+                  hidden={activeTab !== 'map'}
                   paused={activeTab !== 'map'}
                   centerOffsetPx={mapCenterOffsetPx}
                 />
               )}
 
               {/* Orbit Map - renders when viewing a specific planet */}
-              {(mapViewMode === 'orbit' || orbitTransition !== 'idle') && (
+              {shouldMountOrbitMap(mapViewMode, orbitTransition) && (
                 <OrbitMap
                   ref={orbitMapRef}
                   systemSlug={currentSystemSlug}
@@ -1061,9 +1087,12 @@ function SharedConsole() {
           doorStatus={activeView?.encounter_door_status}
           ventsVisible={activeView?.encounter_vents_visible}
           viewOrientation={viewOrientation}
+          dev3d={!!activeView?.dev_3d}
+          currentDeckId={activeView?.encounter_deck_id}
           tokens={encounterTokens}
           isGM={false}
           onTokenMove={handleTokenMove}
+          onPoseReport={handlePoseReport}
         />
       )}
 

@@ -1,0 +1,1024 @@
+# USCSS Cronus - traced from a fan-made player map (Alien RPG, Chariot of the Gods).
+# Geometry here only seeds ship.blend (tools/blender/ship.sh convert cronus).
+name: USCSS Cronus
+facility_type: ship
+total_decks: 4
+default_view: {projection: iso, rotation_offset: 90}
+decks:
+- id: deck_a
+  name: Deck A - Cryo Deck
+  level: 4
+  hull:
+    polygon:
+    - [21, 24]
+    - [31, 24]
+    - [32, 34]
+    - [32, 66]
+    - [45, 66]
+    - [45, 71]
+    - [39, 71]
+    - [39, 95]
+    - [14, 95]
+    - [14, 70]
+    - [3, 70]
+    - [3, 65]
+    - [18, 65]
+    - [18, 34]
+  rooms:
+  - id: muthur
+    name: MU/TH/UR 2000
+    rects:
+    - {x: 22, y: 25, w: 8, h: 7, chamfer: 2}
+    description: Mainframe interface chamber. MU/TH/UR 2000 ship AI.
+  - id: corridor_a
+    name: CORRIDOR
+    type: corridor
+    rects:
+    - {x: 25, y: 32, w: 2, h: 3}
+    - {x: 19, y: 35, w: 12, h: 2}
+    - {x: 19, y: 35, w: 2, h: 31}
+    - {x: 29, y: 35, w: 2, h: 31}
+    - {x: 19, y: 47, w: 12, h: 2}
+    - {x: 7, y: 66, w: 34, h: 2}
+  - id: main_airlock
+    name: MAIN AIRLOCK
+    rects:
+    - {x: 21, y: 37, w: 4, h: 10}
+  - id: junction_a1
+    name: JUNCTION A-1
+    rects:
+    - {x: 25, y: 37, w: 4, h: 10}
+    description: Ladder 1, decks A/B/C.
+  - id: stairwell_a
+    name: STAIRWELL
+    rects:
+    - {x: 21, y: 49, w: 8, h: 8, chamfer: 2}
+    description: Stairwell, decks A/B/C.
+  - id: air_scrubbers_a
+    name: AIR SCRUBBERS SHAFT
+    rects:
+    - {x: 21, y: 57, w: 8, h: 9, chamfer: 2}
+  - id: cryo_hall
+    name: CRYO VESTIBULE
+    type: corridor
+    rects:
+    - {x: 23, y: 68, w: 4, h: 8}
+  - id: cryo_1
+    name: CRYO 1
+    rects:
+    - {x: 15, y: 70, w: 8, h: 7.6, chamfer: 2}
+    description: Hypersleep chamber.
+  - id: cryo_2
+    name: CRYO 2
+    rects:
+    - {x: 27, y: 70, w: 8, h: 7.6, chamfer: 2}
+    description: Hypersleep chamber.
+  - id: cryo_3
+    name: CRYO 3
+    rects:
+    - {x: 22, y: 76, w: 8, h: 7, chamfer: 2}
+    description: Hypersleep chamber.
+  - id: examination
+    name: EXAMINATION ROOM
+    rects:
+    - {x: 22, y: 83, w: 9, h: 3}
+  - id: junction_a2
+    name: JUNCTION A-2
+    rects:
+    - {x: 22, y: 86, w: 9, h: 8, chamfer: 2}
+    description: Ladder 2, decks A/B/C.
+  - id: showers_1
+    name: SHOWERS
+    rects:
+    - {x: 15, y: 83, w: 7, h: 10}
+  - id: showers_2
+    name: SHOWERS
+    rects:
+    - {x: 31, y: 83, w: 7, h: 11}
+  - id: elevator_1_a
+    name: ELEVATOR 1
+    rects:
+    - {x: 4, y: 65, w: 3, h: 4}
+    description: Crew elevator, decks A/B/C/D.
+  - id: elevator_2_a
+    name: ELEVATOR 2
+    rects:
+    - {x: 41, y: 66, w: 3, h: 4}
+    description: Crew elevator, decks A/B/C/D.
+  doors:
+  - rooms: [muthur, corridor_a]
+    position: {x: 26, y: 32, angle: 0}
+    width: 1.5
+    type: standard
+    status: LOCKED
+    id: muthur_door_0
+  - rooms: [main_airlock, corridor_a]
+    position: {x: 21, y: 42, angle: 90}
+    width: 1.5
+    type: airlock
+    status: CLOSED
+    id: main_airlock_door_0
+  - rooms: [main_airlock, junction_a1]
+    position: {x: 25, y: 42, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: main_airlock_door_1
+  - rooms: [junction_a1, corridor_a]
+    position: {x: 29, y: 42, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: junction_a1_door_0
+  - rooms: [stairwell_a, corridor_a]
+    position: {x: 23.5, y: 49, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: stairwell_a_door_0
+  - rooms: [elevator_1_a, corridor_a]
+    position: {x: 7, y: 67, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: elevator_1_a_door_0
+  - rooms: [elevator_2_a, corridor_a]
+    position: {x: 41, y: 67, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: elevator_2_a_door_0
+  - rooms: [cryo_hall, corridor_a]
+    position: {x: 25, y: 68, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: cryo_hall_door_0
+  - rooms: [cryo_1, cryo_hall]
+    position: {x: 23, y: 73, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: cryo_1_door_0
+  - rooms: [cryo_2, cryo_hall]
+    position: {x: 27, y: 73, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: cryo_2_door_0
+  - rooms: [cryo_3, cryo_hall]
+    position: {x: 25, y: 76, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: cryo_3_door_0
+  - rooms: [cryo_3, examination]
+    position: {x: 26, y: 83, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: cryo_3_door_1
+  - rooms: [examination, showers_1]
+    position: {x: 22, y: 84.5, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: examination_door_0
+  - rooms: [examination, showers_2]
+    position: {x: 31, y: 84.5, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: examination_door_1
+  - rooms: [examination, junction_a2]
+    position: {x: 26.5, y: 86, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: examination_door_2
+  unit_size: 16
+  rotation: 90
+- id: deck_b
+  name: Deck B - Main Deck
+  level: 3
+  default: true
+  hull:
+    polygon:
+    - [21, 3]
+    - [27, 3]
+    - [35, 14]
+    - [35, 28]
+    - [32, 31]
+    - [31, 35]
+    - [42, 35]
+    - [42, 65]
+    - [45, 65]
+    - [45, 71]
+    - [42, 71]
+    - [42, 93]
+    - [42.6, 94]
+    - [42.6, 100]
+    - [38, 107]
+    - [37, 116]
+    - [16, 116]
+    - [14, 108]
+    - [8, 101]
+    - [7, 94]
+    - [7, 70]
+    - [3, 70]
+    - [3, 64]
+    - [5, 64]
+    - [5, 34]
+    - [17, 34]
+    - [16, 31]
+    - [13, 28]
+    - [13, 14]
+  rooms:
+  - id: bridge
+    name: BRIDGE
+    polygon:
+    - [21, 4]
+    - [27, 4]
+    - [34, 14]
+    - [34, 28]
+    - [32, 30]
+    - [26, 30]
+    - [26, 33]
+    - [22, 33]
+    - [22, 30]
+    - [16, 30]
+    - [14, 28]
+    - [14, 14]
+    description: Command station, pilot stations 1-2, sensor and comm stations, holo display table, life support monitor.
+  - id: junction_b1
+    name: JUNCTION B-1
+    rects:
+    - {x: 18, y: 33, w: 12, h: 14}
+    description: Ladder 1, decks A/B/C.
+  - id: vestibule_1
+    name: VESTIBULE 1 / ARMORY
+    rects:
+    - {x: 6, y: 35, w: 12, h: 8}
+  - id: vestibule_2
+    name: VESTIBULE 2 / EVA SUITS
+    rects:
+    - {x: 30, y: 36, w: 11, h: 11}
+  - id: storage_b1
+    name: STORAGE
+    rects:
+    - {x: 6, y: 43, w: 12, h: 8}
+  - id: corridor_b
+    name: CORRIDOR
+    type: corridor
+    rects:
+    - {x: 18, y: 47, w: 23, h: 2}
+    - {x: 18, y: 49, w: 2, h: 16}
+    - {x: 28, y: 49, w: 2, h: 16}
+  - id: wc
+    name: WC
+    rects:
+    - {x: 30, y: 49, w: 11, h: 2}
+  - id: stairwell_b
+    name: STAIRWELL
+    rects:
+    - {x: 20, y: 51, w: 8, h: 8, chamfer: 2}
+    description: Stairwell, decks A/B/C.
+  - id: air_scrubbers_b
+    name: AIR SCRUBBERS SHAFT
+    rects:
+    - {x: 20, y: 59, w: 8, h: 6, chamfer: 2}
+  - id: mess_hall
+    name: MESS HALL
+    rects:
+    - {x: 30, y: 51, w: 10, h: 14}
+  - id: eev
+    name: EEV
+    rects:
+    - {x: 6, y: 51, w: 4, h: 11}
+    description: Emergency escape vehicle.
+  - id: corporate_suite
+    name: CORPORATE SUITE
+    rects:
+    - {x: 10, y: 51, w: 8, h: 11}
+  - id: crew_quarters
+    name: CREW QUARTERS
+    rects:
+    - {x: 6, y: 62, w: 12, h: 3}
+  - id: living_area
+    name: LIVING AREA
+    rects:
+    - {x: 7, y: 65, w: 34, h: 10}
+  - id: medlab
+    name: MEDLAB
+    rects:
+    - {x: 8, y: 75, w: 9, h: 7, chamfer: 1.6}
+  - id: sci_lab_2
+    name: SCI LAB 2
+    rects:
+    - {x: 19, y: 75, w: 22, h: 7, chamfer: 2}
+  - id: corridor_b2
+    name: CORRIDOR
+    type: corridor
+    rects:
+    - {x: 17, y: 75, w: 2, h: 17}
+    - {x: 8, y: 82, w: 33, h: 3}
+  - id: medpods
+    name: MEDPODS
+    rects:
+    - {x: 8, y: 85, w: 9, h: 7, chamfer: 2}
+  - id: junction_b2
+    name: JUNCTION B-2
+    rects:
+    - {x: 19, y: 85, w: 9, h: 7, chamfer: 2}
+    description: Ladder 2, decks A/B/C.
+  - id: storage_b2
+    name: STORAGE
+    rects:
+    - {x: 28, y: 85, w: 3, h: 7}
+  - id: sci_lab_1
+    name: SCI LAB 1
+    rects:
+    - {x: 31, y: 85, w: 9, h: 7, chamfer: 2}
+  - id: reactor_core_b
+    name: REACTOR CORE
+    rects:
+    - {x: 21, y: 92, w: 8, h: 8, chamfer: 2}
+    description: Reactor core, decks B/C. Radioactive area.
+  - id: science_module
+    name: SCIENCE MODULE
+    polygon:
+    - [8, 92]
+    - [21, 92]
+    - [21, 100]
+    - [29, 100]
+    - [29, 92]
+    - [41, 92]
+    - [41.6, 94]
+    - [41, 100]
+    - [37, 107]
+    - [36, 115]
+    - [17, 115]
+    - [15, 107]
+    - [9, 100]
+    - [8, 94]
+  - id: elevator_1_b
+    name: ELEVATOR 1
+    rects:
+    - {x: 4, y: 65, w: 3, h: 4}
+    description: Crew elevator, decks A/B/C/D.
+  - id: elevator_2_b
+    name: ELEVATOR 2
+    rects:
+    - {x: 41, y: 66, w: 3, h: 4}
+    description: Crew elevator, decks A/B/C/D.
+  doors:
+  - rooms: [bridge, junction_b1]
+    position: {x: 24, y: 33, angle: 0}
+    width: 1.5
+    type: standard
+    status: OPEN
+    id: bridge_door_0
+  - rooms: [junction_b1, vestibule_1]
+    position: {x: 18, y: 39, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: junction_b1_door_0
+  - rooms: [junction_b1, vestibule_2]
+    position: {x: 30, y: 41.5, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: junction_b1_door_1
+  - rooms: [junction_b1, corridor_b]
+    position: {x: 24, y: 47, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: junction_b1_door_2
+  - rooms: [vestibule_1]
+    position: {x: 10, y: 35, angle: 0}
+    width: 1.5
+    type: airlock
+    status: CLOSED
+    id: vestibule_1_door_0
+  - rooms: [vestibule_2]
+    position: {x: 34.5, y: 36, angle: 0}
+    width: 1.5
+    type: airlock
+    status: CLOSED
+    id: vestibule_2_door_0
+  - rooms: [vestibule_1, storage_b1]
+    position: {x: 12, y: 43, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: vestibule_1_door_1
+  - rooms: [storage_b1, corridor_b]
+    position: {x: 18, y: 49, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: storage_b1_door_0
+  - rooms: [storage_b1, corporate_suite]
+    position: {x: 14, y: 51, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: storage_b1_door_1
+  - rooms: [corporate_suite, eev]
+    position: {x: 10, y: 56.5, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: corporate_suite_door_0
+  - rooms: [corporate_suite, corridor_b]
+    position: {x: 18, y: 56.5, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: corporate_suite_door_1
+  - rooms: [crew_quarters, corridor_b]
+    position: {x: 18, y: 63.5, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: crew_quarters_door_0
+  - rooms: [crew_quarters, living_area]
+    position: {x: 12.5, y: 65, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: crew_quarters_door_1
+  - rooms: [stairwell_b, corridor_b]
+    position: {x: 20, y: 53.5, angle: 90}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: stairwell_b_door_0
+  - rooms: [wc, corridor_b]
+    position: {x: 35.5, y: 49, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: wc_door_0
+  - rooms: [mess_hall, corridor_b]
+    position: {x: 30, y: 58, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: mess_hall_door_0
+  - rooms: [mess_hall, living_area]
+    position: {x: 35, y: 65, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: mess_hall_door_1
+  - rooms: [corridor_b, living_area]
+    position: {x: 19, y: 65, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: corridor_b_door_0
+  - rooms: [elevator_1_b, living_area]
+    position: {x: 7, y: 67, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: elevator_1_b_door_0
+  - rooms: [elevator_2_b, living_area]
+    position: {x: 41, y: 68, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: elevator_2_b_door_0
+  - rooms: [living_area, medlab]
+    position: {x: 12.5, y: 75, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: living_area_door_0
+  - rooms: [living_area, sci_lab_2]
+    position: {x: 30, y: 75, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: living_area_door_1
+  - rooms: [living_area, corridor_b2]
+    position: {x: 18, y: 75, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: living_area_door_2
+  - rooms: [medlab, corridor_b2]
+    position: {x: 12.5, y: 82, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: medlab_door_0
+  - rooms: [medpods, corridor_b2]
+    position: {x: 12.5, y: 85, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: medpods_door_0
+  - rooms: [sci_lab_2, corridor_b2]
+    position: {x: 30, y: 82, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: sci_lab_2_door_0
+  - rooms: [junction_b2, corridor_b2]
+    position: {x: 23.5, y: 85, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: junction_b2_door_0
+  - rooms: [storage_b2, corridor_b2]
+    position: {x: 29.5, y: 85, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: storage_b2_door_0
+  - rooms: [sci_lab_1, corridor_b2]
+    position: {x: 35.5, y: 85, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: sci_lab_1_door_0
+  - rooms: [science_module, corridor_b2]
+    position: {x: 18, y: 92, angle: 0}
+    width: 1.5
+    type: blast_door
+    status: CLOSED
+    id: science_module_door_0
+  - rooms: [junction_b2, reactor_core_b]
+    position: {x: 24.5, y: 92, angle: 0}
+    width: 1.5
+    type: blast_door
+    status: LOCKED
+    id: junction_b2_door_1
+  unit_size: 16
+  rotation: 90
+- id: deck_c
+  name: Deck C - Cargo Deck
+  level: 2
+  hull:
+    polygon:
+    - [20, 32]
+    - [31, 32]
+    - [31, 40]
+    - [39, 40]
+    - [39, 47]
+    - [45, 47]
+    - [45, 71]
+    - [43, 71]
+    - [43, 96]
+    - [40, 104]
+    - [19, 104]
+    - [18, 96]
+    - [6, 96]
+    - [5, 82]
+    - [5, 70]
+    - [3, 70]
+    - [3, 45]
+    - [9, 45]
+    - [9, 40]
+    - [20, 40]
+    holes:
+    - - [11, 70]
+      - [22, 70]
+      - [22, 82]
+      - [11, 82]
+    - - [26, 70]
+      - [40, 70]
+      - [40, 82]
+      - [26, 82]
+  rooms:
+  - id: crew_elevator
+    name: EXTERNAL CREW ELEVATOR
+    rects:
+    - {x: 21, y: 33, w: 5, h: 4}
+  - id: ventral_airlock
+    name: VENTRAL AIRLOCK
+    rects:
+    - {x: 26, y: 33, w: 4, h: 4}
+  - id: junction_c1
+    name: JUNCTION C-1
+    rects:
+    - {x: 20, y: 37, w: 8, h: 8, chamfer: 2}
+    description: Ladder 1, decks A/B/C.
+  - id: corridor_c_port
+    name: CORRIDOR
+    type: corridor
+    rects:
+    - {x: 10, y: 41, w: 10, h: 2}
+    - {x: 10, y: 43, w: 2, h: 3}
+  - id: corridor_c_stbd
+    name: CORRIDOR
+    type: corridor
+    rects:
+    - {x: 28, y: 41, w: 10, h: 2}
+    - {x: 36, y: 43, w: 2, h: 4}
+  - id: corridor_c
+    name: CORRIDOR
+    type: corridor
+    rects:
+    - {x: 18, y: 45, w: 12, h: 2}
+    - {x: 18, y: 47, w: 2, h: 18}
+    - {x: 28, y: 47, w: 2, h: 18}
+  - id: storage_c1
+    name: STORAGE
+    rects:
+    - {x: 4, y: 46, w: 14, h: 5}
+  - id: storage_c2
+    name: STORAGE
+    rects:
+    - {x: 30, y: 47, w: 14, h: 5}
+  - id: stairwell_c
+    name: STAIRWELL
+    rects:
+    - {x: 20, y: 51, w: 8, h: 8, chamfer: 2}
+    description: Stairwell, decks A/B/C.
+  - id: air_scrubbers_c
+    name: AIR SCRUBBERS SHAFT
+    rects:
+    - {x: 20, y: 59, w: 8, h: 6, chamfer: 2}
+  - id: cargo_bay_1
+    name: CARGO BAY 1
+    rects:
+    - {x: 5, y: 51, w: 13, h: 14}
+  - id: cargo_bay_2
+    name: CARGO BAY 2
+    rects:
+    - {x: 30, y: 52, w: 13, h: 13}
+  - id: catwalk
+    name: CATWALK
+    type: corridor
+    rects:
+    - {x: 7, y: 65, w: 34, h: 5}
+    - {x: 22, y: 70, w: 4, h: 12}
+    - {x: 40, y: 70, w: 2, h: 12}
+    - {x: 10, y: 70, w: 1, h: 12}
+    description: Open catwalks over the vehicle bay (open to deck D).
+  - id: cargo_office
+    name: CARGO OFFICE
+    rects:
+    - {x: 6, y: 70, w: 4, h: 11}
+  - id: maintenance_1
+    name: MAINTENANCE
+    rects:
+    - {x: 6, y: 82, w: 13, h: 2}
+  - id: balcony
+    name: BALCONY
+    type: corridor
+    rects:
+    - {x: 19, y: 82, w: 12, h: 3}
+  - id: maintenance_2
+    name: MAINTENANCE
+    rects:
+    - {x: 31, y: 83, w: 11, h: 2}
+  - id: coolant_tank_1
+    name: COOLANT TANK
+    rects:
+    - {x: 8, y: 84, w: 8, h: 8, chamfer: 2}
+  - id: coolant_tank_2
+    name: COOLANT TANK
+    rects:
+    - {x: 32, y: 85, w: 8, h: 8, chamfer: 2}
+  - id: junction_c2
+    name: JUNCTION C-2
+    rects:
+    - {x: 20, y: 85, w: 8, h: 8, chamfer: 2}
+    description: Ladder 2, decks A/B/C.
+  - id: corridor_c2
+    name: CORRIDOR
+    type: corridor
+    rects:
+    - {x: 7, y: 93, w: 36, h: 2}
+  - id: reactor_core_c
+    name: REACTOR CORE
+    rects:
+    - {x: 20, y: 95, w: 8, h: 8, chamfer: 2}
+    description: Reactor core, decks B/C. Radioactive area.
+  - id: reactor_relay
+    name: REACTOR RELAY CONTROL
+    rects:
+    - {x: 30, y: 95, w: 9, h: 8, chamfer: 2}
+  - id: elevator_1_c
+    name: ELEVATOR 1
+    rects:
+    - {x: 4, y: 65, w: 3, h: 4}
+    description: Crew elevator, decks A/B/C/D.
+  - id: elevator_2_c
+    name: ELEVATOR 2
+    rects:
+    - {x: 41, y: 66, w: 3, h: 4}
+    description: Crew elevator, decks A/B/C/D.
+  doors:
+  - rooms: [crew_elevator, junction_c1]
+    position: {x: 23.5, y: 37, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: crew_elevator_door_0
+  - rooms: [ventral_airlock, junction_c1]
+    position: {x: 27, y: 37, angle: 0}
+    width: 1.5
+    type: airlock
+    status: CLOSED
+    id: ventral_airlock_door_0
+  - rooms: [ventral_airlock]
+    position: {x: 29.25, y: 33, angle: 0}
+    width: 1.5
+    type: airlock
+    status: CLOSED
+    id: ventral_airlock_door_1
+  - rooms: [junction_c1, corridor_c]
+    position: {x: 24, y: 45, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: junction_c1_door_0
+  - rooms: [storage_c1, corridor_c]
+    position: {x: 18, y: 48.5, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: storage_c1_door_0
+  - rooms: [storage_c2, corridor_c]
+    position: {x: 30, y: 49.5, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: storage_c2_door_0
+  - rooms: [junction_c1, corridor_c_port]
+    position: {x: 20, y: 42, angle: 90}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: junction_c1_door_1
+  - rooms: [junction_c1, corridor_c_stbd]
+    position: {x: 28, y: 42, angle: 90}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: junction_c1_door_2
+  - rooms: [storage_c1, corridor_c_port]
+    position: {x: 11, y: 46, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: storage_c1_door_1
+  - rooms: [storage_c2, corridor_c_stbd]
+    position: {x: 37, y: 47, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: storage_c2_door_1
+  - rooms: [stairwell_c, corridor_c]
+    position: {x: 20, y: 53.5, angle: 90}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: stairwell_c_door_0
+  - rooms: [cargo_bay_1, corridor_c]
+    position: {x: 18, y: 58, angle: 90}
+    width: 1.5
+    type: blast_door
+    status: CLOSED
+    id: cargo_bay_1_door_0
+  - rooms: [cargo_bay_2, corridor_c]
+    position: {x: 30, y: 58.5, angle: 90}
+    width: 1.5
+    type: blast_door
+    status: CLOSED
+    id: cargo_bay_2_door_0
+  - rooms: [cargo_bay_1, catwalk]
+    position: {x: 12.5, y: 65, angle: 0}
+    width: 1.5
+    type: blast_door
+    status: CLOSED
+    id: cargo_bay_1_door_1
+  - rooms: [cargo_bay_2, catwalk]
+    position: {x: 35.5, y: 65, angle: 0}
+    width: 1.5
+    type: blast_door
+    status: CLOSED
+    id: cargo_bay_2_door_1
+  - rooms: [elevator_1_c, catwalk]
+    position: {x: 7, y: 67, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: elevator_1_c_door_0
+  - rooms: [elevator_2_c, catwalk]
+    position: {x: 41, y: 68, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: elevator_2_c_door_0
+  - rooms: [cargo_office, catwalk]
+    position: {x: 10, y: 75.5, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: cargo_office_door_0
+  - rooms: [balcony, catwalk]
+    position: {x: 24, y: 82, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: balcony_door_0
+  - rooms: [maintenance_1, balcony]
+    position: {x: 19, y: 83, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: maintenance_1_door_0
+  - rooms: [maintenance_2, balcony]
+    position: {x: 31, y: 84, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: maintenance_2_door_0
+  - rooms: [coolant_tank_1, maintenance_1]
+    position: {x: 12, y: 84, angle: 0}
+    width: 1.5
+    type: standard
+    status: LOCKED
+    id: coolant_tank_1_door_0
+  - rooms: [coolant_tank_2, maintenance_2]
+    position: {x: 36, y: 85, angle: 0}
+    width: 1.5
+    type: standard
+    status: LOCKED
+    id: coolant_tank_2_door_0
+  - rooms: [junction_c2, balcony]
+    position: {x: 24, y: 85, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: junction_c2_door_0
+  - rooms: [junction_c2, corridor_c2]
+    position: {x: 24, y: 93, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: junction_c2_door_1
+  - rooms: [reactor_core_c, corridor_c2]
+    position: {x: 24, y: 95, angle: 0}
+    width: 1.5
+    type: blast_door
+    status: LOCKED
+    id: reactor_core_c_door_0
+  - rooms: [reactor_relay, corridor_c2]
+    position: {x: 34.5, y: 95, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: reactor_relay_door_0
+  unit_size: 16
+  rotation: 90
+- id: deck_d
+  name: Deck D - Vehicle Deck
+  level: 1
+  hull:
+    polygon:
+    - [7, 47]
+    - [42, 47]
+    - [42, 58]
+    - [48, 58]
+    - [48, 63]
+    - [45, 63]
+    - [45, 71]
+    - [42, 71]
+    - [42, 81]
+    - [48, 81]
+    - [48, 85]
+    - [42, 85]
+    - [42, 98]
+    - [7, 98]
+    - [7, 82]
+    - [1, 82]
+    - [1, 78]
+    - [7, 78]
+    - [7, 70]
+    - [3, 70]
+    - [3, 64]
+    - [7, 64]
+    - [7, 60]
+    - [1, 60]
+    - [1, 56]
+    - [7, 56]
+  rooms:
+  - id: vehicle_bay
+    name: VEHICLE BAY
+    rects:
+    - {x: 7, y: 47, w: 34, h: 46}
+    description: Vehicle bay with central vehicle elevator and a deployable ramp forward. Open to deck C catwalks above.
+  - id: equipment_repairs
+    name: EQUIPMENT REPAIRS
+    rects:
+    - {x: 7, y: 93, w: 8, h: 4}
+  - id: vehicle_parts
+    name: VEHICLE PARTS STORAGE
+    rects:
+    - {x: 15, y: 93, w: 19, h: 4}
+  - id: dispatch_office
+    name: DISPATCH OFFICE
+    rects:
+    - {x: 34, y: 93, w: 7, h: 4}
+  - id: engine_pod_1
+    name: ENGINE POD 1
+    type: corridor
+    rects:
+    - {x: 2, y: 57, w: 5, h: 2}
+  - id: engine_pod_2
+    name: ENGINE POD 2
+    type: corridor
+    rects:
+    - {x: 41, y: 60, w: 6, h: 2}
+  - id: engine_pod_3
+    name: ENGINE POD 3
+    type: corridor
+    rects:
+    - {x: 2, y: 79, w: 5, h: 2}
+  - id: engine_pod_4
+    name: ENGINE POD 4
+    type: corridor
+    rects:
+    - {x: 41, y: 82, w: 6, h: 2}
+  - id: elevator_1_d
+    name: ELEVATOR 1
+    rects:
+    - {x: 4, y: 65, w: 3, h: 4}
+    description: Crew elevator, decks A/B/C/D.
+  - id: elevator_2_d
+    name: ELEVATOR 2
+    rects:
+    - {x: 41, y: 66, w: 3, h: 4}
+    description: Crew elevator, decks A/B/C/D.
+  doors:
+  - rooms: [vehicle_bay]
+    position: {x: 24.5, y: 47, angle: 0}
+    width: 12
+    type: blast_door
+    status: SEALED
+    id: vehicle_ramp
+  - rooms: [vehicle_bay, equipment_repairs]
+    position: {x: 11, y: 93, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: vehicle_bay_door_0
+  - rooms: [vehicle_bay, vehicle_parts]
+    position: {x: 24.5, y: 93, angle: 0}
+    width: 1.5
+    type: open
+    status: OPEN
+    id: vehicle_bay_door_1
+  - rooms: [vehicle_bay, dispatch_office]
+    position: {x: 37.5, y: 93, angle: 0}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: vehicle_bay_door_2
+  - rooms: [vehicle_bay, engine_pod_1]
+    position: {x: 7, y: 58, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: vehicle_bay_door_3
+  - rooms: [vehicle_bay, engine_pod_2]
+    position: {x: 41, y: 61, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: vehicle_bay_door_4
+  - rooms: [vehicle_bay, engine_pod_3]
+    position: {x: 7, y: 80, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: vehicle_bay_door_5
+  - rooms: [vehicle_bay, engine_pod_4]
+    position: {x: 41, y: 83, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: vehicle_bay_door_6
+  - rooms: [vehicle_bay, elevator_1_d]
+    position: {x: 7, y: 67, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: vehicle_bay_door_7
+  - rooms: [vehicle_bay, elevator_2_d]
+    position: {x: 41, y: 68, angle: 90}
+    width: 1.5
+    type: standard
+    status: CLOSED
+    id: vehicle_bay_door_8
+  unit_size: 16
+  rotation: 90

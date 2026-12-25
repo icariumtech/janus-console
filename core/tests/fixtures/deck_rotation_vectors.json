@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "note": "Golden deck-rotation vectors for core/deck_rotation.py (Phase 38 D-01, D-02, D-12, D-18). The TypeScript mirror (plan 38-05) reads this same file. 'fault' and 'kind' are the rule result: kind is none, mixed or invalid, and invalid wins over mixed. 'lines' are the approved GM detail lines (D-18), present only on faulty cases: a heading, one '<deck id>: rotation <N>' line per deck in file order, and a closing line. N is 0 when a deck has no rotation (or a null one); a string is written verbatim and any other value as compact JSON (45, 90.5, true, [90]). A deck with no id writes an empty id. NaN and infinity cannot be written as JSON numbers, so they are pinned here in their wire-string form: the server sends a non-finite rotation as the string NaN, Infinity or -Infinity (wire_rotation in core/deck_rotation.py), a string is never a valid rotation, and each invalid-wire case therefore reads as invalid with the string written verbatim.",
+  "cases": [
+    {"name": "empty-decks", "decks": [], "fault": false, "kind": "none"},
+    {"name": "single-deck-omitted", "decks": [{"id": "main"}], "fault": false, "kind": "none"},
+    {"name": "single-deck-zero", "decks": [{"id": "main", "rotation": 0}], "fault": false, "kind": "none"},
+    {"name": "single-deck-90", "decks": [{"id": "main", "rotation": 90}], "fault": false, "kind": "none"},
+    {"name": "all-decks-90", "decks": [{"id": "a", "rotation": 90}, {"id": "b", "rotation": 90}, {"id": "c", "rotation": 90}], "fault": false, "kind": "none"},
+    {"name": "all-decks-omitted", "decks": [{"id": "a"}, {"id": "b"}], "fault": false, "kind": "none"},
+    {"name": "zero-and-omitted-agree", "decks": [{"id": "a", "rotation": 0}, {"id": "b"}], "fault": false, "kind": "none"},
+    {"name": "null-reads-zero", "decks": [{"id": "a", "rotation": null}, {"id": "b", "rotation": 0}], "fault": false, "kind": "none"},
+    {"name": "integral-float-equals-int", "decks": [{"id": "a", "rotation": 90.0}, {"id": "b", "rotation": 90}], "fault": false, "kind": "none"},
+    {"name": "non-mapping-deck-skipped", "decks": ["junk", {"id": "a", "rotation": 180}, {"id": "b", "rotation": 180}], "fault": false, "kind": "none"},
+    {
+      "name": "mixed-zero-and-90",
+      "decks": [{"id": "low", "rotation": 0}, {"id": "high", "rotation": 90}],
+      "fault": true, "kind": "mixed",
+      "lines": [
+        "Mixed deck rotation: every deck must share one rotation.",
+        "low: rotation 0",
+        "high: rotation 90",
+        "Set the same rotation on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "mixed-omitted-and-90",
+      "decks": [{"id": "low"}, {"id": "high", "rotation": 90}],
+      "fault": true, "kind": "mixed",
+      "lines": [
+        "Mixed deck rotation: every deck must share one rotation.",
+        "low: rotation 0",
+        "high: rotation 90",
+        "Set the same rotation on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "mixed-three-decks-one-odd",
+      "decks": [{"id": "a", "rotation": 270}, {"id": "b", "rotation": 270}, {"id": "c", "rotation": 180}],
+      "fault": true, "kind": "mixed",
+      "lines": [
+        "Mixed deck rotation: every deck must share one rotation.",
+        "a: rotation 270",
+        "b: rotation 270",
+        "c: rotation 180",
+        "Set the same rotation on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "mixed-deck-without-id",
+      "decks": [{"rotation": 90}, {"id": "b", "rotation": 0}],
+      "fault": true, "kind": "mixed",
+      "lines": [
+        "Mixed deck rotation: every deck must share one rotation.",
+        ": rotation 90",
+        "b: rotation 0",
+        "Set the same rotation on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-45-single-deck",
+      "decks": [{"id": "main", "rotation": 45}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "main: rotation 45",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-negative-90",
+      "decks": [{"id": "main", "rotation": -90}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "main: rotation -90",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-360",
+      "decks": [{"id": "main", "rotation": 360}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "main: rotation 360",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-450",
+      "decks": [{"id": "a", "rotation": 450}, {"id": "b", "rotation": 450}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "a: rotation 450",
+        "b: rotation 450",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-fraction-90-5",
+      "decks": [{"id": "main", "rotation": 90.5}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "main: rotation 90.5",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-numeric-string",
+      "decks": [{"id": "main", "rotation": "90"}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "main: rotation 90",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-list",
+      "decks": [{"id": "main", "rotation": [90]}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "main: rotation [90]",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-boolean-true",
+      "decks": [{"id": "main", "rotation": true}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "main: rotation true",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-wins-over-mixed",
+      "decks": [{"id": "a", "rotation": 0}, {"id": "b", "rotation": 45}, {"id": "c", "rotation": 90}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "a: rotation 0",
+        "b: rotation 45",
+        "c: rotation 90",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-wire-nan",
+      "decks": [{"id": "a", "rotation": "NaN"}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "a: rotation NaN",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-wire-infinity",
+      "decks": [{"id": "a", "rotation": "Infinity"}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "a: rotation Infinity",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    },
+    {
+      "name": "invalid-wire-negative-infinity",
+      "decks": [{"id": "a", "rotation": "-Infinity"}],
+      "fault": true, "kind": "invalid",
+      "lines": [
+        "Invalid deck rotation: use 0, 90, 180 or 270.",
+        "a: rotation -Infinity",
+        "Set a rotation of 0, 90, 180 or 270 on every deck in deckplan.yaml."
+      ]
+    }
+  ]
+}

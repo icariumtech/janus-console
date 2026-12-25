@@ -23,10 +23,12 @@ decides which shaft stops reach a player (D-13):
 - `withhold_hidden_shaft_pois` removes shaft-bearing POIs of hidden rooms from the
   ACTIVE deck, so a hidden stop is absent from `location_data.map.current_deck` altogether
   (that withholding is NOT relaxed; only the geometry travels, in `hidden_shaft_stops`).
-- `withhold_ship_deck_shaft_pois` applies the same removal to the ship-deck fields
-  (`ship_deck_data`, `ship_deck_all_decks`), which ride in every payload whatever the
-  view type, per request and without touching the cached ship deck (T-36-20). BRIDGE
-  ship maps draw no shafts (Phase 35 D-21), so a hidden end has nothing to draw there.
+- `withhold_player_deck_fog` is the one fog composition (shaft stops, every POI of a hidden room,
+  vents unless revealed) for a player deck; the active deck and the ship-deck fields both call it.
+- `withhold_ship_deck_fog` applies it to the ship-deck fields (`ship_deck_data`, `ship_deck_all_decks`),
+  which ride in every payload whatever the view type, per request and without touching the
+  cached ship deck (T-36-20, Phase 39 G-1). BRIDGE ship maps draw no shafts (Phase 35 D-21),
+  so a hidden end has nothing to draw there.
 
 Ship-deck owner rule (a user amendment under D-13, user-approved 2026-11-22). The room
 visibility map is ONE flat dict keyed by room id with no location key; `api_switch_view`
@@ -44,9 +46,15 @@ GM keeps a ship room hidden during an encounter on the ship, a shaft POI in that
 absent from the BRIDGE ship map data until the room is revealed. `location_data.map`
 keeps the literal rule with no owner exception.
 
-Only shaft-bearing POIs are withheld. A POI without `shaft` in a hidden room still
-reaches players exactly as before: that exposure belongs to Phase 35 D-17 and stays
-deferred, neither widened nor narrowed here.
+Every POI of a hidden room is withheld on the active deck (Phase 39 D-R4,
+`withhold_hidden_room_pois`) and on the ship-deck fields (Phase 39 G-1, same owner rule), shaft
+stops through the shaft filter here and every other POI through its room-level sibling in
+`core.encounter_utils`. While the map provably belongs to another location the ship-deck fields
+keep the ship's POIs (user-approved accepted risk T-39-38, extending AR-36-03).
+
+Vents on the ship-deck fields follow `encounter_vents_visible` alone, exactly like the active deck
+(Phase 39 D-R1, D-10, T-39-35, user decision 2026-12-07): `withhold_player_deck_fog` is the one
+composition both paths call, and the owner rule never gates vents.
 
 `validate_shafts` is the canonical rule set (D-01 to D-04, D-15): it groups the stops of
 one location by their explicit `shaft` id, decides the kind from the icon alone, checks
@@ -65,7 +73,7 @@ import math
 
 from core.encounter_utils import (
     ADJACENT_DECK_RADIUS, _valid_decks, colliding_room_ids, is_room_hidden, normalize_deck_poi,
-    select_adjacent_decks,
+    select_adjacent_decks, withhold_hidden_room_pois, withhold_hidden_vents,
 )
 
 logger = logging.getLogger(__name__)
@@ -202,7 +210,8 @@ def withhold_hidden_shaft_pois(deck, visibility: dict):
     unchanged when `deck` is not a dict or `visibility` is not a non-empty dict;
     otherwise a NEW shallow copy in which only the touched lists and rooms are new
     objects. A `room` or `id` that is not a string is never treated as hidden. POIs
-    without `shaft` are never touched (Phase 35 D-17 stays deferred).
+    without `shaft` are never touched here: `withhold_hidden_room_pois` in
+    `core.encounter_utils` removes the remaining POIs of a hidden room (Phase 39 D-R4).
     """
     if not isinstance(deck, dict) or not isinstance(visibility, dict) or not visibility:
         return deck
@@ -256,29 +265,49 @@ def ship_deck_visibility(state, ship_slug, visibility) -> dict:
     return visibility
 
 
-def withhold_ship_deck_shaft_pois(ship_deck, visibility: dict):
+def _map_ship_deck(ship_deck, transform):
     """
-    The cached ship-deck mapping with hidden-room shaft stops removed from both fields.
-
-    Returns `ship_deck` unchanged when it is not a dict or `visibility` is not a non-empty
-    dict; otherwise a NEW shallow copy in which `ship_deck_data.current_deck` and every
-    deck of `ship_deck_all_decks` pass through `withhold_hidden_shaft_pois`. Never mutates
-    its input (the cache keeps the unfiltered deck) and never raises.
+    A NEW shallow copy of `ship_deck` with `transform` applied to `ship_deck_data.current_deck` and to every
+    deck of `ship_deck_all_decks`; the input unchanged when it is not a dict, and a non-dict data or
+    all-decks entry, or data with no `current_deck`, left as it is. Never mutates its input.
     """
-    if not isinstance(ship_deck, dict) or not isinstance(visibility, dict) or not visibility:
+    if not isinstance(ship_deck, dict):
         return ship_deck
     result = dict(ship_deck)
     data = ship_deck.get('ship_deck_data')
-    if isinstance(data, dict):
-        result['ship_deck_data'] = {
-            **data, 'current_deck': withhold_hidden_shaft_pois(data.get('current_deck'), visibility),
-        }
+    if isinstance(data, dict) and 'current_deck' in data:
+        result['ship_deck_data'] = {**data, 'current_deck': transform(data['current_deck'])}
     all_decks = ship_deck.get('ship_deck_all_decks')
     if isinstance(all_decks, dict):
-        result['ship_deck_all_decks'] = {
-            key: withhold_hidden_shaft_pois(deck, visibility) for key, deck in all_decks.items()
-        }
+        result['ship_deck_all_decks'] = {key: transform(deck) for key, deck in all_decks.items()}
     return result
+
+
+def withhold_player_deck_fog(deck, visibility: dict, vents_visible):
+    """
+    `deck` as a player may receive it: the ONE fog composition shared by every player deck path (Phase 39).
+
+    The chain the active deck has used since plan 39-02, in the same order: shaft POIs of hidden rooms
+    (`withhold_hidden_shaft_pois`, T-36-18), then every POI of hidden rooms (`withhold_hidden_room_pois`,
+    D-R4, T-39-03), then `vents` unless `vents_visible is True` (`withhold_hidden_vents`, D-R1, T-39-04).
+    Copy-on-write: the input is never mutated, and a non-dict deck or a malformed map is returned as is.
+    """
+    return withhold_hidden_vents(
+        withhold_hidden_room_pois(withhold_hidden_shaft_pois(deck, visibility), visibility), vents_visible)
+
+
+def withhold_ship_deck_fog(ship_deck, visibility: dict, vents_visible):
+    """
+    The cached ship-deck mapping with the player fog applied to both fields (Phase 39 G-1, D-R4, T-39-34, T-39-35).
+
+    Maps `withhold_player_deck_fog` over `ship_deck_data.current_deck` and every deck of `ship_deck_all_decks`.
+    `visibility` is the owner-ruled map the caller computed (`ship_deck_visibility`), so it governs shaft stops
+    and POIs; `vents_visible` is the raw `encounter_vents_visible` state value, so the ship-deck fields decide
+    vents exactly like the active deck, with no owner dependency (D-R1, D-10). There is no early return on an
+    empty map: the vents argument is independent of it. Returns `ship_deck` unchanged when it is not a dict;
+    never mutates its input (the cache keeps the unfiltered deck) and never raises.
+    """
+    return _map_ship_deck(ship_deck, lambda deck: withhold_player_deck_fog(deck, visibility, vents_visible))
 
 
 # --- Phase 36 plan 02 (D-01 to D-04, D-15): the canonical rule set ---------------------------------
@@ -732,7 +761,7 @@ def all_deck_shaft_pois(decks) -> dict:
     `{shaft, icon, position: {x, y}}`, plus `room` only when the stop has one; authored extras never
     appear. A deck's stops are ordered by shaft id. Every valid deck (a dict with a string id) has an
     entry, empty when it holds no stop. Never raises. `room` exists only on this listing, never on the
-    player wire (T-36-07).
+    player wire (T-36-07). The listing requires a GM login.
     """
     try:
         collisions = colliding_room_ids(decks)

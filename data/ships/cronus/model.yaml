@@ -1,0 +1,85 @@
+# Build settings for the 3D model (tools/blender/ship.sh import cronus). Grid units = metres.
+# hull_profile + engines (the four pods; engines replaces the old nacelles key) traced from the side
+# view (130 m bar = 690 px; height scaled to the 36.5 m spec); y runs bow -> stern, z is metres above
+# deck D's floor. Stations are raised to what `python3 tools/blender/hull_profile.py check cronus` asks for.
+deck_spacing: 3.5
+accents:
+  cryo_1: room
+  cryo_2: room
+  cryo_3: room
+  air_scrubbers_a: hazard
+  air_scrubbers_b: hazard
+  air_scrubbers_c: hazard
+  coolant_tank_1: hazard
+  coolant_tank_2: hazard
+  reactor_core_b: hazard
+  reactor_core_c: hazard
+  bridge: amber
+  muthur: amber
+  main_airlock: amber
+  ventral_airlock: amber
+hull_profile:
+  chamfer: 0.3
+  ignore_rooms: [engine_pod_*]
+  margin: 1.0
+  stations:
+  - [3.0, 6.12, 9.72]
+  - [9.8, 4.9, 10.6]
+  - [17.3, 0.9, 13.7]
+  - [24.9, -0.3, 15.7]
+  - [34.3, -0.6, 15.7]
+  - [41.9, -0.162, 15.4]
+  - [49.4, -1.142, 15.1]
+  - [62.6, -0.88, 14.4]
+  - [72.0, -2.0, 13.4]
+  - [81.5, -6.3, 13.22]
+  - [92.8, -6.7, 13.357]
+  - [109.8, -6.7, 11.037]
+  - [119.2, -6.3, 10.6]
+  - [126.8, -4.9, 9.4]
+  - [132.0, -0.6, 6.6]
+engines:
+- name: fore_port
+  kind: pod
+  x: 4
+  y0: 44
+  y1: 81.5
+  z: -2.3
+  r: 6
+  ring:
+    y: 54
+    r: 9
+    tube: 0.7
+- name: fore_starboard
+  kind: pod
+  x: 44
+  y0: 44
+  y1: 81.5
+  z: -2.3
+  r: 6
+  ring:
+    y: 54
+    r: 9
+    tube: 0.7
+- name: aft_port
+  kind: pod
+  x: 4
+  y0: 89
+  y1: 125.5
+  z: 18
+  r: 6
+  ring:
+    y: 99.4
+    r: 9
+    tube: 0.7
+- name: aft_starboard
+  kind: pod
+  x: 44
+  y0: 89
+  y1: 125.5
+  z: 18
+  r: 6
+  ring:
+    y: 99.4
+    r: 9
+    tube: 0.7

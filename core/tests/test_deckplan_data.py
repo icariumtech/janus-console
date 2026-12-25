@@ -21,6 +21,7 @@ import yaml
 from django.test import TestCase
 
 from core.data_loader import DataLoader
+from core.door_contract import structural_errors
 from core.encounter_shafts import reset_shaft_warnings, validate_shafts
 
 # Repo data directory (not settings.DATA_DIR, which a deployment may repoint).
@@ -128,6 +129,18 @@ class DeckplanDataIntegrityTests(TestCase):
             issues = validate_shafts(root.get('decks') or [], root.get('shafts'))['issues']
             if issues:
                 bad[_rel(path)] = issues
+        self.assertEqual(bad, {})
+
+    def test_door_structure_valid_across_repo_deckplans(self):
+        """Phase 37 (DOOR-01): every door of every repo deckplan has an explicit unique id and a fixed position.
+
+        Lists each file and door label that breaks a structural rule (no `along`, a position, an id, a
+        known status). The glob guard above stops this from passing on an empty scan."""
+        bad = {}
+        for path in _repo_deckplans():
+            issues = structural_errors(_decks(path))
+            if issues:
+                bad[_rel(path)] = [issue.message for issue in issues]
         self.assertEqual(bad, {})
 
     def test_campaign_ship_has_authored_shafts(self):

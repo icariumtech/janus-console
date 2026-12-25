@@ -8,6 +8,7 @@
 import React from 'react';
 import { TokenData } from '../../../types/encounterMap';
 import { TokenStatusOverlay } from './TokenStatusOverlay';
+import { TOKEN_COLORS } from './tokenConstants';
 import type { MapView } from './geometry/mapView';
 
 interface TokenProps {
@@ -20,14 +21,6 @@ interface TokenProps {
   onPointerDragStart?: (id: string, e: React.PointerEvent<Element>) => void;
   mapRotation?: number;
 }
-
-// Type-based glow colors (per user decision)
-const GLOW_COLORS = {
-  player: '#8b7355',    // amber
-  npc: '#4a6b6b',       // teal
-  creature: '#6b4a4a',  // burgundy
-  object: '#5a5a5a',    // gray
-};
 
 export function Token({
   id,
@@ -77,11 +70,11 @@ export function Token({
     if (onSelect) onSelect(id, e);
   } : undefined;
 
-  const glowColor = GLOW_COLORS[data.type];
+  const glowColor = TOKEN_COLORS[data.type];
   const hasImage = data.image_url && data.image_url.trim() !== '';
 
   // Fallback color for tokens without images
-  const fallbackColor = GLOW_COLORS[data.type];
+  const fallbackColor = TOKEN_COLORS[data.type];
 
   // Initial letter for label
   const initial = data.name.charAt(0).toUpperCase();

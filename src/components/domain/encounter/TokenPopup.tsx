@@ -7,6 +7,7 @@
 
 import { useEffect, useRef } from 'react';
 import { TokenData, TokenStatus } from '../../../types/encounterMap';
+import { TOKEN_STATUS_OPTIONS } from './tokenConstants';
 
 interface TokenPopupProps {
   tokenId: string;
@@ -32,13 +33,6 @@ const COLORS = {
   btnBg: '#1a1a1a',
   dark: '#0a0a0a',
 };
-
-const STATUS_OPTIONS: { status: TokenStatus; label: string }[] = [
-  { status: 'wounded', label: 'WOUNDED' },
-  { status: 'dead', label: 'DEAD' },
-  { status: 'panicked', label: 'PANICKED' },
-  { status: 'stunned', label: 'STUNNED' },
-];
 
 export function TokenPopup({
   tokenId,
@@ -129,7 +123,7 @@ export function TokenPopup({
       {/* GM controls */}
       {isGM && (
         <>
-          {STATUS_OPTIONS.map(({ status, label }) => {
+          {TOKEN_STATUS_OPTIONS.map(({ status, label }) => {
             const active = isStatusActive(status);
             return (
               <button

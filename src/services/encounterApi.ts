@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { PoseReport } from '@/components/domain/ship3d/camera/poseStore';
 import {
   MapDataResponse,
   RoomVisibilityState,
@@ -13,6 +14,7 @@ import {
   HullDef,
   GhostPoi,
   ShaftSize,
+  AuthoredDoor,
 } from '@/types/encounterMap';
 
 interface SwitchLevelResponse {
@@ -34,6 +36,21 @@ interface DeckWithRooms {
   /** Shaft stops of this deck (Phase 36 D-16): the GM listing, every drawable stop with its `room`,
    *  collision-filtered by the server. Always sent; `[]` for a stopless deck. */
   poi?: GhostPoi[];
+  /** Authored doors of this deck (Phase 38 plan 04, D-11, D-17): the GM listing, so the 3D surface can draw
+   *  doors and run the door check over every deck. Raw authored form; the browser validates each entry. */
+  doors?: AuthoredDoor[];
+}
+
+/**
+ * The server's `model_settings` block (Phase 38 plan 04, D-10, D-11): the ship centre every viewer shares,
+ * the raw `deck_spacing` and the room accents. Untrusted: the browser validates `deck_spacing` itself
+ * (`resolveDeckSpacing`) and reads each field defensively. The GM listing carries every room's accent; the
+ * player payload carries only the accents of rooms that viewer can see.
+ */
+interface ModelSettingsPayload {
+  grid_center?: [number, number] | null;
+  deck_spacing?: unknown;
+  accents?: Record<string, string>;
 }
 
 interface AllDecksResponse {
@@ -46,6 +63,8 @@ interface AllDecksResponse {
    *  The GM listing, fog-free; the server always sends it (`{}` when none). Untrusted, so the stack
    *  builder sanitises it. */
   shaft_sizes?: Record<string, ShaftSize>;
+  /** Phase 38 plan 04, D-10, D-11: ship centre, deck spacing and the unfiltered accents (GM only). */
+  model_settings?: ModelSettingsPayload;
 }
 
 interface ToggleRoomResponse {
@@ -187,6 +206,27 @@ async function placeToken(
 /**
  * Move an existing token to a new position (GM only)
  */
+/**
+ * The player terminal reports its camera pose (null clears it). Public like the player token move; the GM Player
+ * View card mirrors it. Fire and forget: a failed report only means the card shows the shared pose.
+ */
+async function reportPlayerPose(report: PoseReport | null): Promise<void> {
+  await api.post('/encounter/player-pose/', {
+    pose: report
+      ? {
+          slug: report.wire.slug,
+          deck_id: report.wire.deckId,
+          projection: report.wire.projection,
+          rotation_offset: report.wire.rotationOffset,
+          position: report.pose.position,
+          target: report.pose.target,
+          zoom: report.pose.zoom,
+          view_height: report.viewHeight,
+        }
+      : null,
+  });
+}
+
 async function moveToken(tokenId: string, x: number, y: number, roomId?: string): Promise<TokenResponse> {
   const response = await api.post<TokenResponse>('/gm/encounter/move-token/', {
     token_id: tokenId,
@@ -294,6 +334,7 @@ export const encounterApi = {
   setProjection,
   placeToken,
   moveToken,
+  reportPlayerPose,
   removeToken,
   updateTokenStatus,
   clearAllTokens,
@@ -301,7 +342,7 @@ export const encounterApi = {
   togglePortrait,
 };
 
-export type { DeckWithRooms, AllDecksResponse };
+export type { DeckWithRooms, AllDecksResponse, ModelSettingsPayload };
 
 // getRoomVisibility is retained (not exported) per D-03 — the endpoint exists
 // but is no longer part of the public encounterApi surface. Void reference

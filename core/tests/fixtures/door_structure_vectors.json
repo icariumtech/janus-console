@@ -1,0 +1,309 @@
+{
+  "version": 1,
+  "note": "Golden structural-error vectors for core/door_contract.py (Phase 37 D-04, D-06, D-08). The TypeScript mirror (plan 37-08) reads this same file. Expectations compare code, label and deck only, never message text.",
+  "cases": [
+    {
+      "name": "valid-position-door",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}, "status": "CLOSED"}
+        ]}
+      ],
+      "expected": []
+    },
+    {
+      "name": "all-five-statuses-ok",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}, "status": "OPEN"},
+          {"id": "d2", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}, "status": "CLOSED"},
+          {"id": "d3", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}, "status": "LOCKED"},
+          {"id": "d4", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}, "status": "SEALED"},
+          {"id": "d5", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}, "status": "DAMAGED"}
+        ]}
+      ],
+      "expected": []
+    },
+    {
+      "name": "along-door",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "along": 0.5}
+        ]}
+      ],
+      "expected": [{"code": "along", "label": "d1", "deck": "main"}]
+    },
+    {
+      "name": "along-and-position",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "along": 0.25, "position": {"x": 1, "y": 2, "angle": 90}}
+        ]}
+      ],
+      "expected": [{"code": "along", "label": "d1", "deck": "main"}]
+    },
+    {
+      "name": "missing-position-and-along",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"]}
+        ]}
+      ],
+      "expected": [{"code": "missing-position", "label": "d1", "deck": "main"}]
+    },
+    {
+      "name": "incomplete-position",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2}}
+        ]}
+      ],
+      "expected": [{"code": "missing-position", "label": "d1", "deck": "main"}]
+    },
+    {
+      "name": "boolean-position-value",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": true, "y": 2, "angle": 0}}
+        ]}
+      ],
+      "expected": [{"code": "missing-position", "label": "d1", "deck": "main"}]
+    },
+    {
+      "name": "string-position-value",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": "1", "y": 2, "angle": 0}}
+        ]}
+      ],
+      "expected": [{"code": "missing-position", "label": "d1", "deck": "main"}]
+    },
+    {
+      "name": "missing-id",
+      "decks": [
+        {"id": "main", "doors": [
+          {"rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}}
+        ]}
+      ],
+      "expected": [{"code": "missing-id", "label": "[a, b]", "deck": "main"}]
+    },
+    {
+      "name": "empty-string-id",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}}
+        ]}
+      ],
+      "expected": [{"code": "missing-id", "label": "[a, b]", "deck": "main"}]
+    },
+    {
+      "name": "whitespace-id",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "   ", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}}
+        ]}
+      ],
+      "expected": [{"code": "missing-id", "label": "[a, b]", "deck": "main"}]
+    },
+    {
+      "name": "non-string-id",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": 7, "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}}
+        ]}
+      ],
+      "expected": [{"code": "missing-id", "label": "[a, b]", "deck": "main"}]
+    },
+    {
+      "name": "null-id",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": null, "rooms": ["a"], "position": {"x": 1, "y": 2, "angle": 0}}
+        ]}
+      ],
+      "expected": [{"code": "missing-id", "label": "[a]", "deck": "main"}]
+    },
+    {
+      "name": "duplicate-id-same-deck",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}},
+          {"id": "d1", "rooms": ["b", "c"], "position": {"x": 3, "y": 2, "angle": 0}}
+        ]}
+      ],
+      "expected": [{"code": "duplicate-id", "label": "d1", "deck": "main"}]
+    },
+    {
+      "name": "duplicate-id-across-decks",
+      "decks": [
+        {"id": "low", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}}
+        ]},
+        {"id": "high", "doors": [
+          {"id": "d1", "rooms": ["c", "d"], "position": {"x": 1, "y": 2, "angle": 0}}
+        ]}
+      ],
+      "expected": [{"code": "duplicate-id", "label": "d1", "deck": "high"}]
+    },
+    {
+      "name": "case-sensitive-ids-distinct",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "Door_1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}},
+          {"id": "door_1", "rooms": ["b", "c"], "position": {"x": 3, "y": 2, "angle": 0}}
+        ]}
+      ],
+      "expected": []
+    },
+    {
+      "name": "unknown-status-BROKEN",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}, "status": "BROKEN"}
+        ]}
+      ],
+      "expected": [{"code": "unknown-status", "label": "d1", "deck": "main"}]
+    },
+    {
+      "name": "lowercase-status",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}, "status": "open"}
+        ]}
+      ],
+      "expected": [{"code": "unknown-status", "label": "d1", "deck": "main"}]
+    },
+    {
+      "name": "empty-string-status",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}, "status": ""}
+        ]}
+      ],
+      "expected": [{"code": "unknown-status", "label": "d1", "deck": "main"}]
+    },
+    {
+      "name": "numeric-status",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}, "status": 7}
+        ]}
+      ],
+      "expected": [{"code": "unknown-status", "label": "d1", "deck": "main"}]
+    },
+    {
+      "name": "absent-status-ok",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}}
+        ]}
+      ],
+      "expected": []
+    },
+    {
+      "name": "null-status-rejected",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}, "status": null}
+        ]}
+      ],
+      "expected": [{"code": "unknown-status", "label": "d1", "deck": "main"}]
+    },
+    {
+      "name": "empty-decks",
+      "decks": [],
+      "expected": []
+    },
+    {
+      "name": "null-decks",
+      "decks": null,
+      "expected": []
+    },
+    {
+      "name": "null-doors",
+      "decks": [
+        {"id": "main", "doors": null}
+      ],
+      "expected": []
+    },
+    {
+      "name": "missing-doors-key",
+      "decks": [
+        {"id": "main"}
+      ],
+      "expected": []
+    },
+    {
+      "name": "non-mapping-deck",
+      "decks": [
+        "not a deck",
+        null,
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}}
+        ]}
+      ],
+      "expected": []
+    },
+    {
+      "name": "no-id-label-uses-rooms",
+      "decks": [
+        {"id": "main", "doors": [
+          {"rooms": ["engine", "corridor_1"], "along": 0.5}
+        ]}
+      ],
+      "expected": [
+        {"code": "along", "label": "[engine, corridor_1]", "deck": "main"},
+        {"code": "missing-id", "label": "[engine, corridor_1]", "deck": "main"}
+      ]
+    },
+    {
+      "name": "no-id-no-rooms-label-uses-index",
+      "decks": [
+        {"id": "main", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}},
+          {"position": {"x": 3, "y": 2, "angle": 0}}
+        ]}
+      ],
+      "expected": [{"code": "missing-id", "label": "#1 on deck main", "deck": "main"}]
+    },
+    {
+      "name": "empty-rooms-label-uses-index",
+      "decks": [
+        {"id": "main", "doors": [
+          {"rooms": [], "position": {"x": 3, "y": 2, "angle": 0}}
+        ]}
+      ],
+      "expected": [{"code": "missing-id", "label": "#0 on deck main", "deck": "main"}]
+    },
+    {
+      "name": "multiple-errors-order",
+      "decks": [
+        {"id": "low", "doors": [
+          {"id": "d1", "rooms": ["a", "b"], "position": {"x": 1, "y": 2, "angle": 0}},
+          {"id": "d2", "rooms": ["b", "c"], "along": 0.5, "status": "BROKEN"}
+        ]},
+        {"id": "high", "doors": [
+          {"id": "d1", "rooms": ["c", "d"]},
+          {"rooms": ["d", "e"], "position": {"x": 1, "y": 2, "angle": 0}, "status": "open"}
+        ]}
+      ],
+      "expected": [
+        {"code": "along", "label": "d2", "deck": "low"},
+        {"code": "unknown-status", "label": "d2", "deck": "low"},
+        {"code": "missing-position", "label": "d1", "deck": "high"},
+        {"code": "duplicate-id", "label": "d1", "deck": "high"},
+        {"code": "missing-id", "label": "[d, e]", "deck": "high"},
+        {"code": "unknown-status", "label": "[d, e]", "deck": "high"}
+      ]
+    },
+    {
+      "name": "deck-without-id-reports-null-deck",
+      "decks": [
+        {"doors": [
+          {"id": "d1", "rooms": ["a", "b"], "along": 0.5}
+        ]}
+      ],
+      "expected": [{"code": "along", "label": "d1", "deck": null}]
+    }
+  ]
+}

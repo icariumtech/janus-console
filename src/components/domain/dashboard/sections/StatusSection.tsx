@@ -1,11 +1,14 @@
 import { useState, useEffect, useRef, useLayoutEffect, useCallback, useMemo } from 'react';
 import type { ShipStatusData, SystemStatus } from '@/types/shipStatus';
 import { EncounterMapDisplay } from '@/components/domain/encounter/EncounterMapDisplay';
+import { ShipMapSurface } from '@/components/domain/ship3d/ShipMapSurface';
+import { shipOverlayInput, shipSceneInput } from '@/components/domain/ship3d/scene/shipSceneInput';
 import { DashboardPanel } from '@/components/ui/DashboardPanel';
 import { gmConsoleApi } from '@/services/gmConsoleApi';
 import { ENCOUNTER_ICONS } from '@/components/domain/encounter/EncounterIcons';
 import type { ShipDeckData } from '@/types/gmConsole';
-import type { ViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
+import { DEFAULT_VIEW_ORIENTATION, type ViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
+import { createTapGuard, type PointerSample, type TapGuard } from './statusMapGesture';
 import './Section.css';
 import './StatusSection.css';
 
@@ -18,6 +21,8 @@ interface StatusSectionProps {
   revealKey?: number;
   /** GM-broadcast map view, rendered read-only on the deck thumbnail */
   viewOrientation?: ViewOrientation;
+  /** The developer switch off the wire; only the boolean `true` turns the 3D backdrop on (SURF-02). */
+  dev3d?: boolean;
 }
 
 interface SelectedRow {
@@ -35,6 +40,20 @@ const STATUS_ACCENT: Record<SystemStatus, string> = {
   CRITICAL: '#8b5555',
   OFFLINE: '#3a5050',
 };
+
+// S2 is a passive backdrop behind the panels: no picker, no room labels, a transparent clear so the status grid shows
+// through, local camera gestures (D-04, D-05), and a render error falls back to the 2D map with no copy (UI-SPEC S2).
+const STATUS_SURFACE_BEHAVIOUR = {
+  passive: true,
+  localMode: true,
+  transparent: true,
+  roomLabels: false,
+  failure: 'fallback-2d',
+} as const;
+
+// The shared-view change token (D-06): a new ship location_slug or the server's current deck. The player's own deck
+// nav state is not part of it. The separator cannot occur in a slug.
+const RESET_TOKEN_SEPARATOR = '\u001f';
 
 const RESOURCE_ACCENT = '#8b7355';
 const HULL_ACCENT = '#4a8b8b';
@@ -86,7 +105,7 @@ function getThresholdClass(pct: number): string {
   return '';
 }
 
-export function StatusSection({ shipData, shipDeckData, shipDeckTotalDecks, shipDeckAllDecks, revealKey, viewOrientation }: StatusSectionProps) {
+export function StatusSection({ shipData, shipDeckData, shipDeckTotalDecks, shipDeckAllDecks, revealKey, viewOrientation, dev3d }: StatusSectionProps) {
   const [staggerComplete, setStaggerComplete] = useState(false);
   const [currentDeckId, setCurrentDeckId] = useState<string>(() => shipDeckData?.current_deck_id ?? '');
 
@@ -111,6 +130,19 @@ export function StatusSection({ shipData, shipDeckData, shipDeckTotalDecks, ship
     return { ...shipDeckData, current_deck: overrideDeck, current_deck_id: currentDeckId };
   }, [shipDeckData, shipDeckAllDecks, currentDeckId]);
 
+  // Built only with the switch on, so the 2D path runs no scene code (T-38-41). Memoised: the surface compares its
+  // input by identity.
+  const scene = useMemo(
+    () =>
+      dev3d === true
+        ? { input: shipSceneInput(activeDeckData), overlay: shipOverlayInput(activeDeckData) }
+        : { input: null, overlay: null },
+    [dev3d, activeDeckData],
+  );
+  const serverDeckId = shipDeckData?.current_deck_id ?? '';
+  const locationSlug = shipData?.location_slug ?? '';
+  const resetToken = useMemo(() => [locationSlug, serverDeckId].join(RESET_TOKEN_SEPARATOR), [locationSlug, serverDeckId]);
+
   const handlePrevDeck = useCallback(() => {
     if (currentDeckIndex > 0) setCurrentDeckId(deckList[currentDeckIndex - 1].id);
   }, [currentDeckIndex, deckList]);
@@ -121,6 +153,71 @@ export function StatusSection({ shipData, shipDeckData, shipDeckTotalDecks, ship
   const previousStatusesRef = useRef<Record<string, SystemStatus> | null>(null);
   const [changingFlags, setChangingFlags] = useState<Record<string, boolean>>({});
   const mapFillRef = useRef<HTMLDivElement>(null);
+
+  // Tap versus gesture on the map (UI-SPEC gesture contract, T-41-21). A drag on the 3D map must not dismiss the
+  // open detail panel through the layout click; a tap still does.
+  const tapGuardRef = useRef<TapGuard | null>(null);
+  if (!tapGuardRef.current) tapGuardRef.current = createTapGuard();
+  const detachPointerRef = useRef<(() => void) | null>(null);
+  const hasShip = shipData !== null;
+
+  const handleMapPointerDownCapture = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    // The deck nav keeps its own pointer events: a press there is never a map gesture.
+    if ((e.target as Element).closest?.('.status-deck-nav')) return;
+    const guard = tapGuardRef.current!;
+    const sampleOf = (ev: { pointerId: number; clientX: number; clientY: number }): PointerSample => ({
+      id: ev.pointerId,
+      x: ev.clientX,
+      y: ev.clientY,
+      t: performance.now(),
+    });
+    guard.down(sampleOf(e));
+    if (detachPointerRef.current) return; // the listeners for this sequence are already attached
+
+    // Tracked on the element's ownerDocument, not the element: camera-controls registers its own move and up
+    // listeners there, so a drag that leaves the canvas still reaches the guard. setPointerCapture is not used,
+    // so camera-controls is not disturbed.
+    const doc = e.currentTarget.ownerDocument;
+    const onMove = (ev: PointerEvent) => guard.move(sampleOf(ev));
+    const detach = () => {
+      doc.removeEventListener('pointermove', onMove);
+      doc.removeEventListener('pointerup', onUp);
+      doc.removeEventListener('pointercancel', onCancel);
+      detachPointerRef.current = null;
+    };
+    const onUp = (ev: PointerEvent) => {
+      if (guard.up(sampleOf(ev)) !== null) detach();
+    };
+    const onCancel = () => {
+      guard.cancel();
+      detach();
+    };
+    doc.addEventListener('pointermove', onMove);
+    doc.addEventListener('pointerup', onUp);
+    doc.addEventListener('pointercancel', onCancel);
+    detachPointerRef.current = detach;
+  }, []);
+
+  // A press still down at unmount must not leave listeners on the document.
+  useEffect(
+    () => () => {
+      detachPointerRef.current?.();
+      tapGuardRef.current?.cancel();
+    },
+    [],
+  );
+
+  // A wheel over the canvas zooms the map and never scrolls the page (T-41-22). React's onWheel is passive, so the
+  // handler is native and non-passive; the deck nav and the panels are not canvas targets and keep their scroll.
+  useEffect(() => {
+    const el = mapFillRef.current;
+    if (!el) return;
+    const onWheel = (ev: WheelEvent) => {
+      if (ev.cancelable && ev.target instanceof HTMLCanvasElement) ev.preventDefault();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [hasShip]);
 
   const [selectedRow, setSelectedRow] = useState<SelectedRow | null>(null);
   const [connectorPoints, setConnectorPoints] = useState<number[] | null>(null);
@@ -440,28 +537,47 @@ export function StatusSection({ shipData, shipDeckData, shipDeckTotalDecks, ship
       <div
         className="status-map-layout"
         ref={layoutRef}
-        onClick={() => selectedRow && triggerDismiss()}
+        onClick={() => {
+          // The click that ends a map gesture is swallowed once; a tap still dismisses the open detail panel.
+          if (tapGuardRef.current!.consumeClick(performance.now())) return;
+          if (selectedRow) triggerDismiss();
+        }}
       >
         {/* Deck map */}
         <div
           className={`status-map-fill glitch-enter${hasCrisis ? ' crisis-tint' : ''}`}
           ref={mapFillRef}
+          onPointerDownCapture={handleMapPointerDownCapture}
         >
           {activeDeckData ? (
-            <EncounterMapDisplay
-              locationData={{
-                slug: 'campaign_ship',
-                name: ship.name || 'USCSS Morrigan',
-                type: 'ship',
-                map: activeDeckData,
-              }}
+            <ShipMapSurface
+              dev3d={dev3d}
+              input={scene.input}
               isGM={false}
-              currentLevel={currentDeckLevel}
-              totalLevels={shipDeckTotalDecks || 1}
-              deckName={currentDeckName}
-              viewPadding={8}
-              showLegend={false}
-              viewOrientation={viewOrientation}
+              kind="status"
+              mapId="campaign_ship"
+              activeDeckId={currentDeckId}
+              orientation={viewOrientation ?? DEFAULT_VIEW_ORIENTATION}
+              overlay={scene.overlay}
+              behaviour={STATUS_SURFACE_BEHAVIOUR}
+              resetToken={resetToken}
+              fallback={
+                <EncounterMapDisplay
+                  locationData={{
+                    slug: 'campaign_ship',
+                    name: ship.name || 'USCSS Morrigan',
+                    type: 'ship',
+                    map: activeDeckData,
+                  }}
+                  isGM={false}
+                  currentLevel={currentDeckLevel}
+                  totalLevels={shipDeckTotalDecks || 1}
+                  deckName={currentDeckName}
+                  viewPadding={8}
+                  showLegend={false}
+                  viewOrientation={viewOrientation}
+                />
+              }
             />
           ) : (
             <div className="status-map-unavailable">DECK MAP UNAVAILABLE</div>

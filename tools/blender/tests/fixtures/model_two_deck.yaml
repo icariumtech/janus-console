@@ -1,0 +1,3 @@
+# Fixture model settings for the splice tests.
+deck_spacing: 3.5
+scale_note: unrelated key

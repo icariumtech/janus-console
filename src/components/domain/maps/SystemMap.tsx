@@ -30,6 +30,7 @@ import { ViewOffset } from './r3f/shared';
 import type { SystemSceneHandle } from './r3f';
 import type { BodyData, SystemMapData } from '@/types/systemMap';
 import { MapPlaybackControls } from './MapPlaybackControls';
+import { useCanvasOccupancy } from '@/components/domain/ship3d/surface/useWebGLLease';
 import './SystemMap.css';
 
 interface SystemMapProps {
@@ -59,7 +60,8 @@ interface SystemMapProps {
 
 export interface SystemMapHandle {
   selectPlanetAndWait: (planetName: string) => Promise<void>;
-  positionCameraOnPlanet: (planetName: string) => void;
+  /** Returns false (a no-op) while the scene does not exist yet, e.g. right after the map remounts. */
+  positionCameraOnPlanet: (planetName: string) => boolean;
 }
 
 export const SystemMap = forwardRef<SystemMapHandle, SystemMapProps>(
@@ -82,6 +84,8 @@ export const SystemMap = forwardRef<SystemMapHandle, SystemMapProps>(
     ref
   ) => {
     const sceneRef = useRef<SystemSceneHandle>(null);
+    // Counts this canvas toward the page's WebGL budget (never refused: a star map has no 2D fallback).
+    useCanvasOccupancy(true);
     const [systemData, setSystemData] = useState<SystemMapData | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const loadedSystemRef = useRef<string | null>(null);
@@ -173,9 +177,9 @@ export const SystemMap = forwardRef<SystemMapHandle, SystemMapProps>(
           return Promise.resolve();
         },
         positionCameraOnPlanet: (planetName: string) => {
-          if (sceneRef.current) {
-            sceneRef.current.positionCameraOnPlanet(planetName);
-          }
+          if (!sceneRef.current) return false;
+          sceneRef.current.positionCameraOnPlanet(planetName);
+          return true;
         },
       }),
       []

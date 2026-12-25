@@ -1,21 +1,31 @@
 /**
- * doorNormalizer — convert authored YAML door shapes (B-rel / B-pos) into
- * the canonical `Door` model defined in `types/encounterMap.ts`.
+ * doorNormalizer — convert authored fixed-position doors into the canonical
+ * `Door` model defined in `types/encounterMap.ts`.
  *
- * The normalizer is the *only* validation gate between authored map data
- * and the renderer. Every YAML mistake — human, AI-generated, or
- * tool-emitted — is caught here with a useful, attributable error.
+ * Every authored door is fixed in place by an explicit `position` {x, y, angle}
+ * and carries an explicit, deckplan-unique `id` (Phase 37). A door with an
+ * `along` key, or without a usable id, is refused: the normalizer never
+ * resolves relational placement and never derives an id (D-03, D-08).
  *
- * Phase 21 plan 21-02. Pure module; no React; no DOM. Tested in
- * `__tests__/doorNormalizer.test.ts`.
+ * The normalizer is the *only* geometry gate between authored map data and
+ * the renderer. Every YAML mistake — human, AI-generated, or tool-emitted — is
+ * caught here with a useful, attributable error. (The structural rules — along,
+ * missing or duplicate ids, unknown statuses — are also checked deckplan-wide
+ * by `doorValidator.ts`, the mirror of `core/door_contract.py`.)
+ *
+ * Pure module; no React; no DOM. Tested in `__tests__/doorNormalizer.test.ts`.
  *
  * High-level contract:
  *
- *   normalizeDoor(authored, rooms, index) → Door
- *   normalizeDoors(authored[], rooms)     → Door[]
+ *   normalizeDoor(authored, rooms, index)    → Door            (throws)
+ *   normalizeDoors(authored[], rooms)        → Door[]          (throws; strict)
+ *   normalizeDoorsLenient(authored[], rooms) → { doors, dropped } (never throws)
  *
- * Both throw `DoorNormalizationError` (with the authored input attached)
- * on any validation failure.
+ * The strict forms throw `DoorNormalizationError` (with the authored input
+ * attached) on any validation failure. The lenient form is the one geometry
+ * rule the renderer and the editor warnings share (D-11): a door that cannot
+ * be placed is dropped (reason `geometry`), and of two overlapping doors the
+ * LATER one in list order is dropped (reason `overlap`).
  *
  * Geometry overview:
  *
@@ -26,23 +36,18 @@
  *   anchoring; precise tangent placement is not required for this use).
  *
  * - The "shared edge" between two rooms is the union of segments that
- *   lie on the boundaries of *both* rooms. Disjoint shared segments are
- *   reduced to the longest one (a future plan can expose an `edge`
- *   index to disambiguate).
+ *   lie on the boundaries of *both* rooms (every maximal run is accepted;
+ *   the door's explicit position picks the run).
  *
- * - Exterior doors (`roomB === null`) treat the room's full exterior
- *   boundary as the parameterizable space; `along ∈ [0, 1]` walks that
- *   boundary by arc-length.
+ * - Exterior doors (`roomB === null`) must lie on the room's exterior
+ *   boundary.
  */
 
 import {
   AuthoredDoor,
-  AuthoredDoorPos,
-  AuthoredDoorRel,
   Door,
   DoorNormalizationError,
   GridRoom,
-  isAuthoredDoorPos,
 } from '../../../../types/encounterMap';
 
 // -----------------------------------------------------------------------------
@@ -50,10 +55,10 @@ import {
 // lands in plan 21-01 in a parallel worktree). These are tiny.
 // -----------------------------------------------------------------------------
 
-interface Pt { x: number; y: number; }
-interface Seg { a: Pt; b: Pt; }
+export interface Pt { x: number; y: number; }
+export interface Seg { a: Pt; b: Pt; }
 
-const EPS = 1e-6;
+export const EPS = 1e-6;
 
 function approxEq(a: number, b: number, eps = EPS): boolean {
   return Math.abs(a - b) < eps;
@@ -63,7 +68,7 @@ function distance(a: Pt, b: Pt): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
-function segmentLength(s: Seg): number {
+export function segmentLength(s: Seg): number {
   return distance(s.a, s.b);
 }
 
@@ -74,26 +79,6 @@ function segDir(s: Seg): Pt {
   const len = Math.hypot(dx, dy);
   if (len < EPS) return { x: 0, y: 0 };
   return { x: dx / len, y: dy / len };
-}
-
-/** Angle in degrees normal to segment (perpendicular, edge-normal). */
-function normalAngleDeg(s: Seg): number {
-  const dx = s.b.x - s.a.x;
-  const dy = s.b.y - s.a.y;
-  // Edge direction angle, then add 90° for normal. We pick the convention used
-  // by the renderer's existing explicit-position doors: `angle=0` means a
-  // horizontal slot (door sits on a north/south wall — i.e. edge is horizontal
-  // running E-W), `angle=90` means a vertical slot (door sits on an E/W wall —
-  // edge is vertical running N-S).
-  if (Math.abs(dy) < EPS) return 0;        // horizontal edge → 0
-  if (Math.abs(dx) < EPS) return 90;       // vertical edge → 90
-  // Diagonal: edge direction angle in degrees, perpendicular = +90
-  const edgeAngle = Math.atan2(dy, dx) * 180 / Math.PI;
-  let n = edgeAngle + 90;
-  // Normalize to (-180, 180]
-  while (n > 180) n -= 360;
-  while (n <= -180) n += 360;
-  return n;
 }
 
 /**
@@ -118,7 +103,7 @@ function isCollinear(p: Pt, s: Seg): boolean {
 
 /** Project point p onto segment s, returning parameter t (clamped to [0,1])
  *  and the squared perpendicular distance. */
-function projectOntoSeg(p: Pt, s: Seg): { t: number; perpDist: number } {
+export function projectOntoSeg(p: Pt, s: Seg): { t: number; perpDist: number } {
   const dx = s.b.x - s.a.x;
   const dy = s.b.y - s.a.y;
   const len2 = dx * dx + dy * dy;
@@ -256,28 +241,11 @@ function roomBoundary(room: GridRoom): Seg[] {
 // -----------------------------------------------------------------------------
 
 /**
- * Compute the shared edge between two rooms. Returns the longest connected
- * shared sub-segment, or null if no shared boundary exists. (When multiple
- * disjoint shared edges exist — e.g. an L-shaped pair touching on two
- * separate sides — we pick the longest by total length. A future plan can
- * expose an `edge` discriminator on the authored door for ambiguous cases.)
- */
-function findSharedEdge(roomA: GridRoom, roomB: GridRoom): Seg | null {
-  const runs = findAllSharedEdges(roomA, roomB);
-  if (runs.length === 0) return null;
-  runs.sort((a, b) => segmentLength(b) - segmentLength(a));
-  return runs[0] ?? null;
-}
-
-/**
  * Return every maximal connected shared-edge run between two rooms (in arbitrary
- * order). Used by `resolveBPos` to accept doors on *any* shared edge, not just
- * the longest one — the B-pos form's explicit (x, y, angle) is the user's
- * disambiguator. `resolveBRel` still uses `findSharedEdge` (longest run) because
- * the relational `along` parameter is unambiguous only when one shared edge
- * exists.
+ * order). `resolvePosition` accepts a door on *any* shared edge, not just the
+ * longest one — the door's explicit (x, y, angle) is the author's disambiguator.
  */
-function findAllSharedEdges(roomA: GridRoom, roomB: GridRoom): Seg[] {
+export function findAllSharedEdges(roomA: GridRoom, roomB: GridRoom): Seg[] {
   const aBoundary = roomBoundary(roomA);
   const bBoundary = roomBoundary(roomB);
   const overlaps: Seg[] = [];
@@ -297,7 +265,7 @@ function findAllSharedEdges(roomA: GridRoom, roomB: GridRoom): Seg[] {
  * Merge a set of segments, joining any pair that is collinear and shares an
  * endpoint within epsilon. Returns the maximal connected runs.
  */
-function mergeCollinearAdjacent(segs: Seg[]): Seg[] {
+export function mergeCollinearAdjacent(segs: Seg[]): Seg[] {
   // Group by line (direction + offset). For axis-aligned and general lines.
   const groups = new Map<string, Seg[]>();
   for (const s of segs) {
@@ -347,16 +315,11 @@ function mergeCollinearAdjacent(segs: Seg[]): Seg[] {
 }
 
 /**
- * Exterior "shared edge" for an exterior door: the room's *full* exterior
- * boundary, walked as a sequence of segments. We collapse them into a
- * conceptual single segment by total arc-length — `along ∈ [0, 1]` walks the
- * boundary in source order, and the angle is computed from whichever segment
- * the resolved point lies on.
- *
- * Returns the connected boundary as a polyline (sequence of points), where the
- * polyline arc-length covers `along ∈ [0, 1]`.
+ * Exterior boundary of a room as a connected polyline (sequence of points):
+ * the space an exterior door's position must lie on, and the basis of the
+ * exterior door overlap check.
  */
-function exteriorPolyline(room: GridRoom): Pt[] {
+export function exteriorPolyline(room: GridRoom): Pt[] {
   if (room.polygon && room.polygon.length > 0) {
     const poly = room.polygon.map(([x, y]) => ({ x, y }));
     poly.push(poly[0]);
@@ -400,34 +363,6 @@ function exteriorPolyline(room: GridRoom): Pt[] {
   return pts;
 }
 
-/** Walk a polyline by fractional arc-length t∈[0,1] and return the point and
- *  the segment containing it (for angle derivation). */
-function polylinePointAt(pts: Pt[], t: number): { pt: Pt; seg: Seg } | null {
-  if (pts.length < 2) return null;
-  let total = 0;
-  const lens: number[] = [];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const len = distance(pts[i], pts[i + 1]);
-    lens.push(len);
-    total += len;
-  }
-  if (total < EPS) return null;
-  const target = t * total;
-  let acc = 0;
-  for (let i = 0; i < lens.length; i++) {
-    const next = acc + lens[i];
-    if (target <= next + EPS) {
-      const local = lens[i] < EPS ? 0 : (target - acc) / lens[i];
-      const seg: Seg = { a: pts[i], b: pts[i + 1] };
-      return { pt: pointAlong(seg, local), seg };
-    }
-    acc = next;
-  }
-  // Numerical drift past 1.0 — clamp to last segment endpoint.
-  const lastSeg: Seg = { a: pts[pts.length - 2], b: pts[pts.length - 1] };
-  return { pt: pts[pts.length - 1], seg: lastSeg };
-}
-
 /** Total arc length of a polyline. */
 function polylineLength(pts: Pt[]): number {
   let total = 0;
@@ -436,25 +371,49 @@ function polylineLength(pts: Pt[]): number {
 }
 
 // -----------------------------------------------------------------------------
-// Public API: normalizeDoor / normalizeDoors
+// Public API: normalizeDoor / normalizeDoors / normalizeDoorsLenient
 // -----------------------------------------------------------------------------
+
+/** Name an authored door for a message: its id, else its rooms in brackets, else `#<index>`. */
+function authoredLabel(authored: unknown, index: number): string {
+  if (typeof authored === 'object' && authored !== null) {
+    const { id, rooms } = authored as { id?: unknown; rooms?: unknown };
+    if (typeof id === 'string' && id.trim() !== '') return id;
+    if (Array.isArray(rooms) && rooms.length > 0) return `[${rooms.map(String).join(', ')}]`;
+  }
+  return `#${index}`;
+}
 
 /**
  * Normalize a single authored door entry to the canonical `Door` shape.
  *
- * @param authored authored YAML door (B-rel or B-pos)
+ * @param authored authored YAML door (fixed position, explicit id)
  * @param rooms    full room list (for shared-edge resolution)
- * @param index    position in the input array (used for stable id derivation
- *                 when the authored entry omits `id`, and to disambiguate
- *                 multiple doors between the same pair of rooms)
+ * @param index    position in the input array (names the door in a message when
+ *                 it has neither an id nor rooms)
  *
- * Throws `DoorNormalizationError` on validation failure.
+ * Throws `DoorNormalizationError` on validation failure, including a door that
+ * carries an `along` key or lacks a non-empty string id (D-03, D-08).
  */
 export function normalizeDoor(
   authored: AuthoredDoor,
   rooms: GridRoom[],
   index: number,
 ): Door {
+  const label = authoredLabel(authored, index);
+  if ('along' in (authored as object)) {
+    throw new DoorNormalizationError(
+      `door ${label} uses 'along': relational placement is no longer supported; give it a fixed position {x, y, angle}`,
+      authored,
+    );
+  }
+  if (typeof authored.id !== 'string' || authored.id.trim() === '') {
+    throw new DoorNormalizationError(
+      `door ${label} has no usable id: every door needs a non-blank string id`,
+      authored,
+    );
+  }
+
   // Validate room references.
   const [aId, bId] = authored.rooms;
   const isExterior = authored.rooms.length === 1;
@@ -484,16 +443,13 @@ export function normalizeDoor(
     );
   }
 
-  if (isAuthoredDoorPos(authored)) {
-    return resolveBPos(authored, roomA, roomB, width, index);
-  }
-  return resolveBRel(authored, roomA, roomB, width, index);
+  return resolvePosition(authored, roomA, roomB, width);
 }
 
 /**
- * Normalize a list of authored doors. Performs per-door normalization and
- * additionally detects overlapping doors on the same shared edge (interval
- * test on `along` ± width/(2·edge_length)).
+ * Normalize a list of authored doors (strict). Performs per-door normalization
+ * and additionally detects overlapping doors on the same shared edge (interval
+ * test on each door's projected position ± width/2). Throws on the first fault.
  */
 export function normalizeDoors(
   authored: AuthoredDoor[],
@@ -504,76 +460,98 @@ export function normalizeDoors(
   return out;
 }
 
+/** A door the lenient normalizer left out, and why. */
+export interface DroppedDoor {
+  /** Index of the door in the original authored list. */
+  index: number;
+  /** The door id when usable, else its rooms in brackets, else `#<index>`. */
+  label: string;
+  /** `geometry`: the door cannot be placed. `overlap`: it overlaps an earlier, kept door. */
+  reason: 'geometry' | 'overlap';
+  message: string;
+}
+
+/**
+ * Lenient normalization — never throws (D-11). The one geometry rule shared by
+ * the renderer and the editor warnings:
+ *
+ * - a door that cannot be placed (along, no id, unknown room, off its wall, too
+ *   wide, ...) is dropped with reason `geometry`;
+ * - of two overlapping doors the LATER one in list order is dropped (reason
+ *   `overlap`). Pairs are resolved in list order, so a door is dropped only
+ *   because it overlaps a door that is kept, never because of a dropped one.
+ *
+ * `doors` keeps the original list order; `dropped` is sorted by original index.
+ */
+export function normalizeDoorsLenient(
+  authored: AuthoredDoor[],
+  rooms: GridRoom[],
+): { doors: Door[]; dropped: DroppedDoor[] } {
+  const dropped: DroppedDoor[] = [];
+  const keptAuthored: AuthoredDoor[] = [];
+  const keptDoors: Door[] = [];
+  const keptIndex: number[] = []; // original list index of each survivor
+
+  authored.forEach((entry, index) => {
+    try {
+      keptDoors.push(normalizeDoor(entry, rooms, index));
+      keptAuthored.push(entry);
+      keptIndex.push(index);
+    } catch (e) {
+      dropped.push({
+        index,
+        label: authoredLabel(entry, index),
+        reason: 'geometry',
+        message: e instanceof Error ? e.message : String(e),
+      });
+    }
+  });
+
+  // Each pass drops one door, so the loop terminates; a valid deck costs one scan.
+  for (;;) {
+    const pairs = findOverlaps(keptAuthored, keptDoors, rooms);
+    if (pairs.length === 0) break;
+    // The pair whose later door (larger original index) has the smallest original index;
+    // ties broken by the smaller original index of the pair.
+    let best: { later: number; earlier: number; laterOrig: number; earlierOrig: number } | null = null;
+    for (const [p, q] of pairs) {
+      const [earlier, later] = keptIndex[p] < keptIndex[q] ? [p, q] : [q, p];
+      const candidate = { later, earlier, laterOrig: keptIndex[later], earlierOrig: keptIndex[earlier] };
+      if (
+        best === null ||
+        candidate.laterOrig < best.laterOrig ||
+        (candidate.laterOrig === best.laterOrig && candidate.earlierOrig < best.earlierOrig)
+      ) {
+        best = candidate;
+      }
+    }
+    if (!best) break;
+    const laterLabel = authoredLabel(keptAuthored[best.later], best.laterOrig);
+    const earlierLabel = authoredLabel(keptAuthored[best.earlier], best.earlierOrig);
+    dropped.push({
+      index: best.laterOrig,
+      label: laterLabel,
+      reason: 'overlap',
+      message: `door ${laterLabel} overlaps earlier door ${earlierLabel} on its shared edge and is not drawn`,
+    });
+    keptAuthored.splice(best.later, 1);
+    keptDoors.splice(best.later, 1);
+    keptIndex.splice(best.later, 1);
+  }
+
+  dropped.sort((a, b) => a.index - b.index);
+  return { doors: keptDoors, dropped };
+}
+
 // -----------------------------------------------------------------------------
 // Resolution helpers
 // -----------------------------------------------------------------------------
 
-function resolveBRel(
-  authored: AuthoredDoorRel,
+function resolvePosition(
+  authored: AuthoredDoor,
   roomA: GridRoom,
   roomB: GridRoom | null,
   width: number,
-  index: number,
-): Door {
-  // Resolve the parameterizable boundary.
-  let edgeLen: number;
-  let centerPt: Pt;
-  let segForAngle: Seg;
-
-  if (roomB === null) {
-    // Exterior: walk roomA's full exterior boundary by arc length.
-    const polyline = exteriorPolyline(roomA);
-    edgeLen = polylineLength(polyline);
-    if (edgeLen < EPS) {
-      throw new DoorNormalizationError(
-        `room '${roomA.id}' has no exterior boundary`,
-        authored,
-      );
-    }
-    validateAlongFits(authored, authored.along, width, edgeLen);
-    const at = polylinePointAt(polyline, authored.along);
-    if (!at) {
-      throw new DoorNormalizationError(
-        `failed to resolve door position on exterior boundary of '${roomA.id}'`,
-        authored,
-      );
-    }
-    centerPt = at.pt;
-    segForAngle = at.seg;
-  } else {
-    // Interior: shared edge of (roomA, roomB).
-    const shared = findSharedEdge(roomA, roomB);
-    if (!shared) {
-      throw new DoorNormalizationError(
-        `rooms '${roomA.id}' and '${roomB.id}' share no boundary`,
-        authored,
-      );
-    }
-    edgeLen = segmentLength(shared);
-    validateAlongFits(authored, authored.along, width, edgeLen);
-    centerPt = pointAlong(shared, authored.along);
-    segForAngle = shared;
-  }
-
-  return {
-    id: deriveId(authored, roomA.id, roomB?.id ?? null, index),
-    x: centerPt.x,
-    y: centerPt.y,
-    angle: normalAngleDeg(segForAngle),
-    width,
-    roomA: roomA.id,
-    roomB: roomB?.id ?? null,
-    type: authored.type,
-    status: authored.status,
-  };
-}
-
-function resolveBPos(
-  authored: AuthoredDoorPos,
-  roomA: GridRoom,
-  roomB: GridRoom | null,
-  width: number,
-  index: number,
 ): Door {
   const { x, y, angle } = authored.position;
   const center: Pt = { x, y };
@@ -632,7 +610,7 @@ function resolveBPos(
   }
 
   return {
-    id: deriveId(authored, roomA.id, roomB?.id ?? null, index),
+    id: authored.id,
     x,
     y,
     angle, // preserved verbatim — override semantics
@@ -642,29 +620,6 @@ function resolveBPos(
     type: authored.type,
     status: authored.status,
   };
-}
-
-/** Validate `along` and `width` fit inside an edge of length `edgeLen`. */
-function validateAlongFits(
-  authored: AuthoredDoor,
-  along: number,
-  width: number,
-  edgeLen: number,
-): void {
-  if (width > edgeLen + EPS) {
-    throw new DoorNormalizationError(
-      `door width ${width} exceeds shared edge length ${edgeLen}`,
-      authored,
-    );
-  }
-  const halfFrac = width / (2 * edgeLen);
-  if (along < halfFrac - EPS || along > 1 - halfFrac + EPS) {
-    throw new DoorNormalizationError(
-      `door 'along' value ${along} places door off the shared edge ` +
-        `(edge length ${edgeLen}, width ${width})`,
-      authored,
-    );
-  }
 }
 
 /** Test whether a point lies on any segment of a polyline (within epsilon). */
@@ -679,68 +634,42 @@ function pointOnPolyline(p: Pt, pts: Pt[]): boolean {
   return false;
 }
 
-/** Stable id derivation: explicit > derived. */
-function deriveId(
-  authored: AuthoredDoor,
-  aId: string,
-  bId: string | null,
-  index: number,
-): string {
-  if (authored.id !== undefined && authored.id !== '') return authored.id;
-  const second = bId ?? 'exterior';
-  return `${aId}__${second}__${index}`;
-}
-
 // -----------------------------------------------------------------------------
 // Overlap detection across the door set.
 // -----------------------------------------------------------------------------
 
 interface OverlapEntry {
   authoredIndex: number;
+  /** Fraction of the run (0..1) at which the door centre projects. */
   along: number;
   width: number;
   edgeLen: number;
   id: string;
   /** Discriminator for the specific shared-edge run this door lies on — two
    *  doors on different runs of the same room pair must NOT be considered
-   *  overlapping even if their `along` values collide. */
+   *  overlapping even if their projected positions collide. */
   runKey: string;
 }
 
-function detectOverlap(
+/**
+ * Every overlapping pair of doors, as `[prev, curr]` authored indices in scan
+ * order (sorted by position along the run, then adjacent entries). Never throws.
+ */
+function findOverlaps(
   authoredList: AuthoredDoor[],
   doors: Door[],
   rooms: GridRoom[],
-): void {
+): Array<[number, number]> {
   // Group by sorted room pair (interior) or by `${roomA}__exterior` key.
   const groups = new Map<string, OverlapEntry[]>();
   for (let i = 0; i < authoredList.length; i++) {
     const authored = authoredList[i];
-    if (isAuthoredDoorPos(authored)) {
-      // B-pos doors are also subject to overlap, but they don't have a
-      // straightforward `along`. We project the door center onto the shared
-      // edge and treat the projected `t` as `along`.
-      const aId = authored.rooms[0];
-      const bId = authored.rooms.length === 2 ? authored.rooms[1] : null;
-      const key = pairKey(aId, bId);
-      const entry = bPosToEntry(authored, doors[i], rooms, i);
-      if (entry) appendGroup(groups, key, entry);
-      continue;
-    }
     const aId = authored.rooms[0];
     const bId = authored.rooms.length === 2 ? authored.rooms[1] : null;
-    const key = pairKey(aId, bId);
-    const edgeLen = computeEdgeLen(aId, bId, rooms);
-    if (edgeLen === null) continue; // already errored in normalizeDoor; defensive
-    appendGroup(groups, key, {
-      authoredIndex: i,
-      along: authored.along,
-      width: authored.width ?? 1,
-      edgeLen,
-      id: doors[i].id,
-      runKey: 'longest', // B-rel always resolves to the longest shared run
-    });
+    const entry = positionToEntry(authored, doors[i], rooms, i);
+    if (entry) appendGroup(groups, pairKey(aId, bId), entry);
   }
+  const pairs: Array<[number, number]> = [];
   // Bucket by (pair, runKey) — doors on different shared-edge runs of the
   // same room pair must not be considered overlapping.
   for (const [pair, entries] of groups) {
@@ -752,12 +681,8 @@ function detectOverlap(
       byRun.set(k, arr);
     }
     for (const runEntries of byRun.values()) {
-      // Convert to absolute arc-length offsets (grid cells along the edge)
-      // before comparing. This eliminates the parametric-origin mismatch
-      // between B-rel `along` fractions (relative to shared edge) and B-pos
-      // `along` fractions (relative to the specific run segment). All entries
-      // in a single run bucket share the same `edgeLen`, but expressing
-      // positions as absolute offsets is more robust and easier to reason about.
+      // Absolute arc-length offsets (grid cells along the run) keep the comparison
+      // independent of each run's length.
       runEntries.sort((p, q) => (p.along * p.edgeLen) - (q.along * q.edgeLen));
       for (let i = 1; i < runEntries.length; i++) {
         const prev = runEntries[i - 1];
@@ -767,14 +692,27 @@ function detectOverlap(
         const prevHalf = prev.width / 2;
         const currHalf = curr.width / 2;
         if (prevCenter + prevHalf > currCenter - currHalf + EPS) {
-          throw new DoorNormalizationError(
-            `doors '${prev.id}' and '${curr.id}' overlap on shared edge`,
-            authoredList[curr.authoredIndex],
-          );
+          pairs.push([prev.authoredIndex, curr.authoredIndex]);
         }
       }
     }
   }
+  return pairs;
+}
+
+/** Throw for the first overlapping pair; used by the strict `normalizeDoors`. */
+function detectOverlap(
+  authoredList: AuthoredDoor[],
+  doors: Door[],
+  rooms: GridRoom[],
+): void {
+  const [first] = findOverlaps(authoredList, doors, rooms);
+  if (!first) return;
+  const [prev, curr] = first;
+  throw new DoorNormalizationError(
+    `doors '${doors[prev].id}' and '${doors[curr].id}' overlap on shared edge`,
+    authoredList[curr],
+  );
 }
 
 function pairKey(aId: string, bId: string | null): string {
@@ -788,22 +726,8 @@ function appendGroup<T>(map: Map<string, T[]>, key: string, value: T): void {
   map.set(key, arr);
 }
 
-function computeEdgeLen(
-  aId: string,
-  bId: string | null,
-  rooms: GridRoom[],
-): number | null {
-  const ra = rooms.find((r) => r.id === aId);
-  if (!ra) return null;
-  if (bId === null) return polylineLength(exteriorPolyline(ra));
-  const rb = rooms.find((r) => r.id === bId);
-  if (!rb) return null;
-  const shared = findSharedEdge(ra, rb);
-  return shared ? segmentLength(shared) : null;
-}
-
-function bPosToEntry(
-  authored: AuthoredDoorPos,
+function positionToEntry(
+  authored: AuthoredDoor,
   door: Door,
   rooms: GridRoom[],
   index: number,
@@ -815,7 +739,7 @@ function bPosToEntry(
   if (bId === null) {
     const poly = exteriorPolyline(ra);
     const perim = polylineLength(poly);
-    // Compute `along` for the B-pos door by walking the polyline until the
+    // Compute `along` for the door by walking the polyline until the
     // closest perpendicular projection. This is approximate but sufficient
     // for overlap detection.
     let bestT = 0;

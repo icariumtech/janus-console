@@ -23,9 +23,19 @@ import type {
   TokenStatus,
 } from '@/types/encounterMap';
 import { toViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
+import { applyTokenMove, positionOf, revertTokenMove } from '@/components/domain/encounter/tokenMoveState';
 import { useLocationMapBundle, type LocationMapBundle } from './useLocationMapBundle';
 import { activeDeckIdOf, buildGmDeckStack } from './gmDeckStack';
 import { MapPreview } from '../MapPreview';
+import { PlayerViewCard } from '../PlayerViewCard';
+import type { TokenSurface, ArmedToken } from '@/components/domain/ship3d/tokens/tokenSurface';
+import { Ship3DView } from '@/components/domain/ship3d/Ship3DView';
+import { gmSceneInput } from '@/components/domain/ship3d/scene/sceneInput';
+import { narrowToActiveDeck } from '@/components/domain/ship3d/scene/activeDeck';
+import { gmOverlayInput } from '@/components/domain/ship3d/scene/overlayInput';
+import { gmShaftInput } from '@/components/domain/ship3d/scene/shaftInput';
+import { buildableOf, deckCountOf, hasCentreOf, show3DEncounter } from '@/components/domain/ship3d/surfaceChoice';
+import { useCanvasOccupancy } from '@/components/domain/ship3d/surface/useWebGLLease';
 import { ToolRail, type ToolRailButton } from '../layout/ToolRail';
 import { SlideOutPanel } from '../layout/SlideOutPanel';
 import { TokenPalettePanel } from '../panels/TokenPalettePanel';
@@ -62,6 +72,8 @@ interface EncounterViewProps {
   shipData?: ShipStatusData | null;
 }
 
+const DEV_CAPTION = '3D PREVIEW (DEV)';
+
 // Stable empty list so memos over allDecks keep their identity while no bundle is loaded.
 const NO_DECKS: DeckWithRooms[] = [];
 
@@ -91,6 +103,11 @@ export function EncounterView({
   const [ventsVisible, setVentsVisible] = useState<boolean>(false);
   const [encounterTokens, setEncounterTokens] = useState<TokenState>({});
   const tokenMoveInFlight = useRef(false);
+  // The palette token armed for 3D placement (D-04). Lifted here so the surface and the palette share it.
+  const [armed, setArmed] = useState<ArmedToken | null>(null);
+  // Mirrors encounterTokens so a move can capture the token's previous position outside a state updater.
+  const encounterTokensRef = useRef(encounterTokens);
+  encounterTokensRef.current = encounterTokens;
   const [activePanel, setActivePanel] = useState<string | null>(null);
   const [messageApi, contextHolder] = message.useMessage();
 
@@ -114,6 +131,11 @@ export function EncounterView({
     if (!locationSlug) {
       setActivePanel('locations');
     }
+  }, [locationSlug]);
+
+  // An armed token belongs to the location it was armed in.
+  useEffect(() => {
+    setArmed(null);
   }, [locationSlug]);
 
   // Map, manifest (hull) and room visibility for the active location load together and are
@@ -304,6 +326,8 @@ export function EncounterView({
     try {
       const result = await encounterApi.placeToken(type, name, x, y, imageUrl, roomId);
       setEncounterTokens(result.tokens);
+      // One armed token places one token (D-04); a failed placement keeps it armed.
+      setArmed(null);
       messageApi.success(`Placed token: ${name}`);
     } catch (err) {
       console.error('Error placing token:', err);
@@ -312,16 +336,16 @@ export function EncounterView({
   }, [messageApi]);
 
   const handleTokenMove = useCallback(async (id: string, x: number, y: number, roomId: string) => {
-    setEncounterTokens(prev => {
-      if (!prev[id]) return prev;
-      return { ...prev, [id]: { ...prev[id], x, y, room_id: roomId } };
-    });
+    const previous = positionOf(encounterTokensRef.current, id);
+    setEncounterTokens(prev => applyTokenMove(prev, id, x, y, roomId));
     tokenMoveInFlight.current = true;
     try {
       const result = await encounterApi.moveToken(id, x, y, roomId);
       setEncounterTokens(result.tokens);
     } catch (err) {
       console.error('Error moving token:', err);
+      // Never keep an optimistic position the server did not accept (D-03).
+      setEncounterTokens(prev => revertTokenMove(prev, id, previous));
       messageApi.error('Failed to move token');
     } finally {
       tokenMoveInFlight.current = false;
@@ -374,6 +398,13 @@ export function EncounterView({
   const closePanel = useCallback(() => {
     setActivePanel(null);
   }, []);
+
+  // Arming closes the palette slide-out so the map is visible for the tap (D-04); disarming leaves it open.
+  const handleArmTemplate = useCallback((template: ArmedToken | null) => {
+    setArmed(template);
+    if (template) setActivePanel(prev => (prev === 'tokens' ? null : prev));
+  }, []);
+  const handleDisarm = useCallback(() => setArmed(null), []);
 
   const handleSetShipLocation = useCallback(async (slug: string) => {
     try {
@@ -464,6 +495,29 @@ export function EncounterView({
       handleVentsToggle,
     ],
   );
+  // The token surface of the 3D view. Every callback comes from the mutation gate, so a frozen bundle of the
+  // previous location gets no write path (T-34-28, RESEARCH Pitfall 7). The callbacks are stable, so the surface
+  // only changes with the tokens or the armed template.
+  const tokenSurface = useMemo<TokenSurface>(
+    () => ({
+      tokens: shownMapInputs.encounterTokens,
+      onMove: mapMutationProps.onTokenMove,
+      onPlace: mapMutationProps.onTokenPlace,
+      onRemove: mapMutationProps.onTokenRemove,
+      onStatusToggle: mapMutationProps.onTokenStatusToggle,
+      armed,
+      onDisarm: handleDisarm,
+    }),
+    [
+      shownMapInputs.encounterTokens,
+      mapMutationProps.onTokenMove,
+      mapMutationProps.onTokenPlace,
+      mapMutationProps.onTokenRemove,
+      mapMutationProps.onTokenStatusToggle,
+      armed,
+      handleDisarm,
+    ],
+  );
   const viewControl = useMemo(
     () =>
       bundleIsCurrent
@@ -472,13 +526,98 @@ export function EncounterView({
     [bundleIsCurrent, handleProjectionChange, handleRotate],
   );
 
+  // The dev 3D surface belongs to the active location, so it is offered only while the shown bundle is that location
+  // (T-38-24). The scene input is the all-decks listing: every deck with its doors and unfiltered accents (D-14).
+  // Gated on the LOCATION only, not on the deck: the all-decks listing covers the whole location, and holding the
+  // surface across a deck switch keeps Ship3DView mounted, so the GM camera stays put like the player's does. The
+  // surface deck (`surfaceDeckId`) follows the displayed map, so it changes when the new deck's map arrives.
+  const bundleIsLocation = bundle !== null && bundle.slug === locationSlug;
+  const modelUrl = bundleIsLocation ? activeView?.location_data?.model_url : undefined;
+  const gmInput = useMemo(
+    () =>
+      bundleIsLocation && bundle
+        ? gmSceneInput({ manifest: bundle.manifest ?? undefined, decks: bundle.allDecks, model_settings: bundle.modelSettings })
+        : null,
+    [bundleIsLocation, bundle],
+  );
+  // Built only with the dev switch on, so live play with it off never runs scene-model code from this view (T-38-41).
+  // The GM keeps hidden rooms, so this is false only for a centre-less, empty or malformed model (built once).
+  const gmDev3d = activeView?.dev_3d === true;
+  // The 3D view draws the active deck only (D-R3). The id comes from the displayed map, like the deck stack, so
+  // the surface follows the geometry on screen; the activeView id is the fallback.
+  const surfaceDeckId = bundleDeckId ?? (currentDeckId || undefined);
+  const activeInput = useMemo(
+    () => (gmInput ? narrowToActiveDeck(gmInput, surfaceDeckId) : null),
+    [gmInput, surfaceDeckId],
+  );
+  // Memoized because it builds one model; false without the switch so the model is never built (WR-05).
+  const gmBuildable = useMemo(() => (gmDev3d ? buildableOf(gmInput, true) : false), [gmDev3d, gmInput]);
+  const showShip3D = show3DEncounter({
+    dev3d: gmDev3d,
+    modelUrl,
+    deckCount: deckCountOf(activeInput),
+    hasCentre: hasCentreOf(gmInput),
+    buildable: gmBuildable,
+  });
+  // The tactical map's canvas is drawn by Ship3DView directly, not through a leasing surface. Counting it here lets
+  // the Map Preview lease see the true count (tactical 1, preview 1, within the cap of 3; D-01, D-02).
+  useCanvasOccupancy(showShip3D);
+  // The floating Player View card is a second canvas whenever the 3D map is on offer (budget: 2 of the cap of 3).
+  const showPlayerView = showShip3D && !!activeView;
+  useCanvasOccupancy(showPlayerView);
+  // The active deck's details, vents and POIs come from the deck map this console already loaded: the all-decks
+  // listing carries none of them. The GM is trusted with hidden content, so nothing is filtered here.
+  const gmOverlay = useMemo(
+    () => (showShip3D && gmDev3d ? gmOverlayInput(currentDeckMapData) : null),
+    [showShip3D, gmDev3d, currentDeckMapData],
+  );
+
+  // The shaft stubs of the active deck (Phase 40 plan 11, D-11): every stop of every deck the GM holds, from the
+  // all-decks listing and the bundle's shaft sizes. A tap jumps through handleDeckSelect itself, so it is the very
+  // call the deck dropdown makes and every player display follows the broadcast deck id (D-18). Withheld by the same
+  // mutation gate as the other write paths, so a frozen bundle of the previous location can never switch a deck.
+  const shaftInput = useMemo(
+    () => (showShip3D && gmDev3d && bundle ? gmShaftInput(bundle.allDecks, bundleDeckId, bundle.shaftSizes) : null),
+    [showShip3D, gmDev3d, bundle, bundleDeckId],
+  );
+  const shaftSurface = useMemo(
+    () => (shaftInput ? { input: shaftInput, onDeckJump: bundleIsCurrent ? handleDeckSelect : undefined } : undefined),
+    [shaftInput, bundleIsCurrent, handleDeckSelect],
+  );
+
   return (
     <div className="gm-encounter-view">
       {contextHolder}
 
       {/* Full-screen map */}
       <div className="gm-encounter-view__map">
-        {currentDeckMapData ? (
+        {showShip3D ? (
+          <Ship3DView
+            input={gmInput}
+            modelUrl={modelUrl}
+            roomVisibility={shownMapInputs.roomVisibility}
+            doorStatus={shownMapInputs.doorStatus}
+            currentDeckId={currentDeckId}
+            isGM={true}
+            label={`${activeView?.location_data?.name ?? ''} · ${DEV_CAPTION}`}
+            encounter={{
+              viewOrientation: shownMapInputs.viewOrientation,
+              activeDeckId: surfaceDeckId,
+              overlay: gmOverlay,
+              ventsVisible: shownMapInputs.ventsVisible,
+              mapIdentity: locationSlug,
+              // Withheld by the mutation gate until the shown bundle is the active location (T-34-28).
+              onDoorStatusChange: mapMutationProps.onDoorStatusChange,
+              onVentsToggle: mapMutationProps.onVentsToggle,
+              // The existing handleRoomToggle, withheld by the same gate: a toggle can never target a stale map.
+              onRoomToggle: mapMutationProps.onRoomToggle,
+              onProjectionChange: viewControl.onProjectionChange,
+              onRotate: viewControl.onRotate,
+              tokens: tokenSurface,
+              shafts: shaftSurface,
+            }}
+          />
+        ) : currentDeckMapData ? (
           <MapPreview
             mapData={currentDeckMapData}
             roomVisibility={shownMapInputs.roomVisibility}
@@ -504,13 +643,16 @@ export function EncounterView({
           <div className="gm-encounter-view__loading">Loading map data...</div>
         ) : !hasEncounterMap ? (
           <div className="gm-encounter-view__empty">
-            {locationType === 'system' ? '3D system view' :
-             locationType === 'planet' || locationType === 'moon' ? '3D orbit view' : '3D view'}
+            {locationType === 'system' ? 'System view' :
+             locationType === 'planet' || locationType === 'moon' ? 'Orbit view' : 'Map view'}
             {' '}for {activeView?.location_name || locationType}
           </div>
         ) : (
           <div className="gm-encounter-view__loading">Loading...</div>
         )}
+
+        {/* SURF-03: what the players are looking at, view-only, under the map caption. */}
+        {showPlayerView && activeView && <PlayerViewCard activeView={activeView} />}
 
         {/* Floating centered top controls (only when map is loaded) */}
         {currentDeckMapData && (
@@ -550,6 +692,8 @@ export function EncounterView({
               onTokensChange={setEncounterTokens}
               mapData={currentDeckMapData}
               roomVisibility={roomVisibility}
+              armedTemplate={armed}
+              onArmTemplate={handleArmTemplate}
             />
           )}
         </SlideOutPanel>

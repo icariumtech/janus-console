@@ -293,12 +293,14 @@ def api_campaign_doc(request, slug):
 
 
 _ALLOWED_IMAGE_EXTS = frozenset({'.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'})
+# 3D models referenced by a location's `model:` field (see DataLoader.resolve_model_url).
+_ALLOWED_MODEL_TYPES = {'.glb': 'model/gltf-binary'}
 
 
 def serve_data_file(request, filepath):
-    """Serve image files from the data directory at /data/<filepath>."""
+    """Serve image and .glb model files from the data directory at /data/<filepath>."""
     suffix = pathlib.Path(filepath).suffix.lower()
-    if suffix not in _ALLOWED_IMAGE_EXTS:
+    if suffix not in _ALLOWED_IMAGE_EXTS and suffix not in _ALLOWED_MODEL_TYPES:
         raise Http404
     loader = get_loader()
     full_path = (loader.data_dir / filepath).resolve()
@@ -306,5 +308,5 @@ def serve_data_file(request, filepath):
         raise Http404
     if not full_path.exists():
         raise Http404
-    content_type, _ = mimetypes.guess_type(str(full_path))
+    content_type = _ALLOWED_MODEL_TYPES.get(suffix) or mimetypes.guess_type(str(full_path))[0]
     return FileResponse(open(full_path, 'rb'), content_type=content_type or 'application/octet-stream')

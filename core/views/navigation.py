@@ -88,6 +88,8 @@ def api_switch_view(request, data):
             update_kwargs['encounter_projection'] = default_view['projection']
             update_kwargs['encounter_rotation_offset'] = default_view['rotation_offset']
             update_kwargs['encounter_view_location_slug'] = new_location_slug
+            # A new location always opens on its 2D map; the GM opts into the hologram.
+            update_kwargs['encounter_hologram'] = False
 
     new_state = sync_state(**update_kwargs)
 

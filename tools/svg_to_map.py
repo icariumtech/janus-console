@@ -91,6 +91,15 @@ Doors layer (optional — overrides --detect-doors when present):
     Examples: "airlock", "blast locked", "standard sealed"
     If a Doors layer is found, it replaces auto-detection for that deck.
 
+Door output (Phase 37, DOOR-03):
+    Every door is written as a fixed position {x, y, angle} with an explicit
+    id of the form <first room>_door_N (one counter per room across all decks,
+    so ids are unique location-wide; a door that probes no room is
+    unplaced_door_N). Auto-detected doors sit at the midpoint of the shared
+    edge, rounded by the same snap rule as the app (core/door_geometry.py);
+    Doors layer positions are kept as drawn. Relational placement (a door
+    placed by a fraction along an edge) is never produced.
+
 Grid unit:
     Read from inkscape:grid spacingx attribute (px per cell).
     All SVG px coordinates are divided by this unit (then by --grid-scale).
@@ -107,6 +116,11 @@ import os
 import re
 import sys
 import xml.etree.ElementTree as ET
+
+# core/door_geometry.py is stdlib only (core/__init__.py is empty), so importing
+# it pulls in no Django and the converter keeps running standalone.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from core.door_geometry import Seg, normal_angle_deg, snap_to_wall  # noqa: E402
 
 # ── Namespaces ──────────────────────────────────────────────────────────────
 
@@ -834,25 +848,36 @@ def _build_doors(rooms: list[dict], corridors: list[dict]) -> list[dict]:
             if not shared:
                 continue
             seen_pairs.add(pair)
-            # If there's exactly one shared edge, emit B-rel (along: 0.5).
-            # If multiple, emit B-pos for each so positions stay distinct.
+            # Every shared edge becomes a fixed-position door (DOOR-03). One
+            # shared edge: the door sits at the midpoint of the shared
+            # sub-segment, with the edge normal as its angle. Several: each
+            # edge gets its own door, using the slot angle.
             if len(shared) == 1:
+                (mid, length), (p1, p2) = shared[0]
+                wall = (_shared_subsegment(mid, length, p1, p2),)
+                snap = snap_to_wall(mid[0], mid[1], wall)
                 doors.append(
                     {
                         "rooms": [a_id, b_id],
-                        "along": 0.5,
+                        "position": {
+                            "x": snap.x,
+                            "y": snap.y,
+                            "angle": normal_angle_deg(Seg(p1, p2)),
+                        },
                         "type": "standard",
                         "status": "CLOSED",
                     }
                 )
             else:
-                for (mid, _length), (p1, p2) in shared:
+                for (mid, length), (p1, p2) in shared:
+                    wall = (_shared_subsegment(mid, length, p1, p2),)
+                    snap = snap_to_wall(mid[0], mid[1], wall)
                     doors.append(
                         {
                             "rooms": [a_id, b_id],
                             "position": {
-                                "x": round(mid[0] * 4) / 4,
-                                "y": round(mid[1] * 4) / 4,
+                                "x": snap.x,
+                                "y": snap.y,
                                 "angle": edge_slot_angle(p1, p2),
                             },
                             "type": "standard",
@@ -860,15 +885,49 @@ def _build_doors(rooms: list[dict], corridors: list[dict]) -> list[dict]:
                         }
                     )
 
-    def sort_key(d: dict):
-        pair = tuple(sorted(d["rooms"]))
-        if "along" in d:
-            return (pair, 0, d["along"], 0.0)
-        p = d["position"]
-        return (pair, 1, p["y"], p["x"])
-
-    doors.sort(key=sort_key)
+    doors.sort(
+        key=lambda d: (
+            tuple(sorted(d["rooms"])),
+            d["position"]["y"],
+            d["position"]["x"],
+        )
+    )
     return doors
+
+
+def _shared_subsegment(
+    mid: tuple[float, float],
+    length: float,
+    p1: tuple[float, float],
+    p2: tuple[float, float],
+) -> Seg:
+    """The shared sub-segment of edge p1-p2: centred on ``mid``, ``length`` long."""
+    dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+    norm = math.hypot(dx, dy)
+    ux, uy = dx / norm, dy / norm
+    half = length / 2
+    return Seg(
+        (mid[0] - ux * half, mid[1] - uy * half),
+        (mid[0] + ux * half, mid[1] + uy * half),
+    )
+
+
+def _assign_door_ids(decks_data: list[dict]) -> None:
+    """Give every door an id ``<first room>_door_<N>`` (D-01, D-04).
+
+    One counter per first-listed room across ALL decks of the location, so ids
+    are unique location-wide. Iteration is decks in order, then doors in order,
+    which makes the ids deterministic. A door with no resolvable room uses the
+    prefix ``unplaced``.
+    """
+    counters: dict[str, int] = {}
+    for deck in decks_data:
+        for door in deck["doors"]:
+            rooms = door.get("rooms") or []
+            prefix = str(rooms[0]) if rooms else "unplaced"
+            n = counters.get(prefix, 0)
+            counters[prefix] = n + 1
+            door["id"] = f"{prefix}_door_{n}"
 
 
 def _extract_doors_layer(
@@ -1177,18 +1236,12 @@ def _write_deckplan_yaml(
                     width_str = (
                         f", width: {fv(door['width'])}" if door.get("width") else ""
                     )
-                    if "along" in door:
-                        f.write(
-                            f"  - {{rooms: {rooms_str}, along: {door['along']},"
-                            f" type: {door['type']}, status: {door['status']}{width_str}}}\n"
-                        )
-                    else:
-                        p = door["position"]
-                        f.write(
-                            f"  - {{rooms: {rooms_str},"
-                            f" position: {{x: {fv(p['x'])}, y: {fv(p['y'])}, angle: {p['angle']}}},"
-                            f" type: {door['type']}, status: {door['status']}{width_str}}}\n"
-                        )
+                    p = door["position"]
+                    f.write(
+                        f"  - {{id: {door['id']}, rooms: {rooms_str},"
+                        f" position: {{x: {fv(p['x'])}, y: {fv(p['y'])}, angle: {fv(p['angle'])}}},"
+                        f" type: {door['type']}, status: {door['status']}{width_str}}}\n"
+                    )
             elif has_door_source:
                 f.write("  # doors: []\n")
 
@@ -1349,6 +1402,8 @@ def convert(
                 "vents": vents,
             }
         ]
+
+    _assign_door_ids(decks_data)
 
     # Write output
     os.makedirs(location_dir, exist_ok=True)

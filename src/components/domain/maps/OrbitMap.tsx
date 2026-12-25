@@ -29,6 +29,7 @@ import { ViewOffset } from './r3f/shared';
 import { MapPlaybackControls } from './MapPlaybackControls';
 import type { OrbitSceneHandle } from './r3f';
 import type { OrbitMapData, MoonData, StationData, SurfaceMarkerData } from '@/types/orbitMap';
+import { useCanvasOccupancy } from '@/components/domain/ship3d/surface/useWebGLLease';
 import './OrbitMap.css';
 
 interface OrbitMapProps {
@@ -78,6 +79,8 @@ export const OrbitMap = forwardRef<OrbitMapHandle, OrbitMapProps>(
     ref
   ) => {
     const sceneRef = useRef<OrbitSceneHandle>(null);
+    // Counts this canvas toward the page's WebGL budget (never refused: a star map has no 2D fallback).
+    useCanvasOccupancy(true);
     const [orbitData, setOrbitData] = useState<OrbitMapData | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const loadedLocationRef = useRef<string | null>(null);

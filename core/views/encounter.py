@@ -7,10 +7,13 @@ import uuid
 from core.data_loader import get_loader
 from core.active_view_store import get_state
 from core.sse_broadcaster import broadcaster
+from core.wire_json import wire_non_finite
 from core.encounter_utils import normalize_deck_poi
 from core.encounter_shafts import all_deck_shaft_pois, all_deck_shaft_sizes
+from core.ship_scene import model_settings_for_gm
 import core.encounter_state as enc
-from .helpers import post_json, post_only
+from core.token_guard import cell_occupied, is_gm_request, player_move_refusal
+from .helpers import WireJsonResponse, gm_only, post_json, post_only
 
 
 @login_required
@@ -99,6 +102,23 @@ def api_encounter_set_vents_visible(request, data):
 
 @login_required
 @post_json
+def api_encounter_set_hologram(request, data):
+    """
+    Switch the shared encounter display between the 2D map and the 3D hologram.
+    POST: { enabled: boolean }
+    """
+    if not isinstance(data, dict):
+        return JsonResponse({'error': 'Request body must be a JSON object'}, status=400)
+    try:
+        new_state = enc.set_hologram(data.get('enabled'))
+    except ValueError as e:
+        return JsonResponse({'error': str(e)}, status=400)
+
+    return JsonResponse({'success': True, 'hologram': new_state['encounter_hologram']})
+
+
+@login_required
+@post_json
 def api_encounter_rotate_view(request, data):
     """
     Rotate the shared encounter view one 90-degree step.
@@ -168,6 +188,7 @@ def api_encounter_set_door_status(request, data):
 
 
 @csrf_exempt
+@gm_only
 @post_json
 def api_encounter_place_token(request, data):
     """
@@ -207,6 +228,8 @@ def api_encounter_place_token(request, data):
     state = get_state()
     slug = state.get('location_slug', '')
     deck_id = state.get('encounter_deck_id', '')
+    if cell_occupied(enc.get_tokens_for_location(slug, deck_id), x, y):
+        return JsonResponse({'error': 'Cell is occupied'}, status=409)
     tokens = enc.place_token(slug, deck_id, token_id, token_data)
 
     return JsonResponse({'success': True, 'token_id': token_id, 'tokens': tokens})
@@ -236,6 +259,17 @@ def api_encounter_move_token(request, data):
     state = get_state()
     slug = state.get('location_slug', '')
     deck_id = state.get('encounter_deck_id', '')
+    existing = enc.get_tokens_for_location(slug, deck_id)
+    # A non-string id (an unhashable list or dict would 500 in the state store) names no token.
+    token = existing.get(token_id) if isinstance(token_id, str) else None
+    if not isinstance(token, dict):
+        return JsonResponse({'error': 'Token not found'}, status=404)
+    if not is_gm_request(request):
+        refusal = player_move_refusal(token, room_id, state.get('encounter_room_visibility') or {})
+        if refusal:
+            return JsonResponse({'error': refusal}, status=403)
+    if cell_occupied(existing, x, y, exclude_id=token_id):
+        return JsonResponse({'error': 'Cell is occupied'}, status=409)
     try:
         tokens = enc.move_token(slug, deck_id, token_id, x, y, room_id)
     except KeyError:
@@ -247,6 +281,7 @@ def api_encounter_move_token(request, data):
 
 
 @csrf_exempt
+@gm_only
 @post_json
 def api_encounter_remove_token(request, data):
     """
@@ -272,6 +307,7 @@ def api_encounter_remove_token(request, data):
 
 
 @csrf_exempt
+@gm_only
 @post_json
 def api_encounter_update_token_status(request, data):
     """
@@ -302,6 +338,7 @@ def api_encounter_update_token_status(request, data):
 
 
 @csrf_exempt
+@gm_only
 @post_only
 def api_encounter_clear_tokens(request):
     """
@@ -455,7 +492,7 @@ def api_encounter_map_data(request, location_slug):
     # needs them to dim hidden stops (D-13). The guarded surface is the player SSE payload
     # (T-36-18, T-36-20), so this must not be filtered here.
     if map_data.get('is_multi_deck') and map_data.get('current_deck'):
-        map_data['current_deck'] = normalize_deck_poi(map_data['current_deck'])
+        map_data['current_deck'] = wire_non_finite(normalize_deck_poi(map_data['current_deck']))
     elif map_data.get('rooms'):
         map_data = normalize_deck_poi(map_data)
 
@@ -464,14 +501,17 @@ def api_encounter_map_data(request, location_slug):
     map_data['encounter_level'] = active_view.get('encounter_level', 1)
     map_data['encounter_deck_id'] = active_view.get('encounter_deck_id', '')
 
-    return JsonResponse(map_data)
+    return WireJsonResponse(map_data)
 
 
 
 
+@login_required
 def api_encounter_all_decks(request, location_slug):
     """
     Get all decks' data for a multi-deck location.
+    Requires a GM login (`@login_required`): an anonymous caller is redirected to the login page
+    and receives no deck data (review IN-03, quick 261206-hrm).
     Used by GM console to show rooms across all levels.
     GET: /api/encounter-map/<location_slug>/all-decks/
     """
@@ -503,11 +543,16 @@ def api_encounter_all_decks(request, location_slug):
     }
     active_view = get_state()
     # Phase 36 D-16: every drawable shaft stop per deck, with its room (GM only). The listing is
-    # public, so this extends the accepted AR-35-01 exposure (T-36-07); `room` must never be added
-    # to the player wire (`adjacent_decks[].poi`). The top-level `shaft_sizes` (D-23) extends the same
-    # accepted exposure with the sizes of drawable shafts only (T-36-35).
+    # GM-only now (review IN-03, quick 261206-hrm), so the stops with their room (T-36-07) and the
+    # top-level `shaft_sizes` (D-23, T-36-35) reach GM sessions only; `room` must never be added to
+    # the player wire (`adjacent_decks[].poi`).
     stops_by_deck = all_deck_shaft_pois(decks)
-    return JsonResponse({
+    # Phase 38 D-11, D-17: `doors` and the unfiltered `model_settings.accents` are GM-only for the same
+    # reason (T-38-11), and the room geometry in `rooms` is now GM-only on this listing too, while
+    # `api_encounter_map_data` still serves the current deck's rooms under risk AR-35-01. No fault flag:
+    # each deck carries its `rotation` and `doors`, which is all the GM 3D surface needs to run the
+    # rotation and door checks itself.
+    return WireJsonResponse({
         'is_multi_deck': True,
         'manifest': manifest,
         'decks': [{'id': d['id'], 'name': d.get('name', d['id']),
@@ -515,11 +560,13 @@ def api_encounter_all_decks(request, location_slug):
                     'rotation': d.get('rotation', 0),
                     'unit_size': d.get('unit_size', 40),
                     'hull': d.get('hull'),
-                    'poi': stops_by_deck.get(d['id'], [])}
+                    'poi': stops_by_deck.get(d['id'], []),
+                    'doors': d.get('doors', [])}
                    for d in sorted(decks, key=lambda d: d.get('level', 0))],
         'room_visibility': active_view.get('encounter_room_visibility') or {},
         'current_deck_id': active_view.get('encounter_deck_id', ''),
         'shaft_sizes': all_deck_shaft_sizes(decks, deckplan.get('shafts')),
+        'model_settings': model_settings_for_gm(deckplan, loader.data_dir, location_dir),
     })
 
 
@@ -596,3 +643,21 @@ def api_terminal_data(request, location_slug, terminal_slug):
 # =============================================================================
 # JANUS Channel Management (Multi-Channel Support)
 # =============================================================================
+
+
+@csrf_exempt
+@post_json
+def api_encounter_player_pose(request, data):
+    """
+    The player terminal reports its camera pose so the GM Player View card can mirror it. Public, like the
+    player token move: the terminal is not logged in. The pose is validated and dropped if it was made against a
+    view that is no longer live. POST: { pose: null } clears it, or
+    { pose: { slug, deck_id, projection, rotation_offset, position[3], target[3], zoom, view_height } }
+    """
+    if not isinstance(data, dict) or 'pose' not in data:
+        return JsonResponse({'error': 'pose is required (an object, or null to clear)'}, status=400)
+    try:
+        applied, _state = enc.set_player_pose(data['pose'])
+    except ValueError as e:
+        return JsonResponse({'error': str(e)}, status=400)
+    return JsonResponse({'success': True, 'applied': applied})

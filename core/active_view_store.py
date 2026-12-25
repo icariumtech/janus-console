@@ -37,6 +37,12 @@ _DEFAULT_STATE: dict = {
     'encounter_vents_visible': False,
     'encounter_projection': 'top-down',
     'encounter_rotation_offset': 0,
+    # 3D hologram instead of the 2D map, for locations with a `model:` (GM toggle).
+    'encounter_hologram': False,
+    # The player terminal's own camera pose (zoom, pan, orbit), reported by the terminal so the GM Player View card can
+    # mirror it. None, or a dict validated by `encounter_state.set_player_pose`. Emitted on the wire only while its
+    # wire values still match the live view (`encounter_state.visible_player_pose`).
+    'encounter_player_pose': None,
     # Slug of the encounter location whose authored default view was last
     # applied. Internal only (not in the SSE payload): BRIDGE/STANDBY switches
     # clear location_slug, so it cannot detect a return to the same location
@@ -70,6 +76,8 @@ def normalize_view_fields(state: dict) -> dict:
     offset = state.get('encounter_rotation_offset')
     if not (isinstance(offset, int) and not isinstance(offset, bool) and offset in ROTATION_OFFSETS):
         state['encounter_rotation_offset'] = _DEFAULT_STATE['encounter_rotation_offset']
+    if not isinstance(state.get('encounter_hologram'), bool):
+        state['encounter_hologram'] = _DEFAULT_STATE['encounter_hologram']
     return state
 
 

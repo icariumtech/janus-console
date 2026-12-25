@@ -1,7 +1,7 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v3.0 — Better Deckplans",
+  "milestone": "v4.0 — 3D Ships & Encounters",
   "phases": [
     {
       "number": "1",
@@ -10,89 +10,79 @@
     },
     {
       "number": "21",
-      "name": "Encounter Geometry Deepening",
-      "status": "pending"
-    },
-    {
-      "number": "22",
-      "name": "Renderer Interaction Seams",
-      "status": "pending"
-    },
-    {
-      "number": "23",
-      "name": "Containerization",
-      "status": "pending"
-    },
-    {
-      "number": "24",
-      "name": "JANUS Skills",
-      "status": "pending"
-    },
-    {
-      "number": "25",
-      "name": "Map Rotation Controls",
-      "status": "pending"
-    },
-    {
-      "number": "26",
-      "name": "Map Polish (ad-hoc)",
-      "status": "pending"
-    },
-    {
-      "number": "27",
-      "name": "MCP Image Upload",
-      "status": "pending"
-    },
-    {
-      "number": "28",
-      "name": "GM Console File Editor",
-      "status": "pending"
-    },
-    {
-      "number": "28.1",
-      "name": "Audit Gap Closure (INSERTED)",
+      "name": "28.1 (see v2.0 archive)",
       "status": "pending"
     },
     {
       "number": "29",
-      "name": "Deckplan Map Editor",
+      "name": ", 31–36 (see v3.0 archive)",
       "status": "pending"
     },
     {
       "number": "30",
       "name": "AI Map Editing MCP Tools",
+      "status": "pending"
+    },
+    {
+      "number": "37",
+      "name": "Fixed-Position Doors",
       "status": "complete"
     },
     {
-      "number": "31",
-      "name": "Deckplan Format — Hulls & Details",
+      "number": "38",
+      "name": "Scene Contract and 3D Generation",
       "status": "complete"
     },
     {
-      "number": "32",
-      "name": "SVG Converter — Details/Hulls/Circles",
+      "number": "39",
+      "name": "3D Encounter View (Camera, Fog, Doors, POIs)",
       "status": "complete"
     },
     {
-      "number": "33",
-      "name": "Isometric View",
+      "number": "40",
+      "name": "3D Encounter View (Tokens, Decks, Shafts)",
       "status": "complete"
     },
     {
-      "number": "34",
-      "name": "GM-Controlled Projection & Iso Rotation",
+      "number": "41",
+      "name": "Map Surfaces on 3D",
       "status": "complete"
     },
     {
-      "number": "35",
-      "name": "Stacked Deck View",
+      "number": "42",
+      "name": "Editor Preview on 3D",
       "status": "complete"
+    },
+    {
+      "number": "43",
+      "name": "Blender Authoring Pipeline",
+      "status": "complete"
+    },
+    {
+      "number": "44",
+      "name": "Ship Models in the 3D View",
+      "status": "pending"
+    },
+    {
+      "number": "45",
+      "name": "Scatter Props",
+      "status": "pending"
+    },
+    {
+      "number": "46",
+      "name": "Build Outside the Repo",
+      "status": "pending"
+    },
+    {
+      "number": "47",
+      "name": "Retire the 2D Renderer",
+      "status": "pending"
     }
   ],
   "next": {
-    "command": "/gsd-progress",
-    "label": "Show progress",
-    "reason": "Unsure of state — showing progress"
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step (plan phase 44)",
+    "reason": "Phase 8 of 12 — needs a plan"
   },
-  "updated_at": "2026-12-01T15:51:38.166Z"
+  "updated_at": "2026-12-25T21:18:01.423Z"
 }

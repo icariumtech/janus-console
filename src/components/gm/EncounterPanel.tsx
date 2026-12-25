@@ -26,7 +26,7 @@ import type {
   TokenStatus,
 } from '@/types/encounterMap';
 import { toViewOrientation } from '@/components/domain/encounter/geometry/viewOrientation';
-import { MapPreview } from './MapPreview';
+import { MapPreviewCard } from './MapPreviewCard';
 import { TokenPalette } from './TokenPalette';
 
 const { Text } = Typography;
@@ -356,9 +356,9 @@ export function EncounterPanel({ activeView, onViewUpdate }: EncounterPanelProps
 
   // For planets, moons, and systems - they use 3D visualizations
   if (!hasEncounterMap) {
-    const viewName = locationType === 'system' ? '3D system view' :
-                     locationType === 'planet' ? '3D orbit view' :
-                     locationType === 'moon' ? '3D orbit view' : '3D view';
+    const viewName = locationType === 'system' ? 'System view' :
+                     locationType === 'planet' ? 'Orbit view' :
+                     locationType === 'moon' ? 'Orbit view' : 'Map view';
     return (
       <>
         {contextHolder}
@@ -435,45 +435,21 @@ export function EncounterPanel({ activeView, onViewUpdate }: EncounterPanelProps
       </Card>
 
       {/* Map Preview */}
-      <Card
-        size="small"
-        title={<Text style={{ color: '#5a7a7a' }}>MAP PREVIEW</Text>}
-        style={{ marginBottom: 16, background: '#1a1a1a' }}
-        bodyStyle={{ padding: 8 }}
-      >
-        {currentDeckMapData ? (
-          <MapPreview
-            mapData={currentDeckMapData}
-            roomVisibility={roomVisibility}
-            doorStatus={doorStatus}
-            onDoorStatusChange={handleDoorStatusChange}
-            showAllRooms={true}
-            tokens={encounterTokens}
-            isGM={true}
-            onTokenPlace={handleTokenPlace}
-            onTokenMove={handleTokenMove}
-            onTokenRemove={handleTokenRemove}
-            onTokenStatusToggle={handleTokenStatusToggle}
-            onRoomToggle={handleRoomToggle}
-            hull={manifest?.hull as HullDef | undefined}
-            viewOrientation={viewOrientation}
-            locationKey={locationSlug}
-          />
-        ) : (
-          <div style={{
-            aspectRatio: '16/9',
-            background: '#0a0a0a',
-            border: '1px solid #303030',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-            <Text type="secondary" style={{ fontSize: 11 }}>
-              Loading preview...
-            </Text>
-          </div>
-        )}
-      </Card>
+      <MapPreviewCard
+        mapData={currentDeckMapData}
+        roomVisibility={roomVisibility}
+        doorStatus={doorStatus}
+        onDoorStatusChange={handleDoorStatusChange}
+        tokens={encounterTokens}
+        onTokenPlace={handleTokenPlace}
+        onTokenMove={handleTokenMove}
+        onTokenRemove={handleTokenRemove}
+        onTokenStatusToggle={handleTokenStatusToggle}
+        onRoomToggle={handleRoomToggle}
+        hull={manifest?.hull as HullDef | undefined}
+        viewOrientation={viewOrientation}
+        locationKey={locationSlug}
+      />
 
       {/* Token Palette */}
       <Card

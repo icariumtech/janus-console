@@ -29,6 +29,9 @@
     linear-gradient(#141e1e 0.5px, transparent 0.5px),
     linear-gradient(90deg, #141e1e 0.5px, transparent 0.5px);
   background-size: 40px 40px;
+  /* A wheel or fling over the map never chains to the page behind (T-41-22). touch-action: none is set on the canvas
+     element only, by HologramCanvas; it is never a stylesheet rule. */
+  overscroll-behavior: contain;
 }
 
 .status-map-fill.glitch-enter {

@@ -14,14 +14,22 @@ These tests define the expected behavior of the GM data API endpoints:
 import json
 import os
 import tempfile
-import unittest
 from django.conf import settings
 from django.test import TestCase, Client, override_settings
 
 
 class GmDataApiTests(TestCase):
+    """Runs against a throwaway DATA_DIR so successful writes never land in the real data/."""
+
     def setUp(self):
         self.client = Client()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.data_dir = tmp.name
+        os.makedirs(os.path.join(self.data_dir, 'campaign'))
+        settings_override = override_settings(DATA_DIR=self.data_dir)
+        settings_override.enable()
+        self.addCleanup(settings_override.disable)
 
     def test_list_files_returns_json(self):
         """GET /api/gm/data/?dir= returns 200 + JSON list."""
@@ -51,15 +59,15 @@ class GmDataApiTests(TestCase):
         response = self.client.get('/api/gm/data/campaign/ship/ship.yaml')
         self.assertIn(response.status_code, [200, 404])  # 404 acceptable if file absent in test env
 
-    @unittest.skip("requires writable DATA_DIR")
     def test_write_file_valid_yaml(self):
-        """PUT /api/gm/data/{path} with valid YAML returns 200."""
+        """PUT /api/gm/data/{path} with valid YAML returns 200 and writes the file."""
         response = self.client.put(
             '/api/gm/data/test_write_stub.yaml',
             data='test_key: test_value\n',
             content_type='application/x-yaml',
         )
         self.assertEqual(response.status_code, 200)
+        self.assertTrue(os.path.isfile(os.path.join(self.data_dir, 'test_write_stub.yaml')))
 
     def test_write_file_invalid_yaml_returns_400(self):
         """PUT with invalid YAML returns 400."""
@@ -98,26 +106,27 @@ class GmDataApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
-    def test_write_markdown_no_frontmatter_would_write(self):
-        """PUT of a .md file with no frontmatter passes validation (write will fail without writable DATA_DIR)."""
+    def test_write_markdown_no_frontmatter_writes(self):
+        """PUT of a .md file with no frontmatter passes validation and is written."""
         content = 'Plain markdown with no frontmatter.\n'
         response = self.client.put(
             '/api/gm/data/test_stub.md',
             data=content,
             content_type='text/plain',
         )
-        # 200 if DATA_DIR is writable in test env, 500 if not — never 400 (validation must pass)
-        self.assertNotEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(os.path.isfile(os.path.join(self.data_dir, 'test_stub.md')))
 
-    def test_write_markdown_valid_frontmatter_would_write(self):
-        """PUT of a .md file with valid YAML frontmatter passes validation."""
+    def test_write_markdown_valid_frontmatter_writes(self):
+        """PUT of a .md file with valid YAML frontmatter passes validation and is written."""
         content = '---\ntitle: Test Log\ndate: "2026-05-29"\n---\n\nEntry body text.\n'
         response = self.client.put(
             '/api/gm/data/test_stub.md',
             data=content,
             content_type='text/plain',
         )
-        self.assertNotEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(os.path.isfile(os.path.join(self.data_dir, 'test_stub.md')))
 
 
 class GmDataFieldReadTests(TestCase):
@@ -357,8 +366,9 @@ class MapEditResolverTests(TestCase):
             {'id': 'coolant_tanks_2', 'name': 'Coolant Tanks'},
             {'id': 'main_corridor', 'type': 'corridor'},
         ], 'doors': [
-            {'rooms': ['mess_hall', 'main_corridor'], 'along': 0.5},
-            {'rooms': ['mess_hall']},
+            {'id': 'mess_hall_door_0', 'rooms': ['mess_hall', 'main_corridor'],
+             'position': {'x': 1, 'y': 2, 'angle': 90}},
+            {'id': 'mess_hall_door_1', 'rooms': ['mess_hall'], 'position': {'x': 0, 'y': 2, 'angle': 0}},
         ]}]}
 
     def _ids(self, query):
@@ -379,10 +389,10 @@ class MapEditResolverTests(TestCase):
 
     def test_room_name_does_not_match_its_door(self):
         # "Mess Hall" must resolve to the room, never the exterior door labelled with it.
-        self.assertNotIn('mess_hall__exterior__1', self._ids('Mess Hall'))
+        self.assertNotIn('mess_hall_door_1', self._ids('Mess Hall'))
 
-    def test_door_derived_id(self):
-        self.assertEqual(self._ids('mess_hall__main_corridor__0'), ['mess_hall__main_corridor__0'])
+    def test_door_explicit_id(self):
+        self.assertEqual(self._ids('mess_hall_door_0'), ['mess_hall_door_0'])
 
     def test_unknown_returns_suggestions(self):
         from core.views.gm_data_mapedit import _resolve_map_element
@@ -405,7 +415,7 @@ class MapEditApiTests(TestCase):
         "  - {id: coolant_tanks_2, name: Coolant Tanks}\n"
         "  - {id: main_corridor, type: corridor}\n"
         "  doors:\n"
-        "  - {rooms: [mess_hall, main_corridor], along: 0.5, status: CLOSED}\n"
+        "  - {id: mess_hall_door_0, rooms: [mess_hall, main_corridor], position: {x: 1, y: 2, angle: 90}, status: CLOSED}\n"
     )
 
     def setUp(self):
@@ -493,8 +503,8 @@ class MapEditApiTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertNotIn('poi', self._room(self._read(), 'mess_hall'))
 
-    def test_set_door_status_via_derived_id(self):
-        r = self._post({'target': 'mess_hall__main_corridor__0', 'set': {'status': 'LOCKED'}})
+    def test_set_door_status_via_explicit_id(self):
+        r = self._post({'target': 'mess_hall_door_0', 'set': {'status': 'LOCKED'}})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()['kind'], 'door')
         self.assertEqual(self._read()['decks'][0]['doors'][0]['status'], 'LOCKED')
@@ -513,7 +523,7 @@ class MapEditApiTests(TestCase):
         self.assertIn('suggestions', r.json())
 
     def test_add_poi_to_door_returns_400(self):
-        r = self._post({'target': 'mess_hall__main_corridor__0', 'add_poi': {'icon': 'x'}})
+        r = self._post({'target': 'mess_hall_door_0', 'add_poi': {'icon': 'x'}})
         self.assertEqual(r.status_code, 400)
 
     def test_zero_ops_returns_400(self):

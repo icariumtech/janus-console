@@ -11,15 +11,17 @@ import logging
 import time
 from pathlib import Path
 from typing import Any
+from django.conf import settings
 from core.encounter_utils import (
     build_adjacent_decks, build_deck_hulls, normalize_deck_poi, wire_colliding_room_ids,
 )
 from core import encounter_state
+from core.wire_json import wire_non_finite
 from core.encounter_shafts import (
     attach_ghost_shaft_pois, hidden_active_shaft_stops, player_shaft_sizes, shaft_continuations,
-    ship_deck_visibility, withhold_hidden_shaft_pois,
-    withhold_ship_deck_shaft_pois,
+    ship_deck_visibility, withhold_player_deck_fog, withhold_ship_deck_fog,
 )
+from core.ship_scene import filter_accents_for_player, grid_center_for, model_settings_for_player, read_model_settings
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +38,8 @@ class PayloadBuilder:
         self._ship_deck_cache_at: float = 0.0
         self._ship_slug_cache: str | None = None
         self._ship_slug_cache_at: float = 0.0
+        self._ship_model_cache: dict | None = None
+        self._ship_model_cache_at: float = 0.0
 
     def _get_npcs(self) -> list:
         now = time.monotonic()
@@ -50,6 +54,29 @@ class PayloadBuilder:
             self._ship_deck_cache = self._load_ship_deck()
             self._ship_deck_cache_at = now
         return self._ship_deck_cache
+
+    def _get_ship_model_settings(self) -> dict:
+        """The raw ship `model_settings` (centre plus every accent, unfiltered), 30 second cache.
+
+        Kept apart from `_get_ship_deck` on purpose (Phase 41 D-08): `withhold_ship_deck_fog` copies every
+        top-level key of the cached deck, so a stray key there would be cached and copied. Callers must
+        never write into the returned dict; `build` makes a new one per request.
+        """
+        now = time.monotonic()
+        if self._ship_model_cache is None or now - self._ship_model_cache_at > _SHIP_DECK_TTL:
+            self._ship_model_cache = self._load_ship_model_settings()
+            self._ship_model_cache_at = now
+        return self._ship_model_cache
+
+    def _load_ship_model_settings(self) -> dict:
+        ship_dir = self._loader.data_dir / "campaign" / "ship"
+        deckplan = None
+        try:
+            deckplan = self._loader.load_deckplan(ship_dir)
+            return {'grid_center': grid_center_for(deckplan), **read_model_settings(self._loader.data_dir, ship_dir)}
+        except Exception:  # a failure here never fails the payload; the browser falls back to its defaults
+            logger.warning('ship model_settings skipped for %s', ship_dir, exc_info=True)
+            return {'grid_center': grid_center_for(deckplan), 'accents': {}}
 
     def _get_ship_slug(self) -> str:
         """The campaign ship's slug from ship.yaml, '' when unknown (30 second cache, fails closed)."""
@@ -93,14 +120,14 @@ class PayloadBuilder:
         return {
             'ship_deck_data': {
                 'is_multi_deck': True,
-                'manifest': manifest,
-                'current_deck': normalize_deck_poi({**default_deck, 'deck_id': default_deck['id']}),
+                'manifest': wire_non_finite(manifest),
+                'current_deck': wire_non_finite(normalize_deck_poi({**default_deck, 'deck_id': default_deck['id']})),
                 'current_deck_id': default_deck['id'],
                 'slug': 'deckplan',
             },
             'ship_deck_total_decks': deckplan['total_decks'],
             'ship_deck_all_decks': {
-                deck['id']: normalize_deck_poi({**deck, 'deck_id': deck['id']})
+                deck['id']: wire_non_finite(normalize_deck_poi({**deck, 'deck_id': deck['id']}))
                 for deck in decks
             },
         }
@@ -127,6 +154,10 @@ class PayloadBuilder:
             'encounter_vents_visible': state.get('encounter_vents_visible', False),
             'encounter_projection': state.get('encounter_projection', 'top-down'),
             'encounter_rotation_offset': state.get('encounter_rotation_offset', 0),
+            'encounter_hologram': state.get('encounter_hologram', False),
+            'encounter_player_pose': encounter_state.visible_player_pose(state),
+            # Phase 38 D-07: read at call time so tests can override it; the legacy field above stays until Phase 47.
+            'dev_3d': bool(settings.JANUS_DEV_3D),
             'encounter_tokens': encounter_state.get_tokens_for_location(
                 state.get('location_slug', ''), state.get('encounter_deck_id', '')
             ),
@@ -152,14 +183,26 @@ class PayloadBuilder:
         if ship_deck:
             # Phase 36 D-13, T-36-20: the ship-deck fields ride in every payload, so a shaft stop in
             # a hidden room is withheld here too, per request (the cache keeps the unfiltered deck).
+            # Phase 39 G-1, D-R4, T-39-34: every other POI of a hidden room is withheld the same way.
+            # Phase 39 D-R1, D-10, T-39-35: vents ride only while `encounter_vents_visible` is true, the
+            # same single flag as the active deck (no owner dependency), so both paths agree.
             # The flat visibility map applies only when it belongs to the ship or its owner is
             # unknown (owner rule, user-approved amendment under D-13): shared room ids such as
             # `bridge` must not hide the ship's own stops during an encounter elsewhere.
             visibility = state.get('encounter_room_visibility') or {}
             ship_slug = self._get_ship_slug() if visibility else ''
-            response.update(
-                withhold_ship_deck_shaft_pois(ship_deck, ship_deck_visibility(state, ship_slug, visibility))
-            )
+            ship_fog = ship_deck_visibility(state, ship_slug, visibility)
+            response.update(withhold_ship_deck_fog(ship_deck, ship_fog, state.get('encounter_vents_visible')))
+            # Phase 41 D-08: the ship centre and accents ride with the ship-deck data, built per request. The
+            # accents of rooms the same owner-ruled fog map hides are removed; the cached deck and the cached
+            # raw settings are never written (a new dict each call). No room is filtered: players see every
+            # ship room on the BRIDGE and STATUS 3D maps.
+            if isinstance(response.get('ship_deck_data'), dict):
+                raw = self._get_ship_model_settings()
+                response['ship_deck_data'] = {
+                    **response['ship_deck_data'],
+                    'model_settings': {**raw, 'accents': filter_accents_for_player(raw.get('accents'), ship_fog)},
+                }
 
         return response
 
@@ -186,6 +229,17 @@ class PayloadBuilder:
             return
         decks = deckplan['decks']
         response['encounter_total_decks'] = deckplan['total_decks']
+        # Phase 38 D-10, D-11: one ship centre over the whole location for every viewer, deck spacing, and
+        # the accents of rooms this viewer can see (a hidden room id never rides along, T-38-08). The
+        # loader deep-copies the location on every read, so this mutation matches the system_slug handling.
+        # A failure here never fails the payload: the browser falls back to its defaults.
+        try:
+            model_settings = model_settings_for_player(
+                deckplan, self._loader.data_dir, location_dir, state.get('encounter_room_visibility') or {})
+        except Exception:
+            logger.warning('model_settings skipped for %s', location_dir, exc_info=True)
+            model_settings = {'grid_center': grid_center_for(deckplan), 'accents': {}}
+        response['location_data']['model_settings'] = model_settings
         current_deck_id = state.get('encounter_deck_id', '')
         if not current_deck_id:
             default_deck = next((d for d in decks if d.get('default')), decks[0] if decks else None)
@@ -209,10 +263,15 @@ class PayloadBuilder:
             visibility = state.get('encounter_room_visibility') or {}
             map_dict = {
                 'is_multi_deck': True,
-                'manifest': manifest,
+                'manifest': wire_non_finite(manifest),
                 # Phase 36 D-13, T-36-18: shaft-bearing POIs of hidden rooms never reach a player here
                 # (not relaxed by the 2026-11-24 amendment; their geometry rides in `hidden_shaft_stops`).
-                'current_deck': withhold_hidden_shaft_pois(normalize_deck_poi(current_deck), visibility),
+                # Phase 39 D-R1, D-R4, T-39-03, T-39-04: every POI of a hidden room is withheld too, and
+                # `vents` ride only while the GM has revealed them (`encounter_vents_visible`).
+                'current_deck': wire_non_finite(
+                    withhold_player_deck_fog(
+                        normalize_deck_poi(current_deck), visibility, state.get('encounter_vents_visible'))
+                ),
                 'current_deck_id': current_deck_id,
             }
             # Phase 35: neighbouring decks as fog-filtered, allowlisted ghosts.
@@ -258,3 +317,5 @@ class PayloadBuilder:
         self._npc_cache = None
         self._ship_deck_cache = None
         self._ship_slug_cache = None
+        self._ship_model_cache = None
+        self._ship_model_cache_at = 0.0

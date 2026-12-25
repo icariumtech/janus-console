@@ -7,6 +7,7 @@ the get → copy → mutate → sync_state pattern inline.
 """
 
 from core.active_view_store import get_state
+from core.door_contract import DOOR_STATUSES
 from core.encounter_view import PROJECTIONS, ROTATION_DELTAS, ROTATION_OFFSETS
 
 
@@ -53,7 +54,8 @@ def set_room_visibility(visibility: dict) -> dict:
 # Doors
 # ---------------------------------------------------------------------------
 
-VALID_DOOR_STATUSES = {'OPEN', 'CLOSED', 'LOCKED', 'SEALED', 'DAMAGED'}
+# The one status list lives in core/door_contract.py (Phase 37 D-05, D-07); the name stays for importers.
+VALID_DOOR_STATUSES = DOOR_STATUSES
 
 
 def set_door_status(connection_id: str, door_status: str) -> dict:
@@ -75,6 +77,13 @@ def set_door_status(connection_id: str, door_status: str) -> dict:
 def set_vents_visible(visible: bool) -> dict:
     """Show or hide all vents for players."""
     return _sync(encounter_vents_visible=bool(visible))
+
+
+def set_hologram(enabled: bool) -> dict:
+    """Show the location's 3D hologram (True) or the 2D map (False). Raises ValueError for non-bools."""
+    if not isinstance(enabled, bool):
+        raise ValueError(f"Invalid hologram flag {enabled!r}. Must be true or false.")
+    return _sync(encounter_hologram=enabled)
 
 
 # ---------------------------------------------------------------------------
@@ -109,6 +118,102 @@ def set_projection(projection: str) -> dict:
             f"Invalid projection {projection!r}. Must be one of: {', '.join(PROJECTIONS)}"
         )
     return _sync(encounter_projection=projection)
+
+
+# ---------------------------------------------------------------------------
+# Player camera pose (Phase 41: the GM Player View card mirrors the terminal's zoom, pan and orbit)
+# ---------------------------------------------------------------------------
+
+_POSE_MAX_ABS = 1e6
+
+
+def _finite_number(value) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and value == value
+        and abs(value) <= _POSE_MAX_ABS
+    )
+
+
+def _triple(value):
+    if isinstance(value, list) and len(value) == 3 and all(_finite_number(v) for v in value):
+        return [float(v) for v in value]
+    return None
+
+
+def _pose_wire_matches(pose: dict, state: dict) -> bool:
+    """True when a stored pose was made against the live view: location, projection and rotation.
+
+    The deck is not part of it: a deck switch keeps the player's camera (Phase 40 D-19), so the pose still describes
+    what the players see. (The terminal's own saved pose does key on the deck; that is local to the terminal.)
+    """
+    return (
+        pose.get('slug') == state.get('location_slug', '')
+        and pose.get('projection') == state.get('encounter_projection')
+        and pose.get('rotation_offset') == state.get('encounter_rotation_offset')
+    )
+
+
+def visible_player_pose(state: dict):
+    """The player pose for the wire: `{position, target, zoom, view_height}`, or None when absent or stale."""
+    pose = state.get('encounter_player_pose')
+    if not isinstance(pose, dict) or not _pose_wire_matches(pose, state):
+        return None
+    return {key: pose[key] for key in ('position', 'target', 'zoom', 'view_height')}
+
+
+def set_player_pose(pose) -> tuple[bool, dict]:
+    """Store (or clear, with None) the player terminal's camera pose. Returns (applied, state).
+
+    Raises ValueError for a malformed pose. A well-formed pose made against a view that is no longer live (another
+    location, projection or rotation) is dropped: applied is False and nothing changes or broadcasts.
+    """
+    if pose is None:
+        current = get_state()
+        if current.get('encounter_player_pose') is None:
+            return True, current  # already clear: no write, no broadcast
+        return True, _sync(encounter_player_pose=None)
+    if not isinstance(pose, dict):
+        raise ValueError('pose must be an object or null')
+    position, target = _triple(pose.get('position')), _triple(pose.get('target'))
+    zoom, view_height = pose.get('zoom'), pose.get('view_height')
+    projection, rotation = pose.get('projection'), pose.get('rotation_offset')
+    slug, deck_id = pose.get('slug'), pose.get('deck_id', '')
+    if position is None or target is None:
+        raise ValueError('position and target must be three finite numbers')
+    if not _finite_number(zoom) or zoom <= 0 or not _finite_number(view_height) or view_height <= 0:
+        raise ValueError('zoom and view_height must be positive finite numbers')
+    if not (isinstance(projection, str) and projection in PROJECTIONS):
+        raise ValueError('invalid projection')
+    if isinstance(rotation, bool) or not isinstance(rotation, int) or rotation not in ROTATION_OFFSETS:
+        raise ValueError('invalid rotation_offset')
+    if not isinstance(slug, str) or not slug or len(slug) > 200 or not isinstance(deck_id, str) or len(deck_id) > 200:
+        raise ValueError('invalid slug or deck_id')
+    clean = {
+        'slug': slug,
+        'deck_id': deck_id,
+        'projection': projection,
+        'rotation_offset': rotation,
+        'position': position,
+        'target': target,
+        'zoom': float(zoom),
+        'view_height': float(view_height),
+    }
+
+    # The endpoint is public, so a pose that changes nothing must cost nothing: a stale pose, or one already stored
+    # (the terminal reports twice per gesture), neither writes the state file nor wakes every SSE client.
+    current = get_state()
+    if not _pose_wire_matches(clean, current):
+        return False, current
+    if current.get('encounter_player_pose') == clean:
+        return True, current
+
+    def _store(state: dict) -> dict:
+        return {'encounter_player_pose': clean} if _pose_wire_matches(clean, state) else {}
+
+    new_state = _sync_fn(_store)
+    return new_state.get('encounter_player_pose') == clean, new_state
 
 
 # ---------------------------------------------------------------------------

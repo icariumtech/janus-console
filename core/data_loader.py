@@ -8,11 +8,14 @@ import logging
 import os
 import tempfile
 import threading
+import time
 import yaml
 from pathlib import Path
 from datetime import datetime
 from typing import Callable, Dict, List, Any, Optional
 
+from core.deck_rotation import log_rotation_issue, rotation_fault_kind, rotation_summary
+from core.door_contract import log_door_issues, structural_errors
 from core.encounter_shafts import log_shaft_issues, validate_shafts
 from core.encounter_view import DEFAULT_VIEW, normalize_default_view
 
@@ -294,6 +297,12 @@ class _CampaignReader:
         return {'slug': slug, 'title': title, 'content': body}
 
 
+# How often load_all_locations() re-checks the data directory for changes made outside
+# the app (seconds). Small enough to feel immediate, large enough that one request's
+# several calls cost a single directory walk.
+LOCATIONS_RECHECK_SECONDS = 2.0
+
+
 class DataLoader:
     """Loads campaign data from the data/ directory structure."""
 
@@ -308,22 +317,56 @@ class DataLoader:
         self._campaign = _CampaignReader(self.data_dir)
         self._locations_cache: Optional[List[Dict[str, Any]]] = None
         self._locations_lock = threading.Lock()
+        self._locations_fingerprint: Optional[int] = None
+        self._fingerprint_checked_at = 0.0
+
+    def resolve_model_url(self, location_dir: Path, location: Dict[str, Any]) -> None:
+        """Turn an optional `model:` field into a servable `model_url` (mutates `location`).
+
+        `model` is a path relative to the location directory and must name an existing
+        .glb file inside the data directory. The URL carries the file's mtime as `?v=`
+        so a regenerated model is not served stale from the browser cache. An invalid
+        value is logged and ignored; it never blocks the location from loading.
+        """
+        location.pop('model_url', None)
+        model = location.get('model')
+        if model is None:
+            return
+        if not isinstance(model, str) or not model.strip():
+            logger.warning("Ignoring invalid model %r in %s", model, location_dir)
+            return
+        data_root = self.data_dir.resolve()
+        path = (Path(location_dir) / model.strip()).resolve()
+        if path.suffix.lower() != '.glb' or not path.is_relative_to(data_root) or not path.is_file():
+            logger.warning("Ignoring model %r in %s: not a .glb file inside the data directory", model, location_dir)
+            return
+        rel = path.relative_to(data_root).as_posix()
+        location['model_url'] = f"/data/{rel}?v={int(path.stat().st_mtime)}"
 
     def load_all_locations(self) -> List[Dict[str, Any]]:
         """Load all visitable locations, organized as a galaxy hierarchy.
 
         Cached in-process — one broadcast/request can call this (directly or
         via find_location_by_slug/get_location_path/load_orbit_map) several
-        times; the tree is only rebuilt from disk after invalidate_locations_cache()
-        is called (wired to core.views.gm_data_files._announce_data_changed, the
-        single choke point for "a data file changed").
+        times. The tree is rebuilt from disk after invalidate_locations_cache()
+        (wired to core.views.gm_data_files._announce_data_changed) or when files
+        under the tree's source directories change on disk (added, removed,
+        edited, e.g. a ship exported from Blender). That disk check runs at most
+        once per LOCATIONS_RECHECK_SECONDS.
 
         Returns a deep copy every call — callers (e.g. PayloadBuilder) mutate the
         returned location dicts in place, and a deep copy keeps that from
         corrupting the shared cache.
         """
         with self._locations_lock:
+            now = time.monotonic()
+            if self._locations_cache is not None and now - self._fingerprint_checked_at >= LOCATIONS_RECHECK_SECONDS:
+                self._fingerprint_checked_at = now
+                if self._locations_source_fingerprint() != self._locations_fingerprint:
+                    self._locations_cache = None
             if self._locations_cache is None:
+                self._locations_fingerprint = self._locations_source_fingerprint()
+                self._fingerprint_checked_at = now
                 self._locations_cache = self._build_all_locations()
             return copy.deepcopy(self._locations_cache)
 
@@ -331,6 +374,24 @@ class DataLoader:
         """Force load_all_locations() to rebuild the galaxy tree from disk next call."""
         with self._locations_lock:
             self._locations_cache = None
+
+    def _locations_source_fingerprint(self) -> int:
+        """Hash of (path, mtime, size) for every file and directory the location tree is built
+        from (galaxy/, ships/, campaign/). Any add, remove, rename or edit changes it."""
+        entries = []
+        for sub in ('galaxy', 'ships', 'campaign'):
+            root = self.data_dir / sub
+            if not root.exists():
+                continue
+            for dirpath, dirnames, filenames in os.walk(root):
+                dirnames[:] = [d for d in dirnames if not d.startswith('.')]
+                for name in (*dirnames, *filenames):
+                    try:
+                        st = os.stat(os.path.join(dirpath, name))
+                    except OSError:
+                        continue  # vanished mid-walk; the next check sees the new state
+                    entries.append((dirpath, name, st.st_mtime_ns, st.st_size))
+        return hash(tuple(sorted(entries)))
 
     def _build_all_locations(self) -> List[Dict[str, Any]]:
         """Build the galaxy hierarchy tree from disk (uncached — see load_all_locations).
@@ -368,6 +429,7 @@ class DataLoader:
             loc['slug'] = slug
             loc['directory'] = str(ship_dir)
             loc['has_map'] = len(self.load_deckplan(ship_dir)['decks']) > 0
+            self.resolve_model_url(ship_dir, loc)
             loc['terminals'] = self._terminals.load_terminals(ship_dir)
             loc['children'] = []
             system_slug = loc.get('system_slug')
@@ -422,6 +484,7 @@ class DataLoader:
 
         # Set has_map flag for tree selection (sourced from deckplan)
         location_data['has_map'] = len(self.load_deckplan(location_dir)['decks']) > 0
+        self.resolve_model_url(location_dir, location_data)
 
         # Load comm terminals at this level
         location_data['terminals'] = self._terminals.load_terminals(location_dir)
@@ -723,6 +786,37 @@ class DataLoader:
                 log_shaft_issues(str(deckplan_path), deckplan_path.stat().st_mtime_ns, issues)
         except (OSError, KeyError, TypeError, AttributeError, ValueError, ArithmeticError):
             logger.debug("Shaft validation skipped for %s", deckplan_path, exc_info=True)
+
+        # Phase 37 D-04, D-06, D-08: report structural door faults once per file version, naming the
+        # door, and still load the file. One fault anywhere marks EVERY deck dict with a bare boolean
+        # (D-09: it names nothing), because the player and GM map payloads carry one deck's doors and
+        # could not otherwise tell the renderer about a fault on another deck.
+        try:
+            door_issues = structural_errors(decks_sorted)
+            if door_issues:
+                for deck in decks_sorted:
+                    if isinstance(deck, dict):
+                        deck['door_structure_fault'] = True
+                log_door_issues(str(deckplan_path), deckplan_path.stat().st_mtime_ns, door_issues)
+        except (OSError, KeyError, TypeError, AttributeError, ValueError, ArithmeticError):
+            logger.debug("Door validation skipped for %s", deckplan_path, exc_info=True)
+
+        # Phase 38 D-01, D-02, D-12, D-13: the whole ship rotates as one, so every deck must share one
+        # rotation and it must be 0, 90, 180 or 270. Independent of the door block above: its own bare
+        # boolean on EVERY deck dict (it names no deck and no value), so `current_deck` carries it to a
+        # viewer that holds one deck and no `deck_hulls`. Logged once per file version; the file still
+        # loads and the authored rotation is never repaired.
+        try:
+            rotation_kind = rotation_fault_kind(decks_sorted)
+            if rotation_kind:
+                for deck in decks_sorted:
+                    if isinstance(deck, dict):
+                        deck['rotation_structure_fault'] = True
+                log_rotation_issue(
+                    str(deckplan_path), deckplan_path.stat().st_mtime_ns, rotation_kind, rotation_summary(decks_sorted),
+                )
+        except (OSError, KeyError, TypeError, AttributeError, ValueError, ArithmeticError):
+            logger.debug("Rotation validation skipped for %s", deckplan_path, exc_info=True)
 
         return {
             'decks': decks_sorted,

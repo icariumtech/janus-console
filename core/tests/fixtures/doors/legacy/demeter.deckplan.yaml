@@ -1,0 +1,1294 @@
+name: Demeter Converted
+facility_type: ship
+total_decks: 2
+unit_size: 30
+hull:
+  polygon:
+  - [0, 69]
+  - [3, 72]
+  - [6, 74]
+  - [10, 74]
+  - [10, 76]
+  - [9, 77]
+  - [9, 79]
+  - [11, 80]
+  - [42, 80]
+  - [42, 79]
+  - [45, 79]
+  - [46, 78]
+  - [46, 76]
+  - [45, 75]
+  - [43, 75]
+  - [43, 74]
+  - [53, 73]
+  - [64, 70]
+  - [64, 69]
+  - [157, 69]
+  - [165, 73]
+  - [168, 77]
+  - [169, 77]
+  - [171, 80]
+  - [172, 80]
+  - [178, 100]
+  - [176, 100]
+  - [176, 101]
+  - [175, 101]
+  - [175, 104]
+  - [176, 104]
+  - [177, 105]
+  - [179, 105]
+  - [179, 106]
+  - [177, 106]
+  - [177, 112]
+  - [178, 112]
+  - [178, 113]
+  - [177, 113]
+  - [177, 114]
+  - [179, 114]
+  - [179, 115]
+  - [175, 115]
+  - [175, 116]
+  - [173, 116]
+  - [173, 118]
+  - [171, 118]
+  - [170, 119]
+  - [170, 126]
+  - [173, 126]
+  - [174, 127]
+  - [174, 129]
+  - [180, 129]
+  - [181, 128]
+  - [185, 128]
+  - [190, 130]
+  - [191, 130]
+  - [191, 129]
+  - [199, 129]
+  - [199, 128]
+  - [201, 128]
+  - [201, 126]
+  - [204, 126]
+  - [204, 118]
+  - [200, 118]
+  - [200, 116]
+  - [199, 116]
+  - [199, 115]
+  - [192, 115]
+  - [192, 113]
+  - [193, 113]
+  - [193, 111]
+  - [192, 111]
+  - [192, 110]
+  - [193, 110]
+  - [193, 108]
+  - [192, 108]
+  - [192, 107]
+  - [193, 107]
+  - [193, 105]
+  - [196, 105]
+  - [196, 104]
+  - [198, 104]
+  - [198, 103]
+  - [199, 103]
+  - [199, 101]
+  - [198, 101]
+  - [198, 100]
+  - [193, 100]
+  - [193, 80]
+  - [194, 80]
+  - [196, 77]
+  - [209, 77]
+  - [209, 76]
+  - [219, 76]
+  - [220, 74]
+  - [220, 56]
+  - [219, 54]
+  - [209, 54]
+  - [209, 53]
+  - [196, 53]
+  - [194, 50]
+  - [193, 50]
+  - [193, 30]
+  - [198, 30]
+  - [198, 29]
+  - [199, 29]
+  - [199, 27]
+  - [198, 27]
+  - [198, 26]
+  - [196, 26]
+  - [196, 25]
+  - [193, 25]
+  - [193, 23]
+  - [192, 23]
+  - [192, 22]
+  - [193, 22]
+  - [193, 20]
+  - [192, 20]
+  - [192, 19]
+  - [193, 19]
+  - [193, 17]
+  - [192, 17]
+  - [192, 15]
+  - [199, 15]
+  - [199, 14]
+  - [200, 14]
+  - [200, 12]
+  - [204, 12]
+  - [204, 4]
+  - [201, 4]
+  - [201, 2]
+  - [199, 2]
+  - [199, 1]
+  - [191, 1]
+  - [191, 0]
+  - [190, 0]
+  - [185, 2]
+  - [181, 2]
+  - [180, 1]
+  - [174, 1]
+  - [174, 3]
+  - [173, 4]
+  - [170, 4]
+  - [170, 11]
+  - [171, 12]
+  - [173, 12]
+  - [173, 14]
+  - [175, 14]
+  - [175, 15]
+  - [179, 15]
+  - [179, 16]
+  - [177, 16]
+  - [177, 17]
+  - [178, 17]
+  - [178, 18]
+  - [177, 18]
+  - [177, 24]
+  - [179, 24]
+  - [179, 25]
+  - [177, 25]
+  - [176, 26]
+  - [175, 26]
+  - [175, 29]
+  - [176, 29]
+  - [176, 30]
+  - [178, 30]
+  - [172, 50]
+  - [171, 50]
+  - [169, 53]
+  - [168, 53]
+  - [165, 57]
+  - [157, 61]
+  - [64, 61]
+  - [64, 60]
+  - [53, 57]
+  - [43, 56]
+  - [43, 55]
+  - [45, 55]
+  - [46, 54]
+  - [46, 52]
+  - [45, 51]
+  - [42, 51]
+  - [42, 50]
+  - [11, 50]
+  - [9, 51]
+  - [9, 53]
+  - [10, 54]
+  - [10, 56]
+  - [6, 56]
+  - [3, 58]
+  - [0, 61]
+decks:
+- id: deck_b
+  name: Deck B
+  level: 1
+  default: true
+  unit_size: 30
+  rooms:
+  - id: janus
+    name: JANUS
+    polygon:
+    - [8, 66]
+    - [7, 67]
+    - [5, 67]
+    - [4, 66]
+    - [4, 64]
+    - [5, 63]
+    - [7, 63]
+    - [8, 64]
+    # description: ""
+    # type: ""
+  - id: tankage
+    name: TANKAGE
+    polygon:
+    - [10, 58]
+    - [11, 57]
+    - [18, 57]
+    - [19, 58]
+    - [19, 60]
+    - [18, 61]
+    - [15, 61]
+    - [15, 63]
+    - [14, 63]
+    - [14, 61]
+    - [11, 61]
+    - [10, 60]
+    # description: ""
+    # type: ""
+  - id: tankage_2
+    name: TANKAGE
+    polygon:
+    - [14, 67]
+    - [15, 67]
+    - [15, 69]
+    - [18, 69]
+    - [19, 70]
+    - [19, 72]
+    - [18, 73]
+    - [11, 73]
+    - [10, 72]
+    - [10, 70]
+    - [11, 69]
+    - [14, 69]
+    # description: ""
+    # type: ""
+  - id: elevator
+    name: ELEVATOR
+    polygon:
+    - [20, 63]
+    - [20, 67]
+    - [24, 67]
+    - [24, 63]
+    # description: ""
+    # type: ""
+  - id: vac_suits_b
+    name: VAC_SUITS
+    polygon:
+    - [17, 64]
+    - [19, 64]
+    - [19, 62]
+    - [17, 62]
+    # description: ""
+    # type: ""
+  - id: vac_suits_2
+    name: VAC SUITS
+    polygon:
+    - [17, 66]
+    - [17, 68]
+    - [19, 68]
+    - [19, 66]
+    # description: ""
+    # type: ""
+  - id: path136
+    name: 
+    polygon:
+    - [13, 64]
+    - [13, 66]
+    - [11, 66]
+    - [11, 64]
+    # description: ""
+    # type: ""
+  - id: path137
+    name: 
+    polygon:
+    - [39, 64]
+    - [39, 66]
+    - [41, 66]
+    - [41, 64]
+    # description: ""
+    # type: ""
+  - id: reactor_b
+    name: REACTOR
+    polygon:
+    - [39, 64]
+    - [38, 64]
+    - [38, 63]
+    - [37, 62]
+    - [33, 62]
+    - [32, 63]
+    - [32, 67]
+    - [33, 68]
+    - [37, 68]
+    - [38, 67]
+    - [38, 66]
+    - [39, 66]
+    # description: ""
+    # type: ""
+  - id: thruster
+    name: THRUSTER
+    polygon:
+    - [38, 69]
+    - [38, 73]
+    - [34, 73]
+    - [31, 72]
+    - [31, 70]
+    - [34, 69]
+    # description: ""
+    # type: ""
+  - id: thruster_2
+    name: THRUSTER
+    polygon:
+    - [38, 61]
+    - [38, 57]
+    - [34, 57]
+    - [31, 58]
+    - [31, 60]
+    - [34, 61]
+    # description: ""
+    # type: ""
+  - id: corridor_1
+    name: ''
+    polygon:
+    - [8, 64]
+    - [11, 64]
+    - [11, 66]
+    - [8, 66]
+    type: corridor
+  - id: corridor_2_b
+    name: ''
+    polygon:
+    - [13, 64]
+    - [14, 64]
+    - [14, 63]
+    - [15, 63]
+    - [15, 64]
+    - [20, 64]
+    - [20, 66]
+    - [15, 66]
+    - [15, 67]
+    - [14, 67]
+    - [14, 66]
+    - [13, 66]
+    type: corridor
+  - id: corridor_3_b
+    name: ''
+    polygon:
+    - [38, 60]
+    - [39, 60]
+    - [39, 64]
+    - [40, 64]
+    - [40, 58]
+    - [38, 58]
+    type: corridor
+  - id: corridor_4_b
+    name: ''
+    polygon:
+    - [39, 66]
+    - [39, 70]
+    - [38, 70]
+    - [38, 72]
+    - [40, 72]
+    - [40, 66]
+    type: corridor
+  doors:
+  - {rooms: [janus, corridor_1], position: {x: 8, y: 65, angle: 90}, type: blast_door, status: CLOSED}
+  - {rooms: [corridor_1, path136], position: {x: 11, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [path136, corridor_2_b], position: {x: 13, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [tankage, corridor_2_b], position: {x: 14.5, y: 63, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [corridor_2_b, corridor_2_b], position: {x: 14.5, y: 66, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [vac_suits_b, corridor_2_b], position: {x: 18, y: 64, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [corridor_2_b, vac_suits_2], position: {x: 18, y: 66, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [corridor_2_b, elevator], position: {x: 20, y: 65, angle: 90}, type: standard, status: CLOSED, width: 2}
+  - {rooms: [reactor_b, path137], position: {x: 39, y: 65, angle: 90}, type: blast_door, status: CLOSED}
+  - {rooms: [corridor_3_b, path137], position: {x: 39.5, y: 64, angle: 0}, type: blast_door, status: CLOSED}
+  - {rooms: [path137, corridor_4_b], position: {x: 39.5, y: 66, angle: 0}, type: blast_door, status: CLOSED}
+  vents:
+  - id: vent_1
+    points: [[12, 61], [12, 63], [10, 63], [10, 64]]
+  - id: vent_2
+    points: [[12, 63], [14, 63]]
+  - id: vent_3
+    points: [[10, 66], [10, 67], [14, 67]]
+  - id: vent_4
+    points: [[12, 67], [12, 69]]
+  - id: vent_5
+    points: [[16, 66], [16, 69]]
+  - id: vent_6
+    points: [[16, 68.5], [25, 68.5], [25, 65], [24, 65]]
+  - id: vent_7
+    points: [[25, 65], [25, 61.5], [16, 61.5], [16, 64]]
+  - id: vent_8
+    points: [[16, 61.5], [16, 61]]
+  - id: vent_9
+    points: [[25, 61.5], [39, 61.5]]
+  - id: vent_10
+    points: [[25, 68.5], [39, 68.5]]
+  - id: vent_11
+    points: [[37.5, 68.5], [37.5, 69]]
+  - id: vent_12
+    points: [[35.5, 68.5], [35.5, 68]]
+  - id: vent_13
+    points: [[35.5, 62], [35.5, 61.5]]
+  - id: vent_14
+    points: [[37.5, 61.5], [37.5, 61]]
+- id: deck_a
+  name: Deck A
+  level: 2
+  default: false
+  unit_size: 30
+  rooms:
+  - id: bridge
+    name: BRIDGE
+    polygon:
+    - [0, 61]
+    - [1, 60]
+    - [3, 61]
+    - [4, 62]
+    - [7, 62]
+    - [8, 63]
+    - [9, 63]
+    - [9, 64]
+    - [8, 64]
+    - [8, 66]
+    - [9, 66]
+    - [9, 67]
+    - [8, 67]
+    - [7, 68]
+    - [4, 68]
+    - [3, 69]
+    - [1, 70]
+    - [0, 69]
+    # description: ""
+    # type: ""
+  - id: executive_office
+    name: EXECUTIVE OFFICE
+    polygon:
+    - [5, 61]
+    - [5, 60]
+    - [8, 57]
+    - [11, 57]
+    - [11, 62]
+    - [10, 62]
+    - [10, 61]
+    # description: ""
+    # type: ""
+  - id: captain_s_quarters
+    name: "CAPTAIN'S\nQUARTERS"
+    polygon:
+    - [10, 68]
+    - [10, 69]
+    - [5, 69]
+    - [5, 70]
+    - [8, 73]
+    - [11, 73]
+    - [11, 68]
+    # description: ""
+    # type: ""
+  - id: mess_hall
+    name: MESS HALL
+    polygon:
+    - [14, 63]
+    - [13, 62]
+    - [13, 58]
+    - [14, 57]
+    - [17, 57]
+    - [18, 58]
+    - [18, 62]
+    - [17, 63]
+    # description: ""
+    # type: ""
+  - id: exam_room
+    name: EXAM ROOM
+    polygon:
+    - [19, 67]
+    - [21, 67]
+    - [21, 68]
+    - [22, 68]
+    - [22, 72]
+    - [18, 72]
+    - [18, 68]
+    - [19, 68]
+    # description: ""
+    # type: ""
+  - id: cryo_bay
+    name: CRYO BAY
+    polygon:
+    - [18, 69]
+    - [17, 68]
+    - [14, 68]
+    - [13, 69]
+    - [13, 71]
+    - [14, 72]
+    - [17, 72]
+    - [18, 71]
+    # description: ""
+    # type: ""
+  - id: cryo_bay_2
+    name: CRYO BAY
+    polygon:
+    - [22, 69]
+    - [22, 71]
+    - [23, 72]
+    - [26, 72]
+    - [27, 71]
+    - [27, 69]
+    - [26, 68]
+    - [23, 68]
+    # description: ""
+    # type: ""
+  - id: path146
+    name: 
+    polygon:
+    - [9, 63]
+    - [9, 64]
+    - [10, 64]
+    - [10, 66]
+    - [9, 66]
+    - [9, 67]
+    - [10, 67]
+    - [10, 68]
+    - [11, 68]
+    - [11, 67]
+    - [21, 67]
+    - [21, 66]
+    - [22, 66]
+    - [22, 64]
+    - [21, 64]
+    - [20, 63]
+    - [20, 62]
+    - [19, 62]
+    - [19, 63]
+    - [11, 63]
+    - [11, 62]
+    - [10, 62]
+    - [10, 63]
+    holes:
+    - - [11, 64]
+      - [13, 64]
+      - [13, 66]
+      - [11, 66]
+    # description: ""
+    # type: ""
+  - id: cabin_2
+    name: 
+    polygon:
+    - [20, 62]
+    - [23, 62]
+    - [23, 60]
+    - [20, 60]
+    # description: ""
+    # type: ""
+  - id: cabin_4
+    name: 
+    polygon:
+    - [23, 60]
+    - [26, 60]
+    - [26, 62]
+    - [23, 62]
+    # description: ""
+    # type: ""
+  - id: cabin_6
+    name: 
+    polygon:
+    - [26, 60]
+    - [29, 60]
+    - [29, 62]
+    - [26, 62]
+    # description: ""
+    # type: ""
+  - id: cabin_8
+    name: 
+    polygon:
+    - [29, 60]
+    - [32, 60]
+    - [32, 62]
+    - [29, 62]
+    # description: ""
+    # type: ""
+  - id: cabin_10
+    name: 
+    polygon:
+    - [32, 60]
+    - [35, 60]
+    - [35, 62]
+    - [32, 62]
+    # description: ""
+    # type: ""
+  - id: cabin_9
+    name: 
+    polygon:
+    - [35, 59]
+    - [35, 57]
+    - [32, 57]
+    - [32, 59]
+    # description: ""
+    # type: ""
+  - id: cabin_7
+    name: 
+    polygon:
+    - [32, 59]
+    - [32, 57]
+    - [29, 57]
+    - [29, 59]
+    # description: ""
+    # type: ""
+  - id: cabin_5
+    name: 
+    polygon:
+    - [29, 59]
+    - [29, 57]
+    - [26, 57]
+    - [26, 59]
+    # description: ""
+    # type: ""
+  - id: cabin_3
+    name: 
+    polygon:
+    - [26, 59]
+    - [26, 57]
+    - [23, 57]
+    - [23, 59]
+    # description: ""
+    # type: ""
+  - id: cabin_1
+    name: 
+    polygon:
+    - [23, 59]
+    - [23, 57]
+    - [20, 57]
+    - [20, 59]
+    # description: ""
+    # type: ""
+  - id: washroom
+    name: WASHROOM
+    polygon:
+    - [36, 59]
+    - [36, 60]
+    - [37, 60]
+    - [38, 62]
+    - [40, 62]
+    - [40, 57]
+    - [38, 57]
+    - [37, 59]
+    # description: ""
+    # type: ""
+  - id: medlab
+    name: MEDLAB
+    polygon:
+    - [30, 73]
+    - [29, 71]
+    - [29, 69]
+    - [30, 68]
+    - [30, 67]
+    - [31, 67]
+    - [31, 68]
+    - [33, 68]
+    - [34, 69]
+    - [36, 69]
+    - [36, 73]
+    - [35, 73]
+    - [35, 70]
+    - [34, 70]
+    - [34, 73]
+    # description: ""
+    # type: ""
+  - id: medpod
+    name: MEDPOD
+    polygon:
+    - [36, 69]
+    - [37, 68]
+    - [38, 68]
+    - [39, 69]
+    - [39, 70]
+    - [38, 71]
+    - [37, 71]
+    - [36, 70]
+    # description: ""
+    # type: ""
+  - id: medpod_2
+    name: MEDPOD
+    polygon:
+    - [36, 72]
+    - [37, 71]
+    - [38, 71]
+    - [39, 72]
+    - [39, 73]
+    - [38, 74]
+    - [37, 74]
+    - [36, 73]
+    # description: ""
+    # type: ""
+  - id: hydroponics
+    name: HYDROPONICS
+    polygon:
+    - [42, 61]
+    - [42, 57]
+    - [49, 60]
+    - [49, 61]
+    - [46, 61]
+    - [46, 62]
+    - [45, 62]
+    - [45, 61]
+    # description: ""
+    # type: ""
+  - id: hydroponics_2
+    name: HYDROPONICS
+    polygon:
+    - [49, 70]
+    - [42, 73]
+    - [42, 69]
+    - [45, 69]
+    - [45, 68]
+    - [46, 68]
+    - [46, 69]
+    - [49, 69]
+    # description: ""
+    # type: ""
+  - id: workshop
+    name: WORKSHOP
+    polygon:
+    - [51, 64]
+    - [51, 61]
+    - [59, 61]
+    - [59, 64]
+    # description: ""
+    # type: ""
+  - id: storage_unit
+    name: STORAGE UNIT
+    polygon:
+    - [51, 66]
+    - [51, 69]
+    - [59, 69]
+    - [59, 66]
+    # description: ""
+    # type: ""
+  - id: armory
+    name: ARMORY
+    polygon:
+    - [63, 66]
+    - [63, 68]
+    - [59, 68]
+    - [59, 66]
+    # description: ""
+    # type: ""
+  - id: vac_suits
+    name: VAC SUITS
+    polygon:
+    - [63, 64]
+    - [63, 62]
+    - [59, 62]
+    - [59, 64]
+    # description: ""
+    # type: ""
+  - id: separation_lock
+    name: SEPARATION LOCK
+    polygon:
+    - [111, 63]
+    - [111, 67]
+    - [114, 67]
+    - [114, 63]
+    # description: ""
+    # type: ""
+  - id: cargo_bay
+    name: CARGO BAY
+    polygon:
+    - [220, 56]
+    - [220, 64]
+    - [206, 64]
+    - [206, 58]
+    - [209, 56]
+    # description: ""
+    # type: ""
+  - id: cargo_bay_2
+    name: CARGO BAY
+    polygon:
+    - [206, 66]
+    - [220, 66]
+    - [220, 74]
+    - [209, 74]
+    - [206, 72]
+    # description: ""
+    # type: ""
+  - id: reactor
+    name: REACTOR
+    polygon:
+    - [189, 63]
+    - [188, 62]
+    - [188, 60]
+    - [189, 59]
+    - [194, 59]
+    - [195, 60]
+    - [195, 62]
+    - [194, 63]
+    # description: ""
+    # type: ""
+  - id: reactor_2
+    name: REACTOR
+    polygon:
+    - [189, 71]
+    - [188, 70]
+    - [188, 68]
+    - [189, 67]
+    - [194, 67]
+    - [195, 68]
+    - [195, 70]
+    - [194, 71]
+    # description: ""
+    # type: ""
+  - id: path147
+    name: 
+    polygon:
+    - [11, 64]
+    - [13, 64]
+    - [13, 66]
+    - [11, 66]
+    # description: ""
+    # type: ""
+  - id: path148
+    name: 
+    polygon:
+    - [33, 64]
+    - [34, 63]
+    - [35, 63]
+    - [35, 62]
+    - [36, 62]
+    - [36, 63]
+    - [37, 64]
+    - [37, 66]
+    - [36, 67]
+    - [34, 67]
+    - [33, 66]
+    # description: ""
+    # type: ""
+  - id: path152
+    name: 
+    polygon:
+    - [39, 64]
+    - [41, 64]
+    - [41, 66]
+    - [39, 66]
+    # description: ""
+    # type: ""
+  - id: path151
+    name: 
+    polygon:
+    - [37, 64]
+    - [38, 63]
+    - [45, 63]
+    - [45, 62]
+    - [46, 62]
+    - [46, 63]
+    - [49, 63]
+    - [51, 64]
+    - [51, 66]
+    - [49, 67]
+    - [46, 67]
+    - [46, 68]
+    - [45, 68]
+    - [45, 67]
+    - [38, 67]
+    - [37, 66]
+    holes:
+    - - [39, 64]
+      - [41, 64]
+      - [41, 66]
+      - [39, 66]
+    - - [42, 64]
+      - [48, 64]
+      - [48, 66]
+      - [42, 66]
+    # description: ""
+    # type: ""
+  - id: engineering
+    name: ENGINEERING
+    polygon:
+    - [178, 64]
+    - [179, 64]
+    - [179, 63]
+    - [180, 62]
+    - [183, 62]
+    - [184, 63]
+    - [184, 67]
+    - [183, 68]
+    - [180, 68]
+    - [179, 67]
+    - [179, 66]
+    - [178, 66]
+    # description: ""
+    # type: ""
+  - id: coolant_tanks
+    name: COOLANT TANKS
+    polygon:
+    - [171, 62]
+    - [171, 63]
+    - [172, 64]
+    - [179, 64]
+    - [179, 63]
+    - [180, 62]
+    - [183, 62]
+    - [184, 63]
+    - [189, 63]
+    - [188, 62]
+    - [188, 60]
+    - [189, 59]
+    - [174, 59]
+    holes:
+    - - [185.5, 59.5]
+      - [186.5, 59.5]
+      - [187.5, 60.5]
+      - [187.5, 61.5]
+      - [186.5, 62.5]
+      - [185.5, 62.5]
+      - [184.5, 61.5]
+      - [184.5, 60.5]
+    - - [174, 61]
+      - [175, 60]
+      - [176, 60]
+      - [177, 61]
+      - [177, 62]
+      - [176, 63]
+      - [175, 63]
+      - [174, 62]
+    # description: ""
+    # type: ""
+  - id: coolant_tanks_2
+    name: COOLANT TANKS
+    polygon:
+    - [179, 66]
+    - [172, 66]
+    - [171, 67]
+    - [171, 68]
+    - [174, 71]
+    - [189, 71]
+    - [188, 70]
+    - [188, 68]
+    - [189, 67]
+    - [184, 67]
+    - [183, 68]
+    - [180, 68]
+    - [179, 67]
+    holes:
+    - - [184.5, 68.5]
+      - [185.5, 67.5]
+      - [186.5, 67.5]
+      - [187.5, 68.5]
+      - [187.5, 69.5]
+      - [186.5, 70.5]
+      - [185.5, 70.5]
+      - [184.5, 69.5]
+    - - [175, 67]
+      - [176, 67]
+      - [177, 68]
+      - [177, 69]
+      - [176, 70]
+      - [175, 70]
+      - [174, 69]
+      - [174, 68]
+    # description: ""
+    # type: ""
+  - id: path246
+    name: PATH246
+    polygon:
+    - [64, 64]
+    - [64, 66]
+    - [66, 66]
+    - [66, 64]
+    # description: ""
+    # type: ""
+  - id: path248
+    name: PATH248
+    polygon:
+    - [164, 64]
+    - [166, 64]
+    - [166, 66]
+    - [164, 66]
+    # description: ""
+    # type: ""
+  - id: living_quarters
+    name: ''
+    polygon:
+    - [19, 62]
+    - [19, 59]
+    - [36, 59]
+    - [36, 62]
+    - [35, 62]
+    - [35, 60]
+    - [20, 60]
+    - [20, 62]
+    type: corridor
+  - id: corridor_2
+    name: ''
+    polygon:
+    - [22, 64]
+    - [33, 64]
+    - [33, 66]
+    - [31, 66]
+    - [31, 67]
+    - [30, 67]
+    - [30, 66]
+    - [22, 66]
+    type: corridor
+  - id: corridor_3
+    name: ''
+    polygon:
+    - [51, 64]
+    - [64, 64]
+    - [64, 66]
+    - [51, 66]
+    type: corridor
+  - id: corridor_4
+    name: ''
+    polygon:
+    - [66, 64]
+    - [111, 64]
+    - [111, 66]
+    - [66, 66]
+    type: corridor
+  - id: corridor_5
+    name: ''
+    polygon:
+    - [114, 64]
+    - [164, 64]
+    - [164, 66]
+    - [114, 66]
+    type: corridor
+  - id: corridor_6
+    name: ''
+    polygon:
+    - [166, 64]
+    - [168, 64]
+    - [169, 63]
+    - [169, 62]
+    - [171, 62]
+    - [171, 63]
+    - [172, 64]
+    - [173, 64]
+    - [173, 66]
+    - [172, 66]
+    - [171, 67]
+    - [171, 68]
+    - [169, 68]
+    - [169, 67]
+    - [168, 66]
+    - [166, 66]
+    type: corridor
+  - id: corridor_7
+    name: ''
+    polygon:
+    - [218, 64]
+    - [218, 66]
+    - [204, 66]
+    - [203, 67]
+    - [203, 68]
+    - [201, 68]
+    - [201, 62]
+    - [203, 62]
+    - [203, 63]
+    - [204, 64]
+    type: corridor
+  - id: corridor_8
+    name: ''
+    polygon:
+    - [203, 62]
+    - [199, 58]
+    - [173, 58]
+    - [169, 62]
+    - [171, 62]
+    - [174, 59]
+    - [198, 59]
+    - [201, 62]
+    type: corridor
+  - id: corridor_9
+    name: ''
+    polygon:
+    - [203, 68]
+    - [199, 72]
+    - [173, 72]
+    - [169, 68]
+    - [171, 68]
+    - [174, 71]
+    - [198, 71]
+    - [201, 68]
+    type: corridor
+  - id: corridor_10
+    name: ''
+    polygon:
+    - [173, 64]
+    - [173, 66]
+    - [178, 66]
+    - [178, 64]
+    type: corridor
+  - id: corridor_11
+    name: ''
+    polygon:
+    - [184, 63]
+    - [198, 63]
+    - [198, 64]
+    - [184, 64]
+    type: corridor
+  - id: corridor_12
+    name: ''
+    polygon:
+    - [184, 66]
+    - [184, 67]
+    - [198, 67]
+    - [198, 66]
+    type: corridor
+  - id: corridor_13
+    name: ''
+    polygon:
+    - [198, 63]
+    - [200, 64]
+    - [201, 63]
+    - [201, 67]
+    - [200, 66]
+    - [198, 67]
+    - [198, 66]
+    - [199, 65]
+    - [198, 64]
+    type: corridor
+  doors:
+  - {rooms: [executive_office, path146], position: {x: 10.5, y: 62, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [bridge, path146], position: {x: 9, y: 63.5, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [bridge, path146], position: {x: 9, y: 66.5, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [path146, captain_s_quarters], position: {x: 10.5, y: 68, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [mess_hall, path146], position: {x: 15.5, y: 63, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [path146, exam_room], position: {x: 20, y: 67, angle: 0}, type: standard, status: CLOSED, width: 2}
+  - {rooms: [corridor_2, medlab], position: {x: 30.5, y: 67, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [living_quarters, path146], position: {x: 19.5, y: 62, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [cabin_1, living_quarters], position: {x: 21.5, y: 59, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [cabin_3, living_quarters], position: {x: 24.5, y: 59, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [cabin_5, living_quarters], position: {x: 27.5, y: 59, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [cabin_7, living_quarters], position: {x: 30.5, y: 59, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [cabin_9, living_quarters], position: {x: 33.5, y: 59, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [living_quarters, cabin_10], position: {x: 33.5, y: 60, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [living_quarters, cabin_8], position: {x: 30.5, y: 60, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [living_quarters, cabin_6], position: {x: 27.5, y: 60, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [living_quarters, cabin_4], position: {x: 24.5, y: 60, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [living_quarters, cabin_2], position: {x: 21.5, y: 60, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [exam_room, cryo_bay_2], position: {x: 22, y: 70, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [cryo_bay, exam_room], position: {x: 18, y: 70, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [corridor_2, path148], position: {x: 33, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [path148, path151], position: {x: 37, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [hydroponics, path151], position: {x: 45.5, y: 62, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [path151, hydroponics_2], position: {x: 45.5, y: 68, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [medlab, medpod], position: {x: 36, y: 69.5, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [medlab, medpod_2], position: {x: 36, y: 72.5, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [path151, path152], position: {x: 39, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [path147, path146], position: {x: 13, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [path151, corridor_3], position: {x: 51, y: 65, angle: 90}, type: standard, status: CLOSED, width: 2}
+  - {rooms: [corridor_3, path246], position: {x: 64, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
+  - {rooms: [corridor_4, separation_lock], position: {x: 111, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
+  - {rooms: [separation_lock, corridor_5], position: {x: 114, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
+  - {rooms: [corridor_5, path248], position: {x: 164, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
+  - {rooms: [corridor_8, corridor_6], position: {x: 170, y: 62, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [corridor_6, corridor_9], position: {x: 170, y: 68, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [corridor_6, corridor_10], position: {x: 173, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [corridor_10, engineering], position: {x: 178, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [reactor, corridor_11], position: {x: 191.5, y: 63, angle: 0}, type: blast_door, status: CLOSED}
+  - {rooms: [corridor_12, reactor_2], position: {x: 191.5, y: 67, angle: 0}, type: blast_door, status: CLOSED}
+  - {rooms: [corridor_8, corridor_7], position: {x: 202, y: 62, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [corridor_7, corridor_9], position: {x: 202, y: 68, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [corridor_13, corridor_7], position: {x: 201, y: 65, angle: 90}, type: blast_door, status: CLOSED, width: 2}
+  - {rooms: [cargo_bay, corridor_7], position: {x: 208, y: 64, angle: 0}, type: blast_door, status: CLOSED, width: 2}
+  - {rooms: [corridor_7, cargo_bay_2], position: {x: 208, y: 66, angle: 0}, type: blast_door, status: CLOSED, width: 2}
+  - {rooms: [cargo_bay], position: {x: 220, y: 60, angle: 90}, type: blast_door, status: CLOSED, width: 6}
+  - {rooms: [cargo_bay_2], position: {x: 220, y: 70, angle: 90}, type: blast_door, status: CLOSED, width: 6}
+  - {rooms: [living_quarters, path148], position: {x: 35.5, y: 62, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [living_quarters, washroom], position: {x: 36, y: 59.5, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [path146, corridor_2], position: {x: 22, y: 65, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [workshop, corridor_3], position: {x: 55, y: 64, angle: 0}, type: standard, status: CLOSED, width: 2}
+  - {rooms: [corridor_3, storage_unit], position: {x: 55, y: 66, angle: 0}, type: standard, status: CLOSED, width: 2}
+  - {rooms: [vac_suits, corridor_3], position: {x: 61, y: 64, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [corridor_3, armory], position: {x: 61, y: 66, angle: 0}, type: standard, status: CLOSED}
+  - {rooms: [engineering, corridor_11], position: {x: 184, y: 63.5, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [engineering, corridor_12], position: {x: 184, y: 66.5, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [corridor_11, corridor_13], position: {x: 198, y: 63.5, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [corridor_12, corridor_13], position: {x: 198, y: 66.5, angle: 90}, type: standard, status: CLOSED}
+  - {rooms: [path246, corridor_4], position: {x: 66, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
+  - {rooms: [path248, corridor_6], position: {x: 166, y: 65, angle: 90}, type: airlock, status: CLOSED, width: 2}
+  vents:
+  - id: vent_1
+    points: [[12.5, 63], [12.5, 62], [12, 62], [12, 60], [13, 60]]
+  - id: vent_2
+    points: [[12, 60], [12, 58], [11, 58]]
+  - id: vent_3
+    points: [[12, 58], [12, 56.5], [19.5, 56.5], [19.5, 59]]
+  - id: vent_4
+    points: [[19.5, 56.5], [36, 56.5], [36, 59]]
+  - id: vent_5
+    points: [[35, 62.5], [20, 62.5]]
+  - id: vent_6
+    points: [[24, 62.5], [24, 64]]
+  - id: vent_7
+    points: [[31, 62.5], [31, 64]]
+  - id: vent_8
+    points: [[9, 63], [9, 61.5], [4, 61.5], [4, 60], [2, 60], [2, 60.5]]
+  - id: vent_9
+    points: [[8.5, 61], [8.5, 61.5]]
+  - id: vent_10
+    points: [[9, 67.5], [9, 68.5], [4, 68.5], [4, 70], [2, 70], [2, 69.5]]
+  - id: vent_11
+    points: [[8.5, 68.5], [8.5, 69]]
+  - id: vent_12
+    points: [[13, 67], [13, 68], [12, 68], [12, 73], [28, 73], [28, 66]]
+  - id: vent_13
+    points: [[24, 66], [24, 67], [28, 67], [30, 67]]
+  - id: vent_14
+    points: [[28, 70.5], [29, 70.5]]
+  - id: vent_15
+    points: [[20, 73], [20, 72]]
+  - id: vent_16
+    points: [[12, 71.5], [11, 71.5]]
+  - id: vent_17
+    points: [[32, 66], [32, 67.5], [34, 67.5], [34, 68], [35, 68], [35, 67]]
+  - id: vent_18
+    points: [[32, 67], [31, 67]]
+  - id: vent_19
+    points: [[34, 68], [33.5, 68.5]]
+  - id: vent_20
+    points: [[35, 67.5], [44, 67.5], [44, 69]]
+  - id: vent_21
+    points: [[44, 67], [44, 67.5]]
+  - id: vent_22
+    points: [[45, 68], [44, 68]]
+  - id: vent_23
+    points: [[36, 62.5], [45, 62.5]]
+  - id: vent_24
+    points: [[41, 62.5], [41, 59.5], [40, 59.5]]
+  - id: vent_25
+    points: [[41, 59.5], [42, 59.5]]
+  - id: vent_26
+    points: [[46, 62.5], [50, 62.5], [50, 63.5]]
+  - id: vent_27
+    points: [[50, 62.5], [50, 60], [61, 60.5], [61, 61.5], [65, 61.5], [65, 64]]
+  - id: vent_28
+    points: [[61, 61.5], [60, 61.5], [60, 62]]
+  - id: vent_29
+    points: [[46, 68], [50, 68], [50, 70], [61, 69.5], [61, 68.5], [60, 68.5], [60, 68]]
+  - id: vent_30
+    points: [[65, 66], [65, 68.5], [61, 68.5]]
+  - id: vent_31
+    points: [[53, 69], [53, 70]]
+  - id: vent_32
+    points: [[53, 60], [53, 61]]
+  - id: vent_33
+    points: [[180, 59], [180, 62]]
+  - id: vent_34
+    points: [[183, 59], [183, 62]]
+  - id: vent_35
+    points: [[183, 68], [183, 71]]
+  - id: vent_36
+    points: [[180, 68], [180, 71]]
+  - id: vent_37
+    points: [[180, 69.5], [183, 69.5]]
+  - id: vent_38
+    points: [[180, 60.5], [183, 60.5]]
+  - id: vent_39
+    points: [[187, 64], [187, 66]]
+  - id: vent_40
+    points: [[195, 64], [195, 66]]
+  - id: vent_41
+    points: [[195.5, 67], [195.5, 71]]
+  - id: vent_42
+    points: [[195.5, 59], [195.5, 63]]
+  - id: vent_43
+    points: [[200, 59], [205, 59], [205, 64]]
+  - id: vent_44
+    points: [[200, 71], [205, 71], [205, 66]]
+  - id: vent_45
+    points: [[205, 69], [206, 69]]
+  - id: vent_46
+    points: [[205, 61], [206, 61]]
+  - id: vent_47
+    points: [[205, 59], [205, 57.5], [209, 55], [218, 55], [218, 56]]
+  - id: vent_48
+    points: [[205, 71], [205, 73], [209, 75], [218, 75], [218, 74]]

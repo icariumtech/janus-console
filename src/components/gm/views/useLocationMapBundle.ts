@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { encounterApi, type DeckWithRooms } from '@/services/encounterApi';
+import { encounterApi, type DeckWithRooms, type ModelSettingsPayload } from '@/services/encounterApi';
 import type {
   EncounterManifest,
   EncounterMapData,
@@ -23,6 +23,8 @@ export interface LocationMapBundle {
   allDecks: DeckWithRooms[];
   /** The listing's `shaft_sizes` (D-23), committed with the decks so it never mixes locations. */
   shaftSizes?: Record<string, ShaftSize>;
+  /** The listing's `model_settings` (ship centre, deck spacing, accents), committed with the decks (Phase 38). */
+  modelSettings?: ModelSettingsPayload;
   roomVisibility: RoomVisibilityState;
 }
 
@@ -133,6 +135,7 @@ export function useLocationMapBundle({
           manifest: allDecksData.manifest || null,
           allDecks: allDecksData.decks || [],
           shaftSizes: allDecksData.shaft_sizes,
+          modelSettings: allDecksData.model_settings,
           roomVisibility: allDecksData.room_visibility || {},
         };
         setBundle(next);

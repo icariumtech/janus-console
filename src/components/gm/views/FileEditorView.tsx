@@ -11,7 +11,8 @@ import { DataFileTree } from '../DataFileTree';
 import { gmConsoleApi } from '@/services/gmConsoleApi';
 import { DeckplanPreviewPane } from './deckplan/DeckplanPreviewPane';
 import { buildIdRangeMap } from './deckplan/useDeckplanModel';
-import { buildPoiRoomMoveEdit, buildAddPoiEdit, type TextEdit } from './deckplan/deckplanYamlEdits';
+import type { TextEdit } from './deckplan/deckplanYamlEdits';
+import { planDoorMove, planPoiAdd, planPoiMove } from './deckplan/deckplanEditorActions';
 import './FileEditorView.css';
 
 const MONOSPACE_FONT = "'Share Tech Mono', 'Cascadia Code', 'Courier New', monospace";
@@ -268,50 +269,80 @@ export function FileEditorView() {
   }, []);
 
   /**
-   * POI drag-to-move (EDIT-05): surgically replace the POI's `position:` value.
+   * POI drag-to-move (EDIT-05, EDIT-07): surgically replace the POI's `position:` value.
    *
    * No confirmation dialog — Ctrl+Z undoes it (UI-SPEC).
-   * Reads the live model at interaction time (Pitfall 4).
+   * Reads the live model at interaction time (Pitfall 4, T-42-15): the plan is computed from the text as it is at
+   * drop time, so a keystroke between press and drop cannot be written over. `planPoiMove` decides what is safe to
+   * write (same-room drop: the position-only edit, D-03); a null plan (unknown POI, unparseable buffer, a POI with no
+   * `position` key) writes nothing.
+   *
+   * Returns true when edits were applied and false when none were (or the editor is not ready), so the 3D preview
+   * can slide its ghost home on a refusal. The 2D fallback calls this too and ignores the result.
    */
-  const onPoiMove = useCallback((poiId: string, x: number, y: number) => {
+  const onPoiMove = useCallback((poiId: string, x: number, y: number): boolean => {
     const editor = editorRef.current;
     const deckId = selectedDeckIdRef.current;
-    if (!editor || !deckId) return;
+    if (!editor || !monacoRef.current || !deckId) return false;
     const liveText = editor.getModel()?.getValue() ?? '';
-    const edits = buildPoiRoomMoveEdit(liveText, deckId, poiId, x, y);
-    if (edits.length > 0) applyDeckplanEdit(edits);
+    const edits = planPoiMove(liveText, deckId, poiId, { x, y });
+    if (!edits) return false;
+    applyDeckplanEdit(edits);
+    return true;
   }, [applyDeckplanEdit]);
 
   /**
-   * Empty-cell click-to-add POI (EDIT-06): insert a POI stub into the deck's poi: list.
+   * Door drag along its wall (EDIT-08, D-07): surgically replace the door's `position` x and y scalars.
    *
-   * Defaults: name "New POI", type/icon "marker" (UI-SPEC).
-   * After inserting, highlights the new stub's line so the GM can immediately edit it.
-   * Reads the live model at interaction time (Pitfall 4).
+   * 3D preview only; the 2D map has no door drag. No confirmation dialog: Ctrl+Z undoes it. Reads the live model at
+   * drop time (T-42-15), so a keystroke between press and drop cannot be written over. `planDoorMove` decides what is
+   * safe to write: an `along` door, an unknown or duplicate id, an unparseable buffer or a drop at the current position
+   * writes nothing (T-42-17).
+   *
+   * Returns true when edits were applied and false when none were (or the editor is not ready), so the 3D preview can
+   * slide its ghost home on a refusal.
    */
-  const onEmptyCellClick = useCallback((x: number, y: number) => {
+  const onDoorMove = useCallback((doorId: string, x: number, y: number): boolean => {
     const editor = editorRef.current;
     const deckId = selectedDeckIdRef.current;
-    if (!editor || !deckId) return;
+    if (!editor || !monacoRef.current || !deckId) return false;
+    const liveText = editor.getModel()?.getValue() ?? '';
+    const edits = planDoorMove(liveText, deckId, doorId, { x, y });
+    if (!edits) return false;
+    applyDeckplanEdit(edits);
+    return true;
+  }, [applyDeckplanEdit]);
+
+  /**
+   * Empty-cell click-to-add POI (EDIT-06, D-02): insert a POI stub into the deck's poi: list.
+   *
+   * Defaults: name "New POI", type/icon "marker" (UI-SPEC).
+   * After inserting, jumps to the new stub's line so the GM can immediately edit it.
+   * Reads the live model at interaction time (Pitfall 4, T-42-23): the plan is computed from the text as it is at tap
+   * time, so a keystroke between tap and add cannot be written over. `planPoiAdd` decides what is safe to write; a
+   * null plan (unknown deck, unparseable buffer) adds nothing.
+   *
+   * Returns the generated POI id, or null when nothing was added, so the 3D preview can mark the new POI. The 2D
+   * fallback calls this too and ignores the result.
+   */
+  const onEmptyCellClick = useCallback((x: number, y: number): string | null => {
+    const editor = editorRef.current;
+    const deckId = selectedDeckIdRef.current;
+    if (!editor || !monacoRef.current || !deckId) return null;
 
     // Generate the id before building the edit so we can jump to it after insertion
     const poiId = `poi_${Date.now()}`;
     const liveText = editor.getModel()?.getValue() ?? '';
-    const edit = buildAddPoiEdit(liveText, deckId, x, y, {
-      id: poiId,
-      name: 'New POI',
-      type: 'marker',
-      icon: 'marker',
-    });
+    const edit = planPoiAdd(liveText, deckId, { x, y }, poiId);
+    if (!edit) return null;
 
     applyDeckplanEdit(edit);
 
-    if (edit) {
-      // Let Monaco process the executeEdits before jumping; rAF ensures the model is settled
-      requestAnimationFrame(() => {
-        jumpToElement('poi', poiId);
-      });
-    }
+    // Let Monaco process the executeEdits before jumping; rAF ensures the model is settled
+    requestAnimationFrame(() => {
+      jumpToElement('poi', poiId);
+    });
+    return poiId;
   }, [applyDeckplanEdit, jumpToElement]);
 
   // Breadcrumb rendering
@@ -443,6 +474,7 @@ export function FileEditorView() {
           {/* Bottom pane: live deck preview wired to Monaco edit callbacks (EDIT-04..06) */}
           <div className="gm-file-editor-view__split-preview">
             <DeckplanPreviewPane
+              fileKey={selectedPath}
               yamlText={content}
               selectedDeckId={selectedDeckId}
               onDeckSelect={setSelectedDeckId}
@@ -450,6 +482,7 @@ export function FileEditorView() {
               onDoorClick={(doorId) => jumpToElement('door', doorId)}
               onPoiClick={(poiId) => jumpToElement('poi', poiId)}
               onPoiMove={onPoiMove}
+              onDoorMove={onDoorMove}
               onEmptyCellClick={onEmptyCellClick}
             />
           </div>

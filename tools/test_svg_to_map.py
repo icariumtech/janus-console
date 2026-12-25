@@ -13,9 +13,12 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
+import yaml
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import svg_to_map
+from core import door_geometry
 
 SVG_NS = "http://www.w3.org/2000/svg"
 INK_NS = "http://www.inkscape.org/namespaces/inkscape"
@@ -424,6 +427,207 @@ class DetailsTests(unittest.TestCase):
 
         circle_entry = next(e for e in entries if "circle:" in e)
         self.assertNotIn("points:", circle_entry)
+
+
+def _convert_text(svg: str, detect_doors: bool = True) -> str:
+    """Run convert() on ``svg`` and return the written deckplan.yaml text."""
+    with tempfile.TemporaryDirectory() as tmp:
+        svg_path = os.path.join(tmp, "fixture.svg")
+        with open(svg_path, "w") as f:
+            f.write(svg)
+        out_dir = os.path.join(tmp, "out")
+        with contextlib.redirect_stdout(io.StringIO()):
+            svg_to_map.convert(
+                svg_path, out_dir, "main_deck", "Fixture", "ship", 30, 1, detect_doors
+            )
+        with open(os.path.join(out_dir, "deckplan.yaml")) as f:
+            return f.read()
+
+
+def _all_doors(text: str) -> list:
+    data = yaml.safe_load(text)
+    return [d for deck in data["decks"] for d in (deck.get("doors") or [])]
+
+
+# Two 4x3-cell rooms (30 px per cell) sharing exactly the vertical edge x=4.
+TWO_ROOMS = _svg(
+    """
+  <g inkscape:label="Rooms">
+    <path inkscape:label="Alpha" d="M 0,0 L 120,0 L 120,90 L 0,90 Z"/>
+    <path inkscape:label="Beta" d="M 120,0 L 240,0 L 240,90 L 120,90 Z"/>
+  </g>
+"""
+)
+
+
+class DoorEmissionTests(unittest.TestCase):
+    def test_single_shared_edge_emits_id_and_fixed_position(self):
+        text = _convert_text(TWO_ROOMS)
+        doors = _all_doors(text)
+        self.assertEqual(len(doors), 1)
+        door = doors[0]
+        self.assertEqual(
+            set(door), {"id", "rooms", "position", "type", "status"}
+        )
+        self.assertEqual(door["id"], "alpha_door_0")
+        self.assertEqual(door["rooms"], ["alpha", "beta"])
+        self.assertEqual(door["position"], {"x": 4, "y": 1.5, "angle": 90})
+        self.assertEqual(door["type"], "standard")
+        self.assertEqual(door["status"], "CLOSED")
+
+    def test_written_text_has_no_along_key(self):
+        self.assertNotIn("along", _convert_text(TWO_ROOMS))
+
+    def test_horizontal_shared_edge_angle_is_zero(self):
+        svg = _svg(
+            """
+  <g inkscape:label="Rooms">
+    <path inkscape:label="Top" d="M 0,0 L 120,0 L 120,90 L 0,90 Z"/>
+    <path inkscape:label="Bottom" d="M 0,90 L 120,90 L 120,180 L 0,180 Z"/>
+  </g>
+"""
+        )
+        door = _all_doors(_convert_text(svg))[0]
+        self.assertEqual(door["position"], {"x": 2, "y": 3, "angle": 0})
+
+    def test_door_geometry_module_is_django_free(self):
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(repo_root, "core", "door_geometry.py")) as f:
+            source = f.read()
+        imports = [
+            ln for ln in source.splitlines()
+            if ln.startswith(("import ", "from "))
+        ]
+        self.assertTrue(imports)
+        self.assertFalse([ln for ln in imports if "django" in ln.lower()])
+
+    def test_multi_edge_pair_emits_distinct_snapped_doors(self):
+        # Alpha (0..4 x 0..3) and a notched Beta share x=4 on y 0..1 and 2..3.
+        svg = _svg(
+            """
+  <g inkscape:label="Rooms">
+    <path inkscape:label="Alpha" d="M 0,0 L 120,0 L 120,90 L 0,90 Z"/>
+    <path inkscape:label="Beta"
+          d="M 120,0 L 240,0 L 240,90 L 120,90 L 120,60 L 180,60 L 180,30 L 120,30 Z"/>
+  </g>
+"""
+        )
+        doors = _all_doors(_convert_text(svg))
+        self.assertEqual([d["id"] for d in doors], ["alpha_door_0", "alpha_door_1"])
+        self.assertEqual(
+            [(d["position"]["x"], d["position"]["y"]) for d in doors],
+            [(4, 0.5), (4, 2.5)],
+        )
+        for d in doors:
+            self.assertEqual(d["position"]["angle"], 90)
+            self.assertNotIn("along", d)
+
+    def test_ids_never_repeat_across_decks(self):
+        deck = """
+  <g inkscape:label="{name}">
+    <g inkscape:label="Rooms">
+      <path inkscape:label="Alpha" d="M 0,0 L 120,0 L 120,90 L 0,90 Z"/>
+      <path inkscape:label="Beta" d="M 120,0 L 240,0 L 240,90 L 120,90 Z"/>
+    </g>
+  </g>
+"""
+        svg = _svg(deck.format(name="Deck 1") + deck.format(name="Deck 2"))
+        text = _convert_text(svg)
+        data = yaml.safe_load(text)
+        self.assertEqual(len(data["decks"]), 2)
+        ids = [d["id"] for d in _all_doors(text)]
+        self.assertEqual(ids, ["alpha_door_0", "alpha_door_1"])
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_doors_layer_door_gets_id_position_and_width(self):
+        svg = _svg(
+            """
+  <g inkscape:label="Rooms">
+    <path inkscape:label="Alpha" d="M 0,0 L 120,0 L 120,90 L 0,90 Z"/>
+    <path inkscape:label="Beta" d="M 120,0 L 240,0 L 240,90 L 120,90 Z"/>
+  </g>
+  <g inkscape:label="Doors">
+    <path inkscape:label="airlock" d="M 120,30 L 120,90"/>
+  </g>
+"""
+        )
+        doors = _all_doors(_convert_text(svg))
+        self.assertEqual(len(doors), 1)
+        door = doors[0]
+        self.assertEqual(door["id"], "alpha_door_0")
+        self.assertEqual(door["rooms"], ["alpha", "beta"])
+        self.assertEqual(door["position"], {"x": 4, "y": 2, "angle": 90})
+        self.assertEqual(door["width"], 2)
+        self.assertNotIn("along", door)
+
+    def test_doors_layer_door_with_no_room_is_unplaced(self):
+        svg = _svg(
+            """
+  <g inkscape:label="Rooms">
+    <path inkscape:label="Alpha" d="M 0,0 L 120,0 L 120,90 L 0,90 Z"/>
+  </g>
+  <g inkscape:label="Doors">
+    <path d="M 600,600 L 630,600"/>
+    <path d="M 600,660 L 630,660"/>
+  </g>
+"""
+        )
+        doors = _all_doors(_convert_text(svg))
+        self.assertEqual([d["id"] for d in doors], ["unplaced_door_0", "unplaced_door_1"])
+        for d in doors:
+            self.assertIn("position", d)
+
+    def test_output_is_deterministic(self):
+        first = _convert_text(TWO_ROOMS)
+        second = _convert_text(TWO_ROOMS)
+        self.assertEqual(first, second)
+
+    def test_no_detect_doors_without_doors_layer_writes_no_doors_key(self):
+        text = _convert_text(TWO_ROOMS, detect_doors=False)
+        data = yaml.safe_load(text)
+        self.assertNotIn("doors", data["decks"][0])
+
+    def test_diagonal_shared_edge_position_is_on_the_written_wall(self):
+        svg = _svg(
+            """
+  <g inkscape:label="Rooms">
+    <path inkscape:label="Alpha" d="M 0,0 L 150,50 L 150,0 Z"/>
+    <path inkscape:label="Beta" d="M 0,0 L 0,50 L 150,50 Z"/>
+  </g>
+"""
+        )
+        text = _convert_text(svg)
+        data = yaml.safe_load(text)
+        rooms = {r["id"]: r["polygon"] for r in data["decks"][0]["rooms"]}
+        door = _all_doors(text)[0]
+        # The diagonal wall as written in the file: Alpha's edge from its first
+        # vertex to its second.
+        a0, a1 = rooms["alpha"][0], rooms["alpha"][1]
+        pos = door["position"]
+        dist = door_geometry.distance_to_wall(
+            (pos["x"], pos["y"]), (door_geometry.Seg(tuple(a0), tuple(a1)),)
+        )
+        self.assertLessEqual(dist, 1e-4)
+
+    def test_hostile_label_yields_safe_door_id(self):
+        svg = _svg(
+            """
+  <g inkscape:label="Rooms">
+    <path inkscape:label="Evil; {x: 1}, [y] # &quot;q&quot;"
+          d="M 0,0 L 120,0 L 120,90 L 0,90 Z"/>
+    <path inkscape:label="Beta" d="M 120,0 L 240,0 L 240,90 L 120,90 Z"/>
+  </g>
+"""
+        )
+        text = _convert_text(svg)
+        # The room display name is written verbatim (pre-existing behavior), so
+        # read the door line from the text rather than parsing the whole file.
+        door_lines = [ln for ln in text.splitlines() if ln.startswith("  - {id: ")]
+        self.assertEqual(len(door_lines), 1)
+        self.assertRegex(
+            door_lines[0],
+            r"^  - \{id: [a-z0-9_]+_door_[0-9]+, rooms: \[[a-z0-9_]+, beta\],",
+        )
 
 
 if __name__ == "__main__":

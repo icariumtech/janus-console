@@ -64,7 +64,9 @@ export interface CorridorData {
 
 // Door/Connection types and status
 export type DoorType = 'standard' | 'airlock' | 'blast_door' | 'emergency' | 'open';
-export type DoorStatus = 'OPEN' | 'CLOSED' | 'LOCKED' | 'SEALED' | 'DAMAGED';
+/** The ONE TypeScript list of door statuses (D-07); core/door_contract.py holds the Python one. */
+export const DOOR_STATUSES = ['OPEN', 'CLOSED', 'LOCKED', 'SEALED', 'DAMAGED'] as const;
+export type DoorStatus = (typeof DOOR_STATUSES)[number];
 
 export interface DoorPosition {
   x: number;
@@ -141,7 +143,7 @@ export interface InterDeckConnection {
   to_deck: string;
   to_room: string;
   type: 'ladder' | 'lift' | 'hatch' | 'stairs';
-  status?: 'OPEN' | 'CLOSED' | 'LOCKED' | 'DAMAGED';
+  status?: DoorStatus;
 }
 
 // Deck info for manifest
@@ -475,12 +477,24 @@ export interface GridEncounterMapData {
   hull?: HullDef;       // optional ship/structure outer frame polygon
   rooms: GridRoom[];
   /**
-   * Top-level canonical doors (Phase 21 schema). YAML carries the authored
-   * AuthoredDoor shapes (B-rel or B-pos); the frontend's `doorNormalizer`
-   * validates each entry into a canonical `Door`. Plan 21-04 made this the
-   * single source of truth — doors are no longer nested under GridRoom.
+   * Top-level canonical doors. YAML carries fixed-position AuthoredDoor entries (Phase 37);
+   * the frontend's `doorNormalizer` validates each entry into a canonical `Door`. Plan 21-04
+   * made this the single source of truth — doors are no longer nested under GridRoom.
    */
   doors?: AuthoredDoor[];
+  /**
+   * Flag only (never names a door): the deckplan has a structural door fault (D-08). Set by the
+   * server loader on every deck of a faulty deckplan and by the editor preview from its
+   * location-wide check; the renderer wrapper reads it to refuse the whole map (D-08, D-09).
+   */
+  door_structure_fault?: boolean;
+  /**
+   * Flag only (never names a deck or a rotation): the deckplan has a mixed or invalid deck rotation
+   * (Phase 38, D-02, D-13). Set by the server loader on every deck of a faulty deckplan, so a player
+   * whose payload names only one deck still gets refused. Separate from `door_structure_fault`: a
+   * door fault never sets it and a rotation fault never sets the door flag.
+   */
+  rotation_structure_fault?: boolean;
   /** Ventilation paths — hidden from players until revealed by the GM */
   vents?: VentPath[];
   /**
@@ -512,13 +526,14 @@ export function isGridEncounterMap(mapData: unknown): mapData is GridEncounterMa
 }
 
 // ============================================================
-// Phase 21: canonical Door model (top-level)
+// Canonical Door model (top-level)
 // ------------------------------------------------------------
-// Maps carry a top-level `doors: AuthoredDoor[]` array. The frontend's
-// `doorNormalizer` validates each authored entry (B-rel or B-pos) into
-// the canonical `Door` shape used by the renderer. Doors are NOT nested
-// under rooms — the legacy `GridRoom.doors[]` and `DoorDef` were removed
-// in plan 21-04 once all maps had migrated to the top-level schema.
+// Maps carry a top-level `doors: AuthoredDoor[]` array. Every authored door is
+// fixed in place by an explicit `position` and carries an explicit, deckplan-
+// unique `id` (Phase 37). The frontend's `doorNormalizer` validates each entry
+// into the canonical `Door` shape used by the renderer. Doors are NOT nested
+// under rooms — the legacy `GridRoom.doors[]` and `DoorDef` were removed in
+// plan 21-04 once all maps had migrated to the top-level schema.
 // ============================================================
 
 /**
@@ -530,16 +545,14 @@ export function isGridEncounterMap(mapData: unknown): mapData is GridEncounterMa
  * onto space) and `(x, y)` lies on `roomA`'s exterior boundary.
  */
 export interface Door {
-  /** Stable identifier — explicit from authored YAML, or derived as
-   *  `${roomA}__${roomB|exterior}__${index}` by the normalizer. */
+  /** Stable identifier — the explicit `id` authored in the deckplan YAML. */
   id: string;
   /** Door center, grid coordinates. */
   x: number;
   y: number;
-  /** Door slot orientation in degrees. Any value, supporting diagonal
-   *  doors. Convention: 0 = horizontal slot (N/S wall), 90 = vertical
-   *  slot (E/W wall). The normalizer derives this from edge geometry
-   *  for B-rel inputs and preserves authored values for B-pos inputs. */
+  /** Door slot orientation in degrees, preserved verbatim from the authored
+   *  position. Any value, supporting diagonal doors. Convention: 0 =
+   *  horizontal slot (N/S wall), 90 = vertical slot (E/W wall). */
   angle: number;
   /** Door width in grid cells. Default 1. Fractional values allowed. */
   width: number;
@@ -552,50 +565,22 @@ export interface Door {
 }
 
 /**
- * Authored relational door — primary YAML form.
- *
- * Humans, AI, and tools like `svg_to_map.py` write this shape. It is a
- * *relational* statement of intent: the door sits on the shared edge of
- * `rooms`, `along` fraction of the way along that edge. Easy for humans
- * to write, easy for LLMs to generate, robust to small geometric edits.
+ * Authored door — the one YAML form: fixed in place by an explicit
+ * `position` {x, y, angle} on the shared edge of `rooms`, with a required,
+ * deckplan-unique `id`. The normalizer validates that `(x, y)` lies on a
+ * shared edge of `rooms` and never moves the door.
  *
  * Single-element `rooms` list = exterior door (e.g. `[bridge]`).
  */
-export interface AuthoredDoorRel {
-  id?: string;
+export interface AuthoredDoor {
+  id: string;
   /** Endpoint room ids. `[a, b]` = interior door, `[a]` = exterior door. */
   rooms: [string, string] | [string];
-  /** Fraction along the shared edge, 0..1. Door center sits here. */
-  along: number;
+  position: { x: number; y: number; angle: number };
   /** Door width in grid cells. Default 1. */
   width?: number;
   type: DoorType;
   status: DoorStatus;
-}
-
-/**
- * Authored position-override door — escape hatch for fine control.
- *
- * Used when `(x, y, angle)` are known explicitly (e.g. from
- * `svg_to_map.py --detect-doors`, or for unusual door geometry the
- * relational form can't express cleanly). The normalizer still
- * validates that `(x, y)` lies on a shared edge of `rooms`.
- */
-export interface AuthoredDoorPos {
-  id?: string;
-  rooms: [string, string] | [string];
-  position: { x: number; y: number; angle: number };
-  width?: number;
-  type: DoorType;
-  status: DoorStatus;
-}
-
-/** Tagged union of authored YAML door shapes. */
-export type AuthoredDoor = AuthoredDoorRel | AuthoredDoorPos;
-
-/** Type guard: distinguishes B-pos (with explicit position) from B-rel. */
-export function isAuthoredDoorPos(d: AuthoredDoor): d is AuthoredDoorPos {
-  return 'position' in d;
 }
 
 /**

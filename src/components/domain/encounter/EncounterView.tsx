@@ -16,7 +16,15 @@ import { GalaxyMap } from '@components/domain/maps/GalaxyMap';
 import { SystemMap } from '@components/domain/maps/SystemMap';
 import { OrbitMap } from '@components/domain/maps/OrbitMap';
 import { EncounterMapDisplay } from './EncounterMapDisplay';
-import type { ViewOrientation } from './geometry/viewOrientation';
+import { Ship3DView } from '../ship3d/Ship3DView';
+import { narrowToActiveDeck } from '../ship3d/scene/activeDeck';
+import { playerOverlayInput } from '../ship3d/scene/overlayInput';
+import { playerShaftInput } from '../ship3d/scene/shaftInput';
+import { playerSceneInput } from '../ship3d/scene/sceneInput';
+import { buildableOf, deckCountOf, hasCentreOf, show3DEncounter } from '../ship3d/surfaceChoice';
+import type { TokenSurface } from '../ship3d/tokens/tokenSurface';
+import type { FollowPose, PoseReport } from '../ship3d/camera/poseStore';
+import { DEFAULT_VIEW_ORIENTATION, type ViewOrientation } from './geometry/viewOrientation';
 import type { StarMapData } from '../../../types/starMap';
 import type { RoomVisibilityState, DoorStatusState, TokenState, TokenStatus } from '../../../types/encounterMap';
 import './EncounterView.css';
@@ -48,6 +56,10 @@ interface LocationData {
   // For systems/planets, we need parent info
   parent_slug?: string;
   system_slug?: string;
+  /** Ship hologram .glb, present when the location has a `model:` field */
+  model_url?: string;
+  /** Server scene settings (grid_center, deck_spacing, accents); read by the generated ship. */
+  model_settings?: Record<string, unknown>;
 }
 
 interface EncounterViewProps {
@@ -71,15 +83,35 @@ interface EncounterViewProps {
   ventsVisible?: boolean;
   /** GM-broadcast projection + rotation, rendered read-only (no controls) */
   viewOrientation?: ViewOrientation;
+  /**
+   * Dev switch (JANUS_DEV_3D, `activeView.dev_3d`): when on, a map with decks or a model.glb is drawn in 3D; when
+   * off every map is the 2D map, glb maps included (D-15). The only control for 3D; no UI toggles it.
+   */
+  dev3d?: boolean;
+  /** Active deck id, emphasised in the 3D view */
+  currentDeckId?: string;
   /** Token state */
   tokens?: TokenState;
   /** Is this a GM view? */
   isGM?: boolean;
+  /**
+   * Pose key of the 3D camera. Defaults to the location slug. A second display of the same map on one page (the GM
+   * Player View card) passes its own, so it never reads or writes the first one's saved local pose.
+   */
+  poseKey?: string;
+  /** The terminal passes this so the server learns its camera pose (zoom, pan, orbit); the GM card mirrors it. */
+  onPoseReport?: (report: PoseReport | null) => void;
+  /** The GM Player View card passes the terminal's reported pose to mirror. Absent: no mirroring. */
+  followPose?: FollowPose | null;
+  /** False drops the room name labels (the GM Player View card is too small for them). Default true. */
+  roomLabels?: boolean;
   /** Token callbacks */
   onTokenMove?: (id: string, x: number, y: number, roomId: string) => void;
   onTokenRemove?: (id: string) => void;
   onTokenStatusToggle?: (id: string, status: TokenStatus) => void;
 }
+
+const DEV_CAPTION = '3D PREVIEW (DEV)';
 
 // Determine view mode based on location type
 type ViewMode = 'galaxy' | 'system' | 'orbit' | 'map';
@@ -117,8 +149,14 @@ export function EncounterView({
   doorStatus,
   ventsVisible,
   viewOrientation,
+  dev3d = false,
+  currentDeckId,
   tokens,
   isGM = false,
+  poseKey,
+  onPoseReport,
+  followPose,
+  roomLabels,
   onTokenMove,
   onTokenRemove,
   onTokenStatusToggle,
@@ -179,6 +217,64 @@ export function EncounterView({
     return null;
   }, [viewMode, locationSlug]);
 
+  // The token surface of the 3D view (D-05, D-16). A player gets the live tokens and a move callback only; the
+  // remove and status callbacks come only for a GM-flagged view. Placement and the armed token are GM-console
+  // only (D-04) and never pass through here. Memoised so an identical payload keeps the same surface.
+  const tokenSurface = useMemo<TokenSurface | undefined>(() => {
+    if (!tokens) return undefined;
+    return isGM
+      ? { tokens, onMove: onTokenMove, onRemove: onTokenRemove, onStatusToggle: onTokenStatusToggle }
+      : { tokens, onMove: onTokenMove };
+  }, [tokens, isGM, onTokenMove, onTokenRemove, onTokenStatusToggle]);
+
+  // One rule for both displays (D-07, D-08, D-15). The scene input comes from the payload alone: the current deck,
+  // the adjacent decks it already carries and deck_hulls for shells. Nothing is fetched and the GM adapter is
+  // never used here (T-38-23).
+  const sceneInput = useMemo(
+    () => (viewMode === 'map' && dev3d ? playerSceneInput(locationData) : null),
+    [viewMode, dev3d, locationData],
+  );
+  // The encounter surface keeps the 3D view for a deck that has rooms even when nothing is revealed to this viewer
+  // (the empty state, VIEW-03), so the rule asks whether the active deck has rooms and whether the model builds,
+  // not whether it holds a node. The fault gate still judges the full input inside Ship3DView.
+  const activeDeckInput = useMemo(
+    () => (sceneInput ? narrowToActiveDeck(sceneInput, currentDeckId) : null),
+    [sceneInput, currentDeckId],
+  );
+  // Memoized because it builds one model.
+  const buildable = useMemo(
+    () => buildableOf(sceneInput, isGM, roomVisibility),
+    [sceneInput, isGM, roomVisibility],
+  );
+  // The active deck's details, vents and POIs from the payload's current_deck only; no GM data reaches this path.
+  const overlay = useMemo(
+    () => (viewMode === 'map' && dev3d ? playerOverlayInput(locationData) : null),
+    [viewMode, dev3d, locationData],
+  );
+  // The shaft stubs come from the same payload alone: the current deck, the adjacent decks, their continuations and
+  // sizes. The server's hidden shaft ends are never read, and no jump callback is ever passed (D-11, D-12, D-17):
+  // a player cannot switch decks. Memoised on the payload; the hologram keys it by content.
+  const shaftInput = useMemo(
+    () => (viewMode === 'map' && dev3d ? playerShaftInput(locationData, currentDeckId) : null),
+    [viewMode, dev3d, locationData, currentDeckId],
+  );
+  const shaftSurface = useMemo(() => (shaftInput ? { input: shaftInput } : undefined), [shaftInput]);
+  // Stable while the callback and the followed pose are: the memoised hologram compares them.
+  const cameraOptions = useMemo(
+    () => (onPoseReport || followPose !== undefined ? { onPoseReport, followPose } : undefined),
+    [onPoseReport, followPose],
+  );
+  const modelUrl = locationData?.model_url;
+  const showShip3D =
+    viewMode === 'map' &&
+    show3DEncounter({
+      dev3d,
+      modelUrl,
+      deckCount: deckCountOf(activeDeckInput),
+      hasCentre: hasCentreOf(sceneInput),
+      buildable,
+    });
+
   return (
     <div className="encounter-view">
       {/* Galaxy view - shown when no location selected */}
@@ -211,9 +307,33 @@ export function EncounterView({
         />
       )}
 
+      {/* 3D ship - dev switch only: the Blender model for a map with a model.glb, else the generated ship */}
+      {showShip3D && (
+        <Ship3DView
+          input={sceneInput}
+          modelUrl={modelUrl}
+          roomVisibility={roomVisibility}
+          doorStatus={doorStatus}
+          currentDeckId={currentDeckId}
+          isGM={isGM}
+          label={`${locationData?.name ?? ''} · ${DEV_CAPTION}`}
+          encounter={{
+            viewOrientation: viewOrientation ?? DEFAULT_VIEW_ORIENTATION,
+            activeDeckId: currentDeckId,
+            overlay,
+            ventsVisible: ventsVisible ?? false,
+            mapIdentity: poseKey ?? locationSlug ?? '',
+            tokens: tokenSurface,
+            shafts: shaftSurface,
+            camera: cameraOptions,
+            roomLabels,
+          }}
+        />
+      )}
+
       {/* 2D Map display - shown for facilities (stations, ships, decks, rooms) */}
       {/* Level indicator is now rendered inside EncounterMapRenderer via CSS Grid */}
-      {viewMode === 'map' && (
+      {viewMode === 'map' && !showShip3D && (
         <div ref={mapWrapperRef} className="encounter-map-wrapper encounter-deck-glitch">
           <EncounterMapDisplay
             locationData={locationData}

@@ -1,0 +1,29 @@
+# Frozen fixture for the Blender exporter overlap test (plan 37-13).
+# overlap_b overlaps overlap_a (centres 0.5 apart, width 1); overlap_c overlaps neither.
+name: Overlap Pair
+decks:
+  - id: main
+    name: Main
+    level: 0
+    rooms:
+      - id: bridge
+        name: BRIDGE
+        rects:
+          - { x: 0, y: 0, w: 4, h: 4 }
+      - id: mess
+        name: MESS
+        rects:
+          - { x: 4, y: 0, w: 4, h: 4 }
+    doors:
+      - id: overlap_a
+        rooms: [bridge, mess]
+        width: 1
+        position: { x: 4, y: 1, angle: 90 }
+      - id: overlap_b
+        rooms: [bridge, mess]
+        width: 1
+        position: { x: 4, y: 1.5, angle: 90 }
+      - id: overlap_c
+        rooms: [bridge, mess]
+        width: 1
+        position: { x: 4, y: 3, angle: 90 }

@@ -35,6 +35,12 @@ import { pointInPolygon } from '../../../utils/polygon2d';
 import { ENCOUNTER_ICONS, iconSymbolId } from './EncounterIcons';
 import { LegendPanel } from './LegendPanel';
 import { LevelIndicator } from './LevelIndicator';
+import {
+  OVERLAY_BUTTON_STYLE,
+  ROTATE_BUTTON_STYLE,
+  ROTATE_CCW_LABEL,
+  ROTATE_CW_LABEL,
+} from './renderer/overlayButtonStyles';
 import { TokenLayer } from './TokenLayer';
 import { TokenPopup } from './TokenPopup';
 import { RoomContextMenu } from './RoomContextMenu';
@@ -50,7 +56,12 @@ import {
   type RotateDelta,
 } from './geometry/viewOrientation';
 import { makeMapView } from './geometry/mapView';
-import { normalizeDoor, normalizeDoors } from './doors/doorNormalizer';
+import { normalizeDoorsLenient, type DroppedDoor } from './doors/doorNormalizer';
+import { validateDeckDoors } from './doors/doorValidator';
+import { DeckplanFaultScreen } from './DeckplanFaultScreen';
+import { deckplanFaultDetails } from './deckplanFault';
+import { wireNonFiniteLines } from './wireNonFinite';
+import { rotationFaultLines } from '../ship3d/scene/deckRotation';
 import { hullPathD, mergeHulls } from './hull/hullNormalizer';
 import { partitionDetails } from './details/detailNormalizer';
 import { useRoomRevealAnimations } from './animation/useRoomRevealAnimations';
@@ -179,43 +190,6 @@ type EncounterPopover =
 // Default control mode: mirrors the broadcast view, renders no view buttons (D-03, D-14).
 const READONLY_VIEW_CONTROL: ViewControl = { mode: 'readonly' };
 
-// Rotate glyphs. If either fails the human glyph check (shows as a box in the
-// GM's Cascadia Code stack), switch these to the pre-declared text fallback
-// 'CCW' / 'CW' (UI-SPEC glyph backstop).
-const ROTATE_CCW_LABEL = '⟲';
-const ROTATE_CW_LABEL = '⟳';
-
-// Shared overlay button style (UI-SPEC touch row): RESET VIEW and the projection
-// button use this directly; per-button overrides are only `color` and, for the
-// projection button, `border`. The two rotate glyph buttons build on it via
-// ROTATE_BUTTON_STYLE below. No hover style and no outline override.
-const OVERLAY_BUTTON_STYLE: React.CSSProperties = {
-  pointerEvents: 'auto',
-  background: 'rgba(15, 21, 21, 0.95)',
-  border: '1px solid #4a6b6b',
-  fontFamily: "'Cascadia Code', 'Courier New', monospace",
-  fontSize: '11px',
-  letterSpacing: '2px',
-  padding: '8px 16px',
-  minWidth: '44px',
-  minHeight: '44px',
-  cursor: 'pointer',
-};
-
-// G-34-5: the rotate glyph buttons read larger than the 11px text labels. Only
-// size and padding differ from OVERLAY_BUTTON_STYLE: no tracking on a single
-// centered glyph, line-height 1 so a fallback font's tall metrics cannot inflate
-// the row, and 8px padding so the button stays the 44px minimum square.
-const ROTATE_GLYPH_FONT_SIZE = '18px';
-const ROTATE_BUTTON_STYLE: React.CSSProperties = {
-  ...OVERLAY_BUTTON_STYLE,
-  fontSize: ROTATE_GLYPH_FONT_SIZE,
-  letterSpacing: '0',
-  lineHeight: 1,
-  padding: '8px',
-  color: '#7ab8b8',
-};
-
 /**
  * Oversize factor for the svg box + viewBox (pan margin) — see the render comment.
  * Horizontally it is always this value. Vertically it is this value too, except that a
@@ -244,7 +218,143 @@ function dropCollidingRooms(deck: GhostDeck, colliding: ReadonlySet<string> | un
   return rooms.length === deck.rooms.length ? deck : { ...deck, rooms };
 }
 
-export function EncounterMapRenderer({
+/** The GM-only line on the live map naming every door the renderer left out (D-11). Text children only (T-37-24). */
+function DoorDropNotice({ dropped }: { dropped: readonly DroppedDoor[] }) {
+  if (dropped.length === 0) return null;
+  return (
+    <div
+      data-testid="door-drop-warning"
+      role="status"
+      style={{
+        position: 'absolute',
+        left: 8,
+        right: 8,
+        bottom: 8,
+        zIndex: 5,
+        pointerEvents: 'none',
+        color: '#8b7355',
+        fontFamily: "'Cascadia Code', 'Share Tech Mono', 'Courier New', monospace",
+        fontSize: 11,
+        lineHeight: 1.4,
+        overflowWrap: 'anywhere',
+      }}
+    >
+      {`DOOR WARNING // ${dropped.length} DOOR${dropped.length === 1 ? '' : 'S'} NOT DRAWN`}
+      {dropped.map((d) => ` // ${d.label}: ${d.reason}`)}
+    </div>
+  );
+}
+
+/** One deck as the rotation rule reads it: an id and its authored rotation. */
+interface RotationDeck {
+  id: string;
+  rotation: unknown;
+}
+
+/**
+ * The decks the viewer holds, in file order, for the rotation rule (D-02, D-12): the full-location hull list
+ * when the payload carries it, else the ghost decks; the displayed deck takes its own id and rotation from the
+ * map data, so a single deck is checked too. De-duplicated by id, first occurrence wins.
+ */
+function knownRotationDecks(mapData: GridEncounterMapData | undefined, deckStack: DeckStackInput | undefined): RotationDeck[] {
+  const listed: { id: string; level: number; rotation?: unknown }[] =
+    deckStack?.deckHulls && deckStack.deckHulls.length > 0 ? deckStack.deckHulls : (deckStack?.decks ?? []);
+  const activeId = deckStack?.activeDeckId ?? mapData?.deck_id ?? '';
+  const current: RotationDeck = { id: activeId, rotation: mapData?.rotation };
+  const decks: RotationDeck[] = [];
+  const seen = new Set<string>();
+  const add = (deck: RotationDeck) => {
+    if (seen.has(deck.id)) return;
+    seen.add(deck.id);
+    decks.push(deck);
+  };
+  const activeLevel = deckStack?.activeLevel;
+  let currentAdded = false;
+  for (const entry of listed) {
+    if (!entry || typeof entry !== 'object') continue;
+    if (!currentAdded && entry.id !== activeId && typeof activeLevel === 'number' && entry.level > activeLevel) {
+      add(current);
+      currentAdded = true;
+    }
+    if (entry.id === activeId) {
+      add(current);
+      currentAdded = true;
+    } else {
+      add({ id: entry.id, rotation: entry.rotation });
+    }
+  }
+  if (!currentAdded) add(current);
+  return decks;
+}
+
+/** One held deck as the non-finite gate reads it: the numeric slots only, never a name. */
+interface NonFiniteDeck {
+  id: string;
+  unit_size: unknown;
+  level: unknown;
+  rooms: unknown;
+}
+
+/**
+ * The decks the viewer holds for the wire non-finite gate (quick 261204-cq4): the displayed deck from the map
+ * data, then each ghost deck other than the displayed one, in stack order.
+ */
+function heldNonFiniteDecks(mapData: GridEncounterMapData | undefined, deckStack: DeckStackInput | undefined): NonFiniteDeck[] {
+  const loose = (mapData ?? {}) as unknown as Record<string, unknown>;
+  const activeId = deckStack?.activeDeckId ?? mapData?.deck_id ?? '';
+  const decks: NonFiniteDeck[] = [{ id: activeId, unit_size: loose.unit_size, level: loose.level, rooms: loose.rooms }];
+  const ghosts: unknown = deckStack?.decks;
+  if (Array.isArray(ghosts)) {
+    for (const entry of ghosts as (Record<string, unknown> | null)[]) {
+      if (!entry || typeof entry !== 'object' || entry.id === activeId) continue;
+      decks.push({ id: entry.id as string, unit_size: entry.unit_size, level: entry.level, rooms: entry.rooms });
+    }
+  }
+  return decks;
+}
+
+/**
+ * Refuses the whole map when the deckplan is structurally wrong. Door faults (D-08): the displayed deck's own
+ * doors fail validateDeckDoors, or `door_structure_fault` is set (a fault on another deck, set server-side or
+ * by the editor preview). Rotation faults (Phase 38, D-02, D-12, D-13): the decks the viewer holds do not
+ * share one valid rotation, or `rotation_structure_fault` is set. Players get fixed text only (D-09); the GM
+ * also gets the exact lines, composed by `deckplanFaultDetails` (door lines first, then rotation lines, then
+ * non-finite lines). A held deck whose `unit_size`, `level` or room geometry carries a wire-spelled non-finite
+ * number ('NaN', 'Infinity', '-Infinity', quick 261204-cq4) is refused the same way, so it is never drawn from
+ * and never throws.
+ */
+export function EncounterMapRenderer(props: EncounterMapRendererProps) {
+  const doors = props.mapData?.doors;
+  const activeDeckId = props.deckStack?.activeDeckId;
+  const issues = useMemo(() => validateDeckDoors(doors, activeDeckId), [doors, activeDeckId]);
+  const doorMarked = props.mapData?.door_structure_fault === true;
+  const rotationMarked = props.mapData?.rotation_structure_fault === true;
+  const rotationLines = useMemo(
+    () => rotationFaultLines(knownRotationDecks(props.mapData, props.deckStack)),
+    [props.mapData, props.deckStack],
+  );
+  const nonFiniteLines = useMemo(
+    () => wireNonFiniteLines(heldNonFiniteDecks(props.mapData, props.deckStack)),
+    [props.mapData, props.deckStack],
+  );
+
+  if (issues.length === 0 && !doorMarked && rotationLines.length === 0 && !rotationMarked && nonFiniteLines.length === 0) {
+    return <EncounterMapRendererInner {...props} />;
+  }
+
+  const details = props.isGM
+    ? deckplanFaultDetails({
+        doorMessages: issues.map((issue) => issue.message),
+        doorFlag: doorMarked,
+        rotationLines,
+        rotationFlag: rotationMarked,
+        nonFiniteLines,
+      })
+    : undefined;
+  return <DeckplanFaultScreen details={details} />;
+}
+
+function EncounterMapRendererInner({
   mapData: mapDataProp,
   roomVisibility,
   currentLevel = 1,
@@ -609,36 +719,23 @@ export function EncounterMapRenderer({
     [renderLayers, stackSpacing.stepY],
   );
 
-  // Canonical Door[] derived from top-level mapData.doors via doorNormalizer.
-  // After plan 21-04 the YAML carries `doors:` at the map root (canonical
-  // AuthoredDoor shape); the legacy nested room.doors[] adapter is gone.
-  const canonicalDoors: Door[] = useMemo(() => {
-    if (!mapData.rooms || mapData.rooms.length === 0) return [];
+  // Canonical Door[] derived from top-level mapData.doors via normalizeDoorsLenient, the one place
+  // that drops a door (D-11): an unplaceable door, and the later of two overlapping doors. Structural
+  // faults never reach here: the wrapper refuses those maps (D-08). `dropped` feeds the GM-only line.
+  const doorResult = useMemo((): { doors: Door[]; dropped: DroppedDoor[] } => {
+    if (!mapData.rooms || mapData.rooms.length === 0) return { doors: [], dropped: [] };
     const authored = mapData.doors ?? [];
-    if (authored.length === 0) return [];
-    try {
-      return normalizeDoors(authored, mapData.rooms);
-    } catch (err) {
-      // Defensive: a single bad authored entry should not blank the map.
-      // Fall back to per-door normalization, dropping bad entries.
-      const out: Door[] = [];
-      for (let i = 0; i < authored.length; i++) {
-        try {
-          // normalizeDoors enforces overlap detection across the whole
-          // set; per-entry path here uses normalizeDoor (no overlap check)
-          // for resilience against single bad entries.
-          out.push(normalizeDoor(authored[i], mapData.rooms, i));
-        } catch {
-          // skip the bad door rather than blank the entire map
-        }
-      }
+    if (authored.length === 0) return { doors: [], dropped: [] };
+    const result = normalizeDoorsLenient(authored, mapData.rooms);
+    if (result.dropped.length > 0) {
       console.error(
-        `[EncounterMapRenderer] ${authored.length - out.length} door(s) dropped due to normalization errors:`,
-        err,
+        `[EncounterMapRenderer] ${result.dropped.length} door(s) dropped:`,
+        result.dropped.map((d) => d.message),
       );
-      return out;
     }
+    return result;
   }, [mapData.rooms, mapData.doors]);
+  const canonicalDoors = doorResult.doors;
 
   // SVG dimensions — always computed from ALL rooms + hull (never filtered by visibility)
   const { originX, originY, svgWidth, svgHeight } = useMemo(() => {
@@ -1477,6 +1574,8 @@ export function EncounterMapRenderer({
         />
       )}
 
+      {/* GM-only report of the doors left out of the drawing (D-11); never rendered for players (D-09) */}
+      {isGM && <DoorDropNotice dropped={doorResult.dropped} />}
     </div>
   );
 }

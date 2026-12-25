@@ -1,6 +1,6 @@
 # Backend Architecture
 
-**Last Updated**: 2026-07-02
+**Last Updated**: 2026-12-03
 
 ## Django Project Structure
 
@@ -23,10 +23,26 @@ core/                       # Main (only) Django app
 │                           #   Encounter maps carry `adjacent_decks` (fog-filtered,
 │                           #   allowlisted ghost decks) and `deck_hulls` (hull outline,
 │                           #   unit_size and rotation of every deck, never rooms).
-├── sse_broadcaster.py      # SSE fan-out singleton (per-process listener queues)
+├── sse_broadcaster.py      # SSE fan-out singleton (per-process listener queues); every
+│                           #   announce_* serialises with wire_json.dumps_wire (strict-safe)
+├── wire_json.py            # ★ Non-finite wire form (stdlib only, no Django): wire_non_finite,
+│                           #   has_non_finite, dumps_wire. Every NaN/Infinity/-Infinity float
+│                           #   travels as the string "NaN"/"Infinity"/"-Infinity"; iterative,
+│                           #   no depth cap, cycle-safe, copy-on-change, never mutates.
 ├── encounter_state.py      # Centralized get→copy→mutate→sync for encounter dicts
 ├── encounter_utils.py      # normalize_deck_poi, build_adjacent_decks, build_deck_hulls etc.
 ├── data_loader.py          # YAML/MD loader (see below)
+├── ship_scene.py           # ★ Scene contract helpers for the 3D ship view (phase 38; pure,
+│                           #   no Django). grid_center_for/compute_grid_center (the ONE ship
+│                           #   centre, over every room and hull vertex), read_model_settings
+│                           #   (model.yaml: deck_spacing + accents),
+│                           #   filter_accents_for_player, model_settings_for_player/_gm.
+├── deck_rotation.py        # ★ rotation_fault_kind (invalid | mixed) — the ONE Python rule for
+│                           #   deck rotation (0/90/180/270, all decks equal); pinned with the
+│                           #   TS mirror by core/tests/fixtures/deck_rotation_vectors.json.
+│                           #   The loader stamps `rotation_structure_fault` on decks.
+│                           #   wire_rotation / with_wire_rotation: rotation-facing delegates
+│                           #   to wire_json.wire_non_finite (same "NaN"/"Infinity"/"-Infinity").
 ├── janus_controller.py     # JANUS orchestration (submit_query / gm_generate)
 ├── janus_ai.py             # Claude API wrapper; per-location instance cache
 ├── janus_session.py        # Conversations + pending-approval queue (LocMemCache, 4h TTL)
@@ -36,6 +52,8 @@ core/                       # Main (only) Django app
 │   ├── helpers.py          # ★ @post_only / @post_json decorators — POST guard +
 │   │                       #   JSON body parse. @post_json passes parsed body as 2nd
 │   │                       #   arg: def view(request, data, ...). Use for new endpoints.
+│   │                       #   WireJsonResponse: JsonResponse that spells non-finite numbers
+│   │                       #   (use for any response that can carry authored deck numbers).
 │   ├── active_view.py      # sync_state() = THE choke point: update store → build
 │   │                       #   payload → broadcast. Also SSE stream endpoint +
 │   │                       #   invalidate_payload_cache().
@@ -100,6 +118,23 @@ Key methods:
 - `load_ship_status()` / `save_ship_*` — ship.yaml read/write. Writes go
   through `_mutate_ship_yaml()`: module lock + atomic tmp-file replace.
 - Terminals: `load_terminals`, `load_terminal`, message filtering by owner.
+
+## 3D Scene Payload (phase 38)
+
+- `config/settings.py` `JANUS_DEV_3D` (env `JANUS_DEV_3D`, true only for the exact
+  string `True`) -> `payload_builder` adds `dev_3d` (bool) to the active-view payload.
+- Player payload: encounter `location_data.model_settings` =
+  `model_settings_for_player` (`grid_center` plus accents filtered to what the viewer
+  may see; a failure degrades to centre only, never drops the payload).
+- GM all-decks listing (`views/encounter.py`, the all-decks endpoint) adds per-deck
+  `doors` and a top-level `model_settings` = `model_settings_for_gm` (unfiltered
+  accents). The listing requires a GM login (`@login_required`, anonymous callers get the 302
+  to the login page), so `doors`, the unfiltered accents, hidden-room geometry and shaft stops
+  with rooms reach GM sessions only; map-data stays anonymous under AR-35-01.
+- Loader (`data_loader.py`) stamps `rotation_structure_fault` / `door_structure_fault`
+  on decks; the client 3D fault gate reads them. Schema: `docs/schemas/schema-ships.md`.
+- The `encounter_hologram` field and `/gm/encounter/set-hologram/` endpoint remain
+  (ignored by the client) until Phase 47.
 
 ## SSE / Real-time Flow
 

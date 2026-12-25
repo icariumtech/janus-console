@@ -1,0 +1,14 @@
+# Fixture model settings for the hull tests: a profile hull that contains the two-deck fixture floors,
+# one pod engine with a ring and one cylinder engine. Floor tops are 0.12 (deck_a) and 3.62 (deck_b) at
+# deck_spacing 3.5, so the hull must reach z 6.22 above and -0.88 below; the stations give a little room.
+deck_spacing: 3.5
+hull_profile:
+  chamfer: 0.3
+  margin: 1.0
+  stations:
+  - [0.0, -1.5, 7.5]
+  - [9.0, -1.5, 7.5]
+  - [18.0, -1.5, 7.5]
+engines:
+- {name: wing, kind: pod, x: 3, y0: 2, y1: 12, z: 1, r: 1.5, ring: {y: 5, r: 2.5, tube: 0.4}}
+- {name: port, kind: cylinder, x: 5, y: 9, z: 0.9, radius: 1.2, length: 6, nozzle_y: 3}
