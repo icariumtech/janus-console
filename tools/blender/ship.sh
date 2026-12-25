@@ -67,14 +67,26 @@ blender_run() {
   return "$status"
 }
 
-# host_run <command...>: a host step (Node or Python), output to the log and the last lines to the terminal (a
-# line that only names this run's temporary directory is left out), the command's own exit status returned.
+# host_run <command...>: a host step (Node or Python), full output to the log, the last lines to the terminal, the
+# command's own exit status returned. On success a line that names this run's temporary directory is left out (it only
+# announces a temporary output file). On failure every line is shown, the run directory written as <run>, so an
+# error that names a file under it is never lost, and one line points to the log. The directory is replaced
+# literally (bash pattern substitution with a quoted pattern: no sed, no eval), so & # and spaces in --work-dir are safe.
 host_run() {
-  local status=0
+  local status=0 line
   "$@" >"$log.part" 2>&1 || status=$?
   cat "$log.part" >>"$log"
-  { if [[ -n "$run_dir" ]]; then grep -vF "$run_dir" "$log.part"; else cat "$log.part"; fi; } | tail -n 40 >&2 || true
+  {
+    if [[ -z "$run_dir" ]]; then
+      cat "$log.part"
+    elif ((status == 0)); then
+      grep -vF "$run_dir" "$log.part"
+    else
+      while IFS= read -r line || [[ -n "$line" ]]; do printf '%s\n' "${line//"$run_dir"/<run>}"; done <"$log.part"
+    fi
+  } | tail -n 40 >&2 || true
   rm -f "$log.part"
+  if ((status != 0)); then echo "ship.sh: a step failed (exit $status); its full output is in $log" >&2; fi
   return "$status"
 }
 

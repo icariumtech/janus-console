@@ -96,8 +96,10 @@ def tree_hashes(root):
     return found
 
 
-def run_sh(*args, blender=None, timeout=900):
+def run_sh(*args, blender=None, timeout=900, path_prefix=None):
     env = dict(os.environ, BLENDER=blender or bh.BLENDER)
+    if path_prefix:
+        env['PATH'] = path_prefix + os.pathsep + env.get('PATH', '')
     p = subprocess.run(['bash', SHIP_SH, *args], capture_output=True, text=True, errors='replace', env=env,
                        timeout=timeout)
     return SimpleNamespace(returncode=p.returncode, output=(p.stdout or '') + (p.stderr or ''))
@@ -112,6 +114,19 @@ def fake_blender(case, body):
         fh.write('#!/bin/sh\necho "$@" >> "$0.args"\n' + body)
     os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
     return path
+
+
+def fake_node(case, body):
+    """A directory holding a stand-in `node` (put it first on PATH with `path_prefix`). The script remembers the value
+    after `--out` in `$out`, then runs `body`."""
+    root = tempfile.mkdtemp(prefix='janus-shsh-node-')
+    case.addCleanup(shutil.rmtree, root, True)
+    path = os.path.join(root, 'node')
+    with open(path, 'w', encoding='utf-8') as fh:
+        fh.write('#!/bin/sh\nout=""\nwhile [ "$#" -gt 0 ]; do\n  if [ "$1" = "--out" ]; then out="$2"; fi\n  shift\ndone\n'
+                 + body)
+    os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+    return root
 
 
 class ShipDir:
@@ -132,9 +147,9 @@ class ShipDir:
         self.work = os.path.join(self.root, 'work')
         self.master = os.path.join(self.ship_dir, 'ship.blend')
 
-    def sh(self, command, *extra, blender=None):
+    def sh(self, command, *extra, blender=None, path_prefix=None):
         return run_sh(command, self.slug, '--ship-dir', self.ship_dir, '--work-dir', self.work, *extra,
-                      blender=blender)
+                      blender=blender, path_prefix=path_prefix)
 
 
 class UsageTest(unittest.TestCase):
@@ -221,6 +236,55 @@ class SourceContractTest(unittest.TestCase):
         text = read_text(TO_JSON)
         self.assertIn('a-z0-9', text)
         self.assertLess(text.index('a-z0-9'), text.index("resolve(REPO, 'data/ships', slug"))
+
+
+NODE_FAILS = 'echo "Error: ENOSPC: no space left on device, open \'$out\'" >&2\nexit 1\n'
+NODE_SUCCEEDS = 'echo "$out"\necho "fx: 1 deck"\nexit 0\n'
+
+
+class HostStepOutputTest(unittest.TestCase):
+    """A failing host step never loses its error to the terminal filter (review WR-02, D-09). Needs bash, PyYAML and
+    the real splice snapshot step, but neither Node nor Blender: a stand-in `node` stands for the converter."""
+
+    def fail_import(self, ship=None):
+        ship = ship or ShipDir(self)
+        blender = fake_blender(self, 'exit 0\n')
+        out = ship.sh('import', blender=blender, path_prefix=fake_node(self, NODE_FAILS))
+        return ship, blender, out
+
+    def test_a_failing_step_shows_its_error_with_the_run_directory_as_a_marker(self):
+        ship, blender, out = self.fail_import()
+        self.assertEqual(out.returncode, 1, out.output)
+        self.assertIn('ENOSPC: no space left on device', out.output)
+        self.assertIn('<run>/fx.json', out.output)
+        self.assertNotIn('.fx.run.', out.output)
+        self.assertFalse(os.path.exists(blender + '.args'), 'Blender started after a failed host step')
+
+    def test_a_failing_step_points_to_the_log_and_the_log_keeps_the_real_path(self):
+        ship, _, out = self.fail_import()
+        lines = [ln for ln in out.output.splitlines() if ln.startswith('ship.sh: a step failed (exit 1)')]
+        self.assertEqual(len(lines), 1, out.output)
+        self.assertTrue(lines[0].endswith('fx.log'), lines[0])
+        log = read_text(os.path.join(ship.work, 'fx.log'))
+        self.assertIn('ENOSPC: no space left on device', log)
+        self.assertIn('.fx.run.', log)
+
+    def test_a_succeeding_step_still_hides_a_line_that_only_names_a_temporary_file(self):
+        ship = ShipDir(self)
+        blender = fake_blender(self, 'exit 1\n')
+        out = ship.sh('import', '--dry-run', blender=blender, path_prefix=fake_node(self, NODE_SUCCEEDS))
+        self.assertEqual(out.returncode, 1, out.output)
+        self.assertIn('fx: 1 deck', out.output)
+        self.assertNotIn('.fx.run.', out.output)
+        self.assertNotIn('a step failed', out.output)
+
+    def test_a_work_dir_with_pattern_characters_is_replaced_literally(self):
+        ship = ShipDir(self)
+        ship.work = os.path.join(ship.root, 'w & x #1')
+        _, _, out = self.fail_import(ship)
+        self.assertEqual(out.returncode, 1, out.output)
+        self.assertIn('<run>/fx.json', out.output)
+        self.assertNotIn('.fx.run.', out.output)
 
 
 @requires_node
