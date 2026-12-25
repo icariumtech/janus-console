@@ -89,6 +89,7 @@ See `.planning/milestones/v3.0-ROADMAP.md` for full phase details.
 - [ ] **Phase 45: Scatter Props** - Chairs, consoles and computers placed in Blender appear in their rooms, revealed with the room, smooth on a phone
 - [ ] **Phase 46: Build Outside the Repo** - janus-skills installs the Blender scripts; `/janus-build-ship` builds, previews, uploads and writes back from any machine
 - [ ] **Phase 47: Retire the 2D Renderer** - After a parity gate, the SVG/iso renderer and hologram toggle are deleted; `default_view` maps to 3D camera presets
+- [ ] **Phase 48: Blender ship round-trip over MCP** - Claude Desktop imports a ship over the janus-console MCP, edits the `.blend`, uploads it, and gets structured export errors back to fix and re-upload
 
 ## Phase Details
 
@@ -518,3 +519,21 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 **Source phase:** 40
 **Noted at:** 2026-12-10 during Phase 40 UI review
 **Context:** Today the 3D hull is a generated shell per deck. Commit `24e34cb` stops it fading in the crossfade, but each deck still has its own shell, so its shape can change at a switch. A GLB hull is one ship-wide model, so it should sit outside the per-deck content and the crossfade.
+
+### Phase 48: Blender ship round-trip over MCP
+
+**Goal:** Claude Desktop, through the janus-console MCP, can request an import of a ship, download the generated `ship.blend`, and later upload the edited `.blend`. The server exports it automatically and returns machine-parseable results, so the client can fix the blend from the errors and re-upload.
+**Requirements**: TBD
+**Depends on:** Phase 43, Phase 44
+**Success Criteria** (what must be TRUE; refine at planning time):
+  1. `ship.sh --json` (import, check, export) prints one JSON document with `ok`, `errors`, `warnings` and the import report; human text goes to stderr, and local filesystem paths are not in the JSON
+  2. Validation errors carry stable codes and enough data to fix the blend without parsing prose, e.g. `door_off_wall` with `janus_id`, Blender object name, deck, rooms, actual position, expected wall segment, offset and a hint
+  3. Validation failures and crashes exit with different codes
+  4. An MCP tool imports a ship and hands back the `.blend` for download; another accepts an uploaded `.blend`, runs the export, and returns the structured result
+  5. An upload that fails validation writes nothing under the ship directory (atomic), and the client can correct the file and re-upload
+  6. Uploaded `.blend` files are treated as untrusted: size limit, per-ship lock, slug validation, Blender run with `--disable-autoexec`
+**Plans:** 0 plans
+**Notes**: Overlaps Phase 44 (safe upload endpoint, gzip serving) and Phase 46 (`/janus-build-ship` pulls, builds, uploads and writes back from any machine). At planning time decide whether this reuses the Phase 44 upload endpoint and whether Phase 46 consumes the `--json` contract, to avoid two upload paths. Origin: Phase 43 UAT, where the `door_off_wall` validation error was readable by a person but not by a client. Today's export errors are single sentences and success output carries `\\wsl.localhost\...` paths.
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 48 to break down)

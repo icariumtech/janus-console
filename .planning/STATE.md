@@ -63,6 +63,7 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full v1.0 decision log.
 - Phase 35 added (2026-10-14): Stacked Deck View with Animated Transitions — semi-transparent stacked decks in iso, GSAP deck-switch animation
 - Phase 36 added (2026-11-15): Ladder and Elevator Shafts in Stacked Deck View — shaft columns between stacked decks where ladder/elevator POIs align (from the 35 ghost-depth prototype)
 - v4.0 roadmap created (2026-12-01): Phases 37–47 added — 37 Fixed-Position Doors, 38 Scene Contract and 3D Generation, 39–40 3D Encounter View (two halves), 41 Map Surfaces on 3D, 42 Editor Preview on 3D, 43 Blender Authoring Pipeline, 44 Ship Models in the 3D View, 45 Scatter Props, 46 Build Outside the Repo, 47 Retire the 2D Renderer. Blender track (43) needs only 37 + 38 and can run in parallel with 39–42; 44 joins both tracks; 47 runs last.
+- Phase 48 added (2026-12-25): Blender ship round-trip over MCP — Claude Desktop imports a ship via the janus-console MCP, edits the .blend, uploads it and gets structured, machine-parseable export errors (`ship.sh --json`, stable error codes, atomic upload). Origin: Phase 43 UAT. Overlaps Phases 44 and 46.
 
 ### v4.0 Open Questions (decided in the named phase's discussion)
 
