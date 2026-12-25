@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 43
 current_phase_name: Blender Authoring Pipeline
 status: executing
-stopped_at: Completed 43-09-PLAN.md
-last_updated: "2026-12-25T00:41:20.339Z"
+stopped_at: Completed 43-13-PLAN.md
+last_updated: "2026-12-25T01:20:09.897Z"
 last_activity: 2026-12-24
 last_activity_desc: Phase 43 execution started
-state_head: 52927753fcd727f5d0b5457537770c019299e9c7
+state_head: af04bd5b711bcf8bc3f626ef201603235f85ffec
 progress:
   total_phases: 11
   completed_phases: 6
   total_plans: 99
-  completed_plans: 97
+  completed_plans: 98
   percent: 55
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 43 (Blender Authoring Pipeline) — EXECUTING
-Plan: 13 of 14
+Plan: 14 of 14
 Status: Ready to execute
 Last activity: 2026-12-24 — Phase 43 execution started
 
@@ -155,8 +155,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-25T00:41:19.486Z
-Stopped at: Completed 43-09-PLAN.md
+Last session: 2026-12-25T01:20:09.420Z
+Stopped at: Completed 43-13-PLAN.md
 
 Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser items and the phase 42 gap re-verify also remain open)
 
@@ -297,6 +297,7 @@ Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser item
 | Phase 43 P08 | 40min | 3 tasks | 7 files |
 | Phase 43 P12 | 70min | 3 tasks | 8 files |
 | Phase 43 P09 | 45min | 3 tasks | 4 files |
+| Phase 43 P13 | 95min | 2 tasks | 5 files |
 
 ## Operator Next Steps
 
@@ -495,6 +496,8 @@ Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser item
 - [Phase 43]: [43-09] ship.sh export keeps import, check and build as exit-2 messages until plan 43-13
 - [Phase 43]: [43-09] A prop whose parent is not exported is reparented to the root in memory only (A32 generalised); the exported master keeps it unparented
 - [Phase 43]: [43-09] Export writes the new master and glb to <work>/<slug>.new.* outside the stage directory and removes them after commit
+- [Phase 43]: 43-13: ship.sh check skips the export-side dry run, with a message, when the import preview has pending creates, updates or removes (stage refuses a YAML newer than the master)
+- [Phase 43]: 43-13: scene_fixture keeps all authored doors by default; place_doors=True ports the real lenient door normalizer and is proven equal to Node
 
 ### Blockers
 
