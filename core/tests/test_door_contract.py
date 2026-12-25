@@ -466,9 +466,8 @@ class DoorStatusParityTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             encounter_state.set_door_status('x', RETIRED_STATUS)
 
-    def test_export_ship_literal_matches(self):
-        line = _line_starting(_read('tools/blender/export_ship.py'), 'DOOR_STATUSES =')
-        self.assertEqual(status_words(line), set(DOOR_STATUSES))
+    # The Blender exporter no longer holds a door status list (plan 43-09: doors never reach the glb, the importer
+    # copies the YAML status through), so there is no literal in tools/blender/export_ship.py to compare.
 
     def test_mcp_docstring_matches(self):
         self.assertEqual(status_words(_mcp_status_group()), set(DOOR_STATUSES))
