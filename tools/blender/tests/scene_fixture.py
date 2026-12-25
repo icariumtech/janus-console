@@ -62,7 +62,7 @@ def _door(raw):
             'type': raw.get('type', 'standard'), 'status': raw.get('status', 'CLOSED')}
 
 
-def build_scene_json(ship_dir):
+def build_scene_json(ship_dir, place_doors=False):
     """The normalised ship dict for the fixture ship directory `ship_dir` (deckplan.yaml, optional model.yaml)."""
     with open(os.path.join(ship_dir, 'deckplan.yaml'), encoding='utf-8') as fh:
         plan = yaml.safe_load(fh)

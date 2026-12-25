@@ -371,3 +371,142 @@ class ImportCheckTest(unittest.TestCase):
         out = ship.sh('export')
         self.assertEqual(out.returncode, 0, out.output[-3000:])
         self.assertEqual(read_text(os.path.join(ship.ship_dir, 'deckplan.yaml')), yaml_before)
+
+
+def first_difference(a, b, path='$'):
+    """The path of the first difference between two JSON structures, or None when they are equal.
+
+    Floats compare with abs(a - b) < 1e-6; an int and a float of the same value are equal; bool never equals a
+    number; dict keys must match exactly; list order matters.
+    """
+    if isinstance(a, bool) or isinstance(b, bool):
+        return None if (type(a) is type(b) and a == b) else f'{path}: {a!r} != {b!r}'
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return None if abs(a - b) < 1e-6 else f'{path}: {a!r} != {b!r}'
+    if isinstance(a, dict) and isinstance(b, dict):
+        for key in sorted(set(a) | set(b)):
+            if key not in a:
+                return f'{path}.{key}: missing on the left (right has {b[key]!r})'
+            if key not in b:
+                return f'{path}.{key}: missing on the right (left has {a[key]!r})'
+            found = first_difference(a[key], b[key], f'{path}.{key}')
+            if found:
+                return found
+        return None
+    if isinstance(a, list) and isinstance(b, list):
+        for index, (x, y) in enumerate(zip(a, b)):
+            found = first_difference(x, y, f'{path}[{index}]')
+            if found:
+                return found
+        if len(a) != len(b):
+            return f'{path}: length {len(a)} != {len(b)}'
+        return None
+    return None if a == b else f'{path}: {a!r} != {b!r}'
+
+
+class FirstDifferenceTest(unittest.TestCase):
+    def test_equal_structures_have_no_difference(self):
+        self.assertIsNone(first_difference({'a': [1, 2.0, {'b': 'x'}]}, {'a': [1.0, 2, {'b': 'x'}]}))
+
+    def test_a_float_within_a_millionth_is_equal(self):
+        self.assertIsNone(first_difference({'a': 1.0}, {'a': 1.0 + 1e-9}))
+        self.assertEqual(first_difference({'a': 1.0}, {'a': 1.001}), "$.a: 1.0 != 1.001")
+
+    def test_the_message_names_the_first_differing_key_path(self):
+        left = {'decks': [{'id': 'a', 'doors': [{'x': 1}]}, {'id': 'b'}]}
+        right = {'decks': [{'id': 'a', 'doors': [{'x': 2}]}, {'id': 'c'}]}
+        self.assertEqual(first_difference(left, right), '$.decks[0].doors[0].x: 1 != 2')
+
+    def test_missing_keys_and_lengths_are_named(self):
+        self.assertIn('$.k: missing on the right', first_difference({'k': 1}, {}))
+        self.assertIn('$.k: length 1 != 2', first_difference({'k': [1]}, {'k': [1, 2]}))
+
+    def test_a_bool_is_not_a_number(self):
+        self.assertIsNotNone(first_difference({'k': True}, {'k': 1}))
+
+
+PARITY_KEYS = ('hull', 'decks', 'overrides', 'bounds')
+
+
+@requires_node
+class NodeParityTest(unittest.TestCase):
+    """The Python scene fixture the Blender tests build their input from equals the Node converter (D-06)."""
+
+    def node_scene(self, slug, ship_dir):
+        out = os.path.join(os.path.dirname(ship_dir), f'{slug}.node.json')
+        p = subprocess.run([NODE, TO_JSON, slug, '--ship-dir', ship_dir, '--out', out], capture_output=True,
+                           text=True, errors='replace', timeout=300, env=dict(os.environ, VITE_CJS_IGNORE_WARNING='1'))
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        return json.loads(read_text(out)), p.stdout + p.stderr
+
+    def ship_copy(self, slug, deckplan, model=None):
+        root = tempfile.mkdtemp(prefix='janus-parity-')
+        self.addCleanup(shutil.rmtree, root, True)
+        ship_dir = os.path.join(root, slug)
+        os.makedirs(ship_dir)
+        shutil.copy(deckplan, os.path.join(ship_dir, 'deckplan.yaml'))
+        if model:
+            shutil.copy(model, os.path.join(ship_dir, 'model.yaml'))
+        return ship_dir
+
+    def assert_parity(self, slug, deckplan, model=None):
+        ship_dir = self.ship_copy(slug, deckplan, model)
+        node, _ = self.node_scene(slug, ship_dir)
+        mirror = scene_fixture.build_scene_json(ship_dir, place_doors=True)
+        for key in PARITY_KEYS:
+            found = first_difference(mirror.get(key), node.get(key), f'$.{key}')
+            self.assertIsNone(found, f'{slug}: the Python scene fixture differs from the Node converter at {found}')
+        return mirror, node
+
+    def test_the_two_deck_fixture_matches_node(self):
+        mirror, node = self.assert_parity('fx', TWO_DECK, MODEL_TWO_DECK)
+        self.assertEqual(len(node['decks']), 2)
+
+    def test_the_rotation_90_fixture_matches_node(self):
+        mirror, node = self.assert_parity('fx', ROT90)
+        self.assertEqual(node['decks'][0]['rotation'], 90)
+
+    def test_a_real_ship_with_profile_and_pods_matches_node(self):
+        mirror, node = self.assert_parity('cronus', os.path.join(CRONUS, 'deckplan.yaml'),
+                                          os.path.join(CRONUS, 'model.yaml'))
+        self.assertTrue(node['overrides'])
+        self.assertGreater(sum(len(d['doors']) for d in node['decks']), 20)
+
+    def test_overlapping_exterior_and_unplaceable_doors_are_dropped_as_node_drops_them(self):
+        text = WRAPPER_SHIP + (
+            "  - {id: twin_door, rooms: [bridge, hall], type: standard, status: CLOSED, width: 1, position: {x: 8, y: 3, angle: 90}}\n"
+            "  - {id: outer_door, rooms: [bridge], type: airlock, status: LOCKED, position: {x: 2, y: 4, angle: 90}}\n"
+            "  - {id: far_door, rooms: [bridge, hall], position: {x: 8, y: 5, angle: 90}}\n"
+            "  - {id: ghost_door, rooms: [bridge, nowhere], position: {x: 8, y: 3, angle: 90}}\n"
+            "  - {id: wide_door, rooms: [bridge, hall], width: 9, position: {x: 8, y: 3, angle: 90}}\n")
+        root = tempfile.mkdtemp(prefix='janus-parity-')
+        self.addCleanup(shutil.rmtree, root, True)
+        path = os.path.join(root, 'plan.yaml')
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write(text)
+        mirror, node = self.assert_parity('fx', path)
+        self.assertEqual([d['id'] for d in node['decks'][0]['doors']], ['bridge_door', 'outer_door'])
+
+    def test_the_default_mirror_keeps_every_door_the_real_converter_would_drop(self):
+        """The committed fixtures put doors off their walls on purpose-built ground for the importer tests; the
+        default mirror keeps them all, `place_doors=True` is the real normalizer's answer."""
+        ship_dir = self.ship_copy('fx', TWO_DECK, MODEL_TWO_DECK)
+        node, output = self.node_scene('fx', ship_dir)
+        kept = sum(len(d['doors']) for d in node['decks'])
+        default = sum(len(d['doors']) for d in scene_fixture.build_scene_json(ship_dir)['decks'])
+        self.assertEqual(kept, 0, output)
+        self.assertEqual(default, 3)
+        self.assertEqual(sum(len(d['doors']) for d in scene_fixture.build_scene_json(ship_dir, place_doors=True)['decks']),
+                         kept)
+
+    def test_the_default_mirror_equals_node_when_every_door_places(self):
+        ship_dir = self.ship_copy('cronus', os.path.join(CRONUS, 'deckplan.yaml'), os.path.join(CRONUS, 'model.yaml'))
+        node, _ = self.node_scene('cronus', ship_dir)
+        mirror = scene_fixture.build_scene_json(ship_dir)
+        for key in PARITY_KEYS:
+            found = first_difference(mirror.get(key), node.get(key), f'$.{key}')
+            self.assertIsNone(found, f'cronus: the default mirror differs from Node at {found}')
+
+    def test_a_parity_run_writes_nothing_under_data(self):
+        status = subprocess.run(['git', 'status', '--short', 'data'], cwd=_REPO_ROOT, capture_output=True, text=True)
+        self.assertEqual(status.stdout, '', 'git status --short data must print nothing')
