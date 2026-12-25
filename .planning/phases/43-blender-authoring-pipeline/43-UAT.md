@@ -1,18 +1,14 @@
 ---
-status: testing
+status: complete
 phase: 43-blender-authoring-pipeline
 source: [43-VERIFICATION.md]
 started: 2026-12-25T19:04:05Z
-updated: 2026-12-25T19:40:02Z
+updated: 2026-12-25T19:59:30.330Z
 ---
 
 ## Current Test
 
-number: 2
-name: First real GitHub Actions run of the docker-publish workflow
-expected: |
-  backend-test installs Node deps under Node 22, the Blender authoring tests are green with no node_modules skip, and build-and-push is no longer blocked on main.
-awaiting: user response
+[testing complete]
 
 ## Tests
 
@@ -22,14 +18,14 @@ result: pass
 
 ### 2. First real GitHub Actions run of the docker-publish workflow
 expected: backend-test installs Node deps under Node 22, the Blender authoring tests are green with no node_modules skip, and build-and-push is no longer blocked on main.
-result: [pending]
+result: pass
 
 ## Summary
 
 total: 2
-passed: 1
+passed: 2
 issues: 0
-pending: 1
+pending: 0
 skipped: 0
 blocked: 0
 
