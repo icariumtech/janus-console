@@ -1,292 +1,382 @@
-"""export_ship.py - validate a ship .blend and export it to model.glb (plus an optional preview render).
+"""export_ship.py - the Blender half of `ship.sh export`: read a ship master's geometry, then build the glb.
 
-  blender --background tools/blender/out/<slug>.blend --python export_ship.py -- [--render] [--check]
+Two modes, each run with the master opened (`blender --background ship.blend --python export_ship.py -- MODE ...`):
 
-Normally run as the last step of `tools/blender/ship.sh build <slug> [--render]`. Writes
-data/ships/<slug>/model.glb. Conventions are in holo_lib.py. Geometry extras are read back
-*from the meshes*, so the .glb always describes exactly what was modelled:
+  extract --slug SLUG --out FILE
+      Pass 1. Reads every owned object (rooms, corridors, doors, hull plates, deck empties) in the ship root's
+      local frame (D-08) and writes `geometry.json` for `ship_writeback.py stage`. Problems it finds are listed in
+      `errors`; it still exits 0 so the host reports them all (D-09). It exits `REFUSAL_EXIT` only for a master it
+      will not read at all (wrong `janus_format` or slug, no grid centre).
 
-  room / corridor   `outline`  = {"polygon": [[x, y]...], "holes": [[[x, y]...]...]}  (grid units,
-                                 boundary of the slab's top face)
-  deck_floor        `outline`  = {"polygons": [...], "holes": [...]}  (the deck's 2D hull)
-  door              `x`, `y`, `angle` (deg, grid convention), `width`
-  deck              `floor_z`
+  glb --stage FILE --out-blend FILE --out-glb FILE [--render FILE]
+      Pass 2. Takes `stage.json`, rebases baselines and the geometry fingerprint in memory, makes the master copy
+      follow every room that changed kind, saves a COPY of the master to --out-blend, then strips the scene down to
+      the hull family and props with allowlisted extras, writes the glb and reads it back. Any extras key outside
+      the allowlist deletes both outputs and exits `REFUSAL_EXIT` (T-43-23). The master is never saved in place.
 
-These land in the glTF node extras (the app styles nodes from them). The .blend itself is
-never modified (nothing is saved).
-
-Validation errors abort the export (exit code 1). --check validates only.
+The ship root carries the deck rotation as its own rotation (plan 07, A2); this script never rotates a vertex, so
+the glb root node holds the rotation exactly once (D-08). Output lines: `SHIP_RESULT {json}`, `SHIP_ERROR text`,
+`SHIP_WARN text`. Conventions are in holo_lib.py.
 """
-import bpy, bmesh, json, math, os, sys
-from collections import defaultdict
-from mathutils import Vector
+import argparse
+import json
+import math
+import os
+import sys
+
+import bpy
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, HERE)
-import importlib, holo_lib  # noqa: E402
-importlib.reload(holo_lib)
-from holo_lib import (MASTER_FORMAT, add_wire, find_ship_scene, is_preview, json_prop, materials,  # noqa: E402
-                      restore_scene, setup_preview, ship_root, use_scene)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import holo_lib  # noqa: E402
+import janus_ids  # noqa: E402
+import master_ops  # noqa: E402
+import mesh_outline  # noqa: E402
+import shapes  # noqa: E402
+import ship_builders  # noqa: E402
+import ship_validate  # noqa: E402
 
-argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-DO_RENDER = '--render' in argv
-CHECK_ONLY = '--check' in argv
-
-FLAT_TOL = 1e-3
-DOOR_TYPES = {'standard', 'airlock', 'blast_door', 'emergency', 'open'}
-# Guarded by core/tests/test_door_contract.py and doorStatusParity.test.ts; must equal the list in core/door_contract.py.
-DOOR_STATUSES = {'OPEN', 'CLOSED', 'LOCKED', 'SEALED', 'DAMAGED'}
-
-errors, warnings = [], []
-scn = find_ship_scene()
-root = ship_root(scn)
-SLUG = root['slug']
-gc = root.get('grid_center')
-if gc is None or len(gc) != 2:
-    errors.append(f'{root.name}: missing grid_center [cx, cy]')
-    gc = (0.0, 0.0)
-CX, CY = float(gc[0]), float(gc[1])
+GEOMETRY_FORMAT = 1
+STAGE_FORMAT = 1
+TOLERANCE = 1e-4
+OWNED_MESH_TYPES = ('room', 'corridor', 'hull_plate')
+ROOM_TYPES = ('room', 'corridor')
+MOVED_DECK_HELP = 'move decks in Z only (their XY position, rotation and scale stay as imported)'
 
 
-def G(v):
-    """Blender world (X, Y) -> deckplan grid [x, y], rounded."""
-    return [round(v.x + CX, 3), round(CY - v.y, 3)]
+def parse_args(argv):
+    parser = argparse.ArgumentParser(prog='export_ship.py')
+    modes = parser.add_subparsers(dest='mode', required=True)
+    extract = modes.add_parser('extract')
+    extract.add_argument('--slug', required=True)
+    extract.add_argument('--out', required=True)
+    glb = modes.add_parser('glb')
+    glb.add_argument('--stage', required=True)
+    glb.add_argument('--out-blend', required=True)
+    glb.add_argument('--out-glb', required=True)
+    glb.add_argument('--render', default=None)
+    return parser.parse_args(argv)
 
 
-def area(loop):
-    return sum(loop[i - 1][0] * loop[i][1] - loop[i][0] * loop[i - 1][1] for i in range(len(loop))) / 2
+def refuse(lines):
+    for line in lines:
+        print('SHIP_ERROR ' + line)
+    sys.exit(holo_lib.REFUSAL_EXIT)
 
 
-def inside(pt, poly):
-    x, y = pt; r = False
-    for i in range(len(poly)):
-        (x0, y0), (x1, y1) = poly[i], poly[i - 1]
-        if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
-            r = not r
-    return r
+# ---------------------------------------------------------------- extract
+def _finite(matrix):
+    return all(math.isfinite(v) for row in matrix for v in row)
 
 
-def simplify(loop):
-    """Drop collinear points so a dissolved n-gon edge doesn't leave extra vertices."""
-    out = []
-    n = len(loop)
-    for i in range(n):
-        a, b, c = loop[i - 1], loop[i], loop[(i + 1) % n]
-        if abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) > 1e-6:
-            out.append(b)
-    return out
+def _angle_gap(a, b):
+    """The smallest absolute difference of two angles in radians."""
+    return abs((a - b + math.pi) % (2 * math.pi) - math.pi)
 
 
-def top_outline(ob):
-    """Boundary loops of the mesh's highest upward-facing faces, in grid coords.
-    Returns (loops, top_z) or raises ValueError."""
-    bm = bmesh.new(); bm.from_mesh(ob.data); bm.transform(ob.matrix_world)
-    bm.normal_update()
-    up = [f for f in bm.faces if f.normal.z > 0.99]
-    if not up:
-        bm.free(); raise ValueError('no upward-facing faces (not a floor slab?)')
-    top_z = max(f.calc_center_median().z for f in up)
-    top = {f for f in up if abs(f.calc_center_median().z - top_z) < FLAT_TOL}
-    stray = [f for f in up if f not in top and f.calc_center_median().z > top_z - 0.5]
-    if stray:
-        bm.free(); raise ValueError(f'floor is not flat ({len(stray)} upward faces at a different height)')
-    # Drop everything but the top faces, then heal T-junctions (a vertex of one face lying
-    # inside another face's edge), so faces that touch along part of an edge share it.
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f not in top], context='FACES_ONLY')
-    bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context='EDGES')
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_edges], context='VERTS')
-    for _ in range(100):
-        split = False
-        for e in [e for e in bm.edges if len(e.link_faces) == 1]:
-            a, b = e.verts[0].co, e.verts[1].co
-            seg = b - a; L2 = seg.length_squared
-            for v in bm.verts:
-                if v in e.verts:
-                    continue
-                t = (v.co - a).dot(seg) / L2
-                if 1e-4 < t < 1 - 1e-4 and (a + seg * t - v.co).length < 1e-4:
-                    _, nv = bmesh.utils.edge_split(e, e.verts[0], t)
-                    nv.co = v.co.copy()
-                    split = True
-                    break
-            if split:
-                break
-        if not split:
-            break
-        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
-    edges = [e for e in bm.edges if len(e.link_faces) == 1]
-    nxt = defaultdict(list)
-    for e in edges:
-        a, b = e.verts
-        nxt[a].append(b); nxt[b].append(a)
-    loops, seen = [], set()
-    for start in list(nxt):
-        if start in seen:
+def root_errors(root):
+    """The ship root keeps XY location 0, scale 1 and the rotation of the YAML (A20, D-08)."""
+    errors = []
+    try:
+        degrees = int(root.get('rotation', 0))
+    except (TypeError, ValueError):
+        return [f'{root.name}: the rotation custom property is not a number']
+    expected = ship_builders.root_rotation_z(degrees)
+    if not _finite(root.matrix_world):
+        return [f'{root.name}: its transform is not a finite number']
+    moved = max(abs(root.location.x), abs(root.location.y))
+    scaled = max(abs(v - 1.0) for v in root.scale)
+    if moved > TOLERANCE or scaled > TOLERANCE:
+        errors.append(f'{root.name}: the ship root was moved or scaled; keep its XY location at 0 and its scale at 1 '
+                      '(move rooms, not the root)')
+    tilt = max(abs(root.rotation_euler.x), abs(root.rotation_euler.y))
+    if tilt > TOLERANCE or _angle_gap(root.rotation_euler.z, expected) > TOLERANCE:
+        errors.append(f'{root.name}: the ship root rotation was changed; rotation is changed in deckplan.yaml, not '
+                      f'Blender (it must stay {degrees} degrees about the vertical axis)')
+    return errors
+
+
+def deck_errors(root, deck):
+    """A deck empty may move in Z only (A20)."""
+    m = mesh_outline.local_matrix(deck, root)
+    if not _finite(m):
+        return [f'{deck.name}: its transform is not a finite number']
+    off = max(abs(m.translation.x), abs(m.translation.y))
+    frame = max(abs(a - b) for ra, rb in zip(m.to_3x3(), Matrix.Identity(3)) for a, b in zip(ra, rb))
+    if off > TOLERANCE or frame > TOLERANCE:
+        return [f'{deck.name}: the deck was moved, rotated or scaled; {MOVED_DECK_HELP}']
+    return []
+
+
+def read_owned(ob, jid, jtype, grid_center, root):
+    """The raw geometry of one owned mesh object, or raises ValueError naming the object."""
+    if jtype == 'door':
+        return mesh_outline.door_raw(ob, grid_center, root)
+    return mesh_outline.outline_loops(ob, grid_center, root)
+
+
+def needs_union(pieces, grid_center, root):
+    """True when a multi-rect room has a piece that no longer reads as a rect (its outline is then needed)."""
+    for jid, ob in pieces:
+        baseline = ship_baseline(ob)
+        if baseline is None:
             continue
-        loop, prev, cur = [], None, start
-        while cur not in seen:
-            seen.add(cur); loop.append(G(cur.co))
-            cand = [v for v in nxt[cur] if v is not prev and v not in seen]
-            if not cand:
-                break
-            prev, cur = cur, cand[0]
-        if len(loop) >= 3:
-            loops.append(simplify(loop))
-    bm.free()
-    return [l for l in loops if len(l) >= 3], top_z
+        try:
+            shape = mesh_outline.owned_values(ob, grid_center, root, 'rect', baseline)
+        except (ValueError, shapes.ShapeError):
+            return True
+        if shape.kind != 'rect':
+            return True
+    return False
 
 
-def nest(loops):
-    """Split loops into outers (CCW in grid space doesn't matter) and holes by nesting depth."""
-    outers, holes = [], []
-    for i, l in enumerate(loops):
-        depth = sum(1 for j, o in enumerate(loops) if j != i and inside(l[0], o))
-        (holes if depth % 2 else outers).append(l)
-    outers.sort(key=lambda l: -abs(area(l)))
-    return outers, holes
+def ship_baseline(ob):
+    raw = ob.get(janus_ids.PROP_BASELINE)
+    if not isinstance(raw, str):
+        return None
+    try:
+        value = json.loads(raw)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
 
 
-# ---------------------------------------------------------------- walk the ship
-decks = {}
-rooms, doors = {}, {}
-for ob in scn.objects:
-    if is_preview(ob):
-        continue
-    t = ob.get('janus_type')
-    if t == 'deck':
-        did = ob.get('deck_id')
-        if not did:
-            errors.append(f'{ob.name}: deck without deck_id')
-        elif did in decks:
-            errors.append(f'{ob.name}: duplicate deck_id {did}')
-        else:
-            decks[did] = ob
-            ob['floor_z'] = round(ob.matrix_world.translation.z, 4)
+def extract(args):
+    scn = holo_lib.find_ship_scene()
+    root = holo_lib.ship_root(scn)
+    refusal = []
+    if root.get('janus_format') != holo_lib.MASTER_FORMAT:
+        refusal.append(f"the master has janus_format {root.get('janus_format')!r}; this exporter reads format "
+                       f'{holo_lib.MASTER_FORMAT}, so rebuild the master with ship.sh import')
+    if root.get('slug') != args.slug:
+        refusal.append(f"the master is for the ship {root.get('slug')!r}, not {args.slug!r}")
+    center = root.get('grid_center')
+    try:
+        grid_center = [float(center[0]), float(center[1])]
+        if len(center) != 2 or not all(math.isfinite(v) for v in grid_center):
+            raise ValueError
+    except (TypeError, ValueError, IndexError):
+        refusal.append(f'{root.name}: grid_center is missing or is not two numbers')
+    if refusal:
+        refuse(refusal)
 
-for ob in scn.objects:
-    if is_preview(ob):
-        continue
-    t = ob.get('janus_type')
-    did = ob.get('deck_id')
-    if t in ('room', 'corridor', 'deck_floor', 'door'):
-        if did not in decks:
-            errors.append(f'{ob.name}: deck_id {did!r} has no Deck_ empty with that deck_id')
+    errors, warnings, items = root_errors(root), [], []
+    bpy.context.view_layer.update()
+    room_pieces = {}                                    # room key -> [(jid, object)]
+    for ob in scn.objects:
+        if holo_lib.is_preview(ob) or ob is root:
+            continue
+        jtype = ob.get(janus_ids.PROP_TYPE)
+        jid = ob.get(janus_ids.PROP_ID)
+        if jtype is None:
+            warnings.append(f'{ob.name}: it has no janus_type and is excluded from the export')
+            continue
+        if jtype == 'deck':
+            errors.extend(deck_errors(root, ob))
+        if jtype not in ship_validate.OWNED_TYPES:
+            continue
+        if not isinstance(jid, str) or not jid.strip():
+            errors.append(f'{ob.name}: {jtype} object has no janus_id; delete it or re-import the master')
+            continue
+        if jtype == 'deck':
+            items.append({'id': jid, 'janus_type': jtype, 'object': ob.name, 'raw': None})
             continue
         if ob.type != 'MESH':
-            errors.append(f'{ob.name}: {t} must be a mesh'); continue
-    if t in ('room', 'corridor'):
-        rid = ob.get('room_id')
-        if not rid:
-            errors.append(f'{ob.name}: room without room_id'); continue
-        if rid in rooms:
-            errors.append(f'{ob.name}: duplicate room_id {rid} (also {rooms[rid].name})'); continue
-        rooms[rid] = ob
+            errors.append(f'{jid}: {ob.name} is a {ob.type.lower()} object; a {jtype} must be a mesh')
+            continue
+        if not _finite(ob.matrix_world):
+            errors.append(f'{jid}: {ob.name} has a transform that is not a finite number')
+            continue
         try:
-            loops, z = top_outline(ob)
-        except ValueError as e:
-            errors.append(f'{ob.name}: {e}'); continue
-        outers, holes = nest(loops)
-        if len(outers) != 1:
-            errors.append(f'{ob.name}: floor must be one connected piece, found {len(outers)}'); continue
-        ob['outline'] = json_prop({'polygon': outers[0], 'holes': holes})
-    elif t == 'deck_floor':
+            raw = read_owned(ob, jid, jtype, grid_center, root)
+        except ValueError as exc:
+            errors.append(f'{jid}: {exc}')
+            continue
+        items.append({'id': jid, 'janus_type': jtype, 'object': ob.name, 'raw': raw})
+        if jtype in ROOM_TYPES:
+            try:
+                parsed = janus_ids.parse_id(jid)
+            except janus_ids.IdError:
+                continue
+            if parsed.kind == 'room_rect':
+                room_pieces.setdefault(parsed.parts[0], []).append((jid, ob))
+
+    unions = {}
+    for room_id, pieces in room_pieces.items():
+        if len(pieces) < 2 or not needs_union(pieces, grid_center, root):
+            continue
         try:
-            loops, _ = top_outline(ob)
-        except ValueError as e:
-            errors.append(f'{ob.name}: {e}'); continue
-        outers, holes = nest(loops)
-        ob['outline'] = json_prop({'polygons': outers, 'holes': holes})
-    elif t == 'door':
-        did_ = ob.get('door_id')
-        if not did_:
-            errors.append(f'{ob.name}: door without door_id'); continue
-        if did_ in doors:
-            errors.append(f'{ob.name}: duplicate door_id {did_}'); continue
-        doors[did_] = ob
-        if ob.get('door_type', 'standard') not in DOOR_TYPES:
-            errors.append(f"{ob.name}: door_type {ob.get('door_type')!r} not one of {sorted(DOOR_TYPES)}")
-        if ob.get('door_status', 'CLOSED') not in DOOR_STATUSES:
-            errors.append(f"{ob.name}: door_status {ob.get('door_status')!r} not one of {sorted(DOOR_STATUSES)}")
-        mw = ob.matrix_world
-        x_axis = (mw.to_3x3() @ Vector((1, 0, 0)))
-        ang = math.degrees(math.atan2(-x_axis.y, x_axis.x))     # grid y is flipped
-        ob['x'], ob['y'] = G(mw.translation)
-        ob['angle'] = round(ang % 360, 2)
-        ob['width'] = round(ob.dimensions.x, 3)
+            unions[room_id] = mesh_outline.union_outline([ob for _, ob in pieces], grid_center, root)
+        except (ValueError, RuntimeError) as exc:
+            errors.append(f'room:{room_id}: the union of its pieces failed ({exc})')
 
-# door -> room references (after all rooms are known)
-for did_, ob in doors.items():
-    rs = [r for r in str(ob.get('rooms', '')).split(',') if r]
-    if not 1 <= len(rs) <= 2:
-        errors.append(f'{ob.name}: rooms must list one (exterior door) or two room ids, got {rs}')
-    for r in rs:
-        if r not in rooms:
-            errors.append(f'{ob.name}: rooms references unknown room {r!r}')
-        elif rooms[r].get('deck_id') != ob.get('deck_id'):
-            errors.append(f'{ob.name}: room {r!r} is on deck {rooms[r].get("deck_id")}, door is on {ob.get("deck_id")}')
+    geometry = {
+        'format': GEOMETRY_FORMAT, 'slug': args.slug, 'grid_center': grid_center,
+        'master_format': root.get('janus_format'),
+        'recorded_fingerprint': root.get(janus_ids.PROP_FINGERPRINT),
+        'errors': errors, 'warnings': warnings, 'items': items, 'unions': unions,
+    }
+    try:
+        text = json.dumps(geometry, allow_nan=False)
+    except ValueError:
+        geometry['items'], geometry['unions'] = [], {}
+        geometry['errors'] = errors + ['a coordinate is not a finite number; fix the mesh and export again']
+        text = json.dumps(geometry, allow_nan=False)
+    with open(args.out, 'w', encoding='utf-8') as handle:
+        handle.write(text)
+    for line in warnings:
+        print('SHIP_WARN ' + line)
+    print('SHIP_RESULT ' + json.dumps({'mode': 'extract', 'slug': args.slug, 'items': len(items),
+                                       'errors': len(geometry['errors']), 'warnings': len(warnings),
+                                       'geometry': args.out}))
 
-if not decks:
-    errors.append('no decks (empties with janus_type=deck)')
-for did, d in decks.items():
-    if not any(r.get('deck_id') == did for r in rooms.values()):
-        warnings.append(f'deck {did}: no rooms')
 
-root['janus_format'] = MASTER_FORMAT
-root['decks'] = ','.join(sorted(decks, key=lambda k: decks[k].matrix_world.translation.z))
+# ---------------------------------------------------------------- glb
+def read_stage(path):
+    with open(path, encoding='utf-8') as handle:
+        record = json.load(handle)
+    if not isinstance(record, dict) or record.get('format') != STAGE_FORMAT:
+        raise RuntimeError(f'{path} is not a stage record this exporter reads')
+    return record
 
-report = {'slug': SLUG, 'decks': len(decks), 'rooms': len(rooms), 'doors': len(doors),
-          'errors': errors, 'warnings': warnings}
 
-# ---------------------------------------------------------------- export
 def exportable(ob):
-    return not is_preview(ob) and ob.type in ('MESH', 'EMPTY') and ob.get('janus_type')
+    return (not holo_lib.is_preview(ob) and ob.type in ('MESH', 'EMPTY')
+            and ob.get(janus_ids.PROP_TYPE) in ship_validate.EXPORT_TYPES)
 
 
-if not errors and not CHECK_ONLY:
-    path = os.path.join(REPO, 'data', 'ships', SLUG, 'model.glb')
-    win, prev = use_scene(scn)
-    vl = bpy.context.view_layer
+def clear_keys(item, keep=()):
+    for key in [k for k in item.keys() if k not in keep]:
+        del item[key]
+
+
+def strip_for_public(scn, objects):
+    """Remove every custom property the allowlist does not name, from the objects, their meshes and materials, and the scene."""
+    for ob in objects:
+        clear_keys(ob, ship_validate.allowed_extras(ob.get(janus_ids.PROP_TYPE)))
+        if ob.type == 'MESH' and ob.data is not None:
+            clear_keys(ob.data)
+            for mat in ob.data.materials:
+                if mat is not None:
+                    clear_keys(mat)
+    clear_keys(scn)
+    if scn.world is not None:
+        clear_keys(scn.world)
+
+
+def attach_loose_props(root, objects):
+    """A32: a prop whose parent is not exported goes under the root, keeping its world transform, so the rotated
+    ship carries it. Runs in memory after the master copy was saved."""
+    bpy.context.view_layer.update()
+    for ob in objects:
+        if ob.get(janus_ids.PROP_TYPE) != 'prop':
+            continue
+        parent = ob.parent
+        if parent is None or not exportable(parent):
+            world = ob.matrix_world.copy()
+            ob.parent = root
+            ob.matrix_world = world
+
+
+def render_preview(scn, slug, path):
+    M = holo_lib.materials()
+    for ob in list(scn.objects):
+        t = ob.get(janus_ids.PROP_TYPE)
+        if t in ('hull', 'engine'):
+            holo_lib.add_wire(ob, M['wire'], 0.04)
+        elif t == 'engine_glow':
+            holo_lib.add_wire(ob, M['wire_amber'], 0.12)
+        elif t in ('room', 'deck_floor'):
+            holo_lib.add_wire(ob, M['wire_amber'] if ob.get('accent') in ('amber', 'hazard') else M['wire'], 0.03)
+        elif t == 'corridor':
+            holo_lib.add_wire(ob, M['wire'], 0.02)
+    pts = [ob.matrix_world @ Vector(c) for ob in scn.objects if ob.type == 'MESH' and not holo_lib.is_preview(ob)
+           for c in ob.bound_box]
+    extent = max(max(p.x for p in pts) - min(p.x for p in pts), max(p.y for p in pts) - min(p.y for p in pts))
+    top_z = max(p.z for p in pts)
+    bloom = holo_lib.setup_preview(scn, slug, extent, top_z, M)
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    scn.render.filepath = path
+    win, prev = holo_lib.use_scene(scn)
+    try:
+        bpy.ops.render.render(write_still=True)
+    finally:
+        holo_lib.restore_scene(win, prev)
+    return bloom
+
+
+def discard(*paths):
+    for path in paths:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+def build_glb(args):
+    record = read_stage(args.stage)
+    scn = holo_lib.find_ship_scene(record.get('slug'))
+    root = holo_lib.ship_root(scn)
+    if root.get('slug') != record.get('slug'):
+        refuse([f"the master is for the ship {root.get('slug')!r}, not {record.get('slug')!r}"])
+    baselines = record.get('new_baselines') or {}
+    grid_center = [float(root['grid_center'][0]), float(root['grid_center'][1])]
+
+    # -- the master copy follows the YAML that was just staged
+    renamed = record.get('renamed') or []
+    if renamed:
+        ctx = ship_builders.Ctx(grid_center, holo_lib.materials())
+        for entry in renamed:
+            master_ops.convert_room(ctx, scn, entry['old_ids'], entry['new_id'], baselines[entry['new_id']])
+    for ob in scn.objects:
+        jid = ob.get(janus_ids.PROP_ID)
+        if isinstance(jid, str) and jid in baselines and ob.get(janus_ids.PROP_BASELINE) is not None:
+            ob[janus_ids.PROP_BASELINE] = holo_lib.json_prop(baselines[jid])
+    root[janus_ids.PROP_FINGERPRINT] = record['new_fingerprint']
+    bpy.ops.wm.save_as_mainfile(filepath=args.out_blend, copy=True)      # a copy: the opened master is never saved
+
+    # -- what is left in memory is only for the glb
+    objects = [ob for ob in scn.objects if exportable(ob)]
+    attach_loose_props(root, objects)
+    strip_for_public(scn, objects)
+    win, prev = holo_lib.use_scene(scn)
+    view_layer = bpy.context.view_layer
     try:
         for ob in scn.objects:
-            ob.select_set(bool(exportable(ob)), view_layer=vl)
+            ob.select_set(ob in objects, view_layer=view_layer)
         bpy.ops.export_scene.gltf(
-            filepath=path, export_format='GLB', use_selection=True, use_active_scene=True, export_extras=True,
+            filepath=args.out_glb, export_format='GLB', use_selection=True, use_active_scene=True, export_extras=True,
             export_yup=True, export_apply=True, export_cameras=False, export_lights=False,
             export_materials='EXPORT', use_mesh_edges=True)
     finally:
-        restore_scene(win, prev)
-    report['glb'] = path
-    report['exported_objects'] = sum(1 for ob in scn.objects if exportable(ob))
+        holo_lib.restore_scene(win, prev)
 
-    if DO_RENDER:
-        M = materials()
-        for ob in list(scn.objects):
-            t = ob.get('janus_type')
-            if t in ('hull', 'engine'):
-                add_wire(ob, M['wire'], 0.04)
-            elif t == 'engine_glow':
-                add_wire(ob, M['wire_amber'], 0.12)
-            elif t in ('room', 'deck_floor'):
-                add_wire(ob, M['wire_amber'] if ob.get('accent') in ('amber', 'hazard') else M['wire'], 0.03)
-            elif t == 'corridor':
-                add_wire(ob, M['wire'], 0.02)
-        pts = [ob.matrix_world @ Vector(c) for ob in scn.objects if ob.type == 'MESH' and not is_preview(ob)
-               for c in ob.bound_box]
-        extent = max(max(p.x for p in pts) - min(p.x for p in pts), max(p.y for p in pts) - min(p.y for p in pts))
-        top_z = max(p.z for p in pts)
-        report['bloom'] = setup_preview(scn, SLUG, extent, top_z, M)
-        os.makedirs(os.path.join(REPO, 'tools', 'blender', 'renders'), exist_ok=True)
-        scn.render.filepath = os.path.join(REPO, 'tools', 'blender', 'renders', f'{SLUG}.png')
-        win, prev = use_scene(scn)
-        try:
-            bpy.ops.render.render(write_still=True)
-        finally:
-            restore_scene(win, prev)
-        report['render'] = scn.render.filepath
+    # -- read it back: nothing outside the allowlist may leave this machine (T-43-23)
+    try:
+        findings = ship_validate.extras_violations(ship_validate.read_glb_json(args.out_glb))
+    except (ship_validate.GlbError, OSError) as exc:
+        findings = [f'the glb cannot be read back: {exc}']
+    if findings:
+        discard(args.out_glb, args.out_blend)
+        refuse(findings)
 
-result = report
-if bpy.app.background:
+    report = {'mode': 'glb', 'slug': record.get('slug'), 'glb': args.out_glb, 'blend': args.out_blend,
+              'exported_objects': len(objects)}
+    if args.render:
+        report['bloom'] = render_preview(scn, record.get('slug'), args.render)
+        report['render'] = args.render
     print('SHIP_RESULT ' + json.dumps(report))
-    if errors:
-        sys.exit(1)
+
+
+def main(argv):
+    args = parse_args(argv)
+    if args.mode == 'extract':
+        extract(args)
+    else:
+        build_glb(args)
+
+
+if __name__ == '__main__':
+    main(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
