@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 /**
- * deckplan_to_json.mjs <ship-slug> [--src PATH] [out.json]
+ * deckplan_to_json.mjs <ship-slug> [--ship-dir DIR] [--out FILE] [--src PATH] [out.json]
  *
- * Reads data/ships/<slug>/deckplan.yaml (or the file given with --src) on the WSL side
- * (Blender's Python has no PyYAML) and writes a flat JSON scene description for
- * deckplan_to_blend.py, plus the ship's build settings from data/ships/<slug>/model.yaml
- * (as `overrides`). First step of `ship.sh build`.
+ * Reads a ship's deckplan.yaml and model.yaml on the WSL side (Blender's Python has no PyYAML) and writes a flat
+ * JSON scene description for deckplan_to_blend.py, plus the ship's build settings from model.yaml (as
+ * `overrides`). First step of `ship.sh import`.
+ *
+ *   <ship-slug>     lowercase letters, digits, _ and - (the pattern ship.sh uses); checked before any path is built.
+ *   --ship-dir DIR  read DIR/deckplan.yaml and DIR/model.yaml instead of data/ships/<slug>; any directory works.
+ *   --out FILE      write the JSON to FILE (any path) instead of tools/blender/out/<slug>.json.
+ *   --src PATH      read this deckplan file (relative to the repository root) instead of the ship's deckplan.yaml.
+ *   out.json        the old positional spelling of --out; `deckplan_to_json.mjs <slug>` alone is unchanged.
  *
  * Doors are fixed-position doors with explicit ids only. Structural door errors
  * (see doorValidator.ts) fail the export the same way they fail a save: each one is
@@ -15,6 +20,7 @@
  * doors) is a warning and is not built. Hulls go through the app's hull normalizer.
  * Both are loaded with Vite's SSR module loader.
  *
+ * Exit 0 ok, 1 a failure (missing deckplan, a structural door error), 2 a usage error.
  * Default output: tools/blender/out/<slug>.json (gitignored).
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -25,26 +31,47 @@ import { createServer } from 'vite';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../..');
+const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;   // the pattern of ship.sh and ship_validate.slug_ok
+const USAGE = 'usage: deckplan_to_json.mjs <ship-slug> [--ship-dir DIR] [--out FILE] [--src PATH] [out.json]';
 
-const args = process.argv.slice(2);
-let srcArg = null;
-const srcAt = args.indexOf('--src');
-if (srcAt !== -1) {
-  srcArg = args[srcAt + 1];
-  args.splice(srcAt, srcArg === undefined ? 1 : 2);
-}
-const slug = args[0];
-if (!slug || (srcAt !== -1 && !srcArg)) {
-  console.error('usage: deckplan_to_json.mjs <ship-slug> [--src PATH] [out.json]');
+function usage(message) {
+  if (message) console.error(`deckplan_to_json: ${message}`);
+  console.error(USAGE);
   process.exit(2);
 }
-const src = srcArg ? resolve(REPO, srcArg) : resolve(REPO, 'data/ships', slug, 'deckplan.yaml');
+
+// Each option takes exactly one value; a missing or empty value, a repeat or an unknown option is a usage error.
+const args = process.argv.slice(2);
+const options = { '--ship-dir': null, '--out': null, '--src': null };
+const positional = [];
+for (let i = 0; i < args.length; i += 1) {
+  const arg = args[i];
+  if (arg.startsWith('--')) {
+    if (!(arg in options)) usage(`unknown option '${arg}'`);
+    if (options[arg] !== null) usage(`${arg} given twice`);
+    const value = args[i + 1];
+    if (value === undefined || value === '' || value.startsWith('--')) usage(`${arg} needs a value`);
+    options[arg] = value;
+    i += 1;
+  } else {
+    positional.push(arg);
+  }
+}
+const slug = positional[0];
+if (positional.length > 2) usage('too many arguments');
+if (typeof slug !== 'string' || !SLUG_RE.test(slug)) {
+  usage(`'${slug ?? ''}' is not a valid ship slug (lowercase letters, digits, _ and -)`);
+}
+if (options['--out'] !== null && positional.length > 1) usage('give the output file once (--out or the positional file)');
+const srcArg = options['--src'];
+const shipDir = options['--ship-dir'] !== null ? resolve(options['--ship-dir']) : resolve(REPO, 'data/ships', slug);
+const src = srcArg ? resolve(REPO, srcArg) : resolve(shipDir, 'deckplan.yaml');
 if (!existsSync(src)) {
   console.error(`no deckplan at ${src}`);
   process.exit(1);
 }
-const out = resolve(args[1] ?? resolve(HERE, 'out', `${slug}.json`));
-const overrides = resolve(REPO, 'data/ships', slug, 'model.yaml');
+const out = resolve(options['--out'] ?? positional[1] ?? resolve(HERE, 'out', `${slug}.json`));
+const overrides = resolve(shipDir, 'model.yaml');
 
 const vite = await createServer({
   root: REPO,
@@ -126,7 +153,7 @@ try {
   const scene = {
     slug,
     name: plan.name ?? slug,
-    source: srcArg ?? `data/ships/${slug}/deckplan.yaml`,
+    source: srcArg ?? (options['--ship-dir'] !== null ? src : `data/ships/${slug}/deckplan.yaml`),
     default_view: plan.default_view ?? null,
     bounds,
     hull: shared,

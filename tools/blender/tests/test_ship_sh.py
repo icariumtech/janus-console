@@ -41,6 +41,43 @@ CRONUS = os.path.join(_REPO_ROOT, 'data', 'ships', 'cronus')
 NODE = shutil.which('node')
 requires_node = unittest.skipUnless(NODE, 'node not installed')
 
+# A small ship the real converter accepts: the doors of the committed fixtures sit off their walls, which the real
+# door normalizer drops (see the parity test), so the wrapper tests use this one. The rooms touch along x = 8.
+WRAPPER_SHIP = """\
+name: Wrapper Ship
+facility_type: ship
+total_decks: 1
+hull:
+  polygon: [[0, 0], [20, 0], [20, 12], [0, 12]]
+decks:
+- id: deck_a
+  name: Deck A
+  level: 1
+  rooms:
+  - id: bridge
+    name: BRIDGE
+    rects:
+    - {x: 2, y: 2, w: 6, h: 4}
+  - id: hall
+    name: HALL
+    type: corridor
+    rects:
+    - {x: 8, y: 2, w: 8, h: 2}
+  doors:
+  - {id: bridge_door, rooms: [bridge, hall], type: standard, status: CLOSED, width: 2, position: {x: 8, y: 3, angle: 90}}
+"""
+SECOND_DECK = """\
+- id: deck_b
+  name: Deck B
+  level: 2
+  rotation: 90
+  rooms:
+  - id: cabin
+    name: CABIN
+    rects:
+    - {x: 2, y: 2, w: 4, h: 4}
+"""
+
 BAD_SLUGS = {'traversal': '../x', 'space': 'A b', 'empty': '', 'too long': 'a' * 65}
 
 
@@ -81,13 +118,12 @@ def fake_blender(case, body):
 class ShipDir:
     """A temporary ship directory holding the two host-owned YAML files of a fixture ship."""
 
-    def __init__(self, case, deckplan=TWO_DECK, model=MODEL_TWO_DECK, slug='fx', mutate=None):
+    def __init__(self, case, text=WRAPPER_SHIP, model=MODEL_TWO_DECK, slug='fx', mutate=None):
         self.slug = slug
         self.root = tempfile.mkdtemp(prefix='janus-shsh-')
         case.addCleanup(shutil.rmtree, self.root, True)
         self.ship_dir = os.path.join(self.root, slug)
         os.makedirs(self.ship_dir)
-        text = read_text(deckplan)
         if mutate:
             text = mutate(text)
         with open(os.path.join(self.ship_dir, 'deckplan.yaml'), 'w', encoding='utf-8') as fh:
@@ -170,8 +206,10 @@ class UsageTest(unittest.TestCase):
 class SourceContractTest(unittest.TestCase):
     def test_every_blender_call_goes_through_the_one_runner(self):
         text = read_text(SHIP_SH)
-        self.assertEqual(text.count('--disable-autoexec'), 1, 'one runner function carries the flag')
-        self.assertEqual(text.count('--python-exit-code 1'), 1)
+        code = '\n'.join(line for line in text.splitlines() if not line.lstrip().startswith('#'))
+        self.assertEqual(code.count('--disable-autoexec'), 1, 'one runner function carries the flag')
+        self.assertEqual(code.count('--python-exit-code 1'), 1)
+        self.assertEqual(code.count('"$BLENDER"'), 1, 'Blender is started in one place only')
         self.assertIn('set -euo pipefail', text)
 
     def test_no_pipe_status_is_relied_on(self):
@@ -279,7 +317,7 @@ class ImportCheckTest(unittest.TestCase):
         self.assertEqual(tree_hashes(ship.ship_dir), before)
 
     def test_mixed_deck_rotations_make_import_fail_and_create_no_master(self):
-        ship = ShipDir(self, mutate=lambda t: t.replace('level: 2\n', 'level: 2\n  rotation: 90\n'))
+        ship = ShipDir(self, mutate=lambda t: t + SECOND_DECK)
         out = ship.sh('import')
         self.assertNotEqual(out.returncode, 0, out.output[-3000:])
         self.assertFalse(os.path.exists(ship.master))
