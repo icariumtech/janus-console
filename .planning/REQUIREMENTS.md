@@ -25,7 +25,7 @@
 
 - [x] **GEN-01**: Any deckplan without a model shows 3D deck plates, room floors, outlines and door markers generated in the browser (rect, chamfered, polygon with holes, circle rooms)
 - [x] **GEN-02**: Decks stack at their level with configurable spacing, and `rotation` is honoured with the whole ship rotating as one (decks with different rotations are refused)
-- [ ] **GEN-03**: A ship with `hull_profile` in `model.yaml` gets a hard-surface hull and nacelles built by the Blender pipeline (the browser does not build profile hulls; decided in Phase 38 discussion)
+- [x] **GEN-03**: A ship with `hull_profile` in `model.yaml` gets a hard-surface hull and nacelles built by the Blender pipeline (the browser does not build profile hulls; decided in Phase 38 discussion)
 - [x] **GEN-04**: A map without a hull profile gets a default hull from its hull polygons
 - [ ] **GEN-05**: Generated maps and Blender-built ships look and behave the same (one styling, fog and deck-dimming path)
 - [x] **DET-04**: Blueprint detail linework is drawn as flat lines on the floors and revealed with its room
@@ -59,7 +59,7 @@
 - [x] **BLND-02**: Exporting a `ship.blend` produces `model.glb` and writes room/door/hull geometry back into `deckplan.yaml`, leaving names, descriptions, POIs and comments untouched
 - [ ] **BLND-03**: A ship with `model.glb` shows the Blender hull, props and outlines while rooms and doors still come from the YAML
 - [ ] **BLND-04**: GM sees a warning when `model.glb` is out of date with `deckplan.yaml`
-- [ ] **BLND-05**: A Blender build with validation errors fails loudly instead of producing a broken model
+- [x] **BLND-05**: A Blender build with validation errors fails loudly instead of producing a broken model
 
 ### Scatter props
 
@@ -114,7 +114,7 @@
 | DOOR-05 | Phase 37 | Complete |
 | GEN-01 | Phase 38 | Complete |
 | GEN-02 | Phase 38 | Complete |
-| GEN-03 | Phase 43 | Pending |
+| GEN-03 | Phase 43 | Complete |
 | GEN-04 | Phase 38 | Complete |
 | GEN-05 | Phase 44 | Pending |
 | DET-04 | Phase 39 | Complete |
@@ -139,7 +139,7 @@
 | BLND-02 | Phase 43 | Complete |
 | BLND-03 | Phase 44 | Pending |
 | BLND-04 | Phase 44 | Pending |
-| BLND-05 | Phase 43 | Pending |
+| BLND-05 | Phase 43 | Complete |
 | PROP-01 | Phase 45 | Pending |
 | PROP-02 | Phase 45 | Pending |
 | PROP-03 | Phase 45 | Pending |
