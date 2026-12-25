@@ -368,12 +368,13 @@ class RefusalAndDryRunTest(unittest.TestCase):
         edit_master(run, "bpy.data.objects['Room_store'].location.x += 1.0\n")
         edit_yaml(run, '  doors:\n', CLOSET % 16 + '  doors:\n')
         before = read_bytes(run.master)
+        backup = read_bytes(run.master + '1')   # the earlier edit's save left one
         out = reimport(run, ['--dry-run'])
         self.assertEqual(out.returncode, 0, out.output[-2000:])
         dry = bh.ship_result(out.output)
         self.assertIsNotNone(dry)
         self.assertEqual(read_bytes(run.master), before)
-        self.assertFalse(os.path.exists(run.master + '1'), 'a dry run must not write a backup either')
+        self.assertEqual(read_bytes(run.master + '1'), backup, 'a dry run must not write a backup either')
         real = reimport_ok(self, run)
         for key in ('created', 'updated', 'removed', 'overwritten', 'hull_conflicts', 'kept'):
             self.assertEqual(dry[key], real[key], key)

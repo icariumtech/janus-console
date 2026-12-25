@@ -192,14 +192,20 @@ def build_room(ctx, collection, deck_obj, z, name, jid, kind, values, room, deck
     return ob
 
 
-def build_door(ctx, collection, deck_obj, z, door, values, deck_id):
-    """A low marker cube across the doorway: width along its local X, set by the grid angle (grid y is flipped)."""
-    me = bpy.data.meshes.new(f"Door_{door['id']}")
+def door_mesh(name, width):
+    """The mesh of a door marker: a low cube `width` long along its local X (no material yet)."""
+    me = bpy.data.meshes.new(name)
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=(values['width'], DOOR_T, DOOR_H), verts=bm.verts)
+    bmesh.ops.scale(bm, vec=(width, DOOR_T, DOOR_H), verts=bm.verts)
     bm.to_mesh(me)
     bm.free()
+    return me
+
+
+def build_door(ctx, collection, deck_obj, z, door, values, deck_id):
+    """A low marker cube across the doorway: width along its local X, set by the grid angle (grid y is flipped)."""
+    me = door_mesh(f"Door_{door['id']}", values['width'])
     airlockish = door['type'] in ('airlock', 'blast_door') or any('airlock' in r for r in door['rooms'])
     me.materials.append(ctx.mats['amber'] if airlockish else ctx.mats['room'])
     ob = place_under(new_obj(f"Door_{door['id']}", me, collection), deck_obj, z)
