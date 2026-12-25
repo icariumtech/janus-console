@@ -316,6 +316,27 @@ class ImportCheckTest(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.output[-3000:])
         self.assertEqual(tree_hashes(ship.ship_dir), before)
 
+    def test_check_after_a_geometry_edit_previews_the_merge_and_says_the_export_side_waits(self):
+        ship = ShipDir(self)
+        self.assertEqual(ship.sh('import').returncode, 0)
+        path = os.path.join(ship.ship_dir, 'deckplan.yaml')
+        with open(path, encoding='utf-8') as fh:
+            text = fh.read()
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write(text.replace('{x: 8, y: 2, w: 8, h: 2}', '{x: 8, y: 2, w: 7, h: 2}'))
+        before = tree_hashes(ship.ship_dir)
+        out = ship.sh('check')
+        self.assertEqual(out.returncode, 0, out.output[-3000:])
+        self.assertIn('updated: room:hall:rect:0', out.output)
+        self.assertIn('export side was not checked', out.output)
+        self.assertIn('check ok fx', out.output)
+        self.assertEqual(tree_hashes(ship.ship_dir), before)
+        # the import then brings the master up to date and the next check covers the export side as well
+        self.assertEqual(ship.sh('import').returncode, 0)
+        again = ship.sh('check')
+        self.assertEqual(again.returncode, 0, again.output[-3000:])
+        self.assertNotIn('export side was not checked', again.output)
+
     def test_mixed_deck_rotations_make_import_fail_and_create_no_master(self):
         ship = ShipDir(self, mutate=lambda t: t + SECOND_DECK)
         out = ship.sh('import')

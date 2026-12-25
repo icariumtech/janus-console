@@ -178,6 +178,21 @@ for line in r.get('warnings', []):
 PY
 }
 
+# pending_merge <result.json>: success when the import preview would create, update or remove something.
+pending_merge() {
+  python3 - "$1" <<'PY'
+import json
+import sys
+
+try:
+    with open(sys.argv[1], encoding='utf-8') as fh:
+        r = json.load(fh)
+except (OSError, ValueError):
+    sys.exit(1)
+sys.exit(0 if r.get('created') or r.get('updated') or r.get('removed') else 1)
+PY
+}
+
 # prepare_inputs: the host half of an import, written to the run directory: the normalised ship JSON (Node) and the
 # owned snapshot (Python).
 prepare_inputs() {
@@ -224,7 +239,11 @@ do_check() {
   [[ -f "$master" ]] && had_master=1
   import_run --dry-run
   report_import "$result"
-  if [[ -n "$had_master" ]]; then
+  if [[ -n "$had_master" ]] && pending_merge "$result"; then
+    # The YAML differs from the master, so an export would be refused until the import has run; the preview above
+    # is what the GM needs, and the export side is checked on the next `check` after the import.
+    echo "ship.sh: the export side was not checked: deckplan.yaml has changes the master lacks; run 'ship.sh import $slug' first" >&2
+  elif [[ -n "$had_master" ]]; then
     # The export side: the master is read by Blender and the host validates it against the YAML; nothing is written.
     result=""
     local geometry="$run_dir/$slug.geometry.json"
