@@ -262,6 +262,81 @@ class YamlWinsTest(unittest.TestCase):
         self.assertIn('Room_extra', run.inspect().by_name)
 
 
+def drop_door(run, door_id):
+    """Make the normalised ship lack a door the YAML still has: what the app's door rule does to an undrawable door."""
+    with open(run.json, encoding='utf-8') as fh:
+        ship = json.load(fh)
+    for deck in ship['decks']:
+        deck['doors'] = [d for d in deck['doors'] if d['id'] != door_id]
+    with open(run.json, 'w', encoding='utf-8') as fh:
+        json.dump(ship, fh, indent=1)
+
+
+def skipped_doors(scene, slug='fx'):
+    """The door ids the master says the import skipped (a JSON list on the ship root)."""
+    return json.loads(scene.by_name[f'Ship_{slug}']['props']['janus_dropped_doors'])
+
+
+@bh.requires_blender
+class SkippedDoorTest(unittest.TestCase):
+    """A door the app drops stays in the YAML, is never built and is never an error (demeter, Phase 37)."""
+
+    def test_a_first_import_skips_the_door_and_records_it_on_the_root(self):
+        run = ShipRun(self, TWO_DECK, model=MODEL_TWO_DECK)
+        drop_door(run, 'lab_door')
+        out = run.run_import()
+        self.assertEqual(out.returncode, 0, out.output[-3000:])
+        scene = run.inspect()
+        self.assertNotIn('door:lab_door', scene.by_id)
+        self.assertIn('door:bridge_door', scene.by_id)
+        self.assertEqual(skipped_doors(scene), ['door:lab_door'])
+
+    def test_a_master_with_no_skipped_door_records_an_empty_list(self):
+        run, scene = imported(self, TWO_DECK, model=MODEL_TWO_DECK)
+        self.assertEqual(skipped_doors(scene), [])
+
+    def test_a_reimport_with_the_door_still_dropped_changes_nothing_and_does_not_refuse(self):
+        run = ShipRun(self, TWO_DECK, model=MODEL_TWO_DECK)
+        drop_door(run, 'lab_door')
+        self.assertEqual(run.run_import().returncode, 0)
+        result = reimport_ok(self, run)
+        for key in ('created', 'updated', 'removed', 'overwritten'):
+            self.assertEqual(result[key], [], key)
+        self.assertEqual(skipped_doors(run.inspect()), ['door:lab_door'])
+
+    def test_a_door_that_becomes_undrawable_is_removed_from_the_master(self):
+        run, before = imported(self, TWO_DECK, model=MODEL_TWO_DECK)
+        self.assertIn('door:lab_door', before.by_id)
+        drop_door(run, 'lab_door')
+        result = reimport_ok(self, run)
+        self.assertEqual(result['removed'], ['door:lab_door'])
+        scene = run.inspect()
+        self.assertNotIn('door:lab_door', scene.by_id)
+        self.assertEqual(skipped_doors(scene), ['door:lab_door'])
+
+    def test_a_skipped_door_that_becomes_drawable_is_created_and_leaves_the_list(self):
+        run = ShipRun(self, TWO_DECK, model=MODEL_TWO_DECK)
+        drop_door(run, 'lab_door')
+        self.assertEqual(run.run_import().returncode, 0)
+        run.owned, run.json = scene_fixture.write_inputs(run.ship_dir, run.work, run.slug)   # the door is back
+        result = reimport_ok(self, run)
+        self.assertEqual(result['created'], ['door:lab_door'])
+        scene = run.inspect()
+        self.assertIn('door:lab_door', scene.by_id)
+        self.assertEqual(skipped_doors(scene), [])
+
+    def test_a_room_missing_from_the_normalised_ship_is_still_refused(self):
+        run, _ = imported(self, TWO_DECK, model=MODEL_TWO_DECK)
+        with open(run.json, encoding='utf-8') as fh:
+            ship = json.load(fh)
+        ship['decks'][0]['rooms'] = [r for r in ship['decks'][0]['rooms'] if r['id'] != 'lab']
+        with open(run.json, 'w', encoding='utf-8') as fh:
+            json.dump(ship, fh)
+        out = reimport(run)
+        self.assertEqual(out.returncode, REFUSAL_EXIT, out.output[-3000:])
+        self.assertIn('not in the normalised ship', out.output)
+
+
 @bh.requires_blender
 class FrameChangeTest(unittest.TestCase):
     def test_a_yaml_rotation_change_sets_the_root_and_is_no_hand_edit(self):

@@ -394,6 +394,32 @@ class DescriptionEditTest(unittest.TestCase):
 
 
 @bh.requires_blender
+class SkippedDoorExportTest(unittest.TestCase):
+    """A door the app drops stays in the YAML, is not in the master and does not stop the export (demeter)."""
+
+    def test_the_export_does_not_call_a_skipped_door_missing_and_the_yaml_stays_byte_identical(self):
+        run = ShipRun(self, TWO_DECK, model=MODEL_TWO_DECK)
+        with open(run.json, encoding='utf-8') as fh:
+            ship = json.load(fh)
+        for deck in ship['decks']:
+            deck['doors'] = [d for d in deck['doors'] if d['id'] != 'lab_door']
+        with open(run.json, 'w', encoding='utf-8') as fh:
+            json.dump(ship, fh)
+        self.assertEqual(run.run_import().returncode, 0)
+        before = read_bytes(os.path.join(run.ship_dir, 'deckplan.yaml'))
+        export_ok(self, run)
+        self.assertEqual(read_bytes(os.path.join(run.ship_dir, 'deckplan.yaml')), before)
+        self.assertEqual(ship_validate.extras_violations(glb_json(run)), [])
+        export_ok(self, run)
+        self.assertEqual(read_bytes(os.path.join(run.ship_dir, 'deckplan.yaml')), before)
+
+    def test_a_door_deleted_in_blender_is_still_missing_when_it_was_not_skipped(self):
+        run, _ = imported(self, TWO_DECK, model=MODEL_TWO_DECK)
+        edit_master(run, "bpy.data.objects.remove([o for o in bpy.data.objects if o.get('janus_id') == 'door:lab_door'][0])\n")
+        export_refused(self, run, 'door:lab_door: missing in the scene')
+
+
+@bh.requires_blender
 class RefusalTest(unittest.TestCase):
     """Every unsafe state exits non-zero, names its cause and leaves the YAML, the master and the glb as they were."""
 
