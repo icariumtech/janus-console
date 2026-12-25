@@ -1,9 +1,9 @@
 /**
  * doorStatusParity — the TypeScript half of the one-status-list guard (Phase 37, D-05, D-07).
  *
- * core/door_contract.py holds the canonical door status list. The TypeScript DOOR_STATUSES, the
- * Blender exporter literal in tools/blender/export_ship.py and the DoorStatusPopup options must
- * name the same set of words. Sets are compared, never order. The parser helpers are themselves
+ * core/door_contract.py holds the canonical door status list. The TypeScript DOOR_STATUSES and the
+ * DoorStatusPopup options must name the same set of words. The Blender exporter no longer carries
+ * its own literal (Phase 43): tools/blender/ship_validate.py imports core.door_contract instead. Sets are compared, never order. The parser helpers are themselves
  * mutation-tested so a regex that matches nothing, or always the same set, cannot pass.
  */
 import { describe, it, expect } from 'vitest';
@@ -37,13 +37,11 @@ const sameSet = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].
 
 describe('door status list parity', () => {
   const contract = pythonStatusWords(readRepoFile('core/door_contract.py'));
-  const exporter = pythonStatusWords(readRepoFile('tools/blender/export_ship.py'));
   const popup = popupStatusWords(readRepoFile('src/components/gm/DoorStatusPopup.tsx'));
 
   it('every source yields at least five words, so a regex that matches nothing cannot pass', () => {
     expect(tsWords.size).toBeGreaterThanOrEqual(5);
     expect(contract.size).toBeGreaterThanOrEqual(5);
-    expect(exporter.size).toBeGreaterThanOrEqual(5);
     expect(popup.size).toBeGreaterThanOrEqual(5);
   });
 
@@ -51,8 +49,9 @@ describe('door status list parity', () => {
     expect([...contract].sort()).toEqual([...tsWords].sort());
   });
 
-  it('the export_ship.py literal equals the TypeScript DOOR_STATUSES', () => {
-    expect([...exporter].sort()).toEqual([...tsWords].sort());
+  it('the Blender exporter has no status literal of its own, it reuses core.door_contract', () => {
+    expect(pythonStatusWords(readRepoFile('tools/blender/export_ship.py')).size).toBe(0);
+    expect(readRepoFile('tools/blender/ship_validate.py')).toMatch(/door_contract/);
   });
 
   it('the DoorStatusPopup options equal the TypeScript DOOR_STATUSES', () => {
