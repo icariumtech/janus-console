@@ -1,6 +1,6 @@
 """holo_lib.py - shared helpers for the Blender ship scripts (deckplan_to_blend.py, export_ship.py).
 
-Conventions for a ship .blend (built from deckplan.yaml + model.yaml by ship.sh build):
+Conventions for a ship .blend (imported from deckplan.yaml + model.yaml by ship.sh import):
 
   1 Blender unit = 1 deckplan grid cell. Grid (x right, y down) maps to Blender
   (X right, Y up) as  X = x - cx,  Y = cy - y,  where (cx, cy) is the root's

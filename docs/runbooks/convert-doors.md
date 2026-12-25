@@ -55,7 +55,8 @@ can confirm this, which is why the first run is always `--dry-run`.
 ## Notes
 
 - The command never runs automatically at container start. It only runs when someone runs it.
-- The cronus and demeter `model.glb` files must be rebuilt with Blender (`tools/blender/ship.sh build`) after
-  the conversion. Until then the hologram door status for those two ships stays stale.
+- The cronus and demeter `model.glb` files carry the older door data until they are re-exported with
+  `tools/blender/ship.sh import <slug>` then `tools/blender/ship.sh export <slug>`. A new export carries no door
+  data (the app reads doors from the YAML), so the hologram door status for those two ships stays stale until then.
 - Ship deckplans are picked up by the same run: it converts every `deckplan.yaml` under the data directory.
 - To convert one deckplan only, add `--file <path relative to the data directory>` (repeatable).

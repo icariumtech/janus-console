@@ -220,3 +220,8 @@ package-lock.json
 
 # Django collectstatic output
 staticfiles/
+
+# Blender ship master: a personal authoring file (tools/blender/README.md), never committed
+data/ships/*/ship.blend
+data/ships/*/ship.blend1
+*.tmp43

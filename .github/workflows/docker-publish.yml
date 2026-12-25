@@ -58,6 +58,9 @@ jobs:
       - name: SVG converter tests
         run: python -m unittest tools.test_svg_to_map
 
+      - name: Blender authoring tool tests
+        run: python -m unittest discover -s tools/blender/tests -p "test_*.py"
+
   build-and-push:
     runs-on: ubuntu-latest
     needs: [typecheck, backend-test]
