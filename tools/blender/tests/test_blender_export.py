@@ -9,6 +9,7 @@ writes under `data/`. Every Blender call (the harness and the wrapper) carries -
 --disable-autoexec (D-09, T-43-18, T-43-25).
 """
 
+import difflib
 import json
 import os
 import stat
@@ -74,7 +75,7 @@ def read_bytes(path):
 
 def ship_files(run):
     """The three files an export may replace, as bytes (None when absent)."""
-    return {name: read_bytes(os.path.join(run.ship_dir, name)) for name in ('deckplan.yaml', 'ship.blend', 'model.glb')}
+    return {name: read_bytes(os.path.join(run.ship_dir, name)) for name in ('deckplan.yaml', 'ship.blend', 'ship.blend1', 'model.glb')}
 
 
 def run_export(run, work=None, extra=(), env=None):
@@ -210,7 +211,7 @@ class TracerExportTest(unittest.TestCase):
     def test_the_master_is_replaced_with_a_backup_and_the_glb_exists(self):
         self.assertEqual(self.out.returncode, 0, self.out.output[-3000:])
         self.assertTrue(os.path.isfile(os.path.join(self.run_.ship_dir, 'model.glb')))
-        self.assertTrue(os.path.isfile(os.path.join(self.run_.ship_dir, 'ship.blend1')))
+        self.assertEqual(ship_files(self.run_)['ship.blend1'], self.before['ship.blend'])
         self.assertNotEqual(ship_files(self.run_)['ship.blend'], self.before['ship.blend'])
 
     def test_the_glb_passes_the_allowlist_and_holds_only_the_hull_family_and_props(self):
@@ -251,6 +252,236 @@ class TracerExportTest(unittest.TestCase):
         chair = scene.by_name['Prop_Chair_1']
         self.assertEqual(chair['props'].get('gm_secret'), 'only-the-gm')
         self.assertIn('room:bridge:rect:0', scene.by_id)
+
+
+# ---------------------------------------------------------------- task 2: write-back and refusals
+WALL_SHIP = """\
+name: Wall Ship
+facility_type: ship
+total_decks: 1
+hull:
+  polygon:
+  - [0, 0]
+  - [20, 0]
+  - [20, 10]
+  - [0, 10]
+decks:
+- id: deck_w
+  name: Deck W
+  level: 1
+  rooms:
+  - id: left
+    name: LEFT
+    rects:
+    - {x: 2, y: 2, w: 6, h: 6}
+  - id: right
+    name: RIGHT
+    rects:
+    - {x: 8, y: 2, w: 6, h: 6}
+  doors:
+  - {id: mid_door, rooms: [left, right], type: standard, status: CLOSED, width: 2, position: {x: 8, y: 5, angle: 90}}
+"""
+
+# Move every vertex that sits at grid point (gx, gy) of an object's mesh to (nx, ny). The mesh is in the object's
+# own frame, which for these objects is the ship root's frame, so Blender X = gx - cx and Y = cy - gy.
+MOVE_VERTEX = '''
+def move_vertex(name, gx, gy, nx, ny):
+    me = bpy.data.objects[name].data
+    bx, by = gx - gc[0], gc[1] - gy
+    hit = 0
+    for v in me.vertices:
+        if abs(v.co.x - bx) < 1e-4 and abs(v.co.y - by) < 1e-4:
+            v.co.x, v.co.y = nx - gc[0], gc[1] - ny
+            hit += 1
+    assert hit, (name, gx, gy)
+    me.update()
+'''
+
+
+def prepared(case, deckplan=TWO_DECK, model=MODEL_TWO_DECK, body=None, **kw):
+    """Import a fixture into a temporary ship directory, optionally edit the master, return the run."""
+    run, _ = imported(case, deckplan, model=model, **kw)
+    if body:
+        edit_master(run, body)
+    return run
+
+
+def yaml_path(run):
+    return os.path.join(run.ship_dir, 'deckplan.yaml')
+
+
+def yaml_text(run):
+    return read_bytes(yaml_path(run)).decode('utf-8')
+
+
+def spans(old, new):
+    """The non-equal character spans between two texts."""
+    matcher = difflib.SequenceMatcher(None, old, new, autojunk=False)
+    return [op for op in matcher.get_opcodes() if op[0] != 'equal']
+
+
+def plant_glb(run):
+    """A sentinel model.glb so a refused export that touched the glb is visible."""
+    with open(os.path.join(run.ship_dir, 'model.glb'), 'wb') as fh:
+        fh.write(b'OLD-GLB-SENTINEL')
+
+
+@bh.requires_blender
+class RoundTripTest(unittest.TestCase):
+    def test_a_master_nobody_edited_changes_no_byte_of_the_yaml(self):
+        run = prepared(self)
+        before = yaml_text(run)
+        export_ok(self, run)
+        self.assertEqual(yaml_text(run), before)
+
+    def test_a_moved_rect_changes_one_scalar_a_second_export_nothing_and_moving_back_restores_the_bytes(self):
+        run = prepared(self, body="bpy.data.objects['Room_hall'].location.x += 1.0\n")
+        original = yaml_text(run)
+        export_ok(self, run)
+        first = yaml_text(run)
+        self.assertEqual(len(spans(original, first)), 1)
+        self.assertEqual(first, original.replace('    - x: 5\n', '    - x: 6\n', 1))
+        self.assertIsNotNone(read_bytes(os.path.join(run.ship_dir, 'model.glb')))
+        export_ok(self, run)
+        self.assertEqual(yaml_text(run), first, 'a second export changed the YAML')
+        edit_master(run, "bpy.data.objects['Room_hall'].location.x -= 1.0\n")
+        export_ok(self, run)
+        self.assertEqual(yaml_text(run), original)
+
+    def test_a_door_moved_along_its_wall_and_widened_writes_position_and_width_in_place(self):
+        run = prepared(self, body=("door = bpy.data.objects['Door_bridge_door']\n"
+                                   "door.location.x += 0.5\n"
+                                   "door.scale.x = 1.5\n"))
+        original = yaml_text(run)
+        export_ok(self, run)
+        text = yaml_text(run)
+        self.assertEqual(len(spans(original, text)), 2, spans(original, text))
+        self.assertIn('width: 3,', text)
+        self.assertIn('position: {x: 22.5, y: 8, angle: 0}', text)
+        export_ok(self, run)
+        self.assertEqual(yaml_text(run), text)
+
+    def test_a_polygon_room_vertex_moved_writes_only_that_coordinate(self):
+        run = prepared(self, body=MOVE_VERTEX + "move_vertex('Room_store', 14, 4, 15, 4)\n")
+        original = yaml_text(run)
+        export_ok(self, run)
+        text = yaml_text(run)
+        self.assertEqual(len(spans(original, text)), 1)
+        self.assertEqual(text, original.replace('[14, 4], [10, 4]', '[15, 4], [10, 4]', 1))
+        export_ok(self, run)
+        self.assertEqual(yaml_text(run), text)
+
+    def test_a_hull_outline_vertex_moved_writes_only_that_coordinate_of_the_hull_polygon(self):
+        run = prepared(self, body=MOVE_VERTEX + "move_vertex('HullPlate_shared_0', 30, 0, 31, 0)\n")
+        original = yaml_text(run)
+        export_ok(self, run)
+        text = yaml_text(run)
+        self.assertEqual(len(spans(original, text)), 1)
+        self.assertEqual(text, original.replace('- [30, 0]\n  - [30, 20]', '- [31, 0]\n  - [30, 20]', 1))
+        export_ok(self, run)
+        self.assertEqual(yaml_text(run), text)
+
+
+@bh.requires_blender
+class DescriptionEditTest(unittest.TestCase):
+    def test_a_description_only_yaml_edit_after_the_import_is_accepted(self):
+        run = prepared(self)
+        text = yaml_text(run).replace('Command deck. Do not change.', 'Command deck. Changed after the import.')
+        with open(yaml_path(run), 'w', encoding='utf-8') as fh:
+            fh.write(text)
+        export_ok(self, run)
+        self.assertEqual(yaml_text(run), text)
+
+
+@bh.requires_blender
+class RefusalTest(unittest.TestCase):
+    """Every unsafe state exits non-zero, names its cause and leaves the YAML, the master and the glb as they were."""
+
+    def refuse(self, body, *needles, deckplan=TWO_DECK, model=MODEL_TWO_DECK, edit_yaml_text=None):
+        run = prepared(self, deckplan=deckplan, model=model, body=body)
+        if edit_yaml_text is not None:
+            edited = edit_yaml_text(yaml_text(run))
+            with open(yaml_path(run), 'w', encoding='utf-8') as fh:
+                fh.write(edited)
+        plant_glb(run)
+        return export_refused(self, run, *needles)
+
+    def test_a_duplicated_janus_id(self):
+        self.refuse(("src = bpy.data.objects['Room_hall']\n"
+                     "dup = src.copy()\n"
+                     "dup.data = src.data.copy()\n"
+                     "dup.name = 'Room_hall_copy'\n"
+                     "src.users_collection[0].objects.link(dup)\n"), 'room:hall:rect:0', 'already used')
+
+    def test_a_room_with_no_floor_face(self):
+        self.refuse(("import bmesh\n"
+                     "me = bpy.data.objects['Room_hall'].data\n"
+                     "bm = bmesh.new()\n"
+                     "bm.from_mesh(me)\n"
+                     "bmesh.ops.delete(bm, geom=list(bm.faces), context='FACES_ONLY')\n"
+                     "bm.to_mesh(me)\n"
+                     "bm.free()\n"), 'room:hall:rect:0', 'upward-facing')
+
+    def test_a_polygon_room_with_two_separate_outer_loops(self):
+        self.refuse(("import bmesh\n"
+                     "me = bpy.data.objects['Room_store'].data\n"
+                     "bm = bmesh.new()\n"
+                     "bm.from_mesh(me)\n"
+                     "ret = bmesh.ops.duplicate(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces))\n"
+                     "verts = [g for g in ret['geom'] if isinstance(g, bmesh.types.BMVert)]\n"
+                     "bmesh.ops.translate(bm, vec=(12.0, 0.0, 0.0), verts=verts)\n"
+                     "bm.to_mesh(me)\n"
+                     "bm.free()\n"), 'room:store:polygon')
+
+    def test_a_room_object_deleted(self):
+        self.refuse("bpy.data.objects.remove(bpy.data.objects['Room_hall'])\n", 'room:hall:rect:0', 'missing in the scene')
+
+    def test_a_new_object_tagged_as_a_room(self):
+        self.refuse(("src = bpy.data.objects['Room_hall']\n"
+                     "extra = src.copy()\n"
+                     "extra.data = src.data.copy()\n"
+                     "extra.name = 'Room_extra'\n"
+                     "extra['janus_id'] = 'room:extra:rect:0'\n"
+                     "src.users_collection[0].objects.link(extra)\n"), 'room:extra:rect:0')
+
+    def test_a_hull_outline_object_with_no_hull_polygon_in_the_yaml(self):
+        def drop_hull(text):
+            return text[:text.index('hull:   # shared hull')] + text[text.index('\ndecks:'):]
+        self.refuse(None, 'hull:shared:0', edit_yaml_text=drop_hull)
+
+    def test_a_deck_empty_moved_in_x(self):
+        self.refuse("bpy.data.objects['Deck_deck_a'].location.x += 1.0\n", 'Deck_deck_a', 'Z only')
+
+    def test_the_ship_root_moved_in_y(self):
+        self.refuse("root.location.y += 1.0\n", 'Ship_fx', 'moved')
+
+    def test_a_changed_root_rotation(self):
+        self.refuse("root.rotation_euler.z += 0.5\n", 'deckplan.yaml', 'rotation')
+
+    def test_a_door_pushed_off_its_wall(self):
+        self.refuse("bpy.data.objects['Door_mid_door'].location.x += 3.0\n", 'mid_door', 'wall',
+                    deckplan=WALL_SHIP, model=None)
+
+    def test_a_rect_moved_so_a_door_loses_its_wall(self):
+        self.refuse("bpy.data.objects['Room_right'].location.x += 3.0\n", 'mid_door', 'wall',
+                    deckplan=WALL_SHIP, model=None)
+
+    def test_a_yaml_geometry_change_after_the_import(self):
+        self.refuse(None, 'deckplan.yaml changed since the master was written', 'ship.sh import',
+                    edit_yaml_text=lambda text: text.replace('- x: 5\n      y: 6', '- x: 6\n      y: 6'))
+
+
+@bh.requires_blender
+class PythonErrorTest(unittest.TestCase):
+    def test_a_missing_stage_file_is_a_non_zero_exit_not_a_swallowed_traceback(self):
+        run = prepared(self)
+        missing = os.path.join(run.root, 'no-such-stage', 'stage.json')
+        out = bh.run_blender(EXPORT_SCRIPT, ['glb', '--stage', bh.to_native(missing), '--out-blend',
+                                             bh.to_native(os.path.join(run.root, 'x.blend')), '--out-glb',
+                                             bh.to_native(os.path.join(run.root, 'x.glb'))], master=run.master)
+        self.assertNotEqual(out.returncode, 0, out.output[-2000:])
+        self.assertFalse(os.path.exists(os.path.join(run.root, 'x.glb')))
+        self.assertFalse(os.path.exists(os.path.join(run.root, 'x.blend')))
 
 
 if __name__ == '__main__':
