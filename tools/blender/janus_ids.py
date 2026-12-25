@@ -32,6 +32,7 @@ PROP_ID = 'janus_id'
 PROP_TYPE = 'janus_type'
 PROP_BASELINE = 'janus_baseline'
 PROP_FINGERPRINT = 'janus_geometry_fingerprint'
+PROP_DROPPED_DOORS = 'janus_dropped_doors'   # root property: JSON list of the door ids the import skipped
 
 ParsedId = namedtuple('ParsedId', ['kind', 'parts'])
 

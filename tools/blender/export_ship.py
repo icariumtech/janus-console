@@ -117,6 +117,15 @@ def read_owned(ob, jid, jtype, grid_center, root):
     return mesh_outline.outline_loops(ob, grid_center, root)
 
 
+def skipped_doors(root):
+    """The door ids the import recorded as skipped (the app does not draw them): a list of strings, else []."""
+    try:
+        value = json.loads(root.get(janus_ids.PROP_DROPPED_DOORS) or '[]')
+    except (TypeError, ValueError):
+        return []
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
 def needs_union(pieces, grid_center, root):
     """True when a multi-rect room has a piece that no longer reads as a rect (its outline is then needed)."""
     for jid, ob in pieces:
@@ -216,6 +225,7 @@ def extract(args):
         'format': GEOMETRY_FORMAT, 'slug': args.slug, 'grid_center': grid_center,
         'master_format': root.get('janus_format'),
         'recorded_fingerprint': root.get(janus_ids.PROP_FINGERPRINT),
+        'dropped_doors': skipped_doors(root),
         'errors': errors, 'warnings': warnings, 'items': items, 'unions': unions,
     }
     try:

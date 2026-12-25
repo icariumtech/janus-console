@@ -25,6 +25,7 @@ everything was applied; `--dry-run` applies in memory, prints the same report an
 
 Re-import result: {mode: 'reimport', dry_run, created: [ids], updated: [ids], kept: n, removed: [ids],
 overwritten: [{id, fields, from, to}], hull_conflicts: [{id, fields, scene, yaml}], warnings: [..]}.
+Every result also lists `skipped_doors`: the authored doors the app does not draw, left out of the master.
 """
 import argparse
 import importlib
@@ -187,6 +188,7 @@ def build(scn, slug, snap, ship):
     c_hull = coll(scn, f'SHIP_{slug}_Hull', c_ship)
     coll(scn, f'SHIP_{slug}_Props', c_ship)   # props are what a GM adds; empty on first import
     root = ship_builders.build_root(scn, c_ship, slug, snap['grid_center'], snap['rotation'], snap['fingerprint'])
+    record_skipped_doors(root, snap.get('skipped_doors') or [])
     for deck in decks:
         did = deck['id']
         z = ship_builders.deck_z(deck['level'], lowest, spacing)
@@ -287,6 +289,25 @@ def read_scene(found, root, center, yaml_items):
     return items
 
 
+def skip_unplaced_doors(snap, ship):
+    """Take the doors the app does not draw out of the owned snapshot; returns their ids, sorted.
+
+    The normalised ship holds only the doors the app's lenient door rule keeps (Phase 37 accepts a permanent
+    warning for the rest). Such a door stays in deckplan.yaml and is never built, so it is no owned item of the
+    master: the snapshot would otherwise name an id the master can never hold. The ids are recorded on the root
+    so the export knows they are absent on purpose (`janus_dropped_doors`)."""
+    doors = {x['id'] for d in ship['decks'] for x in d['doors']}
+    skipped = sorted(jid for jid in snap['items']
+                     if janus_ids.parse_id(jid).kind == 'door' and janus_ids.parse_id(jid).parts[0] not in doors)
+    for jid in skipped:
+        del snap['items'][jid]
+    return skipped
+
+
+def record_skipped_doors(root, skipped):
+    root[janus_ids.PROP_DROPPED_DOORS] = holo_lib.json_prop(list(skipped))
+
+
 def check_sources(snap, ship):
     """Every owned id of the snapshot must have its descriptive source in the normalised ship (T-43-19)."""
     rooms = {r['id'] for d in ship['decks'] for r in d['rooms']}
@@ -360,6 +381,7 @@ def reimport(scn, slug, snap, ship):
         master_ops.shift_owned(root, dx, dy)
         root['grid_center'] = new_center
     root[janus_ids.PROP_FINGERPRINT] = snap['fingerprint']
+    record_skipped_doors(root, snap.get('skipped_doors') or [])
 
     ctx = Ctx(new_center, LazyMaterials())
     overrides = ship.get('overrides') or {}
@@ -478,6 +500,7 @@ def main(argv):
     errors = refusals(snap, ship) + master_refusals(args.master, args.dry_run)
     if errors:
         raise Refusal(errors)
+    snap['skipped_doors'] = skip_unplaced_doors(snap, ship)
     if os.path.exists(args.master):
         try:
             scn = holo_lib.find_ship_scene()
@@ -496,6 +519,7 @@ def main(argv):
         else:
             bpy.ops.wm.save_as_mainfile(filepath=args.master)   # the only save, after every builder succeeded (T-43-21)
             report['mode'] = 'first-import'
+    report['skipped_doors'] = snap['skipped_doors']
     report['master'] = args.master
     print('SHIP_RESULT ' + json.dumps(report))
 

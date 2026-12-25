@@ -19,7 +19,7 @@ CLI (exit 0 ok, 1 refused with the errors on stderr, 2 usage or IO):
     python3 tools/blender/ship_writeback.py commit <slug> [--ship-dir DIR] [--work-dir DIR] [--blend-new FILE] [--glb-new FILE]
 
 `geometry.json` (from Blender pass 1): `{format: 1, slug, grid_center, recorded_fingerprint, master_format, errors,
-warnings, items: [{id, janus_type, object, raw}], unions: {room_id: raw}}`. `raw` is the raw geometry of
+warnings, dropped_doors: [door ids the import skipped], items: [{id, janus_type, object, raw}], unions: {room_id: raw}}`. `raw` is the raw geometry of
 `shapes.py`: `{outers, holes}` in grid coordinates for the mesh kinds, `{x, y, xaxis, width}` for a door. Nothing
 read from the file is used as a path or written as text: ids go through `janus_ids.parse_id` and only finite
 numbers reach the splicer (T-43-17).
@@ -135,9 +135,11 @@ def _check_geometry(geometry, expected_slug):
         raise StageRefused(f'geometry is for ship {slug!r}, not {expected_slug!r}')
     if not isinstance(geometry.get('items'), list):
         raise StageRefused('geometry: items is not a list')
-    for key in ('errors', 'warnings'):
+    for key in ('errors', 'warnings', 'dropped_doors'):
         if not isinstance(geometry.get(key, []), list):
             raise StageRefused(f'geometry: {key} is not a list')
+    if not all(isinstance(jid, str) for jid in geometry.get('dropped_doors', [])):
+        raise StageRefused('geometry: dropped_doors holds something that is not an id')
     if not isinstance(geometry.get('unions', {}), dict):
         raise StageRefused('geometry: unions is not an object')
     return slug
@@ -176,8 +178,20 @@ def _parse(jid):
         return None
 
 
-def _id_errors(geo, yaml_items):
-    """(unrecognised ids, missing in the scene, not in the YAML), each sorted by id."""
+def _skipped_doors(geometry):
+    """The door ids the import skipped because the app does not draw them (never built, so never in the scene)."""
+    skipped = set()
+    for jid in geometry.get('dropped_doors', []):
+        parsed = _parse(jid)
+        if parsed is not None and parsed.kind == 'door':
+            skipped.add(jid)
+    return skipped
+
+
+def _id_errors(geo, yaml_items, skipped=frozenset()):
+    """(unrecognised ids, missing in the scene, not in the YAML), each sorted by id.
+
+    A door in `skipped` was never built in the master (the app drops it, Phase 37), so it is not missing."""
     unknown, extra = [], []
     for jid in sorted(geo):
         parsed = _parse(jid)
@@ -186,7 +200,7 @@ def _id_errors(geo, yaml_items):
         elif parsed.kind in _YAML_OWNED_KINDS and jid not in yaml_items:
             extra.append(f'{jid}: not in deckplan.yaml; rooms and doors are added in deckplan.yaml')
     missing = [f'{jid}: missing in the scene; rooms and doors are removed in deckplan.yaml'
-               for jid in sorted(yaml_items) if jid not in geo]
+               for jid in sorted(yaml_items) if jid not in geo and jid not in skipped]
     return unknown, missing, extra
 
 
@@ -320,7 +334,7 @@ def stage(ship_dir, geometry, work_dir, dry_run=False, expected_slug=None):
     blender_errors = [_clean(line, 600) for line in geometry.get('errors', [])]
     rules = ship_validate.rotation_errors(decks) + ship_validate.door_structure_errors(decks)
     identity = ship_validate.identity_errors(identity_entries)
-    unknown, missing, extra = _id_errors(geo, yaml_items)
+    unknown, missing, extra = _id_errors(geo, yaml_items, _skipped_doors(geometry))
     plan = _plan_edits(yaml_items, geo, unions)
     shape_errors = sorted(plan.errors)
 
