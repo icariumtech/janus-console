@@ -373,7 +373,7 @@ Plans:
   1. The GM imports a deckplan into a `ship.blend`, hand-edits the hull and places an object, changes the deckplan, and re-imports; the YAML change appears and the hand-edited hull and the placed object are still there
   2. Exporting the `.blend` produces `model.glb` and updates room, door and hull geometry in `deckplan.yaml`; a diff shows only geometry values changed (names, descriptions, POIs, comments and key order are untouched) and a second export with no edits produces no diff
   3. A Blender build with validation errors stops with a non-zero exit and a clear message, and writes neither `model.glb` nor any YAML
-**Plans**: 14/14 plans executed
+**Plans**: 14/16 plans executed
 
 Plans:
 **Wave 1**
@@ -403,6 +403,10 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [x] 43-10-PLAN.md — Tracer: real-ship gates on temporary copies of all four ships, README (reshape, rotation and hull-plate rules), ignore patterns, CI step and the GUI human check (BLND-01, BLND-02, BLND-05, GEN-03)
+
+**Gap closure** *(from 43-VERIFICATION.md and 43-REVIEW.md)*
+- [ ] 43-15-PLAN.md — Tracer: CR-01 CI gap: the Node-gated authoring tests skip when `node_modules` is missing (shared gate), `backend-test` installs the Node dependencies and requires those tests to run, job timeouts and a read-only token (WR-01), a pure test pins the workflow shape (BLND-01, BLND-02, BLND-05, GEN-03)
+- [ ] 43-16-PLAN.md — Tracer: WR-02 `ship.sh` host steps never hide a failing step's error lines, and the review disposition ledger (WR-03, WR-04, IN-01 to IN-03 deferred with reasons) (BLND-05)
 
 **Reuses**: Prototype from `feat/somnus-3d-model`: `tools/blender/deckplan_to_blend.py`, `deckplan_to_json.mjs`, `export_ship.py`, `holo_lib.py`, `hull_from_profile.py` and `ship.sh`, reworked for stable object identity, a preserved hand-edited hull, a geometry stamp and loud failure. The preview renders under `tools/blender/renders/` are prototype output to regenerate.
 **Notes**: Runs against the local data directory in this phase; out-of-repo use is Phase 46. Open question decided in discussion: the write-back mechanism, either host Python with a fenced text splice (no Node needed on the GM machine) or a Node CST patch (`yaml` library) shared with the editor. The choice decides whether GM machines need Node. Both avoid `yaml.dump`. Write-back is limited to an allowlist (`rooms[].rects/polygon/circle/holes`, `doors[].position/width`, `hull`) using stable `janus_id` values, world-space transforms and 3-decimal quantisation. Interactive data stays out of the glb (explicit extras allowlist) because `/data/` serves `.glb` files without login. Blender exporter behaviour (extras, `--python-exit-code 1`, Blender 5.x Python) is only medium-confidence, so start with a test-export spike. `ship.blend` storage (server-side and gitignored is the current lean) and the dev-versus-server data copies need a decision here. From Phase 38 discussion: the profile hull is Blender-only (GEN-03). The user leaned toward refusing a `hull_profile` too small for its floors instead of quietly growing it, with fault-screen treatment, and toward fixing cronus's `model.yaml` if it relies on growth. Blender applies the contract's ship-root `rotation` rule. Unify `engines:` and `nacelles:`.
