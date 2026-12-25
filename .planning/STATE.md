@@ -5,16 +5,16 @@ milestone_name: 3D Ships & Encounters
 current_phase: 43
 current_phase_name: Blender Authoring Pipeline
 status: executing
-stopped_at: Completed 43-08-PLAN.md
-last_updated: "2026-12-24T23:35:32.962Z"
+stopped_at: Completed 43-12-PLAN.md
+last_updated: "2026-12-25T00:05:42.364Z"
 last_activity: 2026-12-24
 last_activity_desc: Phase 43 execution started
-state_head: 81507829f427530ed14fafde9c7efe4e9cc45aa5
+state_head: 3bc724ef0e7ef75796e0980aa44e6781f522aada
 progress:
   total_phases: 11
   completed_phases: 6
   total_plans: 99
-  completed_plans: 95
+  completed_plans: 96
   percent: 55
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 43 (Blender Authoring Pipeline) — EXECUTING
-Plan: 11 of 14
+Plan: 12 of 14
 Status: Ready to execute
 Last activity: 2026-12-24 — Phase 43 execution started
 
@@ -155,8 +155,8 @@ Items acknowledged and deferred at v2.0 milestone close on 2026-06-12 (all pre-d
 
 **Resume file:** None
 
-Last session: 2026-12-24T23:35:32.144Z
-Stopped at: Completed 43-08-PLAN.md
+Last session: 2026-12-25T00:05:41.513Z
+Stopped at: Completed 43-12-PLAN.md
 
 Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser items and the phase 42 gap re-verify also remain open)
 
@@ -295,6 +295,7 @@ Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser item
 | Phase 43 P14 | 25min | 3 tasks | 4 files |
 | Phase 43 P06 | 10min | 3 tasks | 4 files |
 | Phase 43 P08 | 40min | 3 tasks | 7 files |
+| Phase 43 P12 | 70min | 3 tasks | 8 files |
 
 ## Operator Next Steps
 
@@ -487,6 +488,9 @@ Next step: continue Phase 43 execution (phase 40 and 39 verify-work browser item
 - [Phase 43]: [43-06] stage.json is written for an unchanged export too, because commit must still replace the master and glb when the YAML is unchanged (A15)
 - [Phase 43]: [43-06] commit order is YAML, ship.blend1 backup, ship.blend, model.glb via temp sibling plus os.replace; a refusal leaves any earlier stage dir, so commit runs only after a stage that exited 0
 - [Phase 43]: 43-08: a profile hull replaces both the lofted default hull and the deck-only hull modules; plan_hull solves the profile and parses engines before anything is built so a refusal saves nothing
+- [Phase 43]: [43-12] Hull conflict is three-way: reported only when the YAML hull polygon was edited and differs from the Blender object; a Blender-only hull edit is kept silently
+- [Phase 43]: [43-12] master_ops swap_mesh and convert_room take a Ctx first; plan 09 builds it as Ctx(grid_center, holo_lib.materials())
+- [Phase 43]: [43-12] A moved grid centre shifts every root or deck child and unparented object, kept rooms and doors included; a changed root rotation re-registers unparented objects
 
 ### Blockers
 
