@@ -219,9 +219,11 @@ python3 -m unittest discover -s tools/blender/tests -p "test_*.py"     # the Ble
 python manage.py test core                                             # the Django tests (SECRET_KEY must be set)
 ```
 
-Tests that need Blender or Node skip cleanly without them ("Blender not installed", "node not
-installed"); the splicer, shape, validation and real-deckplan splice tests are pure Python and run in CI on
-every push and pull request. `test_real_ships.py` runs `import`, `check` and `export` on temporary copies of
+Tests that need Blender skip without it ("Blender not installed"). Tests that run the Node converter skip when
+`node` or `node_modules` is missing ("node not installed", "node_modules not installed"; `pnpm install` fixes the
+second). CI installs the Node dependencies and sets `JANUS_REQUIRE_NODE=1`, which turns that skip into a run, so a
+broken install fails the job instead of passing with the Node tests skipped. The splicer, shape, validation and
+real-deckplan splice tests are pure Python and run in CI on every push and pull request. `test_real_ships.py` runs `import`, `check` and `export` on temporary copies of
 cronus, somnus, demeter and patrol_gunboat; no test writes under `data/`.
 
 ## Known limits and Phase 46 blockers
