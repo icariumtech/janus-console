@@ -56,7 +56,7 @@
     {
       "number": "43",
       "name": "Blender Authoring Pipeline",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "44",
@@ -81,8 +81,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step (verify)",
-    "reason": "Phase 7 of 12 · 55% · ready to verify"
+    "label": "Advance to the next step (plan phase 44)",
+    "reason": "Phase 8 of 12 — needs a plan"
   },
-  "updated_at": "2026-12-25T19:38:29.928Z"
+  "updated_at": "2026-12-25T21:18:01.423Z"
 }

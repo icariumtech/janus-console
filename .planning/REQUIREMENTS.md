@@ -55,7 +55,7 @@
 
 ### Blender-authored ships
 
-- [ ] **BLND-01**: GM can import a deckplan into a `ship.blend` and re-import later without losing the hand-edited hull or props
+- [x] **BLND-01**: GM can import a deckplan into a `ship.blend` and re-import later without losing the hand-edited hull or props
 - [x] **BLND-02**: Exporting a `ship.blend` produces `model.glb` and writes room/door/hull geometry back into `deckplan.yaml`, leaving names, descriptions, POIs and comments untouched
 - [ ] **BLND-03**: A ship with `model.glb` shows the Blender hull, props and outlines while rooms and doors still come from the YAML
 - [ ] **BLND-04**: GM sees a warning when `model.glb` is out of date with `deckplan.yaml`
@@ -135,7 +135,7 @@
 | SURF-04 | Phase 41 | Complete |
 | EDIT-07 | Phase 42 | Complete |
 | EDIT-08 | Phase 42 | Complete |
-| BLND-01 | Phase 43 | Pending |
+| BLND-01 | Phase 43 | Complete |
 | BLND-02 | Phase 43 | Complete |
 | BLND-03 | Phase 44 | Pending |
 | BLND-04 | Phase 44 | Pending |

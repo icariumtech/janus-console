@@ -84,7 +84,7 @@ See `.planning/milestones/v3.0-ROADMAP.md` for full phase details.
 - [x] **Phase 40: 3D Encounter View (Tokens, Decks, Shafts)** - Token placement and movement, deck switching with a crossfade (no ghost decks), shaft markers on the active deck and reconnect restore in 3D (completed 2026-12-15)
 - [x] **Phase 41: Map Surfaces on 3D** - The BRIDGE ship map, STATUS tab and GM map preview move to 3D without exhausting WebGL contexts (completed 2026-12-17)
 - [x] **Phase 42: Editor Preview on 3D** - The deckplan editor previews in 3D top-down; POI drag/add and new door drag stay surgical YAML edits (completed 2026-12-24)
-- [ ] **Phase 43: Blender Authoring Pipeline** - Import and re-import a `ship.blend` that keeps hand-shaped hull and props; export `model.glb` and write geometry back to `deckplan.yaml`
+- [x] **Phase 43: Blender Authoring Pipeline** - Import and re-import a `ship.blend` that keeps hand-shaped hull and props; export `model.glb` and write geometry back to `deckplan.yaml` (completed 2026-12-25)
 - [ ] **Phase 44: Ship Models in the 3D View** - Blender-built models show in 3D with YAML-driven rooms and doors, a stale-model warning, safe upload and gzip serving
 - [ ] **Phase 45: Scatter Props** - Chairs, consoles and computers placed in Blender appear in their rooms, revealed with the room, smooth on a phone
 - [ ] **Phase 46: Build Outside the Repo** - janus-skills installs the Blender scripts; `/janus-build-ship` builds, previews, uploads and writes back from any machine
@@ -374,7 +374,7 @@ Plans:
   1. The GM imports a deckplan into a `ship.blend`, hand-edits the hull and places an object, changes the deckplan, and re-imports; the YAML change appears and the hand-edited hull and the placed object are still there
   2. Exporting the `.blend` produces `model.glb` and updates room, door and hull geometry in `deckplan.yaml`; a diff shows only geometry values changed (names, descriptions, POIs, comments and key order are untouched) and a second export with no edits produces no diff
   3. A Blender build with validation errors stops with a non-zero exit and a clear message, and writes neither `model.glb` nor any YAML
-**Plans**: 16/16 plans executed
+**Plans**: 16/16 plans complete
 
 Plans:
 **Wave 1**
@@ -481,7 +481,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 13/13 | Complete    | 2026-12-15 |
 | 41. Map Surfaces on 3D | v4.0 | 8/8 | Complete    | 2026-12-17 |
 | 42. Editor Preview on 3D | v4.0 | 16/16 | Complete    | 2026-12-24 |
-| 43. Blender Authoring Pipeline | v4.0 | 16/16 | In Progress | - |
+| 43. Blender Authoring Pipeline | v4.0 | 16/16 | Complete    | 2026-12-25 |
 | 44. Ship Models in the 3D View | v4.0 | 0/TBD | Not started | - |
 | 45. Scatter Props | v4.0 | 0/TBD | Not started | - |
 | 46. Build Outside the Repo | v4.0 | 0/TBD | Not started | - |
