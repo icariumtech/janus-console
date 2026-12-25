@@ -98,12 +98,12 @@ decks:
   - id: elevator_1_a
     name: ELEVATOR 1
     rects:
-    - &id001 {x: 4, y: 65, w: 3, h: 4}
+    - {x: 4, y: 65, w: 3, h: 4}
     description: Crew elevator, decks A/B/C/D.
   - id: elevator_2_a
     name: ELEVATOR 2
     rects:
-    - &id002 {x: 41, y: 66, w: 3, h: 4}
+    - {x: 41, y: 66, w: 3, h: 4}
     description: Crew elevator, decks A/B/C/D.
   doors:
   - rooms: [muthur, corridor_a]
@@ -364,12 +364,12 @@ decks:
   - id: elevator_1_b
     name: ELEVATOR 1
     rects:
-    - *id001
+    - {x: 4, y: 65, w: 3, h: 4}
     description: Crew elevator, decks A/B/C/D.
   - id: elevator_2_b
     name: ELEVATOR 2
     rects:
-    - *id002
+    - {x: 41, y: 66, w: 3, h: 4}
     description: Crew elevator, decks A/B/C/D.
   doors:
   - rooms: [bridge, junction_b1]
@@ -708,12 +708,12 @@ decks:
   - id: elevator_1_c
     name: ELEVATOR 1
     rects:
-    - *id001
+    - {x: 4, y: 65, w: 3, h: 4}
     description: Crew elevator, decks A/B/C/D.
   - id: elevator_2_c
     name: ELEVATOR 2
     rects:
-    - *id002
+    - {x: 41, y: 66, w: 3, h: 4}
     description: Crew elevator, decks A/B/C/D.
   doors:
   - rooms: [crew_elevator, junction_c1]
@@ -952,12 +952,12 @@ decks:
   - id: elevator_1_d
     name: ELEVATOR 1
     rects:
-    - *id001
+    - {x: 4, y: 65, w: 3, h: 4}
     description: Crew elevator, decks A/B/C/D.
   - id: elevator_2_d
     name: ELEVATOR 2
     rects:
-    - *id002
+    - {x: 41, y: 66, w: 3, h: 4}
     description: Crew elevator, decks A/B/C/D.
   doors:
   - rooms: [vehicle_bay]
