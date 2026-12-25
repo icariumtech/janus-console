@@ -577,6 +577,35 @@ class MissingAndExtraTests(WorkTestCase):
         self.assertEqual(self.refused(geometry), [
             'door:lab_door: missing in the scene; rooms and doors are removed in deckplan.yaml'])
 
+    def test_a_door_the_import_skipped_is_not_missing_in_the_scene(self):
+        # The app drops a door it cannot draw (Phase 37), so the import never built it and the master records it.
+        geometry = build_geometry(self.ship)
+        geometry['items'] = [i for i in geometry['items'] if i['id'] != 'door:lab_door']
+        geometry['dropped_doors'] = ['door:lab_door']
+        record = self.stage(geometry)
+        self.assertTrue(record['unchanged'])
+
+    def test_a_skipped_door_does_not_hide_another_missing_door_or_a_missing_room(self):
+        geometry = build_geometry(self.ship)
+        geometry['items'] = [i for i in geometry['items'] if i['id'] not in ('door:lab_door', 'room:hall:rect:0')]
+        geometry['dropped_doors'] = ['door:lab_door']
+        self.assertEqual(self.refused(geometry), [
+            'room:hall:rect:0: missing in the scene; rooms and doors are removed in deckplan.yaml'])
+
+    def test_the_skipped_list_only_excuses_doors(self):
+        geometry = build_geometry(self.ship)
+        geometry['items'] = [i for i in geometry['items'] if i['id'] != 'room:hall:rect:0']
+        geometry['dropped_doors'] = ['room:hall:rect:0']
+        self.assertEqual(self.refused(geometry), [
+            'room:hall:rect:0: missing in the scene; rooms and doors are removed in deckplan.yaml'])
+
+    def test_a_malformed_skipped_list_is_refused(self):
+        for bad in ('door:lab_door', {'door:lab_door': 1}, [1, 2]):
+            with self.subTest(bad=bad):
+                geometry = build_geometry(self.ship)
+                geometry['dropped_doors'] = bad
+                self.assertTrue(self.refused(geometry))
+
     def test_a_geometry_item_with_an_owned_prefix_and_no_yaml_item_is_extra(self):
         geometry = build_geometry(self.ship)
         geometry['items'].append({'id': 'room:ghost:rect:0', 'janus_type': 'room', 'object': 'Ghost',
