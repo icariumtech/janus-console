@@ -1,0 +1,335 @@
+"""
+test_ship_sh.py - the `ship.sh` command surface and the Node converter (plan 43-13).
+
+Run: python3 -m unittest discover -s tools/blender/tests -p "test_ship_sh.py" -v
+(NOT `python manage.py test`). The usage tests need no tools and run everywhere. The import and check cases need
+Node (the Vite SSR loader of deckplan_to_json.mjs) and Blender and skip cleanly with "node not installed" or
+"Blender not installed". Each builds a ship in a temporary directory from the committed YAML fixtures; nothing is
+written under `data/`. The wrapper puts --python-exit-code 1 and --disable-autoexec on every Blender call (D-09,
+T-43-18, T-43-42) and returns Blender's own status, never a pipe's (T-43-43).
+"""
+
+import hashlib
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from types import SimpleNamespace
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_BLENDER_DIR = os.path.dirname(_HERE)
+_REPO_ROOT = os.path.dirname(os.path.dirname(_BLENDER_DIR))
+for _p in (_HERE, _BLENDER_DIR, _REPO_ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import blender_harness as bh  # noqa: E402
+import scene_fixture  # noqa: E402
+
+FIXTURES = os.path.join(_HERE, 'fixtures')
+TWO_DECK = os.path.join(FIXTURES, 'deckplan_two_deck.yaml')
+MODEL_TWO_DECK = os.path.join(FIXTURES, 'model_two_deck.yaml')
+ROT90 = os.path.join(FIXTURES, 'deckplan_rot90.yaml')
+SHIP_SH = os.path.join(_BLENDER_DIR, 'ship.sh')
+TO_JSON = os.path.join(_BLENDER_DIR, 'deckplan_to_json.mjs')
+CRONUS = os.path.join(_REPO_ROOT, 'data', 'ships', 'cronus')
+
+NODE = shutil.which('node')
+requires_node = unittest.skipUnless(NODE, 'node not installed')
+
+BAD_SLUGS = {'traversal': '../x', 'space': 'A b', 'empty': '', 'too long': 'a' * 65}
+
+
+def read_text(path):
+    with open(path, encoding='utf-8') as fh:
+        return fh.read()
+
+
+def tree_hashes(root):
+    """{relative path: sha256} of every file under root."""
+    found = {}
+    for here, _, names in os.walk(root):
+        for name in names:
+            path = os.path.join(here, name)
+            with open(path, 'rb') as fh:
+                found[os.path.relpath(path, root)] = hashlib.sha256(fh.read()).hexdigest()
+    return found
+
+
+def run_sh(*args, blender=None, timeout=900):
+    env = dict(os.environ, BLENDER=blender or bh.BLENDER)
+    p = subprocess.run(['bash', SHIP_SH, *args], capture_output=True, text=True, errors='replace', env=env,
+                       timeout=timeout)
+    return SimpleNamespace(returncode=p.returncode, output=(p.stdout or '') + (p.stderr or ''))
+
+
+def fake_blender(case, body):
+    """A stand-in for the Blender binary: a shell script that records its arguments and then runs `body`."""
+    root = tempfile.mkdtemp(prefix='janus-shsh-fake-')
+    case.addCleanup(shutil.rmtree, root, True)
+    path = os.path.join(root, 'fake_blender')
+    with open(path, 'w', encoding='utf-8') as fh:
+        fh.write('#!/bin/sh\necho "$@" >> "$0.args"\n' + body)
+    os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+    return path
+
+
+class ShipDir:
+    """A temporary ship directory holding the two host-owned YAML files of a fixture ship."""
+
+    def __init__(self, case, deckplan=TWO_DECK, model=MODEL_TWO_DECK, slug='fx', mutate=None):
+        self.slug = slug
+        self.root = tempfile.mkdtemp(prefix='janus-shsh-')
+        case.addCleanup(shutil.rmtree, self.root, True)
+        self.ship_dir = os.path.join(self.root, slug)
+        os.makedirs(self.ship_dir)
+        text = read_text(deckplan)
+        if mutate:
+            text = mutate(text)
+        with open(os.path.join(self.ship_dir, 'deckplan.yaml'), 'w', encoding='utf-8') as fh:
+            fh.write(text)
+        if model:
+            shutil.copy(model, os.path.join(self.ship_dir, 'model.yaml'))
+        self.work = os.path.join(self.root, 'work')
+        self.master = os.path.join(self.ship_dir, 'ship.blend')
+
+    def sh(self, command, *extra, blender=None):
+        return run_sh(command, self.slug, '--ship-dir', self.ship_dir, '--work-dir', self.work, *extra,
+                      blender=blender)
+
+
+class UsageTest(unittest.TestCase):
+    """The command surface and the argument discipline need no tools."""
+
+    def test_an_unknown_command_exits_2(self):
+        out = run_sh('frobnicate', 'fx')
+        self.assertEqual(out.returncode, 2, out.output)
+        self.assertIn('usage', out.output)
+
+    def test_no_command_exits_2(self):
+        self.assertEqual(run_sh().returncode, 2)
+
+    def test_build_is_retired_with_a_message_and_exits_2(self):
+        out = run_sh('build', 'cronus')
+        self.assertEqual(out.returncode, 2, out.output)
+        self.assertIn('retired', out.output)
+        self.assertIn('import', out.output)
+        self.assertIn('export', out.output)
+
+    def test_a_bad_slug_exits_2_for_import_check_and_export_before_anything_runs(self):
+        for command in ('import', 'check', 'export'):
+            for label, slug in BAD_SLUGS.items():
+                with self.subTest(command=command, slug=label):
+                    fake = fake_blender(self, 'exit 0\n')
+                    out = run_sh(command, slug, blender=fake)
+                    self.assertEqual(out.returncode, 2, out.output)
+                    self.assertFalse(os.path.exists(fake + '.args'), 'Blender ran for a refused slug')
+
+    def test_a_missing_slug_exits_2(self):
+        for command in ('import', 'check', 'export'):
+            with self.subTest(command=command):
+                self.assertEqual(run_sh(command).returncode, 2)
+
+    def test_export_with_no_master_exits_2_and_says_to_import(self):
+        ship = ShipDir(self)
+        fake = fake_blender(self, 'exit 0\n')
+        out = ship.sh('export', blender=fake)
+        self.assertEqual(out.returncode, 2, out.output)
+        self.assertIn('ship.sh import', out.output)
+        self.assertFalse(os.path.exists(fake + '.args'))
+
+    def test_an_unknown_option_exits_2_for_every_command(self):
+        for command in ('import', 'check', 'export'):
+            with self.subTest(command=command):
+                ship = ShipDir(self)
+                fake = fake_blender(self, 'exit 0\n')
+                out = ship.sh(command, '--bogus', blender=fake)
+                self.assertEqual(out.returncode, 2, out.output)
+                self.assertFalse(os.path.exists(fake + '.args'))
+
+    def test_dry_run_belongs_to_import_only(self):
+        ship = ShipDir(self)
+        for command in ('check', 'export'):
+            with self.subTest(command=command):
+                self.assertEqual(ship.sh(command, '--dry-run').returncode, 2)
+
+    def test_a_missing_ship_directory_exits_2(self):
+        out = run_sh('import', 'fx', '--ship-dir', os.path.join(tempfile.gettempdir(), 'janus-no-such-ship-dir'))
+        self.assertEqual(out.returncode, 2, out.output)
+
+    def test_an_option_without_its_value_exits_2(self):
+        for flag in ('--ship-dir', '--work-dir'):
+            with self.subTest(flag=flag):
+                self.assertEqual(run_sh('import', 'fx', flag).returncode, 2)
+
+
+class SourceContractTest(unittest.TestCase):
+    def test_every_blender_call_goes_through_the_one_runner(self):
+        text = read_text(SHIP_SH)
+        self.assertEqual(text.count('--disable-autoexec'), 1, 'one runner function carries the flag')
+        self.assertEqual(text.count('--python-exit-code 1'), 1)
+        self.assertIn('set -euo pipefail', text)
+
+    def test_no_pipe_status_is_relied_on(self):
+        self.assertNotIn('PIPESTATUS', read_text(SHIP_SH))
+
+    def test_the_old_build_command_is_named_as_retired(self):
+        self.assertIn('retired', read_text(SHIP_SH))
+
+    def test_the_node_converter_validates_the_slug_before_building_a_path(self):
+        text = read_text(TO_JSON)
+        self.assertIn('a-z0-9', text)
+        self.assertLess(text.index('a-z0-9'), text.index("resolve(REPO, 'data/ships', slug"))
+
+
+@requires_node
+class NodeConverterOptionsTest(unittest.TestCase):
+    def convert(self, *args):
+        p = subprocess.run([NODE, TO_JSON, *args], capture_output=True, text=True, errors='replace', timeout=300,
+                           env=dict(os.environ, VITE_CJS_IGNORE_WARNING='1'))
+        return SimpleNamespace(returncode=p.returncode, output=(p.stdout or '') + (p.stderr or ''))
+
+    def test_a_bad_slug_is_a_usage_error(self):
+        for label, slug in BAD_SLUGS.items():
+            with self.subTest(slug=label):
+                out = self.convert(slug)
+                self.assertEqual(out.returncode, 2, out.output)
+
+    def test_ship_dir_and_out_read_any_directory_and_write_any_file(self):
+        ship = ShipDir(self)
+        target = os.path.join(ship.root, 'elsewhere', 'scene.json')
+        out = self.convert('fx', '--ship-dir', ship.ship_dir, '--out', target)
+        self.assertEqual(out.returncode, 0, out.output)
+        scene = json.loads(read_text(target))
+        self.assertEqual(scene['slug'], 'fx')
+        self.assertEqual([d['id'] for d in scene['decks']], [d['id'] for d in scene_fixture.build_scene_json(
+            ship.ship_dir)['decks']])
+        self.assertEqual(scene['overrides'], scene_fixture.build_scene_json(ship.ship_dir)['overrides'])
+
+    def test_the_slug_call_with_no_options_still_writes_the_default_output(self):
+        slug = 'zz-no-such-ship'
+        out = self.convert(slug)
+        self.assertEqual(out.returncode, 1, out.output)
+        self.assertIn('no deckplan', out.output)
+
+    def test_an_option_without_its_value_is_a_usage_error(self):
+        for flag in ('--ship-dir', '--out'):
+            with self.subTest(flag=flag):
+                self.assertEqual(self.convert('fx', flag).returncode, 2)
+
+
+@requires_node
+@bh.requires_blender
+class ImportCheckTest(unittest.TestCase):
+    """`ship.sh import` builds and merges a master; `check` previews either without writing under the ship dir."""
+
+    def test_the_first_import_builds_the_master(self):
+        ship = ShipDir(self)
+        out = ship.sh('import')
+        self.assertEqual(out.returncode, 0, out.output[-3000:])
+        self.assertTrue(os.path.isfile(ship.master), out.output[-2000:])
+        self.assertFalse(os.path.exists(ship.master + '1'))
+
+    def test_a_second_import_merges_and_keeps_a_backup(self):
+        ship = ShipDir(self)
+        self.assertEqual(ship.sh('import').returncode, 0)
+        out = ship.sh('import')
+        self.assertEqual(out.returncode, 0, out.output[-3000:])
+        self.assertTrue(os.path.isfile(ship.master + '1'), 'the re-import keeps ship.blend1')
+        self.assertIn('reimport', out.output)
+
+    def test_import_dry_run_writes_nothing_under_the_ship_dir(self):
+        ship = ShipDir(self)
+        before = tree_hashes(ship.ship_dir)
+        out = ship.sh('import', '--dry-run')
+        self.assertEqual(out.returncode, 0, out.output[-3000:])
+        self.assertEqual(tree_hashes(ship.ship_dir), before)
+        self.assertFalse(os.path.exists(ship.master))
+
+    def test_check_before_any_import_previews_and_writes_nothing(self):
+        ship = ShipDir(self)
+        before = tree_hashes(ship.ship_dir)
+        out = ship.sh('check')
+        self.assertEqual(out.returncode, 0, out.output[-3000:])
+        self.assertIn('check ok fx', out.output)
+        self.assertEqual(tree_hashes(ship.ship_dir), before)
+
+    def test_check_after_an_import_leaves_every_file_byte_identical(self):
+        ship = ShipDir(self)
+        self.assertEqual(ship.sh('import').returncode, 0)
+        before = tree_hashes(ship.ship_dir)
+        out = ship.sh('check')
+        self.assertEqual(out.returncode, 0, out.output[-3000:])
+        self.assertIn('check ok fx', out.output)
+        self.assertEqual(tree_hashes(ship.ship_dir), before)
+
+    def test_check_after_a_comment_only_yaml_edit_still_passes(self):
+        ship = ShipDir(self)
+        self.assertEqual(ship.sh('import').returncode, 0)
+        path = os.path.join(ship.ship_dir, 'deckplan.yaml')
+        with open(path, 'a', encoding='utf-8') as fh:
+            fh.write('# a comment changes no geometry\n')
+        before = tree_hashes(ship.ship_dir)
+        out = ship.sh('check')
+        self.assertEqual(out.returncode, 0, out.output[-3000:])
+        self.assertEqual(tree_hashes(ship.ship_dir), before)
+
+    def test_mixed_deck_rotations_make_import_fail_and_create_no_master(self):
+        ship = ShipDir(self, mutate=lambda t: t.replace('level: 2\n', 'level: 2\n  rotation: 90\n'))
+        out = ship.sh('import')
+        self.assertNotEqual(out.returncode, 0, out.output[-3000:])
+        self.assertFalse(os.path.exists(ship.master))
+        self.assertNotEqual(ship.sh('check').returncode, 0)
+        self.assertFalse(os.path.exists(ship.master))
+
+    def test_a_failing_blender_is_the_wrappers_non_zero_exit(self):
+        ship = ShipDir(self)
+        fake = fake_blender(self, 'echo "Error: boom"\nexit 5\n')
+        out = ship.sh('import', blender=fake)
+        self.assertEqual(out.returncode, 5, out.output[-3000:])
+        self.assertIn('boom', out.output)
+        self.assertFalse(os.path.exists(ship.master))
+
+    def test_every_blender_call_carries_the_exit_and_autoexec_flags(self):
+        ship = ShipDir(self)
+        fake = fake_blender(self, 'exit 5\n')
+        ship.sh('import', blender=fake)
+        args = read_text(fake + '.args')
+        self.assertIn('--background', args)
+        self.assertIn('--disable-autoexec', args)
+        self.assertLess(args.index('--python-exit-code 1'), args.index('--python '))
+
+    def test_the_first_import_starts_from_factory_settings_and_a_reimport_opens_the_master(self):
+        ship = ShipDir(self)
+        fake = fake_blender(self, 'exit 5\n')
+        ship.sh('import', blender=fake)
+        self.assertIn('--factory-startup', read_text(fake + '.args'))
+        with open(ship.master, 'wb') as fh:
+            fh.write(b'x')
+        os.remove(fake + '.args')
+        ship.sh('import', blender=fake)
+        args = read_text(fake + '.args')
+        self.assertNotIn('--factory-startup', args)
+        self.assertIn('ship.blend', args)
+
+    def test_a_failing_blender_fails_check_too(self):
+        ship = ShipDir(self)
+        fake = fake_blender(self, 'exit 5\n')
+        self.assertEqual(ship.sh('check', blender=fake).returncode, 5)
+
+    def test_the_run_leaves_no_temp_files_beside_the_log(self):
+        ship = ShipDir(self)
+        self.assertEqual(ship.sh('import').returncode, 0)
+        self.assertEqual(sorted(os.listdir(ship.work)), ['fx.log'])
+
+    def test_an_import_then_an_export_round_trips_with_no_yaml_change(self):
+        ship = ShipDir(self)
+        yaml_before = read_text(os.path.join(ship.ship_dir, 'deckplan.yaml'))
+        self.assertEqual(ship.sh('import').returncode, 0)
+        out = ship.sh('export')
+        self.assertEqual(out.returncode, 0, out.output[-3000:])
+        self.assertEqual(read_text(os.path.join(ship.ship_dir, 'deckplan.yaml')), yaml_before)
