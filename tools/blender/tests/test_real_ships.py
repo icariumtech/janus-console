@@ -4,7 +4,8 @@ test_real_ships.py - the authoring pipeline on the four committed ships (plan 43
 Run: python3 -m unittest discover -s tools/blender/tests -p "test_real_ships.py" -v
 (NOT `python manage.py test`). `RealDeckplanSpliceTests` is pure (stdlib plus PyYAML): it runs in CI and
 everywhere, never skipped. `RealShipPipelineTests` needs Blender and Node and skips cleanly with
-"Blender not installed" or "node not installed"; each case copies a ship's `deckplan.yaml` (and `model.yaml`
+"Blender not installed", "node not installed" or "node_modules not installed" (JANUS_REQUIRE_NODE=1 runs the Node
+part instead of skipping; CI sets it); each case copies a ship's `deckplan.yaml` (and `model.yaml`
 when it has one) into a temporary ship directory and runs the real `ship.sh import`, `check` and `export` on
 the copy, so no test writes under `data/` and the committed `model.glb` files stay as they are.
 
@@ -34,6 +35,7 @@ for _p in (_HERE, _BLENDER_DIR, _REPO_ROOT):
 
 import blender_harness as bh  # noqa: E402
 import deckplan_splice  # noqa: E402
+from node_gate import requires_node  # noqa: E402
 import shapes  # noqa: E402
 import ship_validate  # noqa: E402
 from core import ship_fingerprint  # noqa: E402
@@ -43,9 +45,6 @@ SHIPS_DIR = os.path.join(_REPO_ROOT, 'data', 'ships')
 SHIP_SH = os.path.join(_BLENDER_DIR, 'ship.sh')
 SHIFT = 0.25
 STEP_TIMEOUT = 900
-
-NODE = shutil.which('node')
-requires_node = unittest.skipUnless(NODE, 'node not installed')
 
 
 def committed(slug, name='deckplan.yaml'):

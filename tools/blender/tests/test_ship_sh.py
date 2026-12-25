@@ -2,9 +2,10 @@
 test_ship_sh.py - the `ship.sh` command surface and the Node converter (plan 43-13).
 
 Run: python3 -m unittest discover -s tools/blender/tests -p "test_ship_sh.py" -v
-(NOT `python manage.py test`). The usage tests need no tools and run everywhere. The import and check cases need
-Node (the Vite SSR loader of deckplan_to_json.mjs) and Blender and skip cleanly with "node not installed" or
-"Blender not installed". Each builds a ship in a temporary directory from the committed YAML fixtures; nothing is
+(NOT `python manage.py test`). The usage tests need no tools and run everywhere. The tests that run the converter
+need Node plus its installed packages (the Vite SSR loader of deckplan_to_json.mjs) and skip with "node not installed" or
+"node_modules not installed"; JANUS_REQUIRE_NODE=1 (CI sets it) runs them instead. The import and check cases also need
+Blender and skip with "Blender not installed". Each builds a ship in a temporary directory from the committed YAML fixtures; nothing is
 written under `data/`. The wrapper puts --python-exit-code 1 and --disable-autoexec on every Blender call (D-09,
 T-43-18, T-43-42) and returns Blender's own status, never a pipe's (T-43-43).
 """
@@ -29,6 +30,7 @@ for _p in (_HERE, _BLENDER_DIR, _REPO_ROOT):
 
 import blender_harness as bh  # noqa: E402
 import scene_fixture  # noqa: E402
+from node_gate import NODE, requires_node  # noqa: E402
 
 FIXTURES = os.path.join(_HERE, 'fixtures')
 TWO_DECK = os.path.join(FIXTURES, 'deckplan_two_deck.yaml')
@@ -37,9 +39,6 @@ ROT90 = os.path.join(FIXTURES, 'deckplan_rot90.yaml')
 SHIP_SH = os.path.join(_BLENDER_DIR, 'ship.sh')
 TO_JSON = os.path.join(_BLENDER_DIR, 'deckplan_to_json.mjs')
 CRONUS = os.path.join(_REPO_ROOT, 'data', 'ships', 'cronus')
-
-NODE = shutil.which('node')
-requires_node = unittest.skipUnless(NODE, 'node not installed')
 
 # A small ship the real converter accepts: the doors of the committed fixtures sit off their walls, which the real
 # door normalizer drops (see the parity test), so the wrapper tests use this one. The rooms touch along x = 8.
