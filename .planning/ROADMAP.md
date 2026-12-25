@@ -373,7 +373,7 @@ Plans:
   1. The GM imports a deckplan into a `ship.blend`, hand-edits the hull and places an object, changes the deckplan, and re-imports; the YAML change appears and the hand-edited hull and the placed object are still there
   2. Exporting the `.blend` produces `model.glb` and updates room, door and hull geometry in `deckplan.yaml`; a diff shows only geometry values changed (names, descriptions, POIs, comments and key order are untouched) and a second export with no edits produces no diff
   3. A Blender build with validation errors stops with a non-zero exit and a clear message, and writes neither `model.glb` nor any YAML
-**Plans**: 11/14 plans executed
+**Plans**: 12/14 plans executed
 
 Plans:
 **Wave 1**
@@ -396,7 +396,7 @@ Plans:
 - [x] 43-12-PLAN.md — Tracer: read geometry back in the ship root's frame, the pure upsert plan (YAML wins for rooms and doors with a hand-moved report, hull never touched, hull conflicts reported) and the re-import path (BLND-01)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 43-09-PLAN.md — Tracer: two-pass exporter, allowlisted `model.glb` with the root rotation applied once, round-trip, reshape and refusal tests, and the `ship.sh export` command (BLND-01, BLND-02, BLND-05)
+- [x] 43-09-PLAN.md — Tracer: two-pass exporter, allowlisted `model.glb` with the root rotation applied once, round-trip, reshape and refusal tests, and the `ship.sh export` command (BLND-01, BLND-02, BLND-05)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 43-13-PLAN.md — Tracer: `ship.sh import` and `check`, the retired `build` command, Node converter options and the Node parity test (BLND-01, BLND-05)
@@ -476,7 +476,7 @@ Phases execute in numeric order: 37 → 38 → ... → 47. Phase 43 depends only
 | 40. 3D Encounter View (Tokens, Decks, Shafts) | v4.0 | 13/13 | Complete    | 2026-12-15 |
 | 41. Map Surfaces on 3D | v4.0 | 8/8 | Complete    | 2026-12-17 |
 | 42. Editor Preview on 3D | v4.0 | 16/16 | Complete    | 2026-12-24 |
-| 43. Blender Authoring Pipeline | v4.0 | 11/14 | In Progress | - |
+| 43. Blender Authoring Pipeline | v4.0 | 12/14 | In Progress | - |
 | 44. Ship Models in the 3D View | v4.0 | 0/TBD | Not started | - |
 | 45. Scatter Props | v4.0 | 0/TBD | Not started | - |
 | 46. Build Outside the Repo | v4.0 | 0/TBD | Not started | - |
